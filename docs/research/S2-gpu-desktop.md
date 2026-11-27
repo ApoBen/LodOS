@@ -128,3 +128,9 @@ Wayland socket. This checkout's current environment still
 has no `/dev/dri`, so an Arc-backed runtime result and
 `docs/screens/T089-phoc-gles.png` must come from the GPU runner's acceptance
 execution; no renderer or screenshot is claimed here.
+
+The prior GPU-runner attempt failed before renderer initialization because
+Debian phoc looks up `wlr_drm_connector_get_panel_orientation` even with the
+DRM backend disabled. The launcher now builds a neutral-transform compatibility
+shim and preloads it into the phoc process only. The wlroots patch also exports
+this helper for rebuilt libraries. Runtime verification remains pending.
