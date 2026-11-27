@@ -13,3 +13,16 @@ cmake -S native/lodos-fg/flow -B build/lodos-fg-flow -DCMAKE_BUILD_TYPE=Release
 cmake --build build/lodos-fg-flow
 build/lodos-fg-flow/test_flow
 ```
+
+## Midpoint
+
+`mid_ref` reconstructs the halfway frame by sampling A at `p - forward/2`
+and B at `p + backward/2` using bilinear interpolation. The two samples are
+weighted by their flow confidences. If either confidence is below the supplied
+threshold, the vectors fail the forward/backward consistency check, or the
+flow is invalid, the pixel falls back to a 50/50 blend of A and B. The optional
+fallback mask marks those pixels (useful for evaluating cuts and occlusions).
+This CPU reference uses the block grid produced by `flow_ref`; interpolation
+cannot recover fine motion within a block, and disocclusions, large motion,
+repetitive texture, and scene cuts remain difficult. The fallback preserves a
+reasonable image at cuts but produces ordinary blend ghosting.
