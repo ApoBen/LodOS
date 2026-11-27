@@ -1068,17 +1068,19 @@ static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) 
         int framegen = fg ? atoi(fg) : 0;
         if (fg && (!strcmp(fg, "true") || !strcmp(fg, "yes")))
             framegen = 1;
-        if ((result == VK_SUCCESS) && framegen == 2)
+        if ((result == VK_SUCCESS) && (framegen == 2 || framegen == 3))
             for (uint32_t j = 0; j < n; j++) {
                 ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
                 if (s && s->present_count >= 2) {
                     uint64_t seq = s->present_count * 2 - 2;
+                    /* Framegen modes 2/3 insert between real frames. Queue the
+                     * inserted image before presenting the current real image. */
                     VkResult mr = fg_insert_dup(d, q, s, pi->pImageIndices[j], seq, dump_path, dump_seq, "M");
                     if (mr != VK_SUCCESS)
                         fprintf(stderr, "LODOS_FG inserted frame failed r=%d\n", mr);
                 }
             }
-        if (framegen == 2)
+        if (framegen == 2 || framegen == 3)
             for (uint32_t j = 0; j < n; j++) {
                 ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
                 if (s)
