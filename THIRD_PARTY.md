@@ -26,6 +26,7 @@ All third-party repositories cloned into `third_party/src/` (gitignored) or refe
 | `xz2` + `lzma-sys` (crates) | `https://crates.io/crates/xz2` | `0.1.7` / `0.1.20` (Cargo.lock) | n/a (crates.io) | `MIT OR Apache-2.0` (bundled liblzma: `0BSD` / Public Domain) | Yes | `.tar.xz` decompression for `native/lodos-rootfs` |
 | `zstd` + `zstd-sys` (crates) | `https://crates.io/crates/zstd` | `0.13.6` / `2.2.0+zstd.1.6.0` (Cargo.lock) | n/a (crates.io) | `MIT` (bundled libzstd: `BSD-3-Clause`) | Yes | `.tar.zst` decompression for `native/lodos-rootfs` |
 | `ndk` + `ndk-sys` (crates) | `https://crates.io/crates/ndk` | `0.9.0` / `0.6.0+11769913` (Cargo.lock) | n/a (crates.io) | `MIT OR Apache-2.0` | Yes | AAudio output backend for `native/lodos-audio` (feature `android` only) |
+| `termux terminal-view` + `terminal-emulator` | `https://github.com/termux/termux-app` | tag `v0.118.0` (`6e2689f55295fa444be8ac8592c527c2c5ef3253`) | `6e2689f55295fa444be8ac8592c527c2c5ef3253` | `Apache-2.0` | Yes | Embedded terminal UI, emulator, and native PTY for Linux Terminal |
 
 `bionic-vulkan-wrapper` LodOS build: `scripts/build-vk-layer.sh` applies `patches/bionic-vulkan-wrapper/0001-lodos-android-mali-build.patch` (no libdrm/X11/display WSI, adrenotools stub) -> `build/vk-layer/arm64/libvulkan_lodos_mali.so`.
 | Mesa | `https://gitlab.freedesktop.org/mesa/mesa` | `mesa-26.2.5` | `ddaf85e353442d9d7f192fdcf1823e652e3f2ee3` | MIT | Yes | Private EGL/Zink build for T067 no-render-node Wayland proof |

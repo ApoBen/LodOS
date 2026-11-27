@@ -1,13 +1,3 @@
-# Guest session (T048)
-- `session/GuestSessionService` (FGS, `specialUse`, notification w/ Stop) owns the guest; binds `SessionController`.
-- Start: `GuestLaunch` argv (proot -0 ... `env -i` ... `/sbin/lodos-init`, `GuestSpec.lodosInit=true`) + lite env from `LiteMode.resolve(AndroidDeviceSpec, LiteModeStore)`.
-- States: Stopped -> Starting -> Running -> Stopping -> Stopped; Crashed(code, restartInMs); Failed(reason).
-- Stop: SIGTERM (Process.destroy) to proot, wait 5s, SIGKILL (destroyForcibly); `--kill-on-exit` reaps guest tree. Pending restarts cancelled.
-- Crash (unrequested exit != 0): restart after 1s/2s/4s, max 3 -> Failed. Run >= 60s resets budget. Exit 0 unrequested = guest poweroff -> Stopped.
-- Logs: stdout+stderr -> filesDir/logs/guest-<UTC yyyyMMdd-HHmmss-SSS>.log, one per launch, keep newest 5 (`LogRotator`).
-- Bugreport: only newest guest-*.log, last 2000 lines, redacted (`BugReport.selectLogs/tailLines`).
-- Controller is pure Kotlin (ProcessRunner + Clock injected) -> 16 JVM tests, no phone.
-- Open: SIGTERM hits proot, not lodos-init directly; whether proot forwards it to the tracee (graceful systemd-style shutdown) is untested on phone.
-- SetupActivity exposes Start/Stop controls and observes the bound GuestSessionService controller state.
-- Android 13+ asks for POST_NOTIFICATIONS before starting; the session proceeds if permission is denied.
-- SessionUiModel maps all lifecycle states into status text and enabled actions with JVM coverage.
+Linux Terminal is a separate launcher entry backed by Termux terminal-view/terminal-emulator PTY.
+It runs `/bin/bash -l` inside the app's Debian rootfs through the same proot launch builder and lite-mode settings as LodOS.
+The terminal session is retained across activity recreation; it does not launch the desktop display.

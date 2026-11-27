@@ -91,6 +91,8 @@ val stageAudioDaemon by tasks.registering(Exec::class) {
 tasks.named("preBuild").configure { dependsOn(stageAudioDaemon) }
 
 dependencies {
+    implementation("com.github.termux.termux-app:terminal-view:v0.118.0")
+    implementation("com.github.termux.termux-app:terminal-emulator:v0.118.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
