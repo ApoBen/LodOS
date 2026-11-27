@@ -51,6 +51,7 @@ android {
 
     sourceSets.getByName("main").assets.srcDir(rootProject.projectDir.parentFile.resolve("data/compat"))
     sourceSets.getByName("main").assets.srcDir(rootProject.projectDir.parentFile.resolve("scripts/guest"))
+    sourceSets.getByName("main").assets.srcDir(rootProject.projectDir.parentFile.resolve("tests/guest"))
 
     // D4/T017: exec binaries shipped as lib*.so must exist on disk in nativeLibraryDir
     packaging {
