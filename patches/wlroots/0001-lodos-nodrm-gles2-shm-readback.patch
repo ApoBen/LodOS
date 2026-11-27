@@ -253,29 +253,3 @@ index 6a28908..2b0211f 100644
  			log_creation_failure(is_auto, "Cannot create GLES2 renderer: no DRM FD available");
  		} else {
  #if WLR_HAS_GLES2_RENDERER
---- a/render/wlr_renderer.c
-+++ b/render/wlr_renderer.c
-@@ -4,6 +4,7 @@
- #include <stdlib.h>
- #include <unistd.h>
- #include <wlr/render/interface.h>
-+#include <wlr/backend/drm.h>
- #include <wlr/render/pixman.h>
- #include <wlr/render/wlr_renderer.h>
- #include <wlr/types/wlr_drm.h>
-@@ -29,6 +30,15 @@
- #include "render/wlr_renderer.h"
- #include "util/env.h"
- 
-+/* Debian's phoc links this DRM helper unconditionally, including in sessions
-+ * using only the Wayland backend. The DRM backend is disabled in LodOS's
-+ * no-DRM build, so provide its documented neutral default here. */
-+enum wl_output_transform wlr_drm_connector_get_panel_orientation(
-+		struct wlr_output *output) {
-+	(void)output;
-+	return WL_OUTPUT_TRANSFORM_NORMAL;
-+}
-+
- void wlr_renderer_init(struct wlr_renderer *renderer,
- 		const struct wlr_renderer_impl *impl, uint32_t render_buffer_caps) {
- 	assert(impl->begin_buffer_pass);
