@@ -20,7 +20,17 @@ missing=()
 mkdir -p build docs/research
 : >"$LOG"
 cleanup() {
-  adb -s "$SERIAL" shell "if [ -f '$PIDFILE' ]; then kill \$(cat '$PIDFILE') 2>/dev/null || true; rm -f '$PIDFILE'; fi; if [ -f '$BASE/srv.pid' ]; then kill \$(cat '$BASE/srv.pid') 2>/dev/null || true; rm -f '$BASE/srv.pid'; fi" >/dev/null 2>&1 || true
+  # Stop only the processes started by this run, then wait for their PIDs to
+  # disappear before returning (the acceptance check runs immediately after).
+  adb -s "$SERIAL" shell "for f in '$PIDFILE' '$BASE/srv.pid'; do
+    [ -f \"\$f\" ] || continue
+    p=\$(cat \"\$f\" 2>/dev/null)
+    case \"\$p\" in ''|*[!0-9]*) rm -f \"\$f\"; continue;; esac
+    kill \"\$p\" 2>/dev/null || true
+    n=0
+    while kill -0 \"\$p\" 2>/dev/null && [ \"\$n\" -lt 30 ]; do sleep 0.1; n=\$((n+1)); done
+    rm -f \"\$f\"
+  done" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT INT TERM
 
