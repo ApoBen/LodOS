@@ -83,7 +83,12 @@ for _ in $(seq 1 240); do
 done
 grep -q 'GL renderer:' "$GLOG" || { tail -60 "$GLOG"; echo 'missing wlroots GL renderer log' >&2; exit 1; }
 R=$(sed -n 's/.*GL renderer: //p' "$GLOG" | tail -1)
+[ -n "$R" ] || { tail -60 "$GLOG"; echo 'empty wlroots GL renderer string' >&2; exit 1; }
 echo "PHOC_RENDERER=$R"
+case "$R" in
+  *zink*|*Zink*) ;;
+  *) echo 'phoc wlroots renderer is not Zink' >&2; exit 1 ;;
+esac
 grep -q 'new xdg_toplevel' "$WLOG" || { tail -40 "$WLOG"; echo 'phoc produced no nested surface' >&2; exit 1; }
 sleep "${PC_DESKTOP_WAIT:-5}"
 python3 -I tools/wlctl.py "$CTL" dump "$OUT/t091-frame.ppm"
