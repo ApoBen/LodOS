@@ -60,6 +60,13 @@ class SessionController(
     @Synchronized fun addListener(l: (SessionState) -> Unit) { listeners += l }
     @Synchronized fun removeListener(l: (SessionState) -> Unit) { listeners -= l }
 
+    /** Marks a launch prerequisite failure before a guest process has been started. */
+    @Synchronized fun fail(reason: String) {
+        generation++
+        proc = null
+        set(SessionState.Failed(reason))
+    }
+
     private fun set(s: SessionState) {
         state = s
         listeners.toList().forEach { it(s) }

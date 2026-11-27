@@ -1,0 +1,73 @@
+package org.lodos.app.session
+
+import java.io.File
+import org.lodos.app.guest.GuestLaunch
+import org.lodos.app.guest.GuestPaths
+import org.lodos.app.guest.GuestSpec
+import org.lodos.app.lite.LiteProfile
+
+/** Pure description of the steps needed to attach a guest desktop to the Android display. */
+data class DesktopLaunchPlan(val steps: List<Step>) {
+    sealed class Step {
+        data class EnsureRunDir(val directory: File) : Step()
+        data class StartDisplayActivity(val client: String) : Step()
+        data class WaitForSocket(val socket: File, val timeoutMs: Long) : Step()
+        data class StartGuest(val spec: GuestSpec) : Step()
+    }
+
+    companion object {
+        const val SOCKET_NAME = "wayland-0"
+        const val SOCKET_TIMEOUT_MS = 10_000L
+        const val SESSION_CLIENT = "session"
+
+        fun create(
+            filesDir: String,
+            nativeLibDir: String,
+            lite: LiteProfile?,
+            fgPreset: String,
+            fgSharpness: Float = 0.2f,
+            sdcardGrant: String? = null,
+            tmpDir: String = "$filesDir/cache/proot-tmp",
+            audioSocket: String? = null,
+        ): DesktopLaunchPlan {
+            val runDir = File(filesDir, "run")
+            val paths = GuestPaths(
+                nativeLibDir = nativeLibDir,
+                filesDir = filesDir,
+                rootfsDir = File(filesDir, "rootfs").absolutePath,
+                runDir = runDir.absolutePath,
+                tmpDir = tmpDir,
+                sdcard = sdcardGrant,
+            )
+            val settingsEnv = linkedMapOf<String, String>()
+            if (fgPreset in setOf("quality", "balanced", "performance")) {
+                settingsEnv["LODOS_FG"] = "1"
+                settingsEnv["LODOS_FG_PRESET"] = fgPreset
+                settingsEnv["LODOS_FG_SHARPNESS"] = fgSharpness.coerceIn(0f, 1f).toString()
+            }
+            val spec = GuestSpec(
+                paths = paths,
+                lite = lite,
+                settingsEnv = settingsEnv,
+                extraBinds = audioSocket?.let { listOf(it to GuestLaunch.GUEST_AUDIO_SOCKET) } ?: emptyList(),
+                waylandDisplay = "/run/lodos/$SOCKET_NAME",
+                lodosInit = true,
+            )
+            return DesktopLaunchPlan(listOf(
+                Step.EnsureRunDir(runDir),
+                Step.StartDisplayActivity(SESSION_CLIENT),
+                Step.WaitForSocket(File(runDir, SOCKET_NAME), SOCKET_TIMEOUT_MS),
+                Step.StartGuest(spec),
+            ))
+        }
+
+        /** Waits for the native display server to create its socket; timeout is reported to the caller. */
+        fun awaitSocket(socket: File, timeoutMs: Long, pollIntervalMs: Long = 50L): Boolean {
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (!socket.exists() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(pollIntervalMs.coerceAtLeast(1L))
+            }
+            return socket.exists()
+        }
+    }
+}

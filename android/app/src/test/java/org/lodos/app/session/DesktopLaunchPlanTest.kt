@@ -1,0 +1,76 @@
+package org.lodos.app.session
+
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.lodos.app.guest.GuestLaunch
+import org.lodos.app.lite.LiteMode
+import org.lodos.app.lite.Tier
+
+class DesktopLaunchPlanTest {
+    private val root = Files.createTempDirectory("desktop-plan").toFile()
+    private val files = File(root, "files").apply { mkdirs() }
+    private val rootfs = File(files, "rootfs").apply { mkdirs() }
+
+    private fun plan(sdcard: String? = null, preset: String = "off") = DesktopLaunchPlan.create(
+        filesDir = files.absolutePath,
+        nativeLibDir = "/native",
+        lite = LiteMode.profileFor(Tier.LOW),
+        fgPreset = preset,
+        sdcardGrant = sdcard,
+    )
+
+    private fun guest(p: DesktopLaunchPlan = plan()) = p.steps.last() as DesktopLaunchPlan.Step.StartGuest
+
+    @Test fun stepsAreOrderedAndWaitTenSeconds() {
+        val steps = plan().steps
+        assertTrue(steps[0] is DesktopLaunchPlan.Step.EnsureRunDir)
+        assertEquals(DesktopLaunchPlan.Step.StartDisplayActivity("session"), steps[1])
+        assertTrue(steps[2] is DesktopLaunchPlan.Step.WaitForSocket)
+        assertEquals(10_000L, (steps[2] as DesktopLaunchPlan.Step.WaitForSocket).timeoutMs)
+        assertTrue(steps[3] is DesktopLaunchPlan.Step.StartGuest)
+    }
+
+    @Test fun socketTimeoutBecomesFailureState() {
+        val missing = File(root, "missing.sock")
+        assertFalse(DesktopLaunchPlan.awaitSocket(missing, 0))
+        val controller = SessionController(
+            ProcessRunner { _, _, _, _ -> error("must not spawn") },
+            object : Clock { override fun nowMs() = 0L; override fun schedule(delayMs: Long, task: () -> Unit) = Unit },
+            LogRotator(File(root, "logs")),
+        )
+        controller.fail("display socket timeout")
+        assertEquals(SessionState.Failed("display socket timeout"), controller.state)
+    }
+
+    @Test fun liteProfileIsIncludedInGuestEnvironment() {
+        assertEquals("1", GuestLaunch.guestEnv(guest().spec)["LODOS_LITE"])
+        assertEquals("0", GuestLaunch.guestEnv(guest().spec)["GTK_ENABLE_ANIMATIONS"])
+    }
+
+    @Test fun foregroundPresetEnvironmentIsIncluded() {
+        val env = GuestLaunch.guestEnv(guest(plan(preset = "balanced")).spec)
+        assertEquals("1", env["LODOS_FG"])
+        assertEquals("balanced", env["LODOS_FG_PRESET"])
+        assertEquals("0.2", env["LODOS_FG_SHARPNESS"])
+    }
+
+    @Test fun sdcardBindRequiresGrant() {
+        val argv = GuestLaunch.buildArgv(guest(plan()).spec)
+        assertFalse(argv.any { it.endsWith(":/sdcard") })
+        assertTrue(GuestLaunch.buildArgv(guest(plan("/storage/emulated/0")).spec).contains("/storage/emulated/0:/sdcard"))
+    }
+
+    @Test fun sessionDisplayExtraAndGuestInitAreSet() {
+        assertEquals(DesktopLaunchPlan.Step.StartDisplayActivity("session"), plan().steps[1])
+        val spec = guest().spec
+        assertEquals("/run/lodos/wayland-0", GuestLaunch.guestEnv(spec)["WAYLAND_DISPLAY"])
+        assertEquals("/run/lodos", GuestLaunch.guestEnv(spec)["XDG_RUNTIME_DIR"])
+        assertTrue(spec.lodosInit)
+        assertEquals(GuestLaunch.LODOS_INIT, GuestLaunch.effectiveCmd(spec).single())
+    }
+}

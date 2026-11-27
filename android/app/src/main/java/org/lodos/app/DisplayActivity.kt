@@ -19,6 +19,7 @@ import org.lodos.app.guest.GuestPaths
 import org.lodos.app.guest.GuestSpec
 import org.lodos.app.input.TouchMapper
 import org.lodos.app.input.TouchPointer
+import org.lodos.app.session.DesktopLaunchPlan
 
 /**
  * T022 (S2 v0): Fullscreen Wayland SurfaceView host.
@@ -56,11 +57,12 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         Log.i(TAG, "surfaceCreated -> native start($sockPath)")
         start(sockPath, holder.surface)
 
+        val clientMode = intent?.getStringExtra("client")
         val autoClient = intent?.getBooleanExtra("autoclient", true) ?: true
-        if (autoClient && !clientStarted) {
+        if (autoClient && clientMode != DesktopLaunchPlan.SESSION_CLIENT && !clientStarted) {
             clientStarted = true
             val bench = intent?.getIntExtra("bench", 0) ?: 0
-            if (intent?.getStringExtra("client") == "guest") {
+            if (clientMode == "guest") {
                 spawnGuest(runDir)
             } else {
                 spawnShmFill(runDir, sockPath, bench)
@@ -193,6 +195,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
         private const val TAG = "LODOS_DISPLAY"
+        const val SOCKET_NAME = DesktopLaunchPlan.SOCKET_NAME
 
         init {
             System.loadLibrary("lodos_wl")

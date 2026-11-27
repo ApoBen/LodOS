@@ -1,0 +1,12 @@
+{
+  "works": false,
+  "vkcube_fps": null,
+  "bridge_vkcube_fps": 8.841009,
+  "zink_glxgears_fps": null,
+  "missing_exts": [],
+  "blockers": [
+    "glibc guest dlopen failed for Android bionic wrapper; exact loader diagnostic is in build/T056-vkwrap.log"
+  ],
+  "license": "MIT",
+  "verdict": "reject"
+}
