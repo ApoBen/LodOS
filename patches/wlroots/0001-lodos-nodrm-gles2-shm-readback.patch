@@ -236,7 +236,7 @@ index 6a28908..2b0211f 100644
  #endif
  
  #if WLR_HAS_VULKAN_RENDERER
-@@ -82,7 +82,10 @@ bool wlr_renderer_init_wl_display(struct wlr_renderer *r,
+@@ -82,8 +82,11 @@ bool wlr_renderer_init_wl_display(struct wlr_renderer *r,
  		return false;
  	}
  
@@ -280,3 +280,4 @@ index 7a00000..7a00001 100644
  	const struct wlr_linux_dmabuf_feedback_v1_init_options options = {
  		.main_renderer = renderer,
  	};
+
