@@ -38,10 +38,13 @@ for try in 1 2 3; do
 done
 shot unlocked                                          # home overview (favorites app grid, empty)
 # 2. full app grid: "Show All Apps" toggle under the search bar
-wl tap "$(X 0.5)" "$(Y 0.0975)"; sleep 1.5
+wl tap "$(X 0.5)" "$(Y 0.154)"; sleep 1.5
 shot grid
-# 3. tap the Foot icon (first grid cell)
+# 3. search for Foot and activate the first result. The favorite overview does not
+# include Foot on a fresh profile, and the all-apps grid order can vary by locale.
 pre=$(pgrep -x foot | wc -l || true)
+wl tap "$(X 0.5)" "$(Y 0.045)"; sleep 1
+wl type "foot"; sleep 1.5
 wl tap "$(X 0.07)" "$(Y 0.091)"
 for _ in $(seq 40); do [ "$(pgrep -x foot | wc -l)" -gt "$pre" ] && break; sleep 0.25; done
 [ "$(pgrep -x foot | wc -l)" -gt "$pre" ] || { log "foot did not start after tap"; exit 1; }
