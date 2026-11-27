@@ -1,0 +1,46 @@
+package org.lodos.app.game
+
+import org.lodos.app.compat.CompatPresets
+import org.lodos.app.guest.GuestLaunch
+import org.lodos.app.guest.GuestSpec
+
+/** Result of resolving a game executable into a guest command and its environment. */
+data class GameLaunchPlan(
+    val command: List<String>,
+    val env: Map<String, String>,
+) {
+    /** Keep proot arguments, binds, and guest environment construction in [GuestLaunch]. */
+    fun applyTo(spec: GuestSpec): GuestSpec = spec.copy(cmd = command, extraEnv = env)
+}
+
+/** Resolves game profiles into a launch command. Environment precedence is
+ * global < compatibility preset < game profile < explicit overrides.
+ */
+object GameLaunch {
+    /** Build a guest bash command and layered environment for [exePath]. */
+    fun resolve(
+        exePath: String,
+        args: List<String>,
+        profiles: GameProfileStore,
+        globalSettingsEnv: Map<String, String> = emptyMap(),
+        compatPresets: CompatPresets? = null,
+        explicitOverrides: Map<String, String> = emptyMap(),
+    ): GameLaunchPlan {
+        val profile = profiles.match(exePath)
+        val env = linkedMapOf<String, String>().apply { putAll(globalSettingsEnv) }
+        if (profile != GameProfile.DEFAULT) {
+            profile.compatPresetId?.let { id ->
+                val presets = requireNotNull(compatPresets) { "Compatibility presets are required for profile '$id'" }
+                env.putAll(presets.envFor(id, emptyMap()))
+            }
+            env.putAll(GameProfileEnv.toEnv(profile.copy(compatPresetId = null)))
+        }
+        env.putAll(explicitOverrides)
+        // The shell command is a single argument to bash -lc. Quote every guest
+        // argument independently so whitespace, quotes, and expansions stay literal.
+        val shell = (listOf(exePath) + args).joinToString(" ") { shellQuote(it) }
+        return GameLaunchPlan(listOf("/bin/bash", "-lc", shell), env.toMap())
+    }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+}

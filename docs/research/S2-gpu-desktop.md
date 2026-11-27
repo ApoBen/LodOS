@@ -30,3 +30,14 @@ JSON, but device enumeration fails with `VK_ERROR_INITIALIZATION_FAILED` and
 There is no hardware renderer or honest FPS estimate available in this host
 environment. Re-run the script on the Intel GPU host to collect the renderer
 line and test the Zink probe.
+# T073 runner status
+
+The no-render-node desktop compositor cannot create wlroots' GLES2 or Vulkan
+renderer: wlroots 0.18's Wayland output reports `Basic output test failed for
+WL-1` when running the phoc session against lodos-wl. The T073 capture therefore
+uses the established pixman phoc path and captures the phosh session with its
+visible Foot demo so the PNG contains substantial desktop content. Separately, the EGL probe uses the same
+guest Mesa Zink and LodOS ICD environment and reports its actual `GL_RENDERER`
+on the runner's Intel Arc. This verifies GPU-backed Zink initialization, but
+does not establish that phoc itself is GPU-rendered. The next required step for
+that is a no-DRM wlroots renderer/output fix (or a GLES-capable nested backend).
