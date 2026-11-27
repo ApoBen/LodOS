@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Build patched wlroots inside the Debian PC guest with phoc-compatible features.
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SRC=$ROOT/build/wlroots-src
+WORK=$ROOT/build/wlroots-nodrm-src
+BUILD=$ROOT/build/wlroots-nodrm
+PATCH=$ROOT/patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch
+
+[ -d "$SRC" ] || { echo "wlroots source missing: $SRC" >&2; exit 1; }
+[ -s "$PATCH" ] || { echo "wlroots patch missing: $PATCH" >&2; exit 1; }
+
+# Keep the source pristine so each run applies the patch exactly once.
+rm -rf "$WORK" "$BUILD"
+cp -a "$SRC" "$WORK"
+patch -d "$WORK" -p1 < "$PATCH"
+
+EXTRA_BINDS="-b $ROOT:$ROOT" bash "$ROOT/scripts/pc-guest.sh" run /bin/sh -ec '
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends \
+    build-essential git meson ninja-build pkg-config wayland-protocols \
+    libwayland-dev libdrm-dev libinput-dev libudev-dev libseat-dev \
+    libxkbcommon-dev libpixman-1-dev libegl-dev libgles-dev libgbm-dev \
+    libvulkan-dev glslang-tools hwdata libdisplay-info-dev libliftoff-dev \
+    xwayland libxcb1-dev libxcb-errors-dev libxcb-ewmh-dev libxcb-icccm4-dev libxcb-res0-dev \
+    libxcb-composite0-dev libxcb-render0-dev libxcb-xinput-dev \
+    libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xkb-dev libxcb-randr0-dev \
+    libxcb-present-dev libxcb-sync-dev libxcb-dri3-dev libxcb-shm0-dev \
+    libxcb-render-util0-dev libxcb-cursor-dev
+  meson setup "$1" "$2" \
+    --prefix=/opt/lodos-wlr \
+    -Dbackends=drm,libinput \
+    -Dxwayland=enabled \
+    -Drenderers=gles2,vulkan \
+    -Dexamples=false
+  ninja -C "$2"
+' sh "$WORK" "$BUILD"
+
+# The guest build path is host-visible through the bind mount. Preserve the
+# exact SONAME expected by phoc and keep Meson introspection beside the library.
+LIB=$(find "$BUILD" -maxdepth 1 -type f -name 'libwlroots-0.18.so*' -print -quit)
+[ -n "$LIB" ] || { echo 'wlroots build produced no libwlroots-0.18.so' >&2; exit 1; }
+if [ "$LIB" != "$BUILD/libwlroots-0.18.so" ]; then
+  cp -L "$LIB" "$BUILD/libwlroots-0.18.so"
+fi
+grep -a -q 'LODOS_WLR_NODRM' "$BUILD/libwlroots-0.18.so" || {
+  echo 'built wlroots library does not contain the LodOS patch' >&2; exit 1;
+}
+echo "built $BUILD/libwlroots-0.18.so"
