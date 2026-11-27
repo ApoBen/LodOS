@@ -218,9 +218,11 @@ class GuestSessionService : Service() {
             guestLog.writeText("")
             audioTestProcess = JvmProcessRunner().start(argv, env, guestLog) { code ->
                 Log.i(TAG, "audio test guest exited code=$code")
-                for (i in 0 until 40) {
+                // The guest can exit just before the relay has closed its socket and
+                // the daemon has flushed the completed-client byte count.
+                for (i in 0 until 200) {
                     if (daemonLog.takeIf { file -> file.isFile }?.readText()?.contains("client done bytes=") == true) break
-                    Thread.sleep(50)
+                    Thread.sleep(100)
                 }
                 val daemonOutput = daemonLog.takeIf { it.isFile }?.readText()?.takeLast(2000).orEmpty()
                 if (daemonOutput.isNotBlank()) Log.i(TAG, "audio daemon: ${daemonOutput.replace('\n', '|')}")

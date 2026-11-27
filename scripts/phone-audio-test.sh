@@ -37,12 +37,12 @@ if [ "$TRACK_FOUND" -ne 1 ]; then
 fi
 echo "AUDIO_TRACK_ACTIVE uid=$APP_UID"
 echo "package=$PKG uid=$APP_UID active AAudio track observed" >>"$OUT"
-for _ in $(seq 1 40); do
-  if "${A[@]}" logcat -d -s LodOS.Session | grep -Eq 'audio test guest exited code=[01]'; then break; fi
+for _ in $(seq 1 100); do
+  if "${A[@]}" logcat -d -s LodOS.Session | grep -Eq 'audio daemon:.*client done bytes=[1-9]'; then break; fi
   sleep .2
 done
 "${A[@]}" logcat -d -s LodOS.Session | grep -E 'audio test guest exited|audio daemon:|audio guest pulse:' | tee build/T087/audio.log || true
-grep -Eq 'audio daemon:.*(client done bytes=[1-9]|client bytes=[1-9])' build/T087/audio.log || {
+grep -Eq 'audio daemon:.*client done bytes=[1-9]' build/T087/audio.log || {
   echo 'AAudio daemon did not report received PCM bytes' >&2
   exit 1
 }
