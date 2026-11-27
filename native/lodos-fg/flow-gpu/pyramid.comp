@@ -1,0 +1,6 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0,binding=0,std430) readonly buffer SRC { uint src[]; };
+layout(set=0,binding=1,std430) writeonly buffer DST { uint dst[]; };
+layout(push_constant) uniform P { int w; int h; int cols; int rows; } p;
+void main(){ uint x=gl_GlobalInvocationID.x,y=gl_GlobalInvocationID.y,nw=uint(p.w)/2u,nh=uint(p.h)/2u; if(x>=nw||y>=nh)return; uint i=(2u*y)*uint(p.w)+2u*x; dst[y*nw+x]=(src[i]+src[i+1]+src[i+uint(p.w)]+src[i+uint(p.w)+1]+2u)/4u; }

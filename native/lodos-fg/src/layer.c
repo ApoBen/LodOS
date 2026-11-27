@@ -957,7 +957,9 @@ static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) 
         if (framegen_env && (!strcmp(framegen_env, "true") || !strcmp(framegen_env, "yes")))
             framegen = 1;
         uint64_t real_seq = framegen ? thisframe * 2 - 1 : thisframe;
-        if (framegen != 2)
+        /* Modes 2/3 emit their real-frame record after the inserted frame,
+         * so the sequence log follows the downstream present order. */
+        if (framegen != 2 && framegen != 3)
             fprintf(stderr, "LODOS_FG present seq=%llu kind=R src=%llu\n",
                     (unsigned long long)(framegen ? real_seq : thisframe), (unsigned long long)thisframe);
         int capture = dump_path && *dump_path && format_ok &&
