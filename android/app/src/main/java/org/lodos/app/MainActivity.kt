@@ -2,8 +2,6 @@ package org.lodos.app
 
 import android.app.Activity
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.TextView
@@ -18,6 +16,7 @@ class MainActivity : Activity() {
         // Test-only launcher hook used by phone-audio-test.sh. The launcher activity
         // is exported, while GuestSessionService correctly remains private.
         if (intent?.getBooleanExtra("debug_reset_audio_test", false) == true) {
+            filesDir.parentFile?.apply { setExecutable(false, false); setExecutable(true, true) }
             filesDir.apply { setReadable(false, false); setWritable(false, false); setExecutable(false, false); setReadable(true, true); setWritable(true, true); setExecutable(true, true) }
             File(filesDir, "run").apply {
                 setReadable(false, false); setWritable(false, false); setExecutable(false, false)
@@ -25,11 +24,10 @@ class MainActivity : Activity() {
             }
         }
         if (intent?.getBooleanExtra("debug_start_guest_session", false) == true) {
+            filesDir.parentFile?.setExecutable(true, false)
             filesDir.setExecutable(true, false)
             File(filesDir, "run").apply { mkdirs(); setReadable(true, false); setWritable(true, false); setExecutable(true, false) }
-            startActivity(android.content.Intent(this, DisplayActivity::class.java)
-                .putExtra("client", "session").putExtra("autoclient", false))
-            Handler(Looper.getMainLooper()).postDelayed({ GuestSessionService.startAudioTest(this) }, 2_000)
+            GuestSessionService.startAudioTest(this)
         }
         setContentView(R.layout.activity_main)
 

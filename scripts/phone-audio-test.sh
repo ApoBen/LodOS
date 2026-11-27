@@ -34,7 +34,13 @@ android/gradlew -p android -Pkotlin.compiler.execution.strategy=in-process :app:
 "${A[@]}" push scripts/guest/audio-start.sh "$RFS/tmp/T087-audio-start.sh" >/dev/null
 "${A[@]}" push scripts/guest/pulse-lodos.pa "$RFS/usr/share/lodos/pulse-lodos.pa" >/dev/null
 NATIVE_DIR=$("${A[@]}" shell "pm path $PKG | sed -n 's|^package:||; s|/base.apk$|/lib/arm64|p' | head -1" | tr -d '\r')
-EXTRA_BINDS="-b /data/data/$PKG/files/run:/run/lodos -b $NATIVE_DIR/liblodos_audio_relay.so:/run/lodos-audio-relay" LODOS_AUDIO_RELAY=/run/lodos-audio-relay bash scripts/phone-run.sh \
+DATA_DIR=$("${A[@]}" shell "dumpsys package $PKG | sed -n 's/.*dataDir=//p' | head -1" | tr -d '\r')
+for _ in $(seq 1 100); do
+  if "${A[@]}" shell "test -S $DATA_DIR/files/run/audio.sock"; then break; fi
+  sleep .1
+done
+"${A[@]}" shell "test -S $DATA_DIR/files/run/audio.sock"
+EXTRA_BINDS="-b $DATA_DIR/files/run:/run/lodos -b $NATIVE_DIR/liblodos_audio_relay.so:/run/lodos-audio-relay" LODOS_AUDIO_RELAY=/run/lodos-audio-relay bash scripts/phone-run.sh \
   'set -e; /tmp/T087-audio-start.sh >/tmp/T087-pulse.log 2>&1 & START=$!; trap "kill $START 2>/dev/null || true; pkill -x pulseaudio 2>/dev/null || true" EXIT; for n in $(seq 100); do [ -S /run/lodos/pulse/native.sock ] && break; sleep .1; done; [ -S /run/lodos/pulse/native.sock ]; sox -q -n -r 48000 -c 2 -b 16 /tmp/T087-tone.wav synth 3 sine 440 vol 0.5; paplay -s unix:/run/lodos/pulse/native.sock -d lodos /tmp/T087-tone.wav' \
   >build/T087/tone.log 2>&1 &
 TONE_PID=$!
