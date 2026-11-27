@@ -6,7 +6,7 @@ t=$(mktemp -d); cp -a build/wlroots-src/. "$t"/
 ( cd "$t" && patch -p1 --dry-run -s < "/mnt/SSD/LodOS/$p" ) || { echo "patch does not apply to pristine"; rm -rf "$t"; exit 1; }
 rm -rf "$t"
 grep -q 'LODOS_WLR_NODRM' "$p"
-grep -qiE 'glReadPixels' "$p" || { echo "no readback in patch"; exit 1; }
+grep -qiE 'glReadPixels' "$p" || { echo "no pixel read-back in patch"; exit 1; }
 grep -qiE 'surfaceless|platform_device' "$p" || { echo "no surfaceless egl"; exit 1; }
 f=build/wlroots-nodrm/libwlroots-0.18.so
 test -s "$f" || { echo "lib not built"; exit 1; }
