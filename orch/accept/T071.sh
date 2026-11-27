@@ -12,7 +12,7 @@ grep -q 'app extent 1280x720' /tmp/T071.a.log
 # with layer: reduced extent + dump
 LODOS_FG=1 LODOS_FG_PRESET=balanced LODOS_FG_DUMP=/tmp/T071-dump.png LODOS_FG_DUMP_FRAME=10 \
   VK_LAYER_PATH="$PWD/build/lodos-fg" VK_INSTANCE_LAYERS=VK_LAYER_LODOS_fg \
-  timeout 3m build/lodos-fg/present_headless | tee /tmp/T071.b.log
+  timeout 3m build/lodos-fg/present_headless 2>&1 | tee /tmp/T071.b.log
 grep -q 'LODOS_FG layer ok' /tmp/T071.b.log
 w=$(grep -Eo 'app extent [0-9]+x' /tmp/T071.b.log | tail -1 | grep -Eo '[0-9]+')
 [ "$w" -ge 740 ] && [ "$w" -le 770 ]
