@@ -59,9 +59,9 @@ object BugReport {
         // home directories
         Regex("""/home/[^/\s:'"]+""") to "/home/<user>",
         Regex("""/Users/[^/\s:'"]+""") to "/Users/<user>",
-        Regex("""(?i)\b([A-Z]:\\Users\\)[^\\\s:'"]+""") to "$1<user>"
-        ,Regex("""(?i)(/sdcard/)[^\s:'"]+""") to "$1<user>"
-        ,Regex("""(?i)\b(serial(?:_number)?\s*[=:]\s*)[A-Za-z0-9._-]+""") to "$1<redacted>"
+        Regex("""(?i)\b([A-Z]:\\Users\\)[^\\\s:'"]+""") to "$1<user>",
+        Regex("""(?i)(/sdcard/)[^\s:'"]+""") to "$1<user>",
+        Regex("""(?i)\b(serial(?:_number)?\s*[=:]\s*)[A-Za-z0-9._-]+""") to "$1<redacted>"
     )
 
     fun redact(text: String): String =
