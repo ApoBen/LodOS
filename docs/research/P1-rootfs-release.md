@@ -8,7 +8,7 @@ The manifest contains the archive URL, SHA-256, release version, and compressed 
 
 Run with `--variant lite` to produce `debian-trixie-<arch>-lite.tar.gz`. It removes the contents of `usr/share/doc`, `usr/share/man`, and `usr/share/info`, non-English and non-C locale trees, apt cache and package-list contents, lintian/linda data, and i18n locale files other than the requested English transliteration tables. It keeps the directories and writes `etc/dpkg/dpkg.cfg.d/01-lodos-lite`; its dpkg path rules exclude docs, man pages, info pages, and locales from later package installs while including copyright files and English/C locales.
 
-Measured from the cached arm64 Trixie rootfs: the full compressed archive was 138,693,366 bytes and lite was 76,524,873 bytes (55.2% of full, 44.8% smaller). Both variants use the same sorted tar metadata and `gzip -n -9` settings, so repeated lite builds produce the same SHA-256 for the same source rootfs.
+Measured from the cached arm64 Trixie rootfs: the full compressed archive was 138,693,366 bytes and lite was 76,526,509 bytes (55.2% of full, 44.8% smaller). Both variants use the same sorted tar metadata and `gzip -n -9` settings, so repeated lite builds produce the same SHA-256 for the same source rootfs.
 
 ## Publishing later
 
