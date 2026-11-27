@@ -35,6 +35,14 @@ cat >"$OUT/guest_icd.json" <<'EOF'
 EOF
 cp "$OUT/libvulkan_lodos.so" "$RFS/tmp/libvulkan_lodos.so"
 cp "$OUT/guest_icd.json" "$RFS/tmp/lodos_icd.json"
+cat >"$OUT/phoc-wlroots-abi.c" <<'EOF'
+/* Debian phoc references this helper even in a no-DRM wlroots build. */
+int wlr_drm_connector_get_panel_orientation(void *output) {
+  (void)output;
+  return 0; /* WL_OUTPUT_TRANSFORM_NORMAL */
+}
+EOF
+EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run gcc -shared -fPIC /tmp/lodos-gpu/phoc-wlroots-abi.c -o /tmp/lodos-gpu/libphoc-wlroots-abi.so
 (cd native/lodos-wl && cargo build --release --features headless -q)
 WL=$ROOT/native/lodos-wl/target/release/lodos-wl
 CTL=$RUN/ctl; WLOG=$OUT/t091-wl.log; GLOG=$OUT/t091-phoc.log; VLOG=$OUT/t091-vkb.log
@@ -74,7 +82,7 @@ done
 exec sleep 100000
 EOF
 chmod 755 "$RFS/tmp/lodos-t091-foot.sh"
-GPUENV=(WAYLAND_DISPLAY="$SOCK" WLR_BACKENDS=wayland WLR_RENDERER=gles2 WLR_NO_HARDWARE_CURSORS=1 LODOS_WLR_NODRM=1 MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 VK_DRIVER_FILES=/tmp/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$VKS" LD_LIBRARY_PATH="/opt/lodos-wlr/lib:/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
+GPUENV=(WAYLAND_DISPLAY="$SOCK" WLR_BACKENDS=wayland WLR_RENDERER=gles2 WLR_NO_HARDWARE_CURSORS=1 LODOS_WLR_NODRM=1 MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 VK_DRIVER_FILES=/tmp/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$VKS" LD_PRELOAD=/tmp/lodos-gpu/libphoc-wlroots-abi.so LD_LIBRARY_PATH="/opt/lodos-wlr/lib:/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
 setsid env EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env "${GPUENV[@]}" phoc -C /tmp/lodos-t091-phoc.ini -E 'foot /tmp/lodos-t091-foot.sh' >"$GLOG" 2>&1 & G_PID=$!
 for _ in $(seq 1 240); do
   grep -q 'GL renderer:' "$GLOG" && grep -q 'new xdg_toplevel' "$WLOG" && break
