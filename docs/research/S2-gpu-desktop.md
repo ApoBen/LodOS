@@ -92,3 +92,25 @@ path requires DMA-BUF; no GLES render-target-to-SHM readback implementation is
 present. A renderer line or screenshot cannot be produced honestly here. The
 script reports this blocker and exits nonzero; complete the wlroots render and
 readback implementation, then validate on a GPU-enabled host.
+
+## T089 attempt 5 implementation boundary
+
+The pinned source is present at `build/wlroots-src` (wlroots 0.18.2,
+`cda69b696d65a53d5d5e75dfed059a3803e0d700`). The GLES renderer initializes
+`render_buffer_caps` as DMA-BUF only and its output path imports render buffers
+through `wlr_buffer_get_dmabuf()`. Although the renderer can import CPU pixel
+buffers as textures, that is the input-texture path; it does not provide an
+SHM render target or readback to the Wayland backend's SHM output buffers.
+`backend/wayland/output.c` advertises SHM formats when the nested compositor
+has no linux-dmabuf protocol. Therefore bypassing the renderer's DRM-FD gate
+alone cannot produce a frame: a correct change needs render-target allocation,
+GLES framebuffer rendering, GPU completion/readback, pixel-format conversion,
+and SHM output-buffer lifecycle/damage handling.
+
+The runner has no `/dev/dri` device (`ls /dev/dri` reports that it does not
+exist), so its LodOS ICD cannot expose a physical GPU to Zink. This prevents
+runtime validation of both a new surfaceless EGL constructor and the required
+readback/output path. No patch or screenshot is claimed. The existing
+`scripts/pc-phoc-gles.sh` remains a fail-closed blocker entrypoint, not an
+implementation. Resume on a GPU-enabled runner and implement/test the EGL and
+SHM output paths before reporting `PHOC_RENDERER`.
