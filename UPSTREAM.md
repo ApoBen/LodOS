@@ -7,3 +7,4 @@ Flow: agent writes the patch + README -> reviewer marks "upstreamable: yes" cand
 |---|---|---|---|---|---|
 | bionic-vulkan-wrapper | 0002-lodos-no-cutils-icd-exports | drop libcutils.so (non-NDK) dep + vk_icd-only export map | yes | issue opened 2026-11-27 | https://github.com/leegao/bionic-vulkan-wrapper/issues/231 |
 | mesa | 0001-egl-wayland-zink-kopper-without-render-node | honor LIBGL_KOPPER_DRI2 in Wayland EGL without a DRM render node | yes | candidate | — |
+| wlroots | 0001-lodos-nodrm-gles2-shm-readback | GLES2 surfaceless EGL with SHM render-target readback for no-DRM nested Wayland | yes | candidate | — |

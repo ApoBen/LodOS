@@ -23,10 +23,10 @@ index a472ee9..b7f1853 100644
  	EGLImageKHR image;
  	GLuint rbo;
 diff --git a/render/egl.c b/render/egl.c
-index 19868ca..7daf481 100644
+index 19868ca..4e4316f 100644
 --- a/render/egl.c
 +++ b/render/egl.c
-@@ -517,6 +517,27 @@ static int open_render_node(int drm_fd) {
+@@ -517,6 +517,28 @@ static int open_render_node(int drm_fd) {
  	return render_fd;
  }
  
@@ -35,6 +35,8 @@ index 19868ca..7daf481 100644
 +	struct wlr_egl *egl = egl_create();
 +	if (egl == NULL) return NULL;
 +	EGLenum platform = (EGLenum)0x31DD; /* EGL_PLATFORM_SURFACELESS_MESA */
++	if (egl_init(egl, platform, EGL_DEFAULT_DISPLAY)) return egl;
++	/* Some EGL implementations expose a usable device display but not MESA surfaceless. */
 +	if (egl->exts.EXT_platform_device) {
 +		EGLDeviceEXT device = EGL_NO_DEVICE_EXT;
 +		EGLint count = 0;
@@ -44,7 +46,6 @@ index 19868ca..7daf481 100644
 +			return egl;
 +		}
 +	}
-+	if (egl_init(egl, platform, EGL_DEFAULT_DISPLAY)) return egl;
 +	wlr_log(WLR_ERROR, "Failed to initialize surfaceless EGL display");
 +	free(egl);
 +	eglReleaseThread();
