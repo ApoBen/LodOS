@@ -50,6 +50,7 @@ android {
     }
 
     sourceSets.getByName("main").assets.srcDir(rootProject.projectDir.parentFile.resolve("data/compat"))
+    sourceSets.getByName("main").assets.srcDir(rootProject.projectDir.parentFile.resolve("scripts/guest"))
 
     // D4/T017: exec binaries shipped as lib*.so must exist on disk in nativeLibraryDir
     packaging {
@@ -60,7 +61,9 @@ android {
                 "**/libproot_loader.so",
                 "**/liblodos_wl.so",
                 "**/liblodos_wl_bin.so",
-                "**/libshmfill.so"
+                "**/libshmfill.so",
+                "**/liblodos_audio.so",
+                "**/liblodos_audio_relay.so"
             )
         }
     }
