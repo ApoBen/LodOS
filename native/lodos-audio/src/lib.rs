@@ -154,10 +154,27 @@ pub mod aaudio {
             let frames = samples.len() / ch;
             while off < frames {
                 // SAFETY: pointer/len derived from the slice; AAudio writes only whole frames
-                let n = unsafe {
+                let written = unsafe {
                     s.write(samples[off * ch..].as_ptr().cast(), (frames - off) as i32, 1_000_000_000)
-                }
-                .map_err(e)? as usize;
+                };
+                // ndk 0.9 treats every nonzero AAudio result as an error, but
+                // AAudioStream_write returns the positive frame count on success.
+                // Recover positive __Unknown(n) values from that wrapper; negative
+                // values remain genuine AAudio errors.
+                let n = match written {
+                    Ok(n) => n as usize,
+                    Err(err) => {
+                        let frames_written = err.to_string()
+                            .strip_prefix("__Unknown(")
+                            .and_then(|value| value.strip_suffix(')'))
+                            .and_then(|value| value.parse::<i32>().ok())
+                            .filter(|value| *value >= 0);
+                        match frames_written {
+                            Some(n) => n as usize,
+                            None => return Err(e(err)),
+                        }
+                    }
+                };
                 if n == 0 {
                     break; // timeout: drop rest rather than stall the socket
                 }
@@ -237,7 +254,9 @@ impl Server {
             total += n as u64;
             let samples = asm.push(&buf[..n]);
             if !samples.is_empty() {
-                be.write(&samples)?;
+                be.write(&samples).map_err(|e| {
+                    io::Error::other(format!("client bytes={total}: {e}"))
+                })?;
             }
         }
         Ok(total)

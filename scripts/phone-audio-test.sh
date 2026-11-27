@@ -6,7 +6,6 @@ source orch/env.sh
 SERIAL=${SERIAL:-${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}}
 A=(adb -s "$SERIAL")
 PKG=org.lodos.app
-RFS=/data/local/tmp/lodos/rootfs/debian
 OUT=/tmp/T087.dumpsys
 mkdir -p build/T087
 cleanup() {
@@ -15,24 +14,19 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-bash scripts/phone-rootfs.sh
-PKGS="dbus pulseaudio pulseaudio-utils sox" bash scripts/guest-setup.sh
 android/gradlew -p android -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug
 "${A[@]}" install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 # The debug-only launcher intent starts the service, AAudio bridge, and test guest.
 "${A[@]}" shell am force-stop "$PKG"
-"${A[@]}" push scripts/guest/audio-start.sh "$RFS/tmp/T087-audio-start.sh" >/dev/null
-"${A[@]}" push scripts/guest/pulse-lodos.pa "$RFS/usr/share/lodos/pulse-lodos.pa" >/dev/null
-"${A[@]}" push scripts/guest/audio-test.sh "$RFS/tmp/T087-audio-test.sh" >/dev/null
-"${A[@]}" shell "chmod 755 $RFS/tmp/T087-audio-start.sh $RFS/tmp/T087-audio-test.sh"
+"${A[@]}" logcat -c
 "${A[@]}" shell am start -n "$PKG/.MainActivity" --ez debug_start_guest_session true
 APP_UID=$("${A[@]}" shell dumpsys package "$PKG" | sed -n 's/.*appId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
 TRACK_FOUND=0
-for _ in $(seq 1 30); do
+for _ in $(seq 1 1800); do
   "${A[@]}" shell dumpsys audio >"$OUT"
   if grep -Eiq "u/pid:${APP_UID}/.*state:started" "$OUT"; then TRACK_FOUND=1; break; fi
-  sleep .1
+  sleep .5
 done
 "${A[@]}" shell dumpsys media.audio_flinger >>"$OUT"
 if [ "$TRACK_FOUND" -ne 1 ]; then
@@ -43,7 +37,15 @@ if [ "$TRACK_FOUND" -ne 1 ]; then
 fi
 echo "AUDIO_TRACK_ACTIVE uid=$APP_UID"
 echo "package=$PKG uid=$APP_UID active AAudio track observed" >>"$OUT"
-"${A[@]}" logcat -d -s LodOS.Session | grep -E 'audio test guest exited|audio daemon:' | tee build/T087/audio.log || true
+for _ in $(seq 1 40); do
+  if "${A[@]}" logcat -d -s LodOS.Session | grep -Eq 'audio test guest exited code=[01]'; then break; fi
+  sleep .2
+done
+"${A[@]}" logcat -d -s LodOS.Session | grep -E 'audio test guest exited|audio daemon:|audio guest pulse:' | tee build/T087/audio.log || true
+grep -Eq 'audio daemon:.*(client done bytes=[1-9]|client bytes=[1-9])' build/T087/audio.log || {
+  echo 'AAudio daemon did not report received PCM bytes' >&2
+  exit 1
+}
 "${A[@]}" shell am force-stop "$PKG"
 if "${A[@]}" shell ps -A | grep -E '[l]odos-audio|[p]root'; then
   echo 'leftover guest audio process' >&2

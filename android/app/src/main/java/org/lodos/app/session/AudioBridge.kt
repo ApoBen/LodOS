@@ -25,20 +25,27 @@ class AudioBridge(
 
     private var process: GuestProcess? = null
 
-    @Synchronized fun start(debugShellClient: Boolean = false) {
+    @Synchronized fun start() {
         if (process != null) return
         logsDir.mkdirs()
         runDir.mkdirs()
+        runDir.setReadable(true, false)
+        runDir.setWritable(true, false)
+        runDir.setExecutable(true, false)
+        File(runDir, "pulse").apply {
+            mkdirs()
+            setReadable(true, false)
+            setWritable(true, false)
+            setExecutable(true, false)
+        }
         val socket = File(socketPath(runDir))
         socket.delete()
         process = runner.start(argv(nativeLibDir), env(socket.absolutePath), File(logsDir, "audio.log")) { }
         // Don't launch proot until the host has bound the path it will receive as a bind source.
         repeat(50) {
             if (socket.exists()) {
-                if (debugShellClient) {
-                    socket.setReadable(true, false)
-                    socket.setWritable(true, false)
-                }
+                socket.setReadable(true, false)
+                socket.setWritable(true, false)
                 return
             }
             Thread.sleep(20)
@@ -54,5 +61,11 @@ class AudioBridge(
             p.waitFor(2_000)
         }
         File(runDir, SOCKET_NAME).delete()
+        File(runDir, "pulse").listFiles()?.forEach { it.delete() }
+        File(runDir, "pulse").delete()
+        runDir.apply {
+            setReadable(false, false); setWritable(false, false); setExecutable(false, false)
+            setReadable(true, true); setWritable(true, true); setExecutable(true, true)
+        }
     }
 }

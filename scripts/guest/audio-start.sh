@@ -1,7 +1,11 @@
 #!/bin/sh
 # Guest-side launcher; the app binds its host socket at /run/lodos/audio.sock.
 set -eu
+if [ "$(id -u)" -eq 0 ]; then
+  exec setpriv --reuid=65534 --regid=65534 --clear-groups /bin/bash "$0" "$@"
+fi
 mkdir -p /run/lodos/pulse
+rm -f /run/lodos/pulse/native.sock /run/lodos/pulse/sink.fifo
 pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no --realtime=no \
   --high-priority=no --disable-shm=yes --log-target=stderr --log-level=warn \
   -F /usr/share/lodos/pulse-lodos.pa &

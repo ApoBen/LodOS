@@ -155,7 +155,7 @@ class GuestSessionService : Service() {
                         audioBridge.stop()
                         return
                     }
-                    audioBridge.start(debugAudioTest)
+                    audioBridge.start()
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> controller.start(step.spec)
             }
@@ -170,17 +170,43 @@ class GuestSessionService : Service() {
         try {
             val runDir = File(filesDir, "run").apply { mkdirs() }
             audioBridge.start()
+            val rootfs = File(filesDir, "rootfs")
+            val guestTmp = File(rootfs, "tmp").apply { mkdirs() }
+            val audioStart = File(guestTmp, "T087-audio-start.sh")
+            audioStart.writeText(assets.open("audio-start.sh").bufferedReader().use { it.readText() }.replace("--log-level=warn", "--log-level=debug"))
+            audioStart.setExecutable(true, false)
+            audioStart.setReadable(true, false)
+            val audioTestScript = File(guestTmp, "T087-audio-test.sh")
+            audioTestScript.outputStream().use { assets.open("audio-test.sh").copyTo(it) }
+            audioTestScript.setReadable(true, false)
+            val pulseConfig = File(rootfs, "usr/share/lodos/pulse-lodos.pa").apply { parentFile?.mkdirs() }
+            pulseConfig.outputStream().use { assets.open("pulse-lodos.pa").copyTo(it) }
+            pulseConfig.setReadable(true, false)
+            pulseConfig.parentFile?.apply { setReadable(true, false); setExecutable(true, false) }
+            File(guestTmp, "T087-pulse.log").writeText("")
+            val testCommand = """
+                set -e
+                mkdir -p /etc/apt/apt.conf.d
+                printf '%s\n' 'APT::Sandbox::User "root";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
+                export DEBIAN_FRONTEND=noninteractive
+                missing=""
+                for p in pulseaudio pulseaudio-utils sox; do
+                  dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}missing ${'$'}p"
+                done
+                if [ -n "${'$'}missing" ]; then apt-get update -q; apt-get install -y -q --no-install-recommends ${'$'}missing; apt-get clean; fi
+                exec /bin/bash /tmp/T087-audio-test.sh
+            """.trimIndent()
             val paths = org.lodos.app.guest.GuestPaths(
                 nativeLibDir = applicationInfo.nativeLibraryDir,
                 filesDir = filesDir.absolutePath,
-                rootfsDir = File(filesDir, "rootfs").absolutePath,
+                rootfsDir = rootfs.absolutePath,
                 runDir = runDir.absolutePath,
                 tmpDir = File(cacheDir, "proot-tmp").apply { mkdirs() }.absolutePath,
                 shmDir = File(filesDir, "shm").apply { mkdirs() }.absolutePath,
             )
             val spec = GuestSpec(
                 paths = paths,
-                cmd = listOf("/bin/bash", "/tmp/T087-audio-test.sh"),
+                cmd = listOf("/bin/bash", "-lc", testCommand),
                 extraBinds = listOf(applicationInfo.nativeLibraryDir + "/liblodos_audio_relay.so" to "/run/lodos-audio-relay"),
                 extraEnv = mapOf("LODOS_AUDIO_RELAY" to "/run/lodos-audio-relay"),
             )
@@ -188,10 +214,19 @@ class GuestSessionService : Service() {
             val env = org.lodos.app.guest.GuestLaunch.buildEnv(spec)
             val daemonLog = File(filesDir, "logs/audio.log")
             val guestLog = File(filesDir, "logs/T087-audio-guest.log")
+            daemonLog.writeText("")
+            guestLog.writeText("")
             audioTestProcess = JvmProcessRunner().start(argv, env, guestLog) { code ->
                 Log.i(TAG, "audio test guest exited code=$code")
+                for (i in 0 until 40) {
+                    if (daemonLog.takeIf { file -> file.isFile }?.readText()?.contains("client done bytes=") == true) break
+                    Thread.sleep(50)
+                }
                 val daemonOutput = daemonLog.takeIf { it.isFile }?.readText()?.takeLast(2000).orEmpty()
                 if (daemonOutput.isNotBlank()) Log.i(TAG, "audio daemon: ${daemonOutput.replace('\n', '|')}")
+                val pulseLog = File(rootfs, "tmp/T087-pulse.log").takeIf { it.isFile }?.readText()?.takeLast(1000).orEmpty()
+                if (pulseLog.isNotBlank()) Log.i(TAG, "audio guest pulse: ${pulseLog.replace('\n', '|')}")
+                audioBridge.stop()
             }
         } catch (t: Throwable) {
             Log.e(TAG, "audio test start failed", t)
