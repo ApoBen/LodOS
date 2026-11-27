@@ -138,6 +138,18 @@ class GuestSessionService : Service() {
     private fun runDesktop(sdcardGranted: Boolean) {
         try {
             val plan = buildPlan(sdcardGranted)
+            val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
+            val planText = plan.steps.joinToString("\n") { step ->
+                when (step) {
+                    is DesktopLaunchPlan.Step.EnsureRunDir -> "EnsureRunDir(${step.directory})"
+                    is DesktopLaunchPlan.Step.StartDisplayActivity -> "StartDisplayActivity(${step.client})"
+                    is DesktopLaunchPlan.Step.WaitForSocket -> "WaitForSocket(${step.socket}, ${step.timeoutMs}ms)"
+                    is DesktopLaunchPlan.Step.StartGuest -> "StartGuest(${org.lodos.app.guest.GuestLaunch.effectiveCmd(step.spec).joinToString(" ")})"
+                }
+            }
+            val snapshot = org.lodos.app.bugreport.GuestLogTail.launchSnapshot(
+                planText, org.lodos.app.guest.GuestLaunch.buildEnv(spec))
+            File(filesDir, "logs/desktop-launch.log").apply { parentFile?.mkdirs(); writeText(snapshot) }
             for (step in plan.steps) when (step) {
                 is DesktopLaunchPlan.Step.EnsureRunDir -> {
                     if (!step.directory.isDirectory && !step.directory.mkdirs()) error("cannot create run directory")
