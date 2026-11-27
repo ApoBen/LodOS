@@ -1,0 +1,254 @@
+diff --git a/include/render/egl.h b/include/render/egl.h
+index 0765cce..855bbbf 100644
+--- a/include/render/egl.h
++++ b/include/render/egl.h
+@@ -58,6 +58,7 @@ struct wlr_egl_context {
+  * Will attempt to load all possibly required API functions.
+  */
+ struct wlr_egl *wlr_egl_create_with_drm_fd(int drm_fd);
++struct wlr_egl *wlr_egl_create_surfaceless(void);
+ 
+ /**
+  * Frees all related EGL resources, makes the context not-current and
+diff --git a/include/render/gles2.h b/include/render/gles2.h
+index a472ee9..b7f1853 100644
+--- a/include/render/gles2.h
++++ b/include/render/gles2.h
+@@ -104,6 +104,7 @@ struct wlr_gles2_buffer {
+ 	struct wlr_gles2_renderer *renderer;
+ 	struct wl_list link; // wlr_gles2_renderer.buffers
+ 	bool external_only;
++	bool shm_target;
+ 
+ 	EGLImageKHR image;
+ 	GLuint rbo;
+diff --git a/render/egl.c b/render/egl.c
+index 19868ca..7daf481 100644
+--- a/render/egl.c
++++ b/render/egl.c
+@@ -517,6 +517,27 @@ static int open_render_node(int drm_fd) {
+ 	return render_fd;
+ }
+ 
++/* LODOS_WLR_NODRM: use a surfaceless EGL display when the caller has no DRM fd. */
++struct wlr_egl *wlr_egl_create_surfaceless(void) {
++	struct wlr_egl *egl = egl_create();
++	if (egl == NULL) return NULL;
++	EGLenum platform = (EGLenum)0x31DD; /* EGL_PLATFORM_SURFACELESS_MESA */
++	if (egl->exts.EXT_platform_device) {
++		EGLDeviceEXT device = EGL_NO_DEVICE_EXT;
++		EGLint count = 0;
++		if (egl->procs.eglQueryDevicesEXT != NULL &&
++				egl->procs.eglQueryDevicesEXT(1, &device, &count) && count > 0 &&
++				egl_init(egl, EGL_PLATFORM_DEVICE_EXT, device)) {
++			return egl;
++		}
++	}
++	if (egl_init(egl, platform, EGL_DEFAULT_DISPLAY)) return egl;
++	wlr_log(WLR_ERROR, "Failed to initialize surfaceless EGL display");
++	free(egl);
++	eglReleaseThread();
++	return NULL;
++}
++
+ struct wlr_egl *wlr_egl_create_with_drm_fd(int drm_fd) {
+ 	struct wlr_egl *egl = egl_create();
+ 	if (egl == NULL) {
+diff --git a/render/gles2/pass.c b/render/gles2/pass.c
+index 9177b0a..08ebc67 100644
+--- a/render/gles2/pass.c
++++ b/render/gles2/pass.c
+@@ -3,6 +3,8 @@
+ #include <pixman.h>
+ #include <time.h>
+ #include <wlr/types/wlr_matrix.h>
++#include <wlr/interfaces/wlr_buffer.h>
++#include <drm_fourcc.h>
+ #include <wlr/util/transform.h>
+ #include "render/gles2.h"
+ #include "types/wlr_matrix.h"
+@@ -36,6 +38,33 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
+ 		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
+ 	}
+ 
++	/* Read GLES FBO pixels into the SHM buffer for no-DRM Wayland outputs. */
++	if (pass->buffer->shm_target) {
++		void *data = NULL;
++		uint32_t format = 0;
++		size_t stride = 0;
++		if (wlr_buffer_begin_data_ptr_access(pass->buffer->buffer,
++				WLR_BUFFER_DATA_PTR_ACCESS_WRITE, &data, &format, &stride)) {
++			int width = pass->buffer->buffer->width;
++			int height = pass->buffer->buffer->height;
++			uint8_t *pixels = malloc((size_t)width * height * 4);
++			if (pixels != NULL) {
++				glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++				for (int y = 0; y < height; y++) {
++					uint8_t *dst = (uint8_t *)data + (size_t)y * stride;
++					uint8_t *src = pixels + (size_t)(height - 1 - y) * width * 4;
++					for (int x = 0; x < width; x++) {
++						dst[x * 4 + 0] = src[x * 4 + 2];
++						dst[x * 4 + 1] = src[x * 4 + 1];
++						dst[x * 4 + 2] = src[x * 4 + 0];
++						dst[x * 4 + 3] = format == DRM_FORMAT_XRGB8888 ? 0xff : src[x * 4 + 3];
++					}
++				}
++				free(pixels);
++			}
++			wlr_buffer_end_data_ptr_access(pass->buffer->buffer);
++		}
++	}
+ 	glFlush();
+ 	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+ 
+diff --git a/render/gles2/renderer.c b/render/gles2/renderer.c
+index 4694b2a..d4d44c1 100644
+--- a/render/gles2/renderer.c
++++ b/render/gles2/renderer.c
+@@ -11,6 +11,7 @@
+ #include <wayland-util.h>
+ #include <wlr/render/egl.h>
+ #include <wlr/render/interface.h>
++#include <wlr/interfaces/wlr_buffer.h>
+ #include <wlr/render/wlr_renderer.h>
+ #include <wlr/types/wlr_matrix.h>
+ #include <wlr/util/box.h>
+@@ -66,8 +67,9 @@ static void destroy_buffer(struct wlr_gles2_buffer *buffer) {
+ 
+ 	pop_gles2_debug(buffer->renderer);
+ 
+-	wlr_egl_destroy_image(buffer->renderer->egl, buffer->image);
+-
++	if (buffer->image != EGL_NO_IMAGE_KHR) {
++		wlr_egl_destroy_image(buffer->renderer->egl, buffer->image);
++	}
+ 	wlr_egl_restore_context(&prev_ctx);
+ 
+ 	free(buffer);
+@@ -97,6 +99,24 @@ GLuint gles2_buffer_get_fbo(struct wlr_gles2_buffer *buffer) {
+ 	push_gles2_debug(buffer->renderer);
+ 
+ 	if (!buffer->rbo) {
++			if (buffer->shm_target) {
++			glGenTextures(1, &buffer->tex);
++			glBindTexture(GL_TEXTURE_2D, buffer->tex);
++			glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, buffer->buffer->width,
++				buffer->buffer->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
++			glBindTexture(GL_TEXTURE_2D, 0);
++			glGenFramebuffers(1, &buffer->fbo);
++			glBindFramebuffer(GL_FRAMEBUFFER, buffer->fbo);
++			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
++				GL_TEXTURE_2D, buffer->tex, 0);
++			GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
++			glBindFramebuffer(GL_FRAMEBUFFER, 0);
++			if (status != GL_FRAMEBUFFER_COMPLETE) {
++				glDeleteFramebuffers(1, &buffer->fbo); buffer->fbo = 0;
++			}
++			pop_gles2_debug(buffer->renderer);
++			return buffer->fbo;
++		}
+ 		glGenRenderbuffers(1, &buffer->rbo);
+ 		glBindRenderbuffer(GL_RENDERBUFFER, buffer->rbo);
+ 		buffer->renderer->procs.glEGLImageTargetRenderbufferStorageOES(GL_RENDERBUFFER,
+@@ -138,16 +158,22 @@ struct wlr_gles2_buffer *gles2_buffer_get_or_create(struct wlr_gles2_renderer *r
+ 	}
+ 	buffer->buffer = wlr_buffer;
+ 	buffer->renderer = renderer;
++	buffer->image = EGL_NO_IMAGE_KHR;
+ 
+ 	struct wlr_dmabuf_attributes dmabuf = {0};
+-	if (!wlr_buffer_get_dmabuf(wlr_buffer, &dmabuf)) {
+-		goto error_buffer;
+-	}
+-
+-	buffer->image = wlr_egl_create_image_from_dmabuf(renderer->egl,
+-		&dmabuf, &buffer->external_only);
+-	if (buffer->image == EGL_NO_IMAGE_KHR) {
+-		goto error_buffer;
++	if (wlr_buffer_get_dmabuf(wlr_buffer, &dmabuf)) {
++		buffer->image = wlr_egl_create_image_from_dmabuf(renderer->egl,
++			&dmabuf, &buffer->external_only);
++		if (buffer->image == EGL_NO_IMAGE_KHR) goto error_buffer;
++	} else {
++		struct wlr_shm_attributes shm;
++		if (getenv("LODOS_WLR_NODRM") == NULL ||
++				strcmp(getenv("LODOS_WLR_NODRM"), "1") != 0 ||
++				!wlr_buffer_get_shm(wlr_buffer, &shm) ||
++				(shm.format != DRM_FORMAT_ARGB8888 && shm.format != DRM_FORMAT_XRGB8888)) {
++			goto error_buffer;
++		}
++		buffer->shm_target = true;
+ 	}
+ 
+ 	wlr_addon_init(&buffer->addon, &wlr_buffer->addons, renderer,
+@@ -180,6 +206,15 @@ static const struct wlr_drm_format_set *gles2_get_texture_formats(
+ static const struct wlr_drm_format_set *gles2_get_render_formats(
+ 		struct wlr_renderer *wlr_renderer) {
+ 	struct wlr_gles2_renderer *renderer = gles2_get_renderer(wlr_renderer);
++	if (renderer->drm_fd < 0 && getenv("LODOS_WLR_NODRM") != NULL &&
++			strcmp(getenv("LODOS_WLR_NODRM"), "1") == 0) {
++		static struct wlr_drm_format_set formats;
++		if (formats.len == 0) {
++			wlr_drm_format_set_add(&formats, DRM_FORMAT_ARGB8888, DRM_FORMAT_MOD_INVALID);
++			wlr_drm_format_set_add(&formats, DRM_FORMAT_XRGB8888, DRM_FORMAT_MOD_INVALID);
++		}
++		return &formats;
++	}
+ 	return wlr_egl_get_dmabuf_render_formats(renderer->egl);
+ }
+ 
+@@ -525,7 +560,11 @@ struct wlr_renderer *wlr_gles2_renderer_create(struct wlr_egl *egl) {
+ 	if (renderer == NULL) {
+ 		return NULL;
+ 	}
+-	wlr_renderer_init(&renderer->wlr_renderer, &renderer_impl, WLR_BUFFER_CAP_DMABUF);
++	uint32_t caps = WLR_BUFFER_CAP_DMABUF;
++	if (getenv("LODOS_WLR_NODRM") != NULL && strcmp(getenv("LODOS_WLR_NODRM"), "1") == 0) {
++		caps = WLR_BUFFER_CAP_SHM | WLR_BUFFER_CAP_DATA_PTR;
++	}
++	wlr_renderer_init(&renderer->wlr_renderer, &renderer_impl, caps);
+ 	renderer->wlr_renderer.features.output_color_transform = false;
+ 
+ 	wl_list_init(&renderer->buffers);
+@@ -541,7 +580,9 @@ struct wlr_renderer *wlr_gles2_renderer_create(struct wlr_egl *egl) {
+ 	wlr_log(WLR_INFO, "GL renderer: %s", glGetString(GL_RENDERER));
+ 	wlr_log(WLR_INFO, "Supported GLES2 extensions: %s", exts_str);
+ 
+-	if (!renderer->egl->exts.EXT_image_dma_buf_import) {
++	bool nodrm = getenv("LODOS_WLR_NODRM") != NULL &&
++		strcmp(getenv("LODOS_WLR_NODRM"), "1") == 0;
++	if (!nodrm && !renderer->egl->exts.EXT_image_dma_buf_import) {
+ 		wlr_log(WLR_ERROR, "EGL_EXT_image_dma_buf_import not supported");
+ 		free(renderer);
+ 		return NULL;
+diff --git a/render/wlr_renderer.c b/render/wlr_renderer.c
+index 6a28908..2b0211f 100644
+--- a/render/wlr_renderer.c
++++ b/render/wlr_renderer.c
+@@ -16,8 +16,8 @@
+ #include <wlr/config.h>
+ 
+ #if WLR_HAS_GLES2_RENDERER
+-#include <wlr/render/egl.h>
+ #include <wlr/render/gles2.h>
++#include "render/egl.h"
+ #endif
+ 
+ #if WLR_HAS_VULKAN_RENDERER
+@@ -225,7 +225,15 @@ static struct wlr_renderer *renderer_autocreate(struct wlr_backend *backend, int
+ 	bool own_drm_fd = false;
+ 
+ 	if ((is_auto && WLR_HAS_GLES2_RENDERER) || strcmp(renderer_name, "gles2") == 0) {
+-		if (!open_preferred_drm_fd(backend, &drm_fd, &own_drm_fd)) {
++		bool nodrm = drm_fd < 0 && getenv("LODOS_WLR_NODRM") != NULL &&
++			strcmp(getenv("LODOS_WLR_NODRM"), "1") == 0;
++		if (nodrm) {
++			struct wlr_egl *egl = wlr_egl_create_surfaceless();
++			if (egl != NULL) renderer = wlr_gles2_renderer_create(egl);
++			if (renderer != NULL) goto out;
++			if (egl != NULL) wlr_egl_destroy(egl);
++			log_creation_failure(is_auto, "Failed to create surfaceless GLES2 renderer");
++		} else if (!open_preferred_drm_fd(backend, &drm_fd, &own_drm_fd)) {
+ 			log_creation_failure(is_auto, "Cannot create GLES2 renderer: no DRM FD available");
+ 		} else {
+ #if WLR_HAS_GLES2_RENDERER
