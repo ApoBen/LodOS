@@ -59,6 +59,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
         val clientMode = intent?.getStringExtra("client")
         val autoClient = intent?.getBooleanExtra("autoclient", true) ?: true
+        // `client=session` is owned by GuestSessionService; this activity only hosts the native server.
         if (autoClient && clientMode != DesktopLaunchPlan.SESSION_CLIENT && !clientStarted) {
             clientStarted = true
             val bench = intent?.getIntExtra("bench", 0) ?: 0

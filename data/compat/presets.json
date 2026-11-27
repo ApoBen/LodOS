@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "presets": [
+    {
+      "id": "stable",
+      "name": "Stable",
+      "box64": {
+        "BOX64_DYNAREC": "1",
+        "BOX64_DYNAREC_SAFEFLAGS": "2",
+        "BOX64_DYNAREC_STRONGMEM": "1",
+        "BOX64_DYNAREC_BIGBLOCK": "0",
+        "BOX64_DYNAREC_FORWARD": "128",
+        "BOX64_DYNAREC_FASTNAN": "0",
+        "BOX64_DYNAREC_FASTROUND": "0"
+      },
+      "wine": {
+        "WINEESYNC": "0",
+        "WINEFSYNC": "0"
+      },
+      "dxvk": {
+        "wrapper": "wined3d",
+        "DXVK_HUD": ""
+      },
+      "notes": "Conservative starting point. Keep Box64 default semantics where possible; no forced DLL overrides. Check build support before applying each Box64 key.",
+      "source": "Re-derived from Box64 usage docs and LodOS S4-wine.md; see docs/research/P2-compat-presets.md."
+    },
+    {
+      "id": "balanced",
+      "name": "Balanced",
+      "box64": {
+        "BOX64_DYNAREC": "1",
+        "BOX64_DYNAREC_SAFEFLAGS": "1",
+        "BOX64_DYNAREC_STRONGMEM": "0",
+        "BOX64_DYNAREC_BIGBLOCK": "1",
+        "BOX64_DYNAREC_FORWARD": "256",
+        "BOX64_DYNAREC_FASTNAN": "1",
+        "BOX64_DYNAREC_FASTROUND": "1"
+      },
+      "wine": {
+        "WINEESYNC": "0",
+        "WINEFSYNC": "0"
+      },
+      "dxvk": {
+        "wrapper": "auto-after-vulkan-probe",
+        "DXVK_HUD": ""
+      },
+      "notes": "Moderate dynarec optimizations; enable DXVK only when the selected Vulkan device meets the wrapper requirements.",
+      "source": "Re-derived profile informed by Box64 usage docs and GameNative Box64 setting inventory; not a copied upstream preset."
+    },
+    {
+      "id": "performance",
+      "name": "Performance",
+      "box64": {
+        "BOX64_DYNAREC": "1",
+        "BOX64_DYNAREC_SAFEFLAGS": "0",
+        "BOX64_DYNAREC_STRONGMEM": "0",
+        "BOX64_DYNAREC_BIGBLOCK": "2",
+        "BOX64_DYNAREC_FORWARD": "512",
+        "BOX64_DYNAREC_FASTNAN": "1",
+        "BOX64_DYNAREC_FASTROUND": "1"
+      },
+      "wine": {
+        "WINEESYNC": "0",
+        "WINEFSYNC": "0"
+      },
+      "dxvk": {
+        "wrapper": "auto-after-vulkan-probe",
+        "DXVK_HUD": ""
+      },
+      "notes": "Opt-in experiment with higher compatibility risk. Benchmark and revert per title on crashes, incorrect output or instability.",
+      "source": "Re-derived experimental profile from Box64 upstream knob documentation; no upstream preset values copied."
+    },
+    {
+      "id": "hades",
+      "name": "Hades (initial target)",
+      "box64": {
+        "BOX64_DYNAREC": "1",
+        "BOX64_DYNAREC_SAFEFLAGS": "2",
+        "BOX64_DYNAREC_STRONGMEM": "1",
+        "BOX64_DYNAREC_BIGBLOCK": "0",
+        "BOX64_DYNAREC_FORWARD": "128"
+      },
+      "wine": {
+        "WINEPREFIX": "per-game",
+        "WINEDLLOVERRIDES": "",
+        "WINEESYNC": "0",
+        "WINEFSYNC": "0"
+      },
+      "dxvk": {
+        "wrapper": "wined3d-first",
+        "DXVK_HUD": ""
+      },
+      "notes": "Suggested diagnostic baseline only. Hades launch and rendering are not verified by this data; try DXVK only after Vulkan capability checks.",
+      "source": "LodOS docs/research/S4-wine.md Hades spike plan plus stable profile."
+    },
+    {
+      "id": "d8",
+      "name": "D8 (unidentified title placeholder)",
+      "box64": {
+        "BOX64_DYNAREC": "1",
+        "BOX64_DYNAREC_SAFEFLAGS": "2",
+        "BOX64_DYNAREC_STRONGMEM": "1",
+        "BOX64_DYNAREC_BIGBLOCK": "0",
+        "BOX64_DYNAREC_FORWARD": "128"
+      },
+      "wine": {
+        "WINEPREFIX": "per-game",
+        "WINEDLLOVERRIDES": "",
+        "WINEESYNC": "0",
+        "WINEFSYNC": "0"
+      },
+      "dxvk": {
+        "wrapper": "unselected-until-api-known",
+        "DXVK_HUD": ""
+      },
+      "notes": "Placeholder example from the task request. Identify executable and Direct3D API before selecting DXVK, VKD3D or WineD3D; no compatibility is claimed.",
+      "source": "LodOS stable profile; title-specific settings intentionally unset pending identification and testing."
+    }
+  ]
+}
