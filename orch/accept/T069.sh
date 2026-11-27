@@ -12,7 +12,7 @@ grep -q 'app extent 1280x720' /tmp/T069.a.log; grep -q 'presented 30' /tmp/T069.
 env $L timeout 2m build/lodos-fg/present_headless 2>&1 | tee /tmp/T069.b.log
 grep -q 'app extent 1280x720' /tmp/T069.b.log; grep -q 'presented 30' /tmp/T069.b.log
 # 3 layer enabled balanced -> ~753x424, mesa device_select layer active (default)
-env $L LODOS_FG=1 LODOS_FG_PRESET=balanced timeout 2m build/lodos-fg/present_headless 2>&1 | tee /tmp/T069.c.log
+env $L LODOS_FG=1 LODOS_FG_PRESET=balanced LODOS_FG_DEBUG=1 timeout 2m build/lodos-fg/present_headless 2>&1 | tee /tmp/T069.c.log
 grep -q 'LODOS_FG layer ok' /tmp/T069.c.log; grep -q 'presented 30' /tmp/T069.c.log
 w=$(grep -Eo 'app extent [0-9]+x' /tmp/T069.c.log | tail -1 | grep -Eo '[0-9]+')
 [ "$w" -ge 740 ] && [ "$w" -le 770 ]

@@ -12,10 +12,16 @@ typedef struct InstanceDispatch {
     PFN_vkGetInstanceProcAddr gipa;
     PFN_vkGetDeviceProcAddr gdpa;
     PFN_vkDestroyInstance destroy_instance;
+    PFN_vkEnumeratePhysicalDevices enumerate_physical_devices;
     PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR get_caps;
     PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR get_caps2;
     struct InstanceDispatch *next;
 } InstanceDispatch;
+typedef struct PhysicalDispatch {
+    void *key;
+    InstanceDispatch *instance;
+    struct PhysicalDispatch *next;
+} PhysicalDispatch;
 typedef struct DeviceDispatch {
     void *key;
     VkDevice device;
@@ -26,6 +32,8 @@ typedef struct DeviceDispatch {
 } DeviceDispatch;
 static InstanceDispatch *instances;
 static DeviceDispatch *devices;
+static PhysicalDispatch *physical_devices;
+static int layer_debug(void) { const char *v = getenv("LODOS_FG_DEBUG"); return v && !strcmp(v, "1"); }
 static int layer_enabled(void) {
     const char *v = getenv("LODOS_FG");
     return v && (!strcmp(v, "1") || !strcmp(v, "true") || !strcmp(v, "yes"));
@@ -40,7 +48,26 @@ static void *dispatch_key(const void *handle) { return handle ? *(void *const *)
 static InstanceDispatch *find_instance(const void *handle) {
     void *key = dispatch_key(handle);
     for (InstanceDispatch *d = instances; d; d = d->next) if (d->key == key) return d;
+    for (PhysicalDispatch *p = physical_devices; p; p = p->next) if (p->key == key) return p->instance;
     return NULL;
+}
+static void remember_physical_devices(InstanceDispatch *d, uint32_t count, const VkPhysicalDevice *pds) {
+    if (!pds) return;
+    for (uint32_t i = 0; i < count; ++i) {
+        void *key = dispatch_key(pds[i]);
+        PhysicalDispatch *p;
+        for (p = physical_devices; p && p->key != key; p = p->next) {}
+        if (!p) { p = calloc(1, sizeof(*p)); if (!p) continue; p->key = key; p->next = physical_devices; physical_devices = p; }
+        p->instance = d;
+    }
+}
+static VkResult VKAPI_CALL layer_enumerate_physical_devices(VkInstance instance, uint32_t *count, VkPhysicalDevice *pds) {
+    InstanceDispatch *d = find_instance(instance);
+    if (!d || !d->enumerate_physical_devices) return VK_ERROR_INITIALIZATION_FAILED;
+    uint32_t capacity = count ? *count : 0;
+    VkResult r = d->enumerate_physical_devices(instance, count, pds);
+    if ((r == VK_SUCCESS || r == VK_INCOMPLETE) && pds && count) remember_physical_devices(d, *count < capacity ? *count : capacity, pds);
+    return r;
 }
 static DeviceDispatch *find_device(const void *handle) {
     void *key = dispatch_key(handle);
@@ -57,10 +84,12 @@ static VkResult VKAPI_CALL layer_caps(VkPhysicalDevice p, VkSurfaceKHR s, VkSurf
     InstanceDispatch *d = find_instance(p);
     if (!d || !d->get_caps) return VK_ERROR_INITIALIZATION_FAILED;
     VkResult r = d->get_caps(p, s, c);
+    if (layer_debug()) fprintf(stderr, "LODOS_FG_DEBUG caps hit=%d result=%d before=%ux%u max=%ux%u\n", d != NULL, r, c->currentExtent.width, c->currentExtent.height, c->maxImageExtent.width, c->maxImageExtent.height);
     if (r == VK_SUCCESS && layer_enabled()) {
         if (c->currentExtent.width != UINT32_MAX) scale_extent(&c->currentExtent, c->minImageExtent);
         if (c->maxImageExtent.width != UINT32_MAX) scale_extent(&c->maxImageExtent, c->minImageExtent);
     }
+    if (layer_debug() && r == VK_SUCCESS) fprintf(stderr, "LODOS_FG_DEBUG caps after=%ux%u max=%ux%u enabled=%d\n", c->currentExtent.width, c->currentExtent.height, c->maxImageExtent.width, c->maxImageExtent.height, layer_enabled());
     return r;
 }
 static VkResult VKAPI_CALL layer_caps2(VkPhysicalDevice p, const VkPhysicalDeviceSurfaceInfo2KHR *info, VkSurfaceCapabilities2KHR *c) {
@@ -90,9 +119,10 @@ static VkResult VKAPI_CALL layer_create_instance(const VkInstanceCreateInfo *ci,
     d->key = dispatch_key(*out); d->instance = *out; d->gipa = gipa;
     d->gdpa = (PFN_vkGetDeviceProcAddr)gipa(*out, "vkGetDeviceProcAddr");
     d->destroy_instance = (PFN_vkDestroyInstance)gipa(*out, "vkDestroyInstance");
+    d->enumerate_physical_devices = (PFN_vkEnumeratePhysicalDevices)gipa(*out, "vkEnumeratePhysicalDevices");
     d->get_caps = (PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR)gipa(*out, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
     d->get_caps2 = (PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR)gipa(*out, "vkGetPhysicalDeviceSurfaceCapabilities2KHR");
-    if (!d->gdpa || !d->destroy_instance) {
+    if (!d->gdpa || !d->destroy_instance || !d->enumerate_physical_devices) {
         PFN_vkDestroyInstance destroy = (PFN_vkDestroyInstance)gipa(*out, "vkDestroyInstance");
         if (destroy) destroy(*out, a);
         free(d);
@@ -107,6 +137,8 @@ static void VKAPI_CALL layer_destroy_instance(VkInstance i, const VkAllocationCa
     if (*it) {
         InstanceDispatch *d = *it;
         *it = d->next;
+        PhysicalDispatch **pit = &physical_devices;
+        while (*pit) { if ((*pit)->instance == d) { PhysicalDispatch *p = *pit; *pit = p->next; free(p); } else pit = &(*pit)->next; }
         PFN_vkDestroyInstance destroy = d->destroy_instance;
         free(d);
         if (destroy) destroy(i, a);
@@ -165,6 +197,7 @@ VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL vkGetInstanceProcAddr(VkInstance i, con
     InstanceDispatch *d = find_instance(i);
     if (!strcmp(name, "vkDestroyInstance")) return (PFN_vkVoidFunction)layer_destroy_instance;
     if (!strcmp(name, "vkCreateDevice")) return (PFN_vkVoidFunction)layer_create_device;
+    if (!strcmp(name, "vkEnumeratePhysicalDevices")) return (PFN_vkVoidFunction)layer_enumerate_physical_devices;
     if (!strcmp(name, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR")) return (PFN_vkVoidFunction)layer_caps;
     if (!strcmp(name, "vkGetPhysicalDeviceSurfaceCapabilities2KHR")) return (PFN_vkVoidFunction)layer_caps2;
     return d ? d->gipa(i, name) : NULL;
