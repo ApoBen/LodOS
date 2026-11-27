@@ -81,3 +81,14 @@ which is intentionally not supplied: a script that reports a fabricated GLES
 renderer or substitutes pixman would violate T089's output requirement and D22.
 Resume on a GPU-enabled runner; implement and validate wlroots no-DRM EGL
 creation and SHM readback there before adding the capture script.
+
+## T089 attempt 4 recheck
+
+The acceptance entrypoint now exists and refuses to claim a renderer when the
+required runtime is unavailable. This runner still has no `/dev/dri`, so the
+LodOS Vulkan ICD has no host physical device for Zink. Independently, the
+wlroots 0.18 Wayland backend only accepts SHM buffers while its GLES2 output
+path requires DMA-BUF; no GLES render-target-to-SHM readback implementation is
+present. A renderer line or screenshot cannot be produced honestly here. The
+script reports this blocker and exits nonzero; complete the wlroots render and
+readback implementation, then validate on a GPU-enabled host.
