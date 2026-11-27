@@ -64,7 +64,6 @@ if [[ "$VARIANT" == lite ]]; then
   if [[ -d "$I18N" ]]; then
     find "$I18N" -type f \
       ! -path '*/en_US/C/i18n*/iso14651_t1*/translit_*' -delete
-    find "$I18N" -depth -type d -empty -delete
   fi
   rm -rf -- "$ROOTFS/usr/share/lintian" "$ROOTFS/usr/share/linda"
   mkdir -p "$ROOTFS/etc/dpkg/dpkg.cfg.d"
