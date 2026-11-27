@@ -49,6 +49,8 @@ android {
         jvmTarget = "17"
     }
 
+    sourceSets.getByName("main").assets.srcDir(rootProject.projectDir.parentFile.resolve("data/compat"))
+
     // D4/T017: exec binaries shipped as lib*.so must exist on disk in nativeLibraryDir
     packaging {
         jniLibs {

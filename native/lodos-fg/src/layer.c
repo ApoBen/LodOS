@@ -80,15 +80,31 @@ static void scale_extent(VkExtent2D *e, VkExtent2D min) {
     e->width = w < min.width ? min.width : w;
     e->height = h < min.height ? min.height : h;
 }
+/* Undefined surface extents are supplied by the application.  The layer needs
+ * the application's output size to advertise a useful scaled swapchain size. */
+static int output_extent(VkExtent2D *e) {
+    const char *v = getenv("LODOS_FG_OUTPUT");
+    unsigned w, h;
+    char tail;
+    if (!v || sscanf(v, "%ux%u%c", &w, &h, &tail) != 2 || !w || !h) return 0;
+    e->width = w;
+    e->height = h;
+    return 1;
+}
+static void scale_caps(VkSurfaceCapabilitiesKHR *c) {
+    VkExtent2D target = c->currentExtent;
+    if (target.width == UINT32_MAX && !output_extent(&target)) return;
+    scale_extent(&target, c->minImageExtent);
+    c->currentExtent = target;
+    c->minImageExtent = target;
+    c->maxImageExtent = target;
+}
 static VkResult VKAPI_CALL layer_caps(VkPhysicalDevice p, VkSurfaceKHR s, VkSurfaceCapabilitiesKHR *c) {
     InstanceDispatch *d = find_instance(p);
     if (!d || !d->get_caps) return VK_ERROR_INITIALIZATION_FAILED;
     VkResult r = d->get_caps(p, s, c);
     if (layer_debug()) fprintf(stderr, "LODOS_FG_DEBUG caps hit=%d result=%d before=%ux%u max=%ux%u\n", d != NULL, r, c->currentExtent.width, c->currentExtent.height, c->maxImageExtent.width, c->maxImageExtent.height);
-    if (r == VK_SUCCESS && layer_enabled()) {
-        if (c->currentExtent.width != UINT32_MAX) scale_extent(&c->currentExtent, c->minImageExtent);
-        if (c->maxImageExtent.width != UINT32_MAX) scale_extent(&c->maxImageExtent, c->minImageExtent);
-    }
+    if (r == VK_SUCCESS && layer_enabled()) scale_caps(c);
     if (layer_debug() && r == VK_SUCCESS) fprintf(stderr, "LODOS_FG_DEBUG caps after=%ux%u max=%ux%u enabled=%d\n", c->currentExtent.width, c->currentExtent.height, c->maxImageExtent.width, c->maxImageExtent.height, layer_enabled());
     return r;
 }
@@ -96,11 +112,7 @@ static VkResult VKAPI_CALL layer_caps2(VkPhysicalDevice p, const VkPhysicalDevic
     InstanceDispatch *d = find_instance(p);
     if (!d || !d->get_caps2) return VK_ERROR_INITIALIZATION_FAILED;
     VkResult r = d->get_caps2(p, info, c);
-    if (r == VK_SUCCESS && layer_enabled()) {
-        VkSurfaceCapabilitiesKHR *s = &c->surfaceCapabilities;
-        if (s->currentExtent.width != UINT32_MAX) scale_extent(&s->currentExtent, s->minImageExtent);
-        if (s->maxImageExtent.width != UINT32_MAX) scale_extent(&s->maxImageExtent, s->minImageExtent);
-    }
+    if (r == VK_SUCCESS && layer_enabled()) scale_caps(&c->surfaceCapabilities);
     return r;
 }
 static VkResult VKAPI_CALL layer_create_instance(const VkInstanceCreateInfo *ci, const VkAllocationCallbacks *a, VkInstance *out) {
