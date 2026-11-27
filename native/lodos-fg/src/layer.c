@@ -64,6 +64,9 @@ typedef struct ProxySwapchain {
     uint32_t count, queue_family; uint64_t present_count; VkImage *images; VkDeviceMemory *memory; VkImageLayout *layouts;
     VkSemaphore *done; VkCommandPool pool; struct ProxySwapchain *next;
     VkImage *mid,*dst; VkDeviceMemory *mid_mem,*dst_mem; VkImageView *src_view,*mid_view,*dst_view; uint8_t *fsr_initialized;
+    /* Last completed downstream frame, retained independently of swapchain
+     * image ownership so it remains valid after that image is reacquired. */
+    VkImage prev; VkDeviceMemory prev_mem; VkSemaphore acquire_sem; VkImageLayout prev_layout;
     LodosFsr1 fsr; int fsr_ready, use_fsr;
 } ProxySwapchain;
 static InstanceDispatch *instances;
