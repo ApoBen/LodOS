@@ -266,3 +266,17 @@ index 6a28908..2b0211f 100644
  			log_creation_failure(is_auto, "Cannot create GLES2 renderer: no DRM FD available");
  		} else {
  #if WLR_HAS_GLES2_RENDERER
+diff --git a/types/wlr_linux_dmabuf_v1.c b/types/wlr_linux_dmabuf_v1.c
+index 7a00000..7a00001 100644
+--- a/types/wlr_linux_dmabuf_v1.c
++++ b/types/wlr_linux_dmabuf_v1.c
+@@ -992,6 +992,11 @@ struct wlr_linux_dmabuf_v1 *wlr_linux_dmabuf_v1_create_with_renderer(struct wl_display *display,
+ 		uint32_t version, struct wlr_renderer *renderer) {
++	/* SHM-only no-DRM compositors have no valid DMA-BUF feedback table. */
++	const char *nodrm = getenv("LODOS_WLR_NODRM");
++	if (nodrm != NULL && nodrm[0] == '1' && nodrm[1] == '\0') {
++		return NULL;
++	}
+ 	const struct wlr_linux_dmabuf_feedback_v1_init_options options = {
+ 		.main_renderer = renderer,
+ 	};
