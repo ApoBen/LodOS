@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T073: phosh through phoc GLES/Zink -> guest LodOS ICD -> host Vulkan GPU.
+# T073: phosh capture plus a Wayland Zink -> LodOS ICD GPU probe.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"
 OUT=$ROOT/build/pc-guest-gpu; RFS=$ROOT/build/pc-rootfs
