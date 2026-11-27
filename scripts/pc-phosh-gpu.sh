@@ -51,7 +51,8 @@ printf 'auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n' >"$RF
 # client probes the same guest Zink -> LodOS ICD path below. Override to retry
 # a wlroots renderer when wlroots grows a no-DRM Wayland renderer path.
 RENDERER=${WLR_RENDERER:-pixman}
-GENV=(WAYLAND_DISPLAY="$SOCK" WLR_BACKENDS=wayland WLR_RENDERER="$RENDERER" WLR_NO_HARDWARE_CURSORS=1 LIBGL_KOPPER_DRI2=1 MESA_LOADER_DRIVER_OVERRIDE=zink VK_DRIVER_FILES=/tmp/lodos-gpu/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos-gpu/lodos_icd.json LODOS_VK_SOCK=@lodos-vk-zinkwsi LD_LIBRARY_PATH="/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
+GENV=(WAYLAND_DISPLAY="$SOCK" WLR_BACKENDS=wayland WLR_RENDERER="$RENDERER" WLR_NO_HARDWARE_CURSORS=1 VK_DRIVER_FILES=/tmp/lodos-gpu/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos-gpu/lodos_icd.json LODOS_VK_SOCK=@lodos-vk-zinkwsi)
+GPUENV=(WAYLAND_DISPLAY="$SOCK" LIBGL_KOPPER_DRI2=1 MESA_LOADER_DRIVER_OVERRIDE=zink VK_DRIVER_FILES=/tmp/lodos-gpu/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos-gpu/lodos_icd.json LODOS_VK_SOCK=@lodos-vk-zinkwsi LD_LIBRARY_PATH="/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
 LOG=$RFS/tmp/lodos-desk/init.log
 (
   unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET
@@ -91,7 +92,7 @@ int main(void) {
 }
 EOF
   EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run gcc -I/tmp/lodos-gpu/mesa-install/include /tmp/lodos-gpu/egl-probe.c -L/tmp/lodos-gpu/mesa-install/lib -Wl,-rpath,/tmp/lodos-gpu/mesa-install/lib -lEGL -lGLESv2 -o /tmp/lodos-gpu/egl-probe
-  R=$(EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env "${GENV[@]}" /tmp/lodos-gpu/egl-probe 2>&1 | tee "$OUT/eglinfo.log" | tail -1)
+  R=$(EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env "${GPUENV[@]}" /tmp/lodos-gpu/egl-probe 2>&1 | tee "$OUT/eglinfo.log" | tail -1)
 fi
 [ -n "$R" ] || { cat "$OUT/guest.log"; echo 'unable to identify GL renderer'; exit 1; }
 echo "GPU_RENDERER=$R"
