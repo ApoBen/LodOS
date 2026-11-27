@@ -37,6 +37,13 @@ cp "$OUT/libvulkan_lodos.so" "$RFS/tmp/libvulkan_lodos.so"
 cp "$OUT/guest_icd.json" "$RFS/tmp/lodos_icd.json"
 cat >"$OUT/phoc-wlroots-abi.c" <<'EOF'
 /* Debian phoc references this helper even in a no-DRM wlroots build. */
+#include <stdbool.h>
+
+bool wlr_output_is_drm(void *output) {
+  (void)output;
+  return false;
+}
+
 int wlr_drm_connector_get_panel_orientation(void *output) {
   (void)output;
   return 0; /* WL_OUTPUT_TRANSFORM_NORMAL */

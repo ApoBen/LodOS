@@ -130,7 +130,8 @@ has no `/dev/dri`, so an Arc-backed runtime result and
 execution; no renderer or screenshot is claimed here.
 
 The prior GPU-runner attempt failed before renderer initialization because
-Debian phoc looks up `wlr_drm_connector_get_panel_orientation` even with the
-DRM backend disabled. The launcher now builds a neutral-transform compatibility
-shim and preloads it into the phoc process only. The wlroots patch also exports
-this helper for rebuilt libraries. Runtime verification remains pending.
+Debian phoc looks up `wlr_output_is_drm` even with the DRM backend disabled.
+The launcher builds a no-DRM compatibility shim for this predicate and the
+panel-orientation helper, and preloads it into the phoc process only. The
+wlroots patch also exports the panel-orientation helper for rebuilt libraries.
+Runtime verification remains pending.
