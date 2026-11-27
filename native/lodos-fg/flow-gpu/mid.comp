@@ -1,0 +1,37 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0,binding=0,std430) readonly buffer A { uint a[]; };
+layout(set=0,binding=1,std430) readonly buffer B { uint b[]; };
+layout(set=0,binding=2,std430) readonly buffer FW { vec4 fw[]; };
+layout(set=0,binding=3,std430) readonly buffer BW { vec4 bw[]; };
+layout(set=0,binding=4,std430) writeonly buffer O { uint outpx[]; };
+layout(push_constant) uniform P { int w; int h; int cols; int rows; float threshold; } p;
+vec3 fieldAt(vec4 f[], float x, float y) {
+ float gx=x/16.0, gy=y/16.0;
+ int x0=int(floor(gx)), y0=int(floor(gy)); float tx=gx-float(x0), ty=gy-float(y0);
+ if(x0<0){x0=0;tx=0;} if(y0<0){y0=0;ty=0;}
+ int x1=x0+1,y1=y0+1;
+ if(x1>=p.cols){x1=p.cols-1;tx=0;} if(y1>=p.rows){y1=p.rows-1;ty=0;}
+ x0=min(x0,p.cols-1);y0=min(y0,p.rows-1);
+ vec4 v00=f[y0*p.cols+x0],v10=f[y0*p.cols+x1],v01=f[y1*p.cols+x0],v11=f[y1*p.cols+x1];
+ return mix(mix(v00.xyz,v10.xyz,tx),mix(v01.xyz,v11.xyz,tx),ty);
+}
+vec4 sampleImage(uint im[],float x,float y) {
+ x=clamp(x,0.0,float(p.w-1));y=clamp(y,0.0,float(p.h-1));
+ int x0=int(floor(x)),y0=int(floor(y)),x1=min(x0+1,p.w-1),y1=min(y0+1,p.h-1);
+ float tx=x-float(x0),ty=y-float(y0);
+ uvec4 c00=uvec4(im[y0*p.w+x0]>>0,im[y0*p.w+x0]>>8,im[y0*p.w+x0]>>16,im[y0*p.w+x0]>>24)&uvec4(255);
+ uvec4 c10=uvec4(im[y0*p.w+x1]>>0,im[y0*p.w+x1]>>8,im[y0*p.w+x1]>>16,im[y0*p.w+x1]>>24)&uvec4(255);
+ uvec4 c01=uvec4(im[y1*p.w+x0]>>0,im[y1*p.w+x0]>>8,im[y1*p.w+x0]>>16,im[y1*p.w+x0]>>24)&uvec4(255);
+ uvec4 c11=uvec4(im[y1*p.w+x1]>>0,im[y1*p.w+x1]>>8,im[y1*p.w+x1]>>16,im[y1*p.w+x1]>>24)&uvec4(255);
+ return mix(mix(vec4(c00),vec4(c10),tx),mix(vec4(c01),vec4(c11),tx),ty);
+}
+void main(){
+ ivec2 q=ivec2(gl_GlobalInvocationID.xy);if(q.x>=p.w||q.y>=p.h)return;
+ vec3 f=fieldAt(fw,float(q.x),float(q.y)),r=fieldAt(bw,float(q.x),float(q.y));
+ bool valid=f.z>=p.threshold&&r.z>=p.threshold&&length(f.xy+r.xy)<=2.5;
+ int i=q.y*p.w+q.x;uint result;
+ if(valid){vec4 sa=sampleImage(a,float(q.x)-f.x*.5,float(q.y)-f.y*.5),sb=sampleImage(b,float(q.x)-r.x*.5,float(q.y)-r.y*.5);float wa=f.z/(f.z+r.z+1e-8),wb=1-wa;uvec4 c=uvec4(round(clamp(sa*wa+sb*wb,0.0,255.0)));c.a=255;result=c.r|(c.g<<8)|(c.b<<16)|(c.a<<24);}
+ else {uvec4 ca=uvec4(a[i]>>0,a[i]>>8,a[i]>>16,a[i]>>24)&uvec4(255),cb=uvec4(b[i]>>0,b[i]>>8,b[i]>>16,b[i]>>24)&uvec4(255);uvec4 c=(ca+cb+uvec4(1))/2;result=c.r|(c.g<<8)|(c.b<<16)|(c.a<<24);}
+ outpx[i]=result;
+}

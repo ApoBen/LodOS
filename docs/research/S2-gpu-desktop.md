@@ -41,3 +41,31 @@ guest Mesa Zink and LodOS ICD environment and reports its actual `GL_RENDERER`
 on the runner's Intel Arc. This verifies GPU-backed Zink initialization, but
 does not establish that phoc itself is GPU-rendered. The next required step for
 that is a no-DRM wlroots renderer/output fix (or a GLES-capable nested backend).
+
+## T089 investigation (wlroots 0.18.2-3)
+
+The installed PC guest package is `libwlroots-0.18` version `0.18.2-3`; the
+matching upstream tag resolves to commit
+`cda69b696d65a53d5d5e75dfed059a3803e0d700`. In `render/wlr_renderer.c`,
+`renderer_autocreate()` calls `open_preferred_drm_fd()` and refuses GLES2 if
+there is no fd. The GLES2 EGL constructor is only
+`wlr_egl_create_with_drm_fd()`, which selects EGL device/GBM platforms from that
+fd. A surfaceless constructor can address this first gate, but does not make
+the no-DMA-BUF output path work.
+
+The Wayland backend only advertises `WLR_BUFFER_CAP_SHM` for lodos-wl, while
+`render/gles2/renderer.c` initializes the renderer with
+`WLR_BUFFER_CAP_DMABUF` only. Its output render-target creation imports a
+DMA-BUF as an EGL image. With no common render-buffer capability, renderer /
+allocator selection cannot produce an output buffer accepted by the nested
+Wayland backend. Completing the task therefore also needs GLES rendering into
+an intermediate target plus pixel readback/conversion into a shm buffer (or a
+new shm-backed GLES render target), including correct synchronization and
+damage handling. Merely skipping the no-DRM check would still fail the Wayland
+output test and would not produce a GPU-rendered frame.
+
+This runner has no `/dev/dri` device, so even a complete implementation cannot
+be validated against a working Zink -> LodOS ICD -> GPU path here. No T089
+wlroots patch or GPU screenshot was produced; claiming a renderer or frame
+would be unsupported. Revisit on the GPU-enabled runner with implementation
+and runtime validation of both no-DRM EGL creation and shm output readback.
