@@ -1,0 +1,41 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0,binding=0,std430) readonly buffer A { uint a[]; };
+layout(set=0,binding=1,std430) readonly buffer B { uint b[]; };
+layout(set=0,binding=2,std430) writeonly buffer O { vec4 v[]; };
+layout(push_constant) uniform P { int w; int h; int cols; int rows; } p;
+uint sadAt(ivec2 pos, ivec2 cand) {
+ uint s=0u;
+ for(int j=0;j<8;j++) for(int i=0;i<8;i++) {
+  uint x=a[(pos.y+j)*p.w+pos.x+i], y=b[(cand.y+j)*p.w+cand.x+i]; s += x>y ? x-y : y-x;
+ }
+ return s;
+}
+vec3 search(ivec2 pos,int radius,ivec2 pred) {
+ uint best=0xffffffffu, second=0xffffffffu; ivec2 bp=pos;
+ for(int y=-radius;y<=radius;y++) for(int x=-radius;x<=radius;x++) {
+  ivec2 q=pos+pred+ivec2(x,y);
+  if(q.x<0||q.y<0||q.x>p.w-8||q.y>p.h-8) continue;
+  uint c=sadAt(pos,q);
+  if(c<best){second=best;best=c;bp=q;} else if(c<second) second=c;
+ }
+ float conf=0.0;
+ if(best!=0xffffffffu && second!=0xffffffffu) {
+  float margin=float(second-best)/(64.0*255.0), fit=1.0-float(best)/(64.0*255.0);
+  conf=clamp(margin*80.0,0.0,1.0)*clamp(fit*2.5,0.0,1.0);
+ }
+ return vec3(bp-pos,conf);
+}
+float subpix(ivec2 pos,ivec2 d,bool xaxis) {
+ ivec2 axis=xaxis?ivec2(1,0):ivec2(0,1);
+ float before=float(sadAt(pos,pos+d-axis)), center=float(sadAt(pos,pos+d)), after=float(sadAt(pos,pos+d+axis));
+ float den=before-2.0*center+after; return den<=0.0?0.0:clamp(0.5*(before-after)/den,-0.5,0.5);
+}
+void main(){
+ ivec2 g=ivec2(gl_GlobalInvocationID.xy); if(g.x>=p.cols||g.y>=p.rows)return;
+ ivec2 pos=g*8; vec3 coarse=search(pos/2,8,ivec2(0));
+ ivec2 pred=ivec2(round(coarse.xy*2.0)); vec3 m=search(pos,4,pred); ivec2 d=ivec2(round(m.xy));
+ if(pos.x+d.x>0&&pos.x+d.x<p.w-8&&pos.y+d.y>=0&&pos.y+d.y<p.h-8)m.x+=subpix(pos,d,true);
+ if(pos.x+d.x>=0&&pos.x+d.x<p.w-8&&pos.y+d.y>0&&pos.y+d.y<p.h-8)m.y+=subpix(pos,d,false);
+ m.z=min(m.z,coarse.z); v[g.y*p.cols+g.x]=vec4(m,0.0);
+}
