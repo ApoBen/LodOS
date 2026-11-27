@@ -68,6 +68,7 @@ class GuestSessionService : Service() {
         private set
     private val listener: (SessionState) -> Unit = { s -> onState(s) }
     @Volatile private var debugAudioTest = false
+    @Volatile private var audioTestProcess: GuestProcess? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -82,6 +83,9 @@ class GuestSessionService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> worker.execute {
+                audioTestProcess?.terminate()
+                audioTestProcess?.waitFor(2_000)
+                audioTestProcess = null
                 controller.stop()
                 audioBridge.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -91,7 +95,7 @@ class GuestSessionService : Service() {
                 debugAudioTest = intent?.getBooleanExtra(EXTRA_DEBUG_AUDIO, false) == true
                 goForeground(controller.state)
                 worker.execute {
-                    runDesktop(intent?.getBooleanExtra(EXTRA_SDCARD_GRANTED, false) == true)
+                    if (debugAudioTest) runAudioTest() else runDesktop(intent?.getBooleanExtra(EXTRA_SDCARD_GRANTED, false) == true)
                 }
             }
         }
@@ -100,7 +104,7 @@ class GuestSessionService : Service() {
 
     override fun onDestroy() {
         controller.removeListener(listener)
-        worker.execute { controller.stop(); audioBridge.stop() }
+        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); audioBridge.stop() }
         worker.shutdown()
         super.onDestroy()
     }
@@ -158,6 +162,39 @@ class GuestSessionService : Service() {
         } catch (t: Throwable) {
             Log.e(TAG, "start failed", t)
             controller.fail("desktop start: ${t.message ?: t.javaClass.simpleName}")
+            audioBridge.stop()
+        }
+    }
+
+    private fun runAudioTest() {
+        try {
+            val runDir = File(filesDir, "run").apply { mkdirs() }
+            audioBridge.start()
+            val paths = org.lodos.app.guest.GuestPaths(
+                nativeLibDir = applicationInfo.nativeLibraryDir,
+                filesDir = filesDir.absolutePath,
+                rootfsDir = File(filesDir, "rootfs").absolutePath,
+                runDir = runDir.absolutePath,
+                tmpDir = File(cacheDir, "proot-tmp").apply { mkdirs() }.absolutePath,
+                shmDir = File(filesDir, "shm").apply { mkdirs() }.absolutePath,
+            )
+            val spec = GuestSpec(
+                paths = paths,
+                cmd = listOf("/bin/bash", "/tmp/T087-audio-test.sh"),
+                extraBinds = listOf(applicationInfo.nativeLibraryDir + "/liblodos_audio_relay.so" to "/run/lodos-audio-relay"),
+                extraEnv = mapOf("LODOS_AUDIO_RELAY" to "/run/lodos-audio-relay"),
+            )
+            val argv = org.lodos.app.guest.GuestLaunch.buildArgv(spec)
+            val env = org.lodos.app.guest.GuestLaunch.buildEnv(spec)
+            val daemonLog = File(filesDir, "logs/audio.log")
+            val guestLog = File(filesDir, "logs/T087-audio-guest.log")
+            audioTestProcess = JvmProcessRunner().start(argv, env, guestLog) { code ->
+                Log.i(TAG, "audio test guest exited code=$code")
+                val daemonOutput = daemonLog.takeIf { it.isFile }?.readText()?.takeLast(2000).orEmpty()
+                if (daemonOutput.isNotBlank()) Log.i(TAG, "audio daemon: ${daemonOutput.replace('\n', '|')}")
+            }
+        } catch (t: Throwable) {
+            Log.e(TAG, "audio test start failed", t)
             audioBridge.stop()
         }
     }
