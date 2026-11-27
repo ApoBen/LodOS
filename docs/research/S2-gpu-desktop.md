@@ -69,3 +69,15 @@ be validated against a working Zink -> LodOS ICD -> GPU path here. No T089
 wlroots patch or GPU screenshot was produced; claiming a renderer or frame
 would be unsupported. Revisit on the GPU-enabled runner with implementation
 and runtime validation of both no-DRM EGL creation and shm output readback.
+
+## T089 attempt 3 recheck
+
+The current runner still has no `/dev/dri` (the path does not exist), so the
+LodOS ICD cannot enumerate a usable host Vulkan physical device and Zink cannot
+render. The wlroots source and PC guest rootfs are present, but this missing
+host device prevents end-to-end validation of the required Zink renderer and
+non-black phoc frame. The acceptance script expects `scripts/pc-phoc-gles.sh`,
+which is intentionally not supplied: a script that reports a fabricated GLES
+renderer or substitutes pixman would violate T089's output requirement and D22.
+Resume on a GPU-enabled runner; implement and validate wlroots no-DRM EGL
+creation and SHM readback there before adding the capture script.
