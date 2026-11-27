@@ -50,8 +50,18 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 lite = lite,
                 settingsEnv = settingsEnv,
                 extraBinds = audioSocket?.let { listOf(it to GuestLaunch.GUEST_AUDIO_SOCKET) } ?: emptyList(),
+                extraEnv = mapOf(
+                    "WLR_BACKENDS" to "wayland",
+                    "WLR_RENDERER" to "pixman",
+                    "WLR_NO_HARDWARE_CURSORS" to "1",
+                ),
                 waylandDisplay = "/run/lodos/$SOCKET_NAME",
                 lodosInit = true,
+                lodosInitArgs = listOf(
+                    "--target=lodos-phosh.target",
+                    "--log=/tmp/lodos-desk/init.log",
+                    "--stop-timeout-ms=3000",
+                ),
             )
             return DesktopLaunchPlan(listOf(
                 Step.EnsureRunDir(runDir),

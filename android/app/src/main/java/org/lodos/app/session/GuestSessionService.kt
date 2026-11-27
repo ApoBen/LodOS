@@ -129,6 +129,7 @@ class GuestSessionService : Service() {
                 is DesktopLaunchPlan.Step.EnsureRunDir -> {
                     if (!step.directory.isDirectory && !step.directory.mkdirs()) error("cannot create run directory")
                     File(step.directory, DesktopLaunchPlan.SOCKET_NAME).delete()
+                    File(filesDir, "rootfs/tmp/lodos-desk").mkdirs()
                 }
                 is DesktopLaunchPlan.Step.StartDisplayActivity -> {
                     startActivity(Intent(this, DisplayActivity::class.java)

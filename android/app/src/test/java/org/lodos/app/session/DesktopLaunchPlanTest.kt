@@ -4,7 +4,6 @@ import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.lodos.app.guest.GuestLaunch
@@ -70,7 +69,10 @@ class DesktopLaunchPlanTest {
         val spec = guest().spec
         assertEquals("/run/lodos/wayland-0", GuestLaunch.guestEnv(spec)["WAYLAND_DISPLAY"])
         assertEquals("/run/lodos", GuestLaunch.guestEnv(spec)["XDG_RUNTIME_DIR"])
+        assertEquals("wayland", GuestLaunch.guestEnv(spec)["WLR_BACKENDS"])
+        assertEquals("pixman", GuestLaunch.guestEnv(spec)["WLR_RENDERER"])
         assertTrue(spec.lodosInit)
-        assertEquals(GuestLaunch.LODOS_INIT, GuestLaunch.effectiveCmd(spec).single())
+        assertEquals(GuestLaunch.LODOS_INIT, GuestLaunch.effectiveCmd(spec).first())
+        assertEquals("--target=lodos-phosh.target", GuestLaunch.effectiveCmd(spec)[1])
     }
 }

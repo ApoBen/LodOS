@@ -11,3 +11,7 @@ After rootfs setup, the Ready screen links to an optional guide that detects And
 The session launcher offers `/sdcard` access through Android's all-files settings on API 30+ and legacy storage permissions on API 29; the guest bind is enabled only while access is granted.
 
 The settings screen persists `lite_mode` (`auto|on|off`), `fg_preset` (`off|quality|balanced|performance`), and `fg_sharpness` (0..1, default 0.2) in the `lodos_settings` preferences. Enabled upscale presets pass `LODOS_FG`, `LODOS_FG_PRESET`, and `LODOS_FG_SHARPNESS` to the guest.
+
+## Start desktop
+
+The session Start button opens `DisplayActivity` with `client=session`, waits up to 10 seconds for `filesDir/run/wayland-0`, then starts the guest through `GuestLaunch` as `/sbin/lodos-init --target=lodos-phosh.target --log=/tmp/lodos-desk/init.log --stop-timeout-ms=3000`. The guest connects through `/run/lodos/wayland-0`; stopping the session sends SIGTERM through the existing session controller.

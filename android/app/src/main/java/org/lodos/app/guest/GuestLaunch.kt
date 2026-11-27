@@ -27,6 +27,8 @@ data class GuestSpec(
     val workDir: String = "/root",
     /** T048: true -> guest command is /sbin/lodos-init (PID1 of the guest tree); [cmd] ignored. */
     val lodosInit: Boolean = false,
+    /** Arguments for /sbin/lodos-init, used by managed desktop sessions. */
+    val lodosInitArgs: List<String> = emptyList(),
 )
 
 /** Pure builder for the app-uid proot guest command (T046). No process spawn here. */
@@ -48,7 +50,7 @@ object GuestLaunch {
         require(effectiveCmd(spec).isNotEmpty()) { "empty cmd" }
     }
 
-    fun effectiveCmd(spec: GuestSpec): List<String> = if (spec.lodosInit) listOf(LODOS_INIT) else spec.cmd
+    fun effectiveCmd(spec: GuestSpec): List<String> = if (spec.lodosInit) listOf(LODOS_INIT) + spec.lodosInitArgs else spec.cmd
 
     fun prootPath(p: GuestPaths) = "${p.nativeLibDir}/$PROOT"
     fun loaderPath(p: GuestPaths) = "${p.nativeLibDir}/$LOADER"
