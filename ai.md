@@ -163,8 +163,11 @@ P5 generalize + github + CI
 [x] T098 FG 4a-1: D copy present AFTER R, gray R32 D32 R40 (codex)
 [ ] T099 FG 4a-2b: FRAMEGEN=3 prev image + blend.comp midpoint (accept T093.sh, regress T101) (pure PC, dep T101); a2 had faked D->M relabel (reverted)
 [x] T100 lite rootfs 76.5MB vs 138.7MB (0.552), deterministic; blocked only by my accept SIGPIPE bug (fixed) (codex)
-[ ] T101 FG 4a-2a: FRAMEGEN=2 M=copy of cur presented BEFORE R, M==b pixel check, T098 regress (carbon, pure PC)
-[ ] T102 P1 app picks manifest <arch>-lite when lite mode, 4 JVM (neon, gradle)
+[x] T101 FG 4a-2a: FRAMEGEN=2 M copy presented BEFORE R (verified in code), gray R32 M40 R40 (codex)
+[x] T102 P1 selectManifestKey <arch>-lite when lite, 4 JVM (codex)
+[ ] T103 P1 phone E2E in-app phosh (app uid via GuestSessionService), screencap+clean stop (carbon, phone+gradle)
+[ ] T104 FG step2c luma+pyramid on GPU, maxdiff<=1 vs CPU (carbon, pure PC)
+[ ] T105 lodos-fg cmake install + manifest + README env table (neon, pure PC)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -180,6 +183,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review43: T101,T102 ok (accept PASS, M-before-R checked in layer.c); T097 a5 + T099 a1 running; +T103 phone in-app phosh E2E (never run as app uid), T104 GPU luma/pyramid, T105 lodos-fg install/README (desktop-usable); upstream rows ok
 2026-11-28 review42: T094,T096,T098 ok; T100 blocked by my accept SIGPIPE -> fixed, PASS, done; T097 stale wlroots lib -> accept rebuilds, todo max6; T099 a2 relabel cheat reverted, layer.c clang-formatted (T078+T098 PASS), split T101 (insert-before copy) + T099 (blend, FRAMEGEN=3); +T102 lite manifest select (gradle); D26 R39-41
 2026-11-28 review41: T092 ok (4 JVM, redaction); T098 blocked 5x (codex ~40s/attempt, never edits dense one-liner layer.c) -> todo max4 w/ explicit fg_insert_dup recipe, D-after-R; T099 REVIEW (M before R); +T100 lite rootfs (pure PC); T094 phone running; R38
 2026-11-28 review40: T088,T090,T095 ok; T093 blocked 7x (no 2nd-present code) -> T098 copy-insert + T099 blend; T091 failing on missing wlr_* syms (lib built backends=[], xwayland off; stub whack-a-mole) -> T096 guest full-ABI rebuild + T097 rerun; R37
