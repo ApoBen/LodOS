@@ -38,12 +38,13 @@ rm -f "$RUN/$SOCK" "$RUN/$SOCK.lock" "$RUN/ctl" "$OUT/fb.ppm"
 PIDS=()
 cleanup(){ set +e; for p in "${PIDS[@]}"; do kill -TERM -- "-$p" 2>/dev/null || kill -TERM "$p" 2>/dev/null; done; for p in "${PIDS[@]}"; do wait "$p" 2>/dev/null; done; rm -f "$RUN/$SOCK" "$RUN/$SOCK.lock" "$RUN/ctl"; }
 trap cleanup EXIT INT TERM
-# wlroots 0.18 needs a DRM fd to create either GLES2 or Vulkan renderers.
-# Capture phosh using the proven pixman desktop flow, then probe the Zink path
-# independently through the same no-dmabuf Wayland transport.
+# wlroots 0.18 needs a DRM fd to create either GLES2 or Vulkan renderers on
+# this headless backend. Capture the phosh session with its visible foot demo
+# (the lock screen is mostly black and the empty app grid is sparse),
+# then probe Zink independently through the same no-dmabuf Wayland transport.
 GPUENV=(WAYLAND_DISPLAY="$SOCK" LIBGL_KOPPER_DRI2=1 MESA_LOADER_DRIVER_OVERRIDE=zink VK_DRIVER_FILES=/tmp/lodos-gpu/guest_icd.json VK_ICD_FILENAMES=/tmp/lodos-gpu/guest_icd.json LODOS_VK_SOCK="$VKS" LD_LIBRARY_PATH="/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
-XDG_RUNTIME_DIR="$RUN" bash scripts/pc-desktop.sh phosh
-cp docs/screens/T038-phosh.png docs/screens/T073-phosh-gpu.png
+XDG_RUNTIME_DIR="$RUN" bash scripts/pc-desktop.sh phosh-home
+cp docs/screens/T042-phosh-foot.png docs/screens/T073-phosh-gpu.png
 setsid env VK_DRIVER_FILES="$HOST_ICD" VK_ICD_FILENAMES="$HOST_ICD" LODOS_VK_SOCK="$VKS" "$OUT/vkb_server" >"$OUT/vkb.log" 2>&1 & PIDS+=("$!")
 for _ in $(seq 1 100); do grep -q listening "$OUT/vkb.log" && break; sleep .05; done
 grep -q listening "$OUT/vkb.log" || { cat "$OUT/vkb.log"; exit 1; }
