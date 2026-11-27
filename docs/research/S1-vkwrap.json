@@ -1,7 +1,7 @@
 {
   "works": false,
   "vkcube_fps": null,
-  "bridge_vkcube_fps": 9.725822,
+  "bridge_vkcube_fps": 9.006704,
   "zink_glxgears_fps": null,
   "missing_exts": [],
   "blockers": [
