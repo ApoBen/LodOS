@@ -20,10 +20,10 @@ print("full=%d lite=%d ratio=%.3f"%(fs,ls,ls/fs))
 assert ls < fs*0.95, "lite must be >=5% smaller"
 PY
 L=$(tar -tzf "$lite")
-echo "$L" | grep -qE '^\./usr/bin/apt$|^usr/bin/apt$'
-echo "$L" | grep -q 'etc/dpkg/dpkg.cfg.d/01-lodos-lite'
-! echo "$L" | grep -qE 'usr/share/man/man1/.+\.gz$'
-! echo "$L" | grep -qE 'usr/share/doc/[^/]+/changelog'
+grep -qE '^\./usr/bin/apt$|^usr/bin/apt$' <<<"$L"
+grep -q 'etc/dpkg/dpkg.cfg.d/01-lodos-lite' <<<"$L"
+! grep -qE 'usr/share/man/man1/.+\.gz$' <<<"$L"
+! grep -qE 'usr/share/doc/[^/]+/changelog' <<<"$L"
 tar -xzOf "$lite" ./etc/dpkg/dpkg.cfg.d/01-lodos-lite 2>/dev/null | grep -q 'path-exclude' || tar -xzOf "$lite" etc/dpkg/dpkg.cfg.d/01-lodos-lite | grep -q 'path-exclude'
 mv "$lite" /tmp/T100.first.tar.gz
 timeout 30m bash scripts/make-rootfs-release.sh --arch arm64 --variant lite --url-base https://example.invalid/lodos --out $O >/dev/null 2>&1
