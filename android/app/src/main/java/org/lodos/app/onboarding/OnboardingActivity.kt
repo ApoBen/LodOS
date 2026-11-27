@@ -65,7 +65,11 @@ class OnboardingActivity : Activity() {
         })
         content.addView(Button(this).apply {
             setText(R.string.onboarding_done)
-            setOnClickListener { finish() }
+            setOnClickListener {
+                getSharedPreferences(org.lodos.app.MainActivity.ONBOARDING_PREFS, MODE_PRIVATE)
+                    .edit().putBoolean(org.lodos.app.MainActivity.ONBOARDING_DONE, true).apply()
+                finish()
+            }
         })
         setContentView(ScrollView(this).apply { addView(content, ViewGroup.LayoutParams(-1, -2)) })
     }

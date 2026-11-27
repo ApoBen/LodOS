@@ -5,37 +5,97 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.TextView
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import org.lodos.app.LaunchRouter.Destination
+import org.lodos.app.onboarding.OnboardingActivity
 import org.lodos.app.bugreport.BugReportCollector
+import org.lodos.app.settings.SettingsActivity
+import org.lodos.app.setup.SetupActivity
+import org.lodos.app.setup.SetupStateMachine
+import org.lodos.app.setup.SharedPreferencesSetupStore
 import org.lodos.app.session.GuestSessionService
+import org.lodos.app.terminal.TerminalActivity
+import java.io.File
 
 class MainActivity : Activity() {
+    private var routed = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Test-only launcher hook used by phone-audio-test.sh. The launcher activity
-        // is exported, while GuestSessionService correctly remains private.
-        if (intent?.getBooleanExtra("debug_start_guest_session", false) == true) {
-            GuestSessionService.startAudioTest(this)
-        }
-        setContentView(R.layout.activity_main)
+    }
 
-        val statusText = findViewById<TextView>(R.id.status_text)
-        statusText.text = stringFromJNI()
+    override fun onResume() {
+        super.onResume()
+        if (routed) return
+        routed = true
+        routeFromSavedState()
+    }
+
+    private fun routeFromSavedState() {
+        val state = getSharedPreferences("lodos_setup", MODE_PRIVATE)
+        val setup = SetupStateMachine(
+            SharedPreferencesSetupStore(state),
+            rootfsInstalled = { rootfsPresent() }
+        ).state
+        when (LaunchRouter.route(LaunchRouter.State(
+            onboardingComplete = getSharedPreferences(ONBOARDING_PREFS, MODE_PRIVATE)
+                .getBoolean(ONBOARDING_DONE, false),
+            setup = setup,
+            rootfsPresent = rootfsPresent()
+        ))) {
+            Destination.Onboarding -> startActivityForResult(Intent(this, OnboardingActivity::class.java), REQUEST_ONBOARDING)
+            Destination.Setup -> startActivity(Intent(this, SetupActivity::class.java))
+            Destination.Desktop -> startActivity(Intent(this, DisplayActivity::class.java))
+        }
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_ONBOARDING) routeFromSavedState()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, "Settings")
         BugReportCollector.addMenuItem(menu)
+        menu.add(Menu.NONE, MENU_TERMINAL, Menu.NONE, "Linux Terminal")
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            menu.add(Menu.NONE, MENU_DEBUG, Menu.NONE, "Native debug info")
+        }
         return true
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        BugReportCollector.handleMenuItem(this, item, "main activity") || super.onOptionsItemSelected(item)
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        when (item.itemId) {
+            MENU_SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
+            MENU_TERMINAL -> startActivity(Intent(this, TerminalActivity::class.java))
+            MENU_DEBUG -> {
+                System.loadLibrary("lodos_native")
+                setContentView(R.layout.activity_main)
+                findViewById<TextView>(R.id.status_text).text = stringFromJNI()
+            }
+            else -> {
+                if (BugReportCollector.handleMenuItem(this, item, "main activity")) return true
+                return super.onOptionsItemSelected(item)
+            }
+        }
+        return true
+    }
+
+    private fun rootfsPresent(): Boolean {
+        val root = File(filesDir, "rootfs")
+        return File(root, "etc/debian_version").exists() && File(root, "bin/sh").exists()
+    }
 
     private external fun stringFromJNI(): String
 
     companion object {
-        init {
-            System.loadLibrary("lodos_native")
-        }
+        private const val MENU_SETTINGS = 0x10D06
+        private const val MENU_TERMINAL = 0x10D07
+        private const val MENU_DEBUG = 0x10D08
+        private const val REQUEST_ONBOARDING = 0x10D09
+        const val ONBOARDING_PREFS = "lodos_onboarding"
+        const val ONBOARDING_DONE = "done"
     }
 }
