@@ -12,7 +12,7 @@ OUT=/tmp/T087.dumpsys
 mkdir -p build/T087
 
 bash scripts/phone-rootfs.sh
-bash scripts/guest-setup.sh PKGS="dbus pulseaudio pulseaudio-utils sox"
+PKGS="dbus pulseaudio pulseaudio-utils sox" bash scripts/guest-setup.sh
 ./gradlew -p android :app:assembleDebug
 "${A[@]}" install -r android/app/build/outputs/apk/debug/app-debug.apk
 
@@ -36,8 +36,9 @@ done
   "${A[@]}" logcat -d -s LodOS.Session lodos-audio | tail -80
   exit 1
 }
-EXTRA_BINDS="-b /data/data/$PKG/files/run:/run/lodos" bash scripts/phone-run.sh \
-  'sox -q -n -r 48000 -c 2 -b 16 /tmp/T087-tone.wav synth 3 sine 440 vol 0.5; paplay -s unix:/run/lodos/pulse/native.sock -d lodos /tmp/T087-tone.wav' \
+NATIVE_DIR=$("${A[@]}" shell "dumpsys package $PKG | sed -n 's/.*nativeLibraryDir=\([^ ]*\).*/\1/p' | head -1" | tr -d '\r')
+EXTRA_BINDS="-b /data/data/$PKG/files/run:/run/lodos -b $NATIVE_DIR/liblodos_audio_relay.so:/run/lodos-audio-relay" bash scripts/phone-run.sh \
+  'set -e; mkdir -p /usr/share/lodos; printf "%s\n" "load-module module-pipe-sink file=/run/lodos/pulse/sink.fifo sink_name=lodos format=s16le rate=48000 channels=2 use_system_clock_for_timing=yes" "load-module module-native-protocol-unix socket=/run/lodos/pulse/native.sock auth-anonymous=1" "load-module module-suspend-on-idle timeout=1" >/usr/share/lodos/pulse-lodos.pa; /run/lodos-audio-relay --fifo /run/lodos/pulse/sink.fifo --sock /run/lodos/audio.sock & RELAY=$!; pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no --realtime=no --high-priority=no --disable-shm=yes --log-target=stderr --log-level=warn -F /usr/share/lodos/pulse-lodos.pa >/tmp/T087-pulse.log 2>&1 & PA=$!; for n in $(seq 100); do [ -S /run/lodos/pulse/native.sock ] && break; sleep .1; done; sox -q -n -r 48000 -c 2 -b 16 /tmp/T087-tone.wav synth 3 sine 440 vol 0.5; paplay -s unix:/run/lodos/pulse/native.sock -d lodos /tmp/T087-tone.wav; kill $RELAY $PA 2>/dev/null || true' \
   >build/T087/tone.log 2>&1 &
 TONE_PID=$!
 sleep 1

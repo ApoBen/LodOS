@@ -36,11 +36,18 @@ class GuestSessionService : Service() {
         const val CHANNEL = "guest_session"
         const val NOTIF_ID = 0x10D0
         private const val EXTRA_SDCARD_GRANTED = "sdcard_granted"
+        private const val EXTRA_DEBUG_AUDIO = "debug_audio_test"
         private const val TAG = "LodOS.Session"
 
         fun start(ctx: Context, sdcardGranted: Boolean = false) {
             val i = Intent(ctx, GuestSessionService::class.java).setAction(ACTION_START)
                 .putExtra(EXTRA_SDCARD_GRANTED, sdcardGranted)
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+        }
+
+        fun startAudioTest(ctx: Context) {
+            val i = Intent(ctx, GuestSessionService::class.java).setAction(ACTION_START)
+                .putExtra(EXTRA_DEBUG_AUDIO, true)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 
@@ -60,6 +67,7 @@ class GuestSessionService : Service() {
     lateinit var controller: SessionController
         private set
     private val listener: (SessionState) -> Unit = { s -> onState(s) }
+    @Volatile private var debugAudioTest = false
 
     override fun onCreate() {
         super.onCreate()
@@ -80,6 +88,7 @@ class GuestSessionService : Service() {
                 stopSelf()
             }
             else -> {
+                debugAudioTest = intent?.getBooleanExtra(EXTRA_DEBUG_AUDIO, false) == true
                 goForeground(controller.state)
                 worker.execute {
                     runDesktop(intent?.getBooleanExtra(EXTRA_SDCARD_GRANTED, false) == true)
@@ -142,7 +151,7 @@ class GuestSessionService : Service() {
                         audioBridge.stop()
                         return
                     }
-                    audioBridge.start()
+                    audioBridge.start(debugAudioTest)
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> controller.start(step.spec)
             }

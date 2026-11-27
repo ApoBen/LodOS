@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.TextView
+import java.io.File
 import org.lodos.app.bugreport.BugReportCollector
 import org.lodos.app.session.GuestSessionService
 
@@ -16,7 +17,7 @@ class MainActivity : Activity() {
         // is exported, while GuestSessionService correctly remains private.
         if (intent?.getBooleanExtra("debug_start_guest_session", false) == true) {
             File(filesDir, "run").apply { mkdirs(); setReadable(true, false); setWritable(true, false); setExecutable(true, false) }
-            GuestSessionService.start(this)
+            GuestSessionService.startAudioTest(this)
         }
         setContentView(R.layout.activity_main)
 

@@ -25,7 +25,7 @@ class AudioBridge(
 
     private var process: GuestProcess? = null
 
-    @Synchronized fun start() {
+    @Synchronized fun start(debugShellClient: Boolean = false) {
         if (process != null) return
         logsDir.mkdirs()
         runDir.mkdirs()
@@ -35,8 +35,10 @@ class AudioBridge(
         // Don't launch proot until the host has bound the path it will receive as a bind source.
         repeat(50) {
             if (socket.exists()) {
-                // Debug phone-audio harness may run a shell-uid relay client. The
-                // debug launcher opens runDir; normal launches keep it private.
+                if (debugShellClient) {
+                    socket.setReadable(true, false)
+                    socket.setWritable(true, false)
+                }
                 return
             }
             Thread.sleep(20)
