@@ -1,6 +1,9 @@
 package org.lodos.app.setup
 
 import android.content.Context
+import org.lodos.app.lite.AndroidDeviceSpec
+import org.lodos.app.lite.LiteMode
+import org.lodos.app.lite.LiteModeStore
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -95,6 +98,9 @@ class HttpRootfsRepo(
     override fun cancel() { cancelled = true; connection?.disconnect() }
 
     companion object {
+        fun selectManifestKey(json: String, arch: String, lite: Boolean): String =
+            if (lite && Regex("\\\"${Regex.escape("$arch-lite")}\\\"\\s*:").containsMatchIn(json)) "$arch-lite" else arch
+
         fun parseManifest(json: String, arch: String): RootfsSpec {
             val block = Regex("\\\"${Regex.escape(arch)}\\\"\\s*:\\s*\\{([^}]*)}").find(json)?.groupValues?.get(1)
                 ?: error("Missing $arch in rootfs manifest")
@@ -106,7 +112,8 @@ class HttpRootfsRepo(
         fun rootfsSpec(context: Context): RootfsSpec {
             val json = context.assets.open("rootfs-manifest.json").bufferedReader().use { it.readText() }
             val arch = if (android.os.Build.SUPPORTED_ABIS.any { it.contains("arm64") }) "arm64" else "x86_64"
-            return parseManifest(json, arch)
+            val lite = LiteMode.resolve(AndroidDeviceSpec.read(context), LiteModeStore(context).userForce).isLite
+            return parseManifest(json, selectManifestKey(json, arch, lite))
         }
     }
 }

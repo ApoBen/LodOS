@@ -579,7 +579,7 @@ static void VKAPI_CALL layer_get_queue(VkDevice dev, uint32_t family, uint32_t i
     d->queue_family = family;
 }
 static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, uint32_t appidx, uint64_t seq,
-                              const char *dump_path, uint64_t dump_seq) {
+                              const char *dump_path, uint64_t dump_seq, const char *kind) {
     if (!d->create_fence || !d->wait_fences || !d->destroy_fence)
         return VK_SUCCESS;
     d->wait_idle(q);
@@ -730,8 +730,11 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, u
                                .pImageIndices = &ni};
         r = d->present(q, &pi);
         d->downstream_presents++;
-        fprintf(stderr, "LODOS_FG present seq=%llu kind=D src=%llu\n", (unsigned long long)seq,
-                (unsigned long long)s->present_count);
+        if (!strcmp(kind, "M"))
+            fprintf(stderr, "LODOS_FG present seq=%llu kind=M src=cur\n", (unsigned long long)seq);
+        else
+            fprintf(stderr, "LODOS_FG present seq=%llu kind=D src=%llu\n", (unsigned long long)seq,
+                    (unsigned long long)s->present_count);
         d->wait_idle(q);
         if (capture && buf && mem) {
             void *map = NULL;
@@ -950,11 +953,13 @@ static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) 
         }
         uint64_t thisframe = ++s->present_count;
         const char *framegen_env = getenv("LODOS_FG_FRAMEGEN");
-        int framegen = framegen_env &&
-                       (!strcmp(framegen_env, "1") || !strcmp(framegen_env, "true") || !strcmp(framegen_env, "yes"));
+        int framegen = framegen_env ? atoi(framegen_env) : 0;
+        if (framegen_env && (!strcmp(framegen_env, "true") || !strcmp(framegen_env, "yes")))
+            framegen = 1;
         uint64_t real_seq = framegen ? thisframe * 2 - 1 : thisframe;
-        fprintf(stderr, "LODOS_FG present seq=%llu kind=R src=%llu\n",
-                (unsigned long long)(framegen ? real_seq : thisframe), (unsigned long long)thisframe);
+        if (framegen != 2)
+            fprintf(stderr, "LODOS_FG present seq=%llu kind=R src=%llu\n",
+                    (unsigned long long)(framegen ? real_seq : thisframe), (unsigned long long)thisframe);
         int capture = dump_path && *dump_path && format_ok &&
                       ((dump_seq && dump_seq == real_seq) || (!dump_seq && thisframe == dump_frame)) &&
                       d->create_buffer && d->copy_image_to_buffer && d->map_memory;
@@ -1059,16 +1064,41 @@ static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) 
         p.pImageIndices = ix;
         p.waitSemaphoreCount = made;
         p.pWaitSemaphores = waits;
+        const char *fg = getenv("LODOS_FG_FRAMEGEN");
+        int framegen = fg ? atoi(fg) : 0;
+        if (fg && (!strcmp(fg, "true") || !strcmp(fg, "yes")))
+            framegen = 1;
+        if ((result == VK_SUCCESS) && framegen == 2)
+            for (uint32_t j = 0; j < n; j++) {
+                ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
+                if (s && s->present_count >= 2) {
+                    uint64_t seq = s->present_count * 2 - 2;
+                    VkResult mr = fg_insert_dup(d, q, s, pi->pImageIndices[j], seq, dump_path, dump_seq, "M");
+                    if (mr != VK_SUCCESS)
+                        fprintf(stderr, "LODOS_FG inserted frame failed r=%d\n", mr);
+                }
+            }
+        if (framegen == 2)
+            for (uint32_t j = 0; j < n; j++) {
+                ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
+                if (s)
+                    fprintf(stderr, "LODOS_FG present seq=%llu kind=R src=%llu\n",
+                            (unsigned long long)(s->present_count * 2 - 1), (unsigned long long)s->present_count);
+            }
         result = d->present(q, &p);
         d->downstream_presents += made;
         if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
             const char *fg = getenv("LODOS_FG_FRAMEGEN");
-            if (fg && (!strcmp(fg, "1") || !strcmp(fg, "true") || !strcmp(fg, "yes")))
+            int framegen = fg ? atoi(fg) : 0;
+            if (fg && (!strcmp(fg, "true") || !strcmp(fg, "yes")))
+                framegen = 1;
+            if (framegen == 1)
                 for (uint32_t j = 0; j < n; j++) {
                     ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
                     if (s) {
                         VkResult dr =
-                            fg_insert_dup(d, q, s, pi->pImageIndices[j], s->present_count * 2, dump_path, dump_seq);
+                            fg_insert_dup(d, q, s, pi->pImageIndices[j], s->present_count * 2, dump_path, dump_seq,
+                                          "D");
                         if (dr != VK_SUCCESS)
                             fprintf(stderr, "LODOS_FG duplicate failed r=%d\n", dr);
                     }
