@@ -10,7 +10,7 @@ Built from leegao/bionic-vulkan-wrapper commit 3abf48704a4d9303967a0811c0dc8ff85
 
 ## Measurements and blockers
 
-Wrapper vkcube FPS and Zink glxgears FPS are null because the wrapper did not load as a guest ICD. The existing bridge has no headless WSI; Debian vkcube cannot run without a WSI socket. The numeric bridge_vkcube_fps field therefore records the same-device offscreen triangle throughput proxy, not vkcube FPS. The script records the measured value in docs/research/S1-vkwrap.json.json. Missing required extensions were not queried because the wrapper load failed.
+Wrapper vkcube FPS and Zink glxgears FPS are null because the wrapper did not load as a guest ICD. The existing bridge has no headless WSI; Debian vkcube cannot run without a WSI socket. The numeric bridge_vkcube_fps field therefore records the same-device offscreen triangle throughput proxy, not vkcube FPS. The script records the measured value in docs/research/S1-vkwrap.json. Missing required extensions were not queried because the wrapper load failed.
 
 ## Recommendation
 

@@ -4,7 +4,7 @@ source orch/env.sh
 adb get-state >/dev/null 2>&1 || { echo "no phone"; exit 1; }
 test -s scripts/phone-vkwrap-spike.sh
 timeout 20m bash scripts/phone-vkwrap-spike.sh >/tmp/T056.run.log 2>&1 || { tail -30 /tmp/T056.run.log; echo "script failed (ok only if json says works=false)"; }
-python3 -I - docs/research/S1-vkwrap.json.json <<'PY'
+python3 -I - docs/research/S1-vkwrap.json <<'PY'
 import json,sys
 j=json.load(open(sys.argv[1]))
 for k in ("works","bridge_vkcube_fps","missing_exts","blockers","license","verdict"): assert k in j,k
