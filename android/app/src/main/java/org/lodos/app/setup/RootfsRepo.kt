@@ -6,7 +6,8 @@ package org.lodos.app.setup
 data class RootfsSpec(
     val url: String,
     val sha256: String,
-    val version: String = "debian-trixie-arm64"
+    val version: String = "debian-trixie-arm64",
+    val sizeBytes: Long? = null
 )
 
 /**

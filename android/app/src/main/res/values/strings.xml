@@ -15,6 +15,7 @@
     <string name="setup_status_extracting">Status: Extracting (%1$d%%)</string>
     <string name="setup_status_ready">Status: Ready (100%%)</string>
     <string name="setup_status_error">Status: Error</string>
+    <string name="setup_status_space_error">Not enough storage to install Linux. Free space in app cache and app storage, then retry.</string>
     <string name="setup_btn_back">Back</string>
     <string name="setup_btn_continue">Continue</string>
     <string name="setup_btn_install">Install Rootfs</string>

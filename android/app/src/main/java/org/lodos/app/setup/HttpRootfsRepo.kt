@@ -54,6 +54,7 @@ class HttpRootfsRepo(
             }
             val total = conn.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                 ?: conn.getHeaderField("Content-Length")?.toLongOrNull()?.plus(offset)
+                ?: spec.sizeBytes
                 ?: -1L
             conn.inputStream.use { input -> FileOutputStream(part, offset > 0).use { output ->
                 val buf = ByteArray(64 * 1024)
@@ -62,7 +63,7 @@ class HttpRootfsRepo(
                     if (cancelled || Thread.currentThread().isInterrupted) throw java.io.IOException("Download cancelled")
                     val n = input.read(buf); if (n < 0) break
                     output.write(buf, 0, n); count += n
-                    if (total > 0) onProgress(((count * 100 / total).coerceIn(0, 100)).toInt())
+                    RootfsSpace.progressPercent(count, total.takeIf { it > 0 }, spec.sizeBytes)?.let(onProgress)
                 }
             } }
             if (cancelled) throw java.io.IOException("Download cancelled")
@@ -99,7 +100,8 @@ class HttpRootfsRepo(
                 ?: error("Missing $arch in rootfs manifest")
             fun field(name: String) = Regex("\\\"${Regex.escape(name)}\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"")
                 .find(block)?.groupValues?.get(1)
-            return RootfsSpec(field("url") ?: error("Missing $arch URL"), field("sha256") ?: error("Missing $arch SHA-256"), field("version") ?: "debian-trixie-$arch")
+            val sizeBytes = Regex("\\\"size\\\"\\s*:\\s*(\\d+)").find(block)?.groupValues?.get(1)?.toLongOrNull()
+            return RootfsSpec(field("url") ?: error("Missing $arch URL"), field("sha256") ?: error("Missing $arch SHA-256"), field("version") ?: "debian-trixie-$arch", sizeBytes)
         }
         fun rootfsSpec(context: Context): RootfsSpec {
             val json = context.assets.open("rootfs-manifest.json").bufferedReader().use { it.readText() }

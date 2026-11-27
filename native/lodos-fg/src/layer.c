@@ -43,6 +43,11 @@ typedef struct DeviceDispatch {
     PFN_vkCmdPipelineBarrier barrier; PFN_vkCmdBlitImage blit;
     PFN_vkQueueSubmit submit; PFN_vkQueueWaitIdle wait_idle;
     PFN_vkCreateSemaphore create_semaphore; PFN_vkDestroySemaphore destroy_semaphore;
+    PFN_vkCreateBuffer create_buffer; PFN_vkDestroyBuffer destroy_buffer;
+    PFN_vkGetBufferMemoryRequirements get_buffer_requirements;
+    PFN_vkBindBufferMemory bind_buffer;
+    PFN_vkMapMemory map_memory; PFN_vkUnmapMemory unmap_memory;
+    PFN_vkCmdCopyImageToBuffer copy_image_to_buffer;
     VkPhysicalDevice physical;
     VkQueue queue; uint32_t queue_family;
     struct ProxySwapchain *swaps;
@@ -50,7 +55,7 @@ typedef struct DeviceDispatch {
 } DeviceDispatch;
 typedef struct ProxySwapchain {
     VkSwapchainKHR real; VkDevice device; VkFormat format; VkExtent2D app_extent, real_extent;
-    uint32_t count, queue_family; VkImage *images; VkDeviceMemory *memory; VkImageLayout *layouts;
+    uint32_t count, queue_family; uint64_t present_count; VkImage *images; VkDeviceMemory *memory; VkImageLayout *layouts;
     VkSemaphore *done; VkCommandPool pool; struct ProxySwapchain *next;
 } ProxySwapchain;
 static InstanceDispatch *instances;
@@ -66,6 +71,17 @@ static float scale_factor(void) {
     if (p && !strcmp(p, "quality")) return 1.5f;
     if (p && !strcmp(p, "performance")) return 2.0f;
     return 1.7f;
+}
+/* Minimal PNG encoder: uncompressed DEFLATE blocks keep the layer independent
+ * of libpng/zlib. Input rows are RGBA8. */
+static uint32_t png_crc(const unsigned char *p, size_t n) {
+    uint32_t c=~0u; for(size_t i=0;i<n;i++){c^=p[i];for(int b=0;b<8;b++)c=(c>>1)^(0xedb88320u&-(c&1));} return ~c;
+}
+static void put32(FILE*f,uint32_t v){unsigned char b[4]={(unsigned char)(v>>24),(unsigned char)(v>>16),(unsigned char)(v>>8),(unsigned char)v};fwrite(b,1,4,f);}
+static int png_chunk(FILE*f,const char type[4],const unsigned char*data,uint32_t n){put32(f,n);fwrite(type,1,4,f);if(n)fwrite(data,1,n,f);unsigned char*tmp=malloc((size_t)n+4);if(!tmp)return 0;memcpy(tmp,type,4);if(n)memcpy(tmp+4,data,n);put32(f,png_crc(tmp,(size_t)n+4));free(tmp);return !ferror(f);}
+static int write_png(const char*path,const unsigned char*rgba,uint32_t w,uint32_t h){
+    FILE*f=fopen(path,"wb");if(!f)return 0;const unsigned char sig[8]={137,80,78,71,13,10,26,10};fwrite(sig,1,8,f);unsigned char ihdr[13];ihdr[0]=w>>24;ihdr[1]=w>>16;ihdr[2]=w>>8;ihdr[3]=w;ihdr[4]=h>>24;ihdr[5]=h>>16;ihdr[6]=h>>8;ihdr[7]=h;ihdr[8]=8;ihdr[9]=6;memset(ihdr+10,0,3);int ok=png_chunk(f,"IHDR",ihdr,13);
+    size_t raw_n=(size_t)h*((size_t)w*4+1), blocks=(raw_n+65534)/65535, z_n=2+raw_n+blocks*5+4;unsigned char*z=malloc(z_n);if(!z)ok=0;size_t at=0;if(z){z[at++]=0x78;z[at++]=0x01;uint32_t a=1,b=0;size_t pos=0;while(pos<raw_n){uint16_t len=(uint16_t)((raw_n-pos)>65535?65535:(raw_n-pos));z[at++]=(pos+len==raw_n)?1:0;z[at++]=(unsigned char)len;z[at++]=(unsigned char)(len>>8);uint16_t inv=(uint16_t)~len;z[at++]=(unsigned char)inv;z[at++]=(unsigned char)(inv>>8);for(uint32_t k=0;k<len;k++){size_t rowbytes=(size_t)w*4+1, ry=(pos+k)/rowbytes, rx=(pos+k)%rowbytes;unsigned char v=rx?rgba[ry*(size_t)w*4+rx-1]:0;z[at++]=v;a=(a+v)%65521;b=(b+a)%65521;}pos+=len;}uint32_t ad=(b<<16)|a;z[at++]=ad>>24;z[at++]=ad>>16;z[at++]=ad>>8;z[at++]=ad;ok=ok&&png_chunk(f,"IDAT",z,(uint32_t)at);free(z);}ok=ok&&png_chunk(f,"IEND",NULL,0);if(fclose(f))ok=0;return ok;
 }
 static void *dispatch_key(const void *handle) { return handle ? *(void *const *)handle : NULL; }
 static InstanceDispatch *find_instance(const void *handle) {
@@ -206,7 +222,8 @@ static VkResult VKAPI_CALL layer_create_device(VkPhysicalDevice p, const VkDevic
     d->destroy_device = (PFN_vkDestroyDevice)gdpa(*out, "vkDestroyDevice");
     d->create_swapchain = (PFN_vkCreateSwapchainKHR)gdpa(*out, "vkCreateSwapchainKHR");
     d->get_images=(PFN_vkGetSwapchainImagesKHR)gdpa(*out,"vkGetSwapchainImagesKHR"); d->acquire=(PFN_vkAcquireNextImageKHR)gdpa(*out,"vkAcquireNextImageKHR"); d->present=(PFN_vkQueuePresentKHR)gdpa(*out,"vkQueuePresentKHR"); d->destroy_swapchain=(PFN_vkDestroySwapchainKHR)gdpa(*out,"vkDestroySwapchainKHR"); d->get_queue=(PFN_vkGetDeviceQueue)gdpa(*out,"vkGetDeviceQueue");
-    d->create_image=(PFN_vkCreateImage)gdpa(*out,"vkCreateImage"); d->destroy_image=(PFN_vkDestroyImage)gdpa(*out,"vkDestroyImage"); d->get_requirements=(PFN_vkGetImageMemoryRequirements)gdpa(*out,"vkGetImageMemoryRequirements"); d->allocate_memory=(PFN_vkAllocateMemory)gdpa(*out,"vkAllocateMemory"); d->free_memory=(PFN_vkFreeMemory)gdpa(*out,"vkFreeMemory"); d->bind_image=(PFN_vkBindImageMemory)gdpa(*out,"vkBindImageMemory"); d->create_pool=(PFN_vkCreateCommandPool)gdpa(*out,"vkCreateCommandPool"); d->destroy_pool=(PFN_vkDestroyCommandPool)gdpa(*out,"vkDestroyCommandPool"); d->allocate_cmd=(PFN_vkAllocateCommandBuffers)gdpa(*out,"vkAllocateCommandBuffers"); d->free_cmd=(PFN_vkFreeCommandBuffers)gdpa(*out,"vkFreeCommandBuffers"); d->begin_cmd=(PFN_vkBeginCommandBuffer)gdpa(*out,"vkBeginCommandBuffer"); d->end_cmd=(PFN_vkEndCommandBuffer)gdpa(*out,"vkEndCommandBuffer"); d->barrier=(PFN_vkCmdPipelineBarrier)gdpa(*out,"vkCmdPipelineBarrier"); d->blit=(PFN_vkCmdBlitImage)gdpa(*out,"vkCmdBlitImage"); d->submit=(PFN_vkQueueSubmit)gdpa(*out,"vkQueueSubmit"); d->wait_idle=(PFN_vkQueueWaitIdle)gdpa(*out,"vkQueueWaitIdle"); d->create_semaphore=(PFN_vkCreateSemaphore)gdpa(*out,"vkCreateSemaphore"); d->destroy_semaphore=(PFN_vkDestroySemaphore)gdpa(*out,"vkDestroySemaphore"); d->physical=p;
+    d->create_image=(PFN_vkCreateImage)gdpa(*out,"vkCreateImage"); d->destroy_image=(PFN_vkDestroyImage)gdpa(*out,"vkDestroyImage"); d->get_requirements=(PFN_vkGetImageMemoryRequirements)gdpa(*out,"vkGetImageMemoryRequirements"); d->allocate_memory=(PFN_vkAllocateMemory)gdpa(*out,"vkAllocateMemory"); d->free_memory=(PFN_vkFreeMemory)gdpa(*out,"vkFreeMemory"); d->bind_image=(PFN_vkBindImageMemory)gdpa(*out,"vkBindImageMemory"); d->create_pool=(PFN_vkCreateCommandPool)gdpa(*out,"vkCreateCommandPool"); d->destroy_pool=(PFN_vkDestroyCommandPool)gdpa(*out,"vkDestroyCommandPool"); d->allocate_cmd=(PFN_vkAllocateCommandBuffers)gdpa(*out,"vkAllocateCommandBuffers"); d->free_cmd=(PFN_vkFreeCommandBuffers)gdpa(*out,"vkFreeCommandBuffers"); d->begin_cmd=(PFN_vkBeginCommandBuffer)gdpa(*out,"vkBeginCommandBuffer"); d->end_cmd=(PFN_vkEndCommandBuffer)gdpa(*out,"vkEndCommandBuffer"); d->barrier=(PFN_vkCmdPipelineBarrier)gdpa(*out,"vkCmdPipelineBarrier"); d->blit=(PFN_vkCmdBlitImage)gdpa(*out,"vkCmdBlitImage"); d->submit=(PFN_vkQueueSubmit)gdpa(*out,"vkQueueSubmit"); d->wait_idle=(PFN_vkQueueWaitIdle)gdpa(*out,"vkQueueWaitIdle"); d->create_semaphore=(PFN_vkCreateSemaphore)gdpa(*out,"vkCreateSemaphore"); d->destroy_semaphore=(PFN_vkDestroySemaphore)gdpa(*out,"vkDestroySemaphore");
+    d->create_buffer=(PFN_vkCreateBuffer)gdpa(*out,"vkCreateBuffer");d->destroy_buffer=(PFN_vkDestroyBuffer)gdpa(*out,"vkDestroyBuffer");d->get_buffer_requirements=(PFN_vkGetBufferMemoryRequirements)gdpa(*out,"vkGetBufferMemoryRequirements");d->bind_buffer=(PFN_vkBindBufferMemory)gdpa(*out,"vkBindBufferMemory");d->map_memory=(PFN_vkMapMemory)gdpa(*out,"vkMapMemory");d->unmap_memory=(PFN_vkUnmapMemory)gdpa(*out,"vkUnmapMemory");d->copy_image_to_buffer=(PFN_vkCmdCopyImageToBuffer)gdpa(*out,"vkCmdCopyImageToBuffer");d->physical=p;
     if (!d->destroy_device) {
         PFN_vkDestroyDevice destroy = (PFN_vkDestroyDevice)gdpa(*out, "vkDestroyDevice");
         if (destroy) destroy(*out, a);
@@ -218,6 +235,7 @@ static VkResult VKAPI_CALL layer_create_device(VkPhysicalDevice p, const VkDevic
 }
 static ProxySwapchain *proxy_find(DeviceDispatch*d,VkSwapchainKHR h){for(ProxySwapchain*s=d->swaps;s;s=s->next)if(s->real==h)return s;return NULL;}
 static uint32_t memory_type(DeviceDispatch*d,uint32_t bits){PFN_vkGetPhysicalDeviceMemoryProperties f=(PFN_vkGetPhysicalDeviceMemoryProperties)find_instance(d->physical)->gipa(find_instance(d->physical)->instance,"vkGetPhysicalDeviceMemoryProperties");VkPhysicalDeviceMemoryProperties p;f(d->physical,&p);for(uint32_t i=0;i<p.memoryTypeCount;i++)if((bits&(1u<<i))&&(p.memoryTypes[i].propertyFlags&VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))return i;for(uint32_t i=0;i<p.memoryTypeCount;i++)if(bits&(1u<<i))return i;return UINT32_MAX;}
+static uint32_t host_memory_type(DeviceDispatch*d,uint32_t bits){InstanceDispatch*id=find_instance(d->physical);PFN_vkGetPhysicalDeviceMemoryProperties f=(PFN_vkGetPhysicalDeviceMemoryProperties)id->gipa(id->instance,"vkGetPhysicalDeviceMemoryProperties");VkPhysicalDeviceMemoryProperties p;f(d->physical,&p);for(uint32_t i=0;i<p.memoryTypeCount;i++)if((bits&(1u<<i))&&(p.memoryTypes[i].propertyFlags&VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)&&(p.memoryTypes[i].propertyFlags&VK_MEMORY_PROPERTY_HOST_COHERENT_BIT))return i;return UINT32_MAX;}
 static VkResult VKAPI_CALL layer_get_images(VkDevice dev,VkSwapchainKHR h,uint32_t*n,VkImage*out){DeviceDispatch*d=find_device(dev);ProxySwapchain*s=d?proxy_find(d,h):NULL;if(!s)return d->get_images(dev,h,n,out);if(!out){*n=s->count;return VK_SUCCESS;}uint32_t c=*n<s->count?*n:s->count;memcpy(out,s->images,c*sizeof(VkImage));*n=c;return c<s->count?VK_INCOMPLETE:VK_SUCCESS;}
 static VkResult VKAPI_CALL layer_acquire(VkDevice dev,VkSwapchainKHR h,uint64_t t,VkSemaphore sem,VkFence fence,uint32_t*i){DeviceDispatch*d=find_device(dev);return d&&d->acquire?d->acquire(dev,h,t,sem,fence,i):VK_ERROR_INITIALIZATION_FAILED;}
 static void VKAPI_CALL layer_get_queue(VkDevice dev,uint32_t family,uint32_t index,VkQueue*q){DeviceDispatch*d=find_device(dev);if(!d||!d->get_queue)return;d->get_queue(dev,family,index,q);d->queue=*q;d->queue_family=family;}

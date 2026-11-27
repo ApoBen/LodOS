@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.IBinder
+import android.os.StatFs
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -233,6 +234,16 @@ class SetupActivity : Activity() {
             SetupStep.WELCOME -> machine.dispatch(SetupEvent.ContinueFromWelcome)
             SetupStep.ROOTFS -> when (state.rootfsStatus) {
                 RootfsStatus.MISSING, RootfsStatus.ERROR -> {
+                    if (repo is HttpRootfsRepo) {
+                        val spec = HttpRootfsRepo.rootfsSpec(this)
+                        val downloadFree = StatFs(cacheDir.path).availableBytes
+                        val dataFree = StatFs(filesDir.path).availableBytes
+                        val space = RootfsSpace.check(spec.sizeBytes, downloadFree, dataFree)
+                        if (space.isFailure) {
+                            machine.dispatch(SetupEvent.RootfsSpaceInsufficient(space.exceptionOrNull()?.message ?: "Not enough storage for Linux installation"))
+                            return
+                        }
+                    }
                     worker.execute { installer.install() }
                 }
                 RootfsStatus.READY -> machine.dispatch(SetupEvent.ProceedToStart)

@@ -23,6 +23,7 @@ sealed interface SetupEvent {
     data class ExtractProgress(val percent: Int) : SetupEvent
     data object ExtractComplete : SetupEvent
     data class RootfsFailed(val message: String) : SetupEvent
+    data class RootfsSpaceInsufficient(val message: String) : SetupEvent
     data object RetryRootfs : SetupEvent
     data object ProceedToStart : SetupEvent
     data object Reset : SetupEvent
@@ -128,6 +129,12 @@ data class SetupState(
                 } else {
                     state
                 }
+            }
+
+            is SetupEvent.RootfsSpaceInsufficient -> {
+                if (state.step == SetupStep.ROOTFS && !state.isBusy && state.rootfsStatus != RootfsStatus.READY) {
+                    state.copy(rootfsStatus = RootfsStatus.ERROR, progress = 0, errorMessage = event.message)
+                } else state
             }
 
             SetupEvent.RetryRootfs -> {
