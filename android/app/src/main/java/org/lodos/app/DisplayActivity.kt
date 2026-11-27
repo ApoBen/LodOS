@@ -63,7 +63,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         if (autoClient && clientMode != DesktopLaunchPlan.SESSION_CLIENT && !clientStarted) {
             clientStarted = true
             val bench = intent?.getIntExtra("bench", 0) ?: 0
-            if (clientMode == "guest") {
+            if (clientMode == "guest" || clientMode == "input-probe") {
                 spawnGuest(runDir)
             } else {
                 spawnShmFill(runDir, sockPath, bench)
@@ -146,6 +146,10 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     private fun spawnGuest(runDir: File) {
         Thread({
             try {
+                val isInputProbe = intent?.getStringExtra("client") == "input-probe"
+                val probeSource = if (isInputProbe) File(cacheDir, "input-probe.c").also { out ->
+                    assets.open("input-probe.c").use { input -> out.outputStream().use { output -> input.copyTo(output) } }
+                } else null
                 val rootfs = File(filesDir, "rootfs")
                 val prootTmp = File(cacheDir, "proot-tmp").apply { mkdirs() }
                 val shmDir = File(filesDir, "shm").apply { mkdirs() }
@@ -159,7 +163,16 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                 )
                 val spec = GuestSpec(
                     paths = paths,
-                    cmd = listOf("/bin/sh", "-lc", """
+                    cmd = listOf("/bin/sh", "-lc", if (isInputProbe) """
+                        set -e
+                        export DEBIAN_FRONTEND=noninteractive
+                        apt-get update -q
+                        apt-get install -y -q --no-install-recommends gcc libc6-dev libwayland-dev libwayland-bin wayland-protocols
+                        wayland-scanner client-header /usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml /tmp/xdg-shell-client-protocol.h
+                        wayland-scanner private-code /usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml /tmp/xdg-shell-client-protocol.c
+                        cc -O2 -I/tmp /tmp/input-probe.c /tmp/xdg-shell-client-protocol.c -o /tmp/input-probe -lwayland-client
+                        timeout 15s /tmp/input-probe
+                    """.trimIndent() else """
                         set -e
                         mkdir -p /etc/apt/apt.conf.d /etc/dpkg/dpkg.cfg.d
                         printf '%s\n' 'APT::Sandbox::User \"root\";' 'APT::Install-Recommends \"false\";' > /etc/apt/apt.conf.d/01lodos
@@ -170,12 +183,13 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                         if ! command -v weston-simple-shm >/dev/null 2>&1; then apt-get update -q && apt-get install -y -q --no-install-recommends weston; fi
                         timeout 5s weston-simple-shm
                     """.trimIndent()),
+                    extraBinds = probeSource?.let { listOf(it.absolutePath to "/tmp/input-probe.c") } ?: emptyList(),
                     workDir = "/root",
                 )
                 val argv = listOf(GuestLaunch.prootPath(paths)) + GuestLaunch.buildArgv(spec).drop(1)
                 val pb = ProcessBuilder(argv)
                 pb.environment().putAll(GuestLaunch.buildEnv(spec))
-                val logFile = File(cacheDir, "guest-wl-client.log")
+                val logFile = File(cacheDir, if (isInputProbe) "input-probe.log" else "guest-wl-client.log")
                 pb.redirectErrorStream(true).redirectOutput(logFile)
                 Log.i(TAG, "starting Debian guest wl_shm client rootfs=${rootfs.absolutePath} display=/run/lodos/wayland-0")
                 val p = pb.start()
