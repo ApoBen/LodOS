@@ -52,6 +52,10 @@ Winlator/GameNative Android variants often select device-specific graphics drive
 
 ## References
 
+## Compat presets loader
+
+The Android app packages `data/compat/presets.json` as the `presets.json` asset, keeping that file as the single source of truth. `CompatPresets` accepts schema version 1, exposes each preset's DXVK wrapper as metadata, and combines Box64 and Wine environment maps with per-app overrides. Overrides win and empty values are omitted. Unknown preset ids and unsupported versions produce clear errors. JVM tests load the repository JSON directly.
+
 - Box64 usage and rc-file precedence: https://github.com/ptitSeb/box64/blob/main/docs/USAGE.md
 - Box64 Wine guidance: https://github.com/ptitSeb/box64/blob/main/docs/WINE.md
 - GameNative Box64 setting inventory: https://github.com/utkarshdalal/GameNative/blob/master/app/src/main/assets/box64_env_vars.json
