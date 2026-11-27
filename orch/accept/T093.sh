@@ -5,9 +5,10 @@ source orch/env.sh
 cmake -S native/lodos-fg -B build/lodos-fg -DCMAKE_BUILD_TYPE=Release >/tmp/T093.cmake.log 2>&1 || { tail -20 /tmp/T093.cmake.log; exit 1; }
 cmake --build build/lodos-fg -j8 >/tmp/T093.build.log 2>&1 || { tail -20 /tmp/T093.build.log; exit 1; }
 bash orch/accept/T078.sh >/tmp/T093.t078.log 2>&1 || { echo "T078 regressed"; tail -20 /tmp/T093.t078.log; exit 1; }
+bash orch/accept/T101.sh >/tmp/T093.t101.log 2>&1 || { echo "T101/T098 regressed"; tail -20 /tmp/T093.t101.log; exit 1; }
 run(){ # $1=dump seq (0=none)
   rm -f /tmp/T093_s$1.png
-  LODOS_FG=1 LODOS_FG_FRAMEGEN=1 PH_FRAMES=20 PH_PATTERN=gray LODOS_FG_DUMP=/tmp/T093_s$1.png LODOS_FG_DUMP_SEQ=$1 \
+  LODOS_FG=1 LODOS_FG_FRAMEGEN=3 PH_FRAMES=20 PH_PATTERN=gray LODOS_FG_DUMP=/tmp/T093_s$1.png LODOS_FG_DUMP_SEQ=$1 \
     VK_LAYER_PATH="$PWD/build/lodos-fg" VK_INSTANCE_LAYERS=VK_LAYER_LODOS_fg \
     timeout 3m build/lodos-fg/present_headless 2>&1 | tee /tmp/T093_s$1.log >/dev/null
 }
