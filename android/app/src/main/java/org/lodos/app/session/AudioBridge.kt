@@ -34,7 +34,11 @@ class AudioBridge(
         process = runner.start(argv(nativeLibDir), env(socket.absolutePath), File(logsDir, "audio.log")) { }
         // Don't launch proot until the host has bound the path it will receive as a bind source.
         repeat(50) {
-            if (socket.exists()) return
+            if (socket.exists()) {
+                // Debug phone-audio harness may run a shell-uid relay client. The
+                // debug launcher opens runDir; normal launches keep it private.
+                return
+            }
             Thread.sleep(20)
         }
     }
