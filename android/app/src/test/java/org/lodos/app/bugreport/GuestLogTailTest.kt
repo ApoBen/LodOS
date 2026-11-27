@@ -36,7 +36,7 @@ class GuestLogTailTest {
     }
 
     @Test fun launchEnvironmentIsRedacted() {
-        val output = GuestLogTail.launchSnapshot("sdcard=/sdcard/Personal Files", mapOf(
+        val output = GuestLogTail.launchSnapshot("sdcard=/sdcard/Personal Files ghp_abcdefghijklmnopqrstuvwxyz123456", mapOf(
             "API_TOKEN" to "ghp_abcdefghijklmnopqrstuvwxyz123456",
             "SERIAL" to "ABCD1234567890",
             "HOME" to "/sdcard/Personal"
