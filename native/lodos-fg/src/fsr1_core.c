@@ -1,5 +1,6 @@
 #include "fsr1_core.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #define A_CPU 1
 #include "../third_party/amd-fsr1/ffx_a.h"

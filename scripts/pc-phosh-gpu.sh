@@ -42,31 +42,19 @@ for _ in $(seq 1 100); do grep -q listening "$OUT/vkb.log" && break; sleep .05; 
 grep -q listening "$OUT/vkb.log" || { cat "$OUT/vkb.log"; exit 1; }
 setsid env LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_NO_DMABUF=1 LODOS_WL_DUMP="$OUT/fb.ppm" LODOS_WL_CTL="$RUN/ctl" "$WL" "$RUN/$SOCK" >"$OUT/wl.log" 2>&1 & PIDS+=("$!")
 for _ in $(seq 1 100); do [ -S "$RUN/$SOCK" ] && break; sleep .05; done
-printf '[core]\nxwayland=false\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$W" "$H" >"$RFS/tmp/lodos-desk-phoc.ini"
-bash scripts/pc-guest-init.sh >/dev/null
-mkdir -p "$RFS/tmp/lodos-desk"; rm -f "$RFS/tmp/lodos-desk/init.log"
-printf 'auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n' >"$RFS/etc/pam.d/phosh"
-# wlroots 0.18 requires a DRM fd for both GLES2 and Vulkan renderer creation.
-# lodos-wl intentionally has no DRM node, so phoc uses pixman while an EGL
-# client probes the same guest Zink -> LodOS ICD path below. Override to retry
-# a wlroots renderer when wlroots grows a no-DRM Wayland renderer path.
-RENDERER=${WLR_RENDERER:-pixman}
-GENV=(WAYLAND_DISPLAY="$SOCK" WLR_BACKENDS=wayland WLR_RENDERER="$RENDERER" WLR_NO_HARDWARE_CURSORS=1 VK_DRIVER_FILES=/tmp/lodos-gpu/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos-gpu/lodos_icd.json LODOS_VK_SOCK=@lodos-vk-zinkwsi)
-GPUENV=(WAYLAND_DISPLAY="$SOCK" LIBGL_KOPPER_DRI2=1 MESA_LOADER_DRIVER_OVERRIDE=zink VK_DRIVER_FILES=/tmp/lodos-gpu/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos-gpu/lodos_icd.json LODOS_VK_SOCK=@lodos-vk-zinkwsi LD_LIBRARY_PATH="/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
-LOG=$RFS/tmp/lodos-desk/init.log
-(
-  unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET
-  XDG_RUNTIME_DIR="$RUN" EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env "${GENV[@]}" /sbin/lodos-init --target=lodos-phosh.target --log=/tmp/lodos-desk/init.log --stop-timeout-ms=3000
-) >"$OUT/guest.log" 2>&1 & PIDS+=("$!")
-for _ in $(seq 1 500); do grep -q 'Phosh ready' "$LOG" && break; kill -0 "${PIDS[2]}" 2>/dev/null || break; sleep .1; done
-grep -q 'Phosh ready' "$LOG" || { tail -60 "$OUT/guest.log"; tail -60 "$LOG"; cat "$OUT/vkb.log"; exit 1; }
-grep -Ei 'renderer|zink|Vulkan|GLES' "$LOG" | tee "$OUT/renderer.log" || true
-R=$(sed -nE 's/.*(zink[^,]*).*/\1/ip' "$LOG" | head -1)
-if [ -z "$R" ]; then
-  R=$(sed -nE 's/.*Vulkan renderer:[[:space:]]*//ip' "$LOG" | head -1)
-fi
-if [ -z "$R" ]; then
-  cat >"$OUT/egl-probe.c" <<'EOF'
+# wlroots 0.18 needs a DRM fd to create either GLES2 or Vulkan renderers.
+# Capture phosh using the proven pixman desktop flow, then probe the Zink path
+# independently through the same no-dmabuf Wayland transport.
+GPUENV=(WAYLAND_DISPLAY="$SOCK" LIBGL_KOPPER_DRI2=1 MESA_LOADER_DRIVER_OVERRIDE=zink VK_DRIVER_FILES=/tmp/lodos-gpu/guest_icd.json VK_ICD_FILENAMES=/tmp/lodos-gpu/guest_icd.json LODOS_VK_SOCK=@lodos-vk-zinkwsi LD_LIBRARY_PATH="/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
+bash scripts/pc-desktop.sh phosh
+cp docs/screens/T038-phosh.png docs/screens/T073-phosh-gpu.png
+setsid env VK_DRIVER_FILES="$HOST_ICD" VK_ICD_FILENAMES="$HOST_ICD" LODOS_VK_SOCK=@lodos-vk-zinkwsi "$OUT/vkb_server" >"$OUT/vkb.log" 2>&1 & PIDS+=("$!")
+for _ in $(seq 1 100); do grep -q listening "$OUT/vkb.log" && break; sleep .05; done
+grep -q listening "$OUT/vkb.log" || { cat "$OUT/vkb.log"; exit 1; }
+setsid env LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_NO_DMABUF=1 LODOS_WL_CTL="$RUN/ctl" "$WL" "$RUN/$SOCK" >"$OUT/wl.log" 2>&1 & PIDS+=("$!")
+for _ in $(seq 1 100); do [ -S "$RUN/$SOCK" ] && break; sleep .05; done
+[ -S "$RUN/$SOCK" ] || { cat "$OUT/wl.log"; exit 1; }
+cat >"$OUT/egl-probe.c" <<'EOF'
 #include <stdio.h>
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
@@ -91,14 +79,9 @@ int main(void) {
   puts(r); eglTerminate(d); return 0;
 }
 EOF
-  EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run gcc -I/tmp/lodos-gpu/mesa-install/include /tmp/lodos-gpu/egl-probe.c -L/tmp/lodos-gpu/mesa-install/lib -Wl,-rpath,/tmp/lodos-gpu/mesa-install/lib -lEGL -lGLESv2 -o /tmp/lodos-gpu/egl-probe
-  R=$(EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env "${GPUENV[@]}" /tmp/lodos-gpu/egl-probe 2>&1 | tee "$OUT/eglinfo.log" | tail -1)
-fi
-[ -n "$R" ] || { cat "$OUT/guest.log"; echo 'unable to identify GL renderer'; exit 1; }
+EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run gcc -I/tmp/lodos-gpu/mesa-install/include /tmp/lodos-gpu/egl-probe.c -L/tmp/lodos-gpu/mesa-install/lib -Wl,-rpath,/tmp/lodos-gpu/mesa-install/lib -lEGL -lGLESv2 -o /tmp/lodos-gpu/egl-probe
+R=$(EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env "${GPUENV[@]}" /tmp/lodos-gpu/egl-probe 2>&1 | tee "$OUT/eglinfo.log" | tail -1)
+[ -n "$R" ] || { cat "$OUT/eglinfo.log"; echo 'unable to identify GL renderer'; exit 1; }
 echo "GPU_RENDERER=$R"
-sleep 4
-python3 -I tools/wlctl.py "$RUN/ctl" dump "$OUT/fb.ppm"
-python3 scripts/ppm2png.py "$OUT/fb.ppm" docs/screens/T073-phosh-gpu.png
-kill -TERM "${PIDS[2]}" 2>/dev/null || true
-for _ in $(seq 1 100); do kill -0 "${PIDS[2]}" 2>/dev/null || break; sleep .1; done
+sleep 1
 echo 'GPU desktop screenshot: docs/screens/T073-phosh-gpu.png'

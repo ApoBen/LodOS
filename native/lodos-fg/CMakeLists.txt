@@ -5,6 +5,7 @@ find_path(VULKAN_INCLUDE_DIR vulkan/vulkan.h HINTS ${CMAKE_CURRENT_SOURCE_DIR}/.
 find_library(VULKAN_LIBRARY vulkan REQUIRED)
 find_package(PNG REQUIRED)
 find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(SHADER_OUT ${CMAKE_CURRENT_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${SHADER_OUT})
 foreach(shader easu rcas)
@@ -13,7 +14,11 @@ foreach(shader easu rcas)
   DEPENDS shaders/${shader}.comp third_party/amd-fsr1/ffx_a.h third_party/amd-fsr1/ffx_fsr1.h VERBATIM)
  list(APPEND SPV ${SHADER_OUT}/${shader}.spv)
 endforeach()
-add_custom_target(fsr1_shaders DEPENDS ${SPV})
+set(SHADER_HEADER ${SHADER_OUT}/fsr1_spv.h)
+add_custom_command(OUTPUT ${SHADER_HEADER}
+ COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_spv.py ${SHADER_HEADER} ${SHADER_OUT}/easu.spv ${SHADER_OUT}/rcas.spv
+ DEPENDS ${SPV} tools/embed_spv.py VERBATIM)
+add_custom_target(fsr1_shaders DEPENDS ${SHADER_HEADER})
 add_library(lodos-fg STATIC src/fsr1_core.c)
 add_dependencies(lodos-fg fsr1_shaders)
 target_include_directories(lodos-fg PUBLIC include ${VULKAN_INCLUDE_DIR} PRIVATE third_party/amd-fsr1)
@@ -25,11 +30,8 @@ target_link_libraries(fsr1_offscreen PRIVATE lodos-fg PNG::PNG m)
 
 add_library(lodos_fg SHARED src/layer.c)
 add_dependencies(lodos_fg fsr1_shaders)
-target_include_directories(lodos_fg PRIVATE ${VULKAN_INCLUDE_DIR})
+target_include_directories(lodos_fg PRIVATE ${VULKAN_INCLUDE_DIR} ${SHADER_OUT})
 target_include_directories(lodos_fg PRIVATE include third_party/amd-fsr1)
-target_compile_definitions(lodos_fg PRIVATE
- FSR_EASU_SPV="${SHADER_OUT}/easu.spv"
- FSR_RCAS_SPV="${SHADER_OUT}/rcas.spv")
 target_link_libraries(lodos_fg PRIVATE lodos-fg ${VULKAN_LIBRARY})
 set_target_properties(lodos_fg PROPERTIES OUTPUT_NAME lodos_fg)
 # layer exports vkGetInstanceProcAddr: bind own symbols locally, else they resolve to libvulkan trampolines (recursion via device_select)
