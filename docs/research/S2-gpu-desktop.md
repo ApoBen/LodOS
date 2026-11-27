@@ -122,7 +122,9 @@ PC guest's private `/opt/lodos-wlr/lib`, starts `lodos-wl` and `vkb_server`,
 and launches nested phoc with `LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`, and
 Mesa Zink. It extracts the `GL renderer:` line from phoc's wlroots log,
 captures the nested output through the lodos-wl control socket, and shuts down
-its guest and host processes on exit. This checkout's current environment still
+its guest and host processes on exit. It exports the host runtime directory
+that `pc-guest.sh` binds into the guest, so phoc can connect to the nested
+Wayland socket. This checkout's current environment still
 has no `/dev/dri`, so an Arc-backed runtime result and
 `docs/screens/T089-phoc-gles.png` must come from the GPU runner's acceptance
 execution; no renderer or screenshot is claimed here.

@@ -10,6 +10,9 @@ HOST_ICD=${HOST_ICD:-/usr/share/vulkan/icd.d/intel_icd.json}
 VKH=$ROOT/third_party/src/Vulkan-Headers
 mkdir -p "$OUT" "$RUN" "$RFS/opt/lodos-wlr/lib" docs/screens
 chmod 700 "$RUN"
+# pc-guest binds the host XDG runtime directory at /run/host-xdg. Keep the
+# nested compositor socket in that directory so the guest can connect to it.
+export XDG_RUNTIME_DIR="$RUN"
 [ -x "$RFS/usr/bin/phoc" ] || { echo 'PC guest phoc missing; run scripts/pc-guest.sh setup' >&2; exit 1; }
 [ -s "$ROOT/build/wlroots-nodrm/libwlroots-0.18.so" ] || { echo 'patched wlroots library missing; build T090 first' >&2; exit 1; }
 [ -f "$HOST_ICD" ] || { echo "host Vulkan ICD missing: $HOST_ICD" >&2; exit 1; }
@@ -37,11 +40,10 @@ WL=$ROOT/native/lodos-wl/target/release/lodos-wl
 CTL=$RUN/ctl; WLOG=$OUT/t091-wl.log; GLOG=$OUT/t091-phoc.log; VLOG=$OUT/t091-vkb.log
 rm -f "$RUN/$SOCK" "$RUN/$SOCK.lock" "$CTL" "$OUT/t091-frame.ppm"
 WL_PID=; VK_PID=; G_PID=
-descendants() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do echo "$c"; descendants "$c"; done; }
 stop_group() {
   local p=$1; [ -n "$p" ] || return 0
   kill -TERM -- -"$p" 2>/dev/null || kill -TERM "$p" 2>/dev/null || true
-  for _ in $(seq 40); do kill -0 "$p" 2>/dev/null || break; sleep 0.1; done
+  for _ in $(seq 40); do kill -0 -- -"$p" 2>/dev/null || break; sleep 0.1; done
   kill -KILL -- -"$p" 2>/dev/null || kill -KILL "$p" 2>/dev/null || true
   wait "$p" 2>/dev/null || true
 }
@@ -72,7 +74,7 @@ done
 exec sleep 100000
 EOF
 chmod 755 "$RFS/tmp/lodos-t091-foot.sh"
-GPUENV=(WAYLAND_DISPLAY="$SOCK" WLR_BACKENDS=wayland WLR_RENDERER=gles2 WLR_NO_HARDWARE_CURSORS=1 LODOS_WLR_NODRM=1 MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 VK_DRIVER_FILES=/tmp/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$VKS" LD_LIBRARY_PATH="/opt/lodos-wlr/lib:/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland XDG_RUNTIME_DIR="$RUN")
+GPUENV=(WAYLAND_DISPLAY="$SOCK" WLR_BACKENDS=wayland WLR_RENDERER=gles2 WLR_NO_HARDWARE_CURSORS=1 LODOS_WLR_NODRM=1 MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 VK_DRIVER_FILES=/tmp/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$VKS" LD_LIBRARY_PATH="/opt/lodos-wlr/lib:/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
 setsid env EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env "${GPUENV[@]}" phoc -C /tmp/lodos-t091-phoc.ini -E 'foot /tmp/lodos-t091-foot.sh' >"$GLOG" 2>&1 & G_PID=$!
 for _ in $(seq 1 240); do
   grep -q 'GL renderer:' "$GLOG" && grep -q 'new xdg_toplevel' "$WLOG" && break
