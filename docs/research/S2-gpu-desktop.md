@@ -135,3 +135,10 @@ The launcher builds a no-DRM compatibility shim for this predicate and the
 panel-orientation helper, and preloads it into the phoc process only. The
 wlroots patch also exports the panel-orientation helper for rebuilt libraries.
 Runtime verification remains pending.
+
+The runner's next attempt reported another phoc load-time undefined symbol,
+`wlr_xwayland_set_cursor`. The packaged phoc binary retains this reference
+although the T091 headless config disables Xwayland. The launcher now adds a
+phoc-only no-op ABI shim for that cursor setter, matching the existing
+compatibility treatment for DRM-only helpers. Runtime verification remains
+pending on the GPU runner.

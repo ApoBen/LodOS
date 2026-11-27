@@ -48,6 +48,20 @@ int wlr_drm_connector_get_panel_orientation(void *output) {
   (void)output;
   return 0; /* WL_OUTPUT_TRANSFORM_NORMAL */
 }
+
+/* The Debian phoc binary retains an Xwayland cursor reference even though
+ * this headless nested session disables Xwayland. */
+#include <stdint.h>
+void wlr_xwayland_set_cursor(void *xwayland, uint8_t *pixels, uint32_t stride,
+    uint32_t width, uint32_t height, int32_t hotspot_x, int32_t hotspot_y) {
+  (void)xwayland;
+  (void)pixels;
+  (void)stride;
+  (void)width;
+  (void)height;
+  (void)hotspot_x;
+  (void)hotspot_y;
+}
 EOF
 EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run gcc -shared -fPIC /tmp/lodos-gpu/phoc-wlroots-abi.c -o /tmp/lodos-gpu/libphoc-wlroots-abi.so
 (cd native/lodos-wl && cargo build --release --features headless -q)
