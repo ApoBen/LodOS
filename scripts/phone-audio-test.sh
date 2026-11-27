@@ -13,7 +13,7 @@ mkdir -p build/T087
 
 bash scripts/phone-rootfs.sh
 PKGS="dbus pulseaudio pulseaudio-utils sox" bash scripts/guest-setup.sh
-android/gradlew -p android :app:assembleDebug
+android/gradlew -p android -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug
 "${A[@]}" install -r android/app/build/outputs/apk/debug/app-debug.apk
 
 # Start the display host first; the service waits for its Wayland socket before
@@ -39,12 +39,12 @@ sleep 1
 "${A[@]}" shell dumpsys audio >"$OUT"
 "${A[@]}" shell dumpsys media.audio_flinger >>"$OUT"
 wait "$TONE_PID"
-UID=$(${A[@]} shell dumpsys package "$PKG" | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
-grep -Eiq "(uid|u)=${UID}.*(active|started)|(active|started).*(uid|u)=${UID}" "$OUT" || {
-  echo "No active playback track for $PKG uid=$UID" >&2
+APP_UID=$("${A[@]}" shell dumpsys package "$PKG" | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
+if ! grep -Eiq "(uid|u)=${APP_UID}.*(active|started)|(active|started).*(uid|u)=${APP_UID}" "$OUT"; then
+  echo "No active playback track for $PKG uid=$APP_UID" >&2
   exit 1
-}
-echo "AUDIO_TRACK_ACTIVE uid=$UID"
+fi
+echo "AUDIO_TRACK_ACTIVE uid=$APP_UID"
 if "${A[@]}" shell "test -f /data/data/$PKG/files/logs/audio.log"; then
   "${A[@]}" shell "cat /data/data/$PKG/files/logs/audio.log" | tee -a build/T087/audio.log
 fi
