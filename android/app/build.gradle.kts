@@ -85,7 +85,13 @@ val stageAudioDaemon by tasks.registering(Exec::class) {
         destination.parentFile.mkdirs()
         source.copyTo(destination, overwrite = true)
         destination.setExecutable(true, false)
+        val relay = root.resolve("build/audio-relay/aarch64/lodos-audio-relay")
+        check(relay.isFile) { "audio relay build did not produce $relay" }
+        val relayDestination = project.file("src/main/jniLibs/arm64-v8a/liblodos_audio_relay.so")
+        relay.copyTo(relayDestination, overwrite = true)
+        relayDestination.setExecutable(true, false)
     }
+    doFirst { exec { workingDir(root); commandLine("bash", "scripts/build-audio-relay.sh") } }
 }
 
 tasks.named("preBuild").configure { dependsOn(stageAudioDaemon) }
