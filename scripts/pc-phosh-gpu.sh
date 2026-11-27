@@ -42,7 +42,7 @@ for _ in $(seq 1 100); do grep -q listening "$OUT/vkb.log" && break; sleep .05; 
 grep -q listening "$OUT/vkb.log" || { cat "$OUT/vkb.log"; exit 1; }
 setsid env LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_NO_DMABUF=1 LODOS_WL_DUMP="$OUT/fb.ppm" LODOS_WL_CTL="$RUN/ctl" "$WL" "$RUN/$SOCK" >"$OUT/wl.log" 2>&1 & PIDS+=("$!")
 for _ in $(seq 1 100); do [ -S "$RUN/$SOCK" ] && break; sleep .05; done
-printf '[core]\nxwayland=false\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$W" "$H" >"$RFS/tmp/lodos-gpu-phoc.ini"
+printf '[core]\nxwayland=false\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$W" "$H" >"$RFS/tmp/lodos-desk-phoc.ini"
 bash scripts/pc-guest-init.sh >/dev/null
 mkdir -p "$RFS/tmp/lodos-desk"; rm -f "$RFS/tmp/lodos-desk/init.log"
 printf 'auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n' >"$RFS/etc/pam.d/phosh"
@@ -65,7 +65,33 @@ if [ -z "$R" ]; then
   R=$(sed -nE 's/.*Vulkan renderer:[[:space:]]*//ip' "$LOG" | head -1)
 fi
 if [ -z "$R" ]; then
-  R=$(EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env "${GENV[@]}" eglinfo -B -p wayland 2>&1 | tee "$OUT/eglinfo.log" | sed -nE 's/^OpenGL (core|ES) profile renderer:[[:space:]]*//p' | head -1)
+  cat >"$OUT/egl-probe.c" <<'EOF'
+#include <stdio.h>
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
+int main(void) {
+  EGLDisplay d = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+  EGLint major, minor, n;
+  if (d == EGL_NO_DISPLAY || !eglInitialize(d, &major, &minor)) {
+    fprintf(stderr, "eglInitialize: 0x%x\n", eglGetError()); return 1;
+  }
+  EGLint attrs[] = {EGL_SURFACE_TYPE,EGL_PBUFFER_BIT,EGL_RENDERABLE_TYPE,EGL_OPENGL_ES2_BIT,EGL_NONE};
+  EGLConfig c;
+  if (!eglChooseConfig(d, attrs, &c, 1, &n) || !n || !eglBindAPI(EGL_OPENGL_ES_API)) return 2;
+  EGLint p[] = {EGL_WIDTH,1,EGL_HEIGHT,1,EGL_NONE};
+  EGLSurface s = eglCreatePbufferSurface(d,c,p);
+  EGLint ca[] = {EGL_CONTEXT_CLIENT_VERSION,2,EGL_NONE};
+  EGLContext x = eglCreateContext(d,c,EGL_NO_CONTEXT,ca);
+  if (s == EGL_NO_SURFACE || x == EGL_NO_CONTEXT || !eglMakeCurrent(d,s,s,x)) {
+    fprintf(stderr, "EGL context: 0x%x\n", eglGetError()); return 3;
+  }
+  const char *r=(const char*)glGetString(GL_RENDERER);
+  if (!r) return 4;
+  puts(r); eglTerminate(d); return 0;
+}
+EOF
+  EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run gcc -I/tmp/lodos-gpu/mesa-install/include /tmp/lodos-gpu/egl-probe.c -L/tmp/lodos-gpu/mesa-install/lib -Wl,-rpath,/tmp/lodos-gpu/mesa-install/lib -lEGL -lGLESv2 -o /tmp/lodos-gpu/egl-probe
+  R=$(EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env "${GENV[@]}" /tmp/lodos-gpu/egl-probe 2>&1 | tee "$OUT/eglinfo.log" | tail -1)
 fi
 [ -n "$R" ] || { cat "$OUT/guest.log"; echo 'unable to identify GL renderer'; exit 1; }
 echo "GPU_RENDERER=$R"

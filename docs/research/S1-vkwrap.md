@@ -2,7 +2,7 @@
 
 ## Result
 
-Verdict: reject for the current glibc Debian guest. Wrapper glibc dlopen fails with `OSError: liblog.so: cannot open shared object file`. Full diagnostic and build output are in build/T056-vkwrap.log. The wrapper is an Android/bionic Vulkan ICD; the guest Vulkan loader and applications use glibc. A bionic Android shared object is not a drop-in ICD for the guest loader.
+Verdict: reject for the current glibc Debian guest. Wrapper glibc dlopen result: false. A failed load diagnostic and build output are in build/T056-vkwrap.log. The wrapper is an Android/bionic Vulkan ICD; the guest Vulkan loader and applications use glibc. A bionic Android shared object is not a drop-in ICD for the guest loader.
 
 ## Source and build
 
