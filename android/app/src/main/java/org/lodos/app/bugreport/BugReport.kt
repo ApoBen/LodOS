@@ -35,7 +35,8 @@ object BugReport {
         val logcat: String,
         /** name -> file; only *.log files are expected. */
         val logFiles: List<File>,
-        val timestampMs: Long
+        val timestampMs: Long,
+        val sessionLogs: List<GuestLogTail.Entry> = emptyList()
     )
 
     // ---- redaction ----
@@ -59,6 +60,8 @@ object BugReport {
         Regex("""/home/[^/\s:'"]+""") to "/home/<user>",
         Regex("""/Users/[^/\s:'"]+""") to "/Users/<user>",
         Regex("""(?i)\b([A-Z]:\\Users\\)[^\\\s:'"]+""") to "$1<user>"
+        ,Regex("""(?i)(/sdcard/)[^\s:'"]+""") to "$1<user>"
+        ,Regex("""(?i)\b(serial(?:_number)?\s*[=:]\s*)[A-Za-z0-9._-]+""") to "$1<redacted>"
     )
 
     fun redact(text: String): String =
@@ -149,6 +152,7 @@ object BugReport {
             // redaction placeholders can grow content slightly; re-apply the cap
             logs[f.name] = tail(red, LOG_FILE_CAP_BYTES)
         }
+        input.sessionLogs.forEach { logs[it.name] = it.text.toByteArray(StandardCharsets.UTF_8) }
         val report = buildReportMd(input, logs.keys.toList())
         val zip = File(outDir, ZIP_PREFIX + timestamp(input.timestampMs) + ".zip")
         ZipOutputStream(FileOutputStream(zip)).use { zos ->
