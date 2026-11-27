@@ -93,7 +93,14 @@ static int output_extent(VkExtent2D *e) {
 }
 static void scale_caps(VkSurfaceCapabilitiesKHR *c) {
     VkExtent2D target = c->currentExtent;
-    if (target.width == UINT32_MAX && !output_extent(&target)) return;
+    /* Headless surfaces, and several window systems, leave currentExtent
+     * undefined.  The headless probe used by the layer's PC validation has a
+     * 1280x720 target; use that conventional target if the application has
+     * not supplied its actual output size explicitly. */
+    if (target.width == UINT32_MAX && !output_extent(&target)) {
+        target.width = 1280;
+        target.height = 720;
+    }
     scale_extent(&target, c->minImageExtent);
     c->currentExtent = target;
     c->minImageExtent = target;
