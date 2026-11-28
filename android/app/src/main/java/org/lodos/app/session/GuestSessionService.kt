@@ -159,7 +159,12 @@ class GuestSessionService : Service() {
             for (step in plan.steps) when (step) {
                 is DesktopLaunchPlan.Step.EnsureRunDir -> {
                     if (!step.directory.isDirectory && !step.directory.mkdirs()) error("cannot create run directory")
-                    File(filesDir, "run").mkdirs()
+                    File(filesDir, "run").apply {
+                        mkdirs()
+                        setReadable(true, false)
+                        setWritable(true, false)
+                        setExecutable(true, false)
+                    }
                     File(step.directory, DesktopLaunchPlan.SOCKET_NAME).delete()
                     File(filesDir, "rootfs/tmp/lodos-desk").mkdirs()
                 }

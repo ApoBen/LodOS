@@ -285,10 +285,10 @@ class ProbeActivity : Activity() {
             writeText("""
                 #!/bin/sh
                 n=150
-                while [ \"${'$'}n\" -gt 0 ]; do
-                  case \"${'$'}1\" in
-                    sock) [ -S \"${'$'}2\" ] && exit 0 ;;
-                    bus) busctl --\"${'$'}2\" list 2>/dev/null | grep -q \"^${'$'}3 \" && exit 0 ;;
+                while [ "${'$'}n" -gt 0 ]; do
+                  case "${'$'}1" in
+                    sock) [ -S "${'$'}2" ] && exit 0 ;;
+                    bus) busctl --"${'$'}2" list 2>/dev/null | grep -q "^${'$'}3 " && exit 0 ;;
                   esac
                   sleep 0.1
                   n=${'$'}((n - 1))
