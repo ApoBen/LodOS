@@ -579,7 +579,7 @@ static void VKAPI_CALL layer_get_queue(VkDevice dev, uint32_t family, uint32_t i
     d->queue_family = family;
 }
 static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, uint32_t appidx, uint64_t seq,
-                              const char *dump_path, uint64_t dump_seq, const char *kind) {
+                              const char *dump_path, uint64_t dump_seq, const char *kind, VkImage source) {
     if (!d->create_fence || !d->wait_fences || !d->destroy_fence)
         return VK_SUCCESS;
     d->wait_idle(q);
@@ -617,8 +617,9 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, u
     VkCommandBufferBeginInfo bi = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                                    .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     d->begin_cmd(cmd, &bi);
-    VkImage src = (s->use_fsr && s->fsr_ready) ? s->dst[appidx] : s->images[appidx];
-    VkImageLayout src_layout = (s->use_fsr && s->fsr_ready) ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : s->layouts[appidx];
+    VkImage src = source ? source : (s->use_fsr && s->fsr_ready) ? s->dst[appidx] : s->images[appidx];
+    VkImageLayout src_layout = source ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL :
+                               (s->use_fsr && s->fsr_ready) ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : s->layouts[appidx];
     VkImageMemoryBarrier sb = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
                                .srcAccessMask = src_layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
                                                     ? VK_ACCESS_TRANSFER_READ_BIT
@@ -630,7 +631,7 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, u
                                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
                                .image = src,
                                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-    if (src_layout != VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)
+    if (!source && src_layout != VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)
         d->barrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1,
                    &sb);
     VkImageMemoryBarrier db = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
@@ -642,7 +643,7 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, u
                                .image = real[ni],
                                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
     d->barrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &db);
-    VkExtent2D se = (s->use_fsr && s->fsr_ready) ? s->real_extent : s->app_extent;
+    VkExtent2D se = (source || (s->use_fsr && s->fsr_ready)) ? s->real_extent : s->app_extent;
     VkImageBlit bl = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                       .srcOffsets = {{0, 0, 0}, {(int32_t)se.width, (int32_t)se.height, 1}},
                       .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
@@ -706,7 +707,7 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, u
     db.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     db.dstAccessMask = 0;
     d->barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1, &db);
-    if (src_layout != VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) {
+    if (!source && src_layout != VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) {
         sb.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
         sb.dstAccessMask = 0;
         sb.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
@@ -731,7 +732,8 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, u
         r = d->present(q, &pi);
         d->downstream_presents++;
         if (!strcmp(kind, "M"))
-            fprintf(stderr, "LODOS_FG present seq=%llu kind=M src=cur\n", (unsigned long long)seq);
+            fprintf(stderr, "LODOS_FG present seq=%llu kind=M src=%s\n", (unsigned long long)seq,
+                    source ? "prev" : "cur");
         else
             fprintf(stderr, "LODOS_FG present seq=%llu kind=D src=%llu\n", (unsigned long long)seq,
                     (unsigned long long)s->present_count);
@@ -1070,19 +1072,20 @@ static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) 
         int framegen = fg ? atoi(fg) : 0;
         if (fg && (!strcmp(fg, "true") || !strcmp(fg, "yes")))
             framegen = 1;
-        if ((result == VK_SUCCESS) && (framegen == 2 || framegen == 3))
+        if ((result == VK_SUCCESS) && (framegen == 2 || framegen == 3 || framegen == 4))
             for (uint32_t j = 0; j < n; j++) {
                 ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
                 if (s && s->present_count >= 2) {
                     uint64_t seq = s->present_count * 2 - 2;
                     /* Framegen modes 2/3 insert between real frames. Queue the
                      * inserted image before presenting the current real image. */
-                    VkResult mr = fg_insert_dup(d, q, s, pi->pImageIndices[j], seq, dump_path, dump_seq, "M");
+                    VkImage src = framegen == 4 ? s->prev : VK_NULL_HANDLE;
+                    VkResult mr = fg_insert_dup(d, q, s, pi->pImageIndices[j], seq, dump_path, dump_seq, "M", src);
                     if (mr != VK_SUCCESS)
                         fprintf(stderr, "LODOS_FG inserted frame failed r=%d\n", mr);
                 }
             }
-        if (framegen == 2 || framegen == 3)
+        if (framegen == 2 || framegen == 3 || framegen == 4)
             for (uint32_t j = 0; j < n; j++) {
                 ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
                 if (s)
@@ -1102,7 +1105,7 @@ static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) 
                     if (s) {
                         VkResult dr =
                             fg_insert_dup(d, q, s, pi->pImageIndices[j], s->present_count * 2, dump_path, dump_seq,
-                                          "D");
+                                          "D", VK_NULL_HANDLE);
                         if (dr != VK_SUCCESS)
                             fprintf(stderr, "LODOS_FG duplicate failed r=%d\n", dr);
                     }

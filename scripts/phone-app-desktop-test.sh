@@ -36,13 +36,14 @@ for _ in $(seq 1 900); do
 done
 [[ "$packages_ready" = 1 ]] || { echo "timed out installing desktop packages" >&2; exit 1; }
 
-# Put the app in the foreground, as the Start button does, then invoke the
-# same explicit service action. DesktopLaunchPlan starts DisplayActivity.
+# Invoke the same explicit service action used by the Start button. Android's
+# background-activity launch policy blocks the service's host launch from adb,
+# so this debug-only harness extra lets adb foreground the matching activity.
 "${ADB[@]}" shell am force-stop "$PKG" || true
 "${ADB[@]}" logcat -c
-"${ADB[@]}" shell am start -W -n "$PKG/.setup.SetupActivity" >/dev/null
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
-  -a org.lodos.app.session.START --ez sdcard_granted false
+  -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true
+"${ADB[@]}" shell am start -W -n "$PKG/.DisplayActivity" --es client session >/dev/null
 
 ready=0
 for _ in $(seq 1 90); do
