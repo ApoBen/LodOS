@@ -44,3 +44,12 @@ Env passed to the guest (`KeyboardMode.guestEnv`, merged by `SettingsEnv.toEnv`,
 ## Build
 
 `scripts/build-lodos-ime.sh <x86_64|aarch64>` builds static musl `lodos-ime` (`--features wl`, pure-Rust wayland-client backend; no `client_system`/`dlopen`) into `build/lodos-ime/<arch>/lodos-ime`. `--version` prints `lodos-ime <ver>` and exits 0 without connecting.
+
+## Hardware keyboard layout
+
+Setting: `LodosSettings.keyboardLayout` (SharedPreferences `lodos_settings`, key `keyboard_layout`), chosen in SettingsActivity ("Hardware keyboard layout"). Values are `KeyboardLayout.pref` (xkb layout codes: us, gb, tr, de, fr, es, it, ru) or `auto` (default).
+
+* `auto`: layout derived from the device language (`Locale.getDefault().language`, e.g. `tr` -> tr); unknown languages -> us.
+* Explicit value: used as-is; unknown stored values fall back to the locale default.
+
+Env passed to the guest (`KeyboardLayout.guestEnv`, merged by `SettingsEnv.toEnv`, forwarded by `GuestSessionService`): `XKB_DEFAULT_LAYOUT=<code>`. The guest compositor applies it as the xkb default layout for physical BT/USB keyboards (guest side: T156). Turkish is the Q layout (`tr`, no variant).

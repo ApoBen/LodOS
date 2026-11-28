@@ -44,4 +44,10 @@ class SettingsEnvTest {
         assertEquals("1", SettingsEnv.toEnv(LodosSettings(liteMode = "auto"), Tier.LOW)["LODOS_LITE"])
         assertEquals("0", SettingsEnv.toEnv(LodosSettings(liteMode = "auto"), Tier.HIGH)["LODOS_LITE"])
     }
+
+    @Test fun keyboardLayoutEnv() {
+        assertEquals("tr", SettingsEnv.toEnv(LodosSettings(keyboardLayout = "tr"), Tier.HIGH)["XKB_DEFAULT_LAYOUT"])
+        assertEquals("tr", SettingsEnv.toEnv(LodosSettings(keyboardLayout = "auto"), Tier.HIGH, localeLanguage = "tr")["XKB_DEFAULT_LAYOUT"])
+        assertEquals("us", SettingsEnv.toEnv(LodosSettings(), Tier.HIGH)["XKB_DEFAULT_LAYOUT"])
+    }
 }
