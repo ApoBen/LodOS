@@ -7,6 +7,8 @@ quota_notify(){ # $1=name $2=state file $3=OFF file
     cat "$f" > "$n"
     notify-send -u critical -a LodOS "LodOS: $1 kotası bitti" "İş sıradaki uygulayıcıya geçti. Başka hesapla $1'e giriş yapınca: rm /mnt/SSD/LodOS/orch/state/$2" 2>/dev/null
     echo "$(date '+%F %T') NOTIFY $1 quota -> user" >> /mnt/SSD/LodOS/orch/logs/runner.log
+    [ "$1" = codex ] && echo $(( $(date +%s) + ${SWITCH_WAIT:-10800} )) > /mnt/SSD/LodOS/orch/state/hold_shutdown_until
+    bash /mnt/SSD/LodOS/orch/phone/push.sh "LodOS: $1 kotası bitti" "Termux'ta: codexdegis (PC 3 saat açık bekler)" &
   fi
 }
 while true; do
