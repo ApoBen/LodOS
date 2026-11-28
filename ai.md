@@ -240,7 +240,7 @@ P5 generalize + github + CI
 [x] T172 RESEARCH zero-copy: bridge compositor code lives in labwc-android (unread); tawc gl_import.rs = AHB import ref; tawcroot = proot alt
 [ ] T166 KEYBOARD(b10) phone IME E2E (phone, carbon; deps T171)
 [x] T170 TABLET glmark2 diag: frame-end=finish 271 vs 230 base; no env helps, no default change
-[ ] T171 PHONE Mali PanVK runtime: a1 WORKS (PanVK-G720 MC7, zink glesprobe 1228fps); accept grep fixed by coord -> rerun only
+[x] T171 PHONE Mali PanVK-kbase glibc in guest: vulkaninfo PanVK-G720 MC7, zink glesprobe 790-1230fps, accept PASS (a2)
 [x] T173 ahb_import.rs (tawc port, feature ahb-import) 6 host tests + ndk -P29 build; unreachable from exports -> runtime T178
 [x] T174 labwc-android zero-copy doc (GPL-2.0-only -> clean-room default; 4 follow-ups)
 [x] T176 tawcroot spike: true200 ~260ms vs proot ~480ms, getcwd gap -> T179; verdict spike-on-phone, keep proot
@@ -270,8 +270,10 @@ P5 generalize + github + CI
 [x] T200 tools/pe-chpe.py: dxvk arm64ec/ dlls = CHPE arm64ec; DXVK_ARCH default arm64ec
 [x] T201 WinePrefixPlan wineboot+DXVK prelude, 8+14+13 JVM (code landed in T200 commit, race)
 [ ] T202 PHONE phosh on zink/PanVK PNG (phone, carbon; deps T171)
-[ ] T203 vkd3d-proton 3.1 fetch+classify+VKD3D=1 DRY_RUN (pure PC)
-[ ] T204 bug report collector zip+share, BugReportTest>=6 (gradle; user release prereq)
+[x] T203 vkd3d-proton 3.1 fetched (x64/x86 PE, no CHPE) + VKD3D=1 installer DRY_RUN (a2 opencode)
+[~] T204 bug report collector zip+share, BugReportTest>=6 (gradle; user release prereq)
+[ ] T205 package PanVK driver tarball+manifest+LICENSES, deterministic (pure PC)
+[ ] T206 tools/vk-gap.py DXVK/vkd3d required feats vs vulkaninfo json (pure PC, carbon)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -291,6 +293,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review78: T171 ok (accept PASS PanVK-G720 zink 1053fps), T203 ok (diff+accept checked); T192 a3 (tablet) + T204 a1 (gradle) running; phone lane: T202 then T166 (deps met); +T205 PanVK driver packaging (PC) +T206 DXVK/vkd3d gap tool (PC); no new patches/
 2026-11-28 review77: T200/T201 ok (accept PASS; T201 code committed under T200 = lane commit race, harmless); T171 a1 = PanVK WORKS on Mali G720 (vulkaninfo+zink 1228fps) but accept grep wanted mali|immortalis -> fixed; T192 a1 real phosh lockscreen on Turnip, std 7.7 threshold too strict -> std>5+bright px; phosh 0x0 layer-surface -> UPSTREAM candidate (phosh issue); +T202 phone phosh PanVK +T203 vkd3d-proton (PC; reuse upstream LGPL release) +T204 bug report (gradle; ACRA considered, crash-centric)
 2026-11-28 review76: T198/T199 ok (accept PASS, diffs checked); T199 skipped arm64ec DLLs on machine=0x8664 (expected for ARM64EC; CHPE marker) -> T200; +T201 prefix/DXVK prelude (gradle); T192 running (tablet), T196 queued behind it; phone offline -> T171/T166 wait; no new patches/
 2026-11-28 review75: T191/T195/T197 ok (accept logs PASS: corr 1.000 Turnip, sha=digest, 13 JVM); T192 running (tablet); phone offline -> T171/T166 wait; +T198 exe launcher by runtime (gradle) +T199 Hangover DXVK layout (PC); reuse: DXVK from Hangover tar, no own build; no new patches/
