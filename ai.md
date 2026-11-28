@@ -426,3 +426,4 @@ P5 generalize + github + CI
 - 2026-11-29 01:02 router: cheap-first (3.8/3.7-flash), att>=3 -> hydrogen/argon first (ROUTER_HARD)
 - 2026-11-29 01:03 router: hydrogen first again (free tier: same $0, flash free ~20 RPD)
 - 2026-11-29 01:06 workpack: T210(+T206) via friend's Antigravity (AI Pro), bundle+WORK.md -> patch back
+- 2026-11-29 01:18 workpack1: T210 PASS, T206 PASS after accept fix (dxvk 2.7.1 req exts=4, verified src). local T206 lane still running a4 - recheck
