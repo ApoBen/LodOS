@@ -5,7 +5,7 @@ CTL=$1; W=$2; H=$3; OUT=$4; RUN=$5
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
 wl() { python3 -I tools/wlctl.py "$CTL" "$@"; }
 guest() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env \
-  XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland DISPLAY= \
+  XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=/run/host-xdg/wayland-0 GDK_BACKEND=wayland DISPLAY= \
   XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh \
   DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus \
@@ -27,8 +27,10 @@ sleep 3
 
 guest gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
 guest gsettings set org.gnome.desktop.input-sources sources "[('xkb','us'),('xkb','tr')]"
+for _ in $(seq 50); do [ -S "$RUN/wayland-0" ] && break; sleep 0.1; done
+[ -S "$RUN/wayland-0" ] || { echo "phoc wayland-0 socket missing at $RUN/wayland-0" >&2; exit 1; }
 setsid bash scripts/pc-guest.sh run /usr/bin/env XDG_RUNTIME_DIR=/run/host-xdg \
-  WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland DISPLAY= \
+  WAYLAND_DISPLAY=/run/host-xdg/wayland-0 GDK_BACKEND=wayland DISPLAY= \
   XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh \
   DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
@@ -54,7 +56,7 @@ echo "OSK squeekboard pid=$SPID"
 wl dump "$OUT/T147-before.ppm"
 
 setsid bash scripts/pc-guest.sh run /usr/bin/env XDG_RUNTIME_DIR=/run/host-xdg \
-  WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland DISPLAY= \
+  WAYLAND_DISPLAY=/run/host-xdg/wayland-0 GDK_BACKEND=wayland DISPLAY= \
   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
   gnome-text-editor >"$OUT/editor.log" 2>&1 &
 EDITOR_PID=$!
