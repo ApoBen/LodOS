@@ -210,6 +210,13 @@ else
     record_skip "ahb_wsi_client" "gcc not installed"
 fi
 
+# 7b. Frame timing analyzer tests (pure Python stdlib)
+if [ -f tools/test_frame_stats.py ] && [ -f tools/frame-stats.py ]; then
+    run_check "frame-stats" python3 -I tools/test_frame_stats.py
+else
+    record_skip "frame-stats" "tools/frame-stats.py absent"
+fi
+
 # 8. Cross-language Rust <-> C AHB-WSI E2E test (needs cargo + cc)
 if command -v cargo >/dev/null 2>&1 && command -v cc >/dev/null 2>&1; then
     run_check "ahb-e2e" bash scripts/ahb-e2e-test.sh

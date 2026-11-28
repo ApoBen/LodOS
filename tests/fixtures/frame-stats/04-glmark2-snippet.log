@@ -1,0 +1,17 @@
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    Mali-G720 (Panfrost)
+    GL_VERSION:     OpenGL ES 3.2 Mesa 24.2.0
+=======================================================
+[build] use-vbo=false: FPS: 62 FrameTime: 16.000 ms
+[build] use-vbo=true: FPS: 62 FrameTime: 16.000 ms
+[texture] texture-filter=nearest: FPS: 62 FrameTime: 16.000 ms
+[texture] texture-filter=linear: FPS: 50 FrameTime: 20.000 ms
+[shading] shading=phong: FPS: 50 FrameTime: 20.000 ms
+[shadow] shadow: FPS: 25 FrameTime: 40.000 ms
+=======================================================
+                                  glmark2 Score: 51
+=======================================================
