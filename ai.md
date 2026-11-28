@@ -421,3 +421,4 @@ P5 generalize + github + CI
 - 2026-11-28 23:26 router: +gemini-4-argon,3.8-flash,3.7-flash (per-model free quota); all 429/hang now
 - 2026-11-28 23:29 9router: 8 gemini-cli oauth accts all 403 (projectId empty; Google cut Code Assist individuals for 3rd-party CLIs). Fix = per-account AI Studio API keys as gemini apikey conns
 - 2026-11-29 00:22 haiku: user -> 7d cap 0.90, pacing off (HAIKU_PACE=1 to re-enable); coordinator reserve 10%
+- 2026-11-29 00:32 user: HAIKU_OFF (pause)
