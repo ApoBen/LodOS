@@ -42,6 +42,35 @@ probe path also returned `DEVICE_OK` with `RC=0`.
 Run Zink over Turnip in the proot guest, then validate an actual rendered frame
 and the guest's access to the driver and its dependencies.
 
+## Guest glibc (T144)
+
+In Debian trixie arm64 under proot on the Tab S9 Ultra, `vulkaninfo --summary`
+with `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`
+reported:
+
+```text
+Vulkan Instance Version: 1.4.309
+GPU0:
+    apiVersion         = 1.4.354
+    driverVersion      = 26.2.5
+    vendorID           = 0x5143
+    deviceName         = Turnip Adreno (TM) 740
+    driverID           = DRIVER_ID_MESA_TURNIP
+    driverInfo         = Mesa 26.2.5 (git-ddaf85e353)
+```
+
+The guest glibc compute probe loaded the ICD directly and completed the same
+1024-value dispatch as T141:
+
+```text
+DEVICE name=Turnip Adreno (TM) 740 api=1.4.354 driverVersion=0x6802005 vendor=0x5143
+COMPUTE_OK sum=1048576 ms=10.184
+```
+
+The measured guest dispatch took 10.184 ms, compared with 7.682 ms in T141's
+tablet bionic probe. Both returned the expected sum, showing the proot guest
+can open KGSL and execute the compute workload through glibc Turnip.
+
 ## glibc KGSL build (T143)
 
 `scripts/build-turnip-glibc.sh` builds the same pinned Mesa `mesa-26.2.5`
