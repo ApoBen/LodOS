@@ -34,3 +34,17 @@ Decision for coordinator: relax the grep to `panvk|g720` (or accept `PanVK-G720`
 - No upstream code was modified in this task; no new patch files.
 - Vulkan driver is MIT (JimVulkan/Mesa); the kbase fork license is still an open question
   for the kbase build only.
+
+## packaging (T205)
+
+Script: `scripts/package-gpu-driver.sh [SRC_DIR]` (default `build/panvk-jim-glibc`).
+Output: `build/dist/panvk-g7xx-<shortsha>.tar.gz` where shortsha = first 12 hex of sha256(libvulkan_panfrost.so).
+
+Tarball layout:
+- `panvk/libvulkan_panfrost.so` — the Vulkan ICD driver (aarch64, ~23 MB)
+- `panvk/panfrost_icd.aarch64.json` — ICD manifest with relative `library_path` (`./libvulkan_panfrost.so`)
+- `panvk/manifest.json` — machine-readable metadata: name, lib_sha256, lib_size, source_repo, source_commit, license, arch
+- `panvk/LICENSES/` — LICENSE (repo top-level MIT) and MIT.txt (SPDX MIT text from Mesa LICENSES/)
+
+Determinism: `tar --sort=name --owner=0 --group=0 --mtime=@0 | gzip -n`. Byte-identical on rerun.
+Source: JimVulkan/mali-panvk @ 58f2c55 (MIT). Commit read from `third_party/src/mali-panvk/.git` if present.
