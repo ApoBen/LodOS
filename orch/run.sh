@@ -84,7 +84,7 @@ GROK_COOLDOWN=${GROK_COOLDOWN:-18000}
 GROK=$HOME/.local/bin/grok
 grok_limited(){ [ -f "$O/GROK_OFF" ] || [ ! -x "$GROK" ] || { [ -f "$S/grok_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/grok_limited_until")" ]; }; }
 # local implementer (ollama via codex --oss): only cheap, non-GPU/non-device tasks; never the last attempt. touch orch/LOCAL_OFF to disable
-LOCAL_MODEL=${LOCAL_MODEL:-qwen3-coder-lodos}
+LOCAL_MODEL=${LOCAL_MODEL:-qwen3-coder-lodos:latest}
 local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && ollama list 2>/dev/null | grep -q "^$LOCAL_MODEL"; }
 local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] || [ "$(field "$f" needs_tablet)" = yes ] && return 1
