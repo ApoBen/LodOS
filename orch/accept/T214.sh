@@ -1,6 +1,6 @@
 #!/bin/bash
 set -e; set -o pipefail; export LC_ALL=C; cd "$(git rev-parse --show-toplevel)"
-python3 -I -m unittest -q tools/test_license_audit.py 2>&1 | tail -3 || { echo "unittest fail"; exit 1; }
+python3 tools/test_license_audit.py 2>&1 | tail -3 || { echo "unittest fail"; exit 1; }
 W=$(mktemp -d); trap 'rm -rf $W' EXIT
 mkdir -p $W/third_party/a $W/third_party/b $W/third_party/c $W/third_party/d $W/patches
 printf '                    GNU GENERAL PUBLIC LICENSE\n                       Version 3, 29 June 2007\n\nfor software and other kinds of works. proprietary programs ...\n' > $W/third_party/a/COPYING
