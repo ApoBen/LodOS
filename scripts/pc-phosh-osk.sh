@@ -5,7 +5,8 @@ CTL=$1; W=$2; H=$3; OUT=$4; RUN=$5
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
 wl() { python3 -I tools/wlctl.py "$CTL" "$@"; }
 guest() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env \
-  WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus \
+  XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland DISPLAY= \
+  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus \
   GSETTINGS_BACKEND=dconf "$@"; }
 gwlr() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env WAYLAND_DISPLAY=wayland-0 wlrctl "$@" 2>/dev/null; }
 cleanup_osk() {
@@ -24,7 +25,8 @@ sleep 3
 
 guest gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
 guest gsettings set org.gnome.desktop.input-sources sources "[('xkb','us'),('xkb','tr')]"
-setsid bash scripts/pc-guest.sh run /usr/bin/env WAYLAND_DISPLAY=wayland-0 \
+setsid bash scripts/pc-guest.sh run /usr/bin/env XDG_RUNTIME_DIR=/run/host-xdg \
+  WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland DISPLAY= \
   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
   squeekboard >"$OUT/squeekboard.log" 2>&1 &
 OSK_PID=$!
@@ -47,7 +49,8 @@ PY
 echo "OSK squeekboard pid=$SPID"
 wl dump "$OUT/T147-before.ppm"
 
-setsid bash scripts/pc-guest.sh run /usr/bin/env WAYLAND_DISPLAY=wayland-0 \
+setsid bash scripts/pc-guest.sh run /usr/bin/env XDG_RUNTIME_DIR=/run/host-xdg \
+  WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland DISPLAY= \
   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
   gnome-text-editor >"$OUT/editor.log" 2>&1 &
 EDITOR_PID=$!
