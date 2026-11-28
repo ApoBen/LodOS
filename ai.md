@@ -235,6 +235,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 14:30 coord: T110 misdiagnosed 9x — lock in PNG is PHOSH lockscreen (English "Slide up to unlock"), Android unlocked. T110 -> todo max12 w/ note: phosh --unlocked + gsettings lock-enabled false/idle-delay 0; then swipe opens app grid. R56: implementer/reviewer must distinguish guest UI from Android UI (HyperOS=Turkish).
 2026-11-28 review57: T143 ok (aarch64 glibc Turnip w/ kgsl, vk_icd exported), T145 ok (5 JVM); T110 blocked 9/9 lockscreen overlay -> status user; T142 a1-a2 impossible (implementer sandbox no /dev/dri) -> +T146 VKB_TRACE instrumentation run by accept on Arc, T142 deps T146; keyboard plan started: +T147 squeekboard PC (pcdisplay) +T148 IME bridge app side (gradle); D29 R57; no new patches/
 2026-11-28 review56: T139 ok (bridge: texture data zero, draws ok -> R55), T140 ok (16KB 14 libs), T141 ok (tablet Turnip compute); T134 closed negative (D27); T097 blocked a24 -> todo max26 deps +T142 bridge upload fix (carbon); +T143 glibc Turnip KGSL (PC) T144 tablet guest compute T145 GuestGpuEnv (gradle); D28 R55 R56; no new patches/ (upstream n/a)
 2026-11-28 13:40 coord: phone replugged, user keeps passcode (auto-lock 10min) and is present to unlock; T110 status user->todo max 9
