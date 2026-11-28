@@ -234,6 +234,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 16:10 coord: NVIDIA NIM: user put key in Jan AI (flatpak), NOT in 9router -> 9router NIM calls 401. 9router NIM catalog stale (kimi-k2.6 etc EOL 410). Live NIM coders: moonshotai/kimi-k3.1-pro, z-ai/glm-5.3-flash, minimaxai/minimax-m3.1-flash (public /v1/models). Next: user adds NIM key in 9router (Providers->NVIDIA NIM->Add Connection) + Add Model these ids; test /v1/responses (groq had empty output there).
 2026-11-28 16:00 coord: Groq backup BLOCKED: 9router /v1/responses returns empty output for groq models; codex 0.170 rejects wire_api=chat (broke config -> removed). Plan: direct Groq provider in codex (responses API, key orch/local/groq.key by user). codex login status = Not logged in (user to codexdegis). Self-wakeup scheduled 16:47 (session-only cron).
 2026-11-28 16:00 coord: ROUTER smoke VERIFIED: codex via 9router gemini/gemini-4-hydrogen fixed bug + test ok in 145s (needs </dev/null; runner has it).
 2026-11-28 15:55 coord: user connected Groq in 9router: groq/openai/gpt-oss-120b OK via /v1/chat/completions, /v1/responses returned no text (unverified for codex). NEXT: make 9router combo (gemini-4-hydrogen -> groq gpt-oss-120b) and set ROUTER_MODEL to it; verify codex router smoke (bg test was running at session end). Kilo Code: advised skip (OAuth-proxy risk like Kiro).
