@@ -36,6 +36,7 @@ class GuestSessionService : Service() {
         const val CHANNEL = "guest_session"
         const val NOTIF_ID = 0x10D0
         private const val EXTRA_SDCARD_GRANTED = "sdcard_granted"
+        private const val EXTRA_DISPLAY_HOST_STARTED = "display_host_started"
         private const val EXTRA_DEBUG_AUDIO = "debug_audio_test"
         private const val EXTRA_DEBUG_EXTERNAL_DISPLAY = "debug_external_display"
         private const val TAG = "LodOS.Session"
@@ -43,6 +44,13 @@ class GuestSessionService : Service() {
         fun start(ctx: Context, sdcardGranted: Boolean = false) {
             val i = Intent(ctx, GuestSessionService::class.java).setAction(ACTION_START)
                 .putExtra(EXTRA_SDCARD_GRANTED, sdcardGranted)
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+        }
+
+        /** Start a desktop session when DisplayActivity is already the visible host. */
+        fun startForDisplay(ctx: Context) {
+            val i = Intent(ctx, GuestSessionService::class.java).setAction(ACTION_START)
+                .putExtra(EXTRA_DISPLAY_HOST_STARTED, true)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 
@@ -101,6 +109,7 @@ class GuestSessionService : Service() {
                     if (debugAudioTest) runAudioTest() else runDesktop(
                         intent?.getBooleanExtra(EXTRA_SDCARD_GRANTED, false) == true,
                         debugExternalDisplay,
+                        intent?.getBooleanExtra(EXTRA_DISPLAY_HOST_STARTED, false) == true,
                     )
                 }
             }
@@ -141,7 +150,11 @@ class GuestSessionService : Service() {
         )
     }
 
-    private fun runDesktop(sdcardGranted: Boolean, debugExternalDisplay: Boolean = false) {
+    private fun runDesktop(
+        sdcardGranted: Boolean,
+        debugExternalDisplay: Boolean = false,
+        displayHostStarted: Boolean = false,
+    ) {
         try {
             val plan = buildPlan(sdcardGranted)
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
@@ -169,7 +182,7 @@ class GuestSessionService : Service() {
                     File(filesDir, "rootfs/tmp/lodos-desk").mkdirs()
                 }
                 is DesktopLaunchPlan.Step.StartDisplayActivity -> {
-                    if (!debugExternalDisplay) {
+                    if (!debugExternalDisplay && !displayHostStarted) {
                         startActivity(Intent(this, DisplayActivity::class.java)
                             .putExtra("client", step.client)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

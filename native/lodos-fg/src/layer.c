@@ -724,6 +724,8 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
       .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
       .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
   d->begin_cmd(cmd, &bi);
+  if (s->stats_queries && d->write_timestamp)
+    d->write_timestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, s->stats_queries, 2);
   const char *fg_env = getenv("LODOS_FG_FRAMEGEN");
   int blend_frame = fg_env && !strcmp(fg_env, "3") && s->blend.pipeline &&
                     s->prev_view && s->dst_view && s->mid_view;
@@ -969,6 +971,8 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
                VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1,
                &sb);
   }
+  if (s->stats_queries && d->write_timestamp)
+    d->write_timestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, s->stats_queries, 3);
   d->end_cmd(cmd);
   VkSubmitInfo sub = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                       .commandBufferCount = 1,
@@ -1193,6 +1197,8 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
         .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     d->begin_cmd(cmd[made], &bi);
+    if (s->stats_queries && d->reset_query_pool && d->write_timestamp)
+      d->reset_query_pool(cmd[made], s->stats_queries, 0, 4);
     uint32_t cap = 0;
     d->get_images(d->device, s->real, &cap, NULL);
     VkImage *real = calloc(cap, sizeof(VkImage));
@@ -1268,10 +1274,14 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
         if (e && !*e && v >= 0.f && v <= 1.f)
           sharp = v;
       }
+      if (s->stats_queries && d->write_timestamp)
+        d->write_timestamp(cmd[made], VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, s->stats_queries, 0);
       lodos_fsr1_record(&s->fsr, cmd[made], s->src_view[appidx],
                         s->mid_view[appidx], s->dst_view[appidx],
                         s->app_extent.width, s->app_extent.height,
                         s->real_extent.width, s->real_extent.height, sharp);
+      if (s->stats_queries && d->write_timestamp)
+        d->write_timestamp(cmd[made], VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, s->stats_queries, 1);
       VkImageMemoryBarrier db = {
           .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
           .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
@@ -1511,6 +1521,32 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
     }
   }
   d->wait_idle(q);
+  if (stats_enabled() && d->get_query_results)
+    for (uint32_t j = 0; j < n; j++) {
+      ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
+      if (!s || !s->stats_queries)
+        continue;
+      uint64_t values[8] = {0};
+      VkResult qr = d->get_query_results(
+          d->device, s->stats_queries, 0, 4, sizeof(values), values,
+          sizeof(uint64_t) * 2,
+          VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WITH_AVAILABILITY_BIT);
+      if (qr != VK_SUCCESS && qr != VK_NOT_READY)
+        continue;
+      if (values[1] && values[3])
+        s->stats_fsr_total += values[2] - values[0];
+      if (values[5] && values[7])
+        s->stats_insert_total += values[6] - values[4];
+      s->stats_count++;
+      if (s->stats_count == 10) {
+        double fsr_ms = (double)s->stats_fsr_total * d->timestamp_period / 10000000.0;
+        double insert_ms = (double)s->stats_insert_total * d->timestamp_period / 10000000.0;
+        fprintf(stderr, "LODOS_FG stats fsr_ms=%.3f insert_ms=%.3f n=%d\n",
+                fsr_ms, insert_ms, s->stats_count);
+        s->stats_count = 0;
+        s->stats_fsr_total = s->stats_insert_total = 0;
+      }
+    }
   if (dump_path && *dump_path)
     for (uint32_t j = 0; j < made; j++)
       if (dumpbuf[j] && dumpmem[j]) {
@@ -1625,6 +1661,15 @@ layer_create_swapchain(VkDevice dev, const VkSwapchainCreateInfoKHR *ci,
   s->app_extent = ci->imageExtent;
   s->real_extent = output;
   s->queue_family = d->queue_family;
+  if (stats_enabled() && d->timestamp_valid_bits && d->timestamp_period > 0 &&
+      d->create_query_pool && d->destroy_query_pool && d->reset_query_pool &&
+      d->write_timestamp && d->get_query_results) {
+    VkQueryPoolCreateInfo qi = {.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+                                .queryType = VK_QUERY_TYPE_TIMESTAMP,
+                                .queryCount = 4};
+    if (d->create_query_pool(dev, &qi, a, &s->stats_queries) != VK_SUCCESS)
+      s->stats_queries = VK_NULL_HANDLE;
+  }
   r = d->get_images(dev, *out, &s->count, NULL);
   if (r != VK_SUCCESS || !s->count)
     goto fail;
@@ -1773,6 +1818,8 @@ layer_create_swapchain(VkDevice dev, const VkSwapchainCreateInfoKHR *ci,
   }
   return VK_SUCCESS;
 fail:
+  if (s->stats_queries && d->destroy_query_pool)
+    d->destroy_query_pool(dev, s->stats_queries, a);
   if (s->prev_view)
     d->destroy_view(dev, s->prev_view, a);
   if (s->prev)
@@ -1875,6 +1922,8 @@ static void VKAPI_CALL layer_destroy_swapchain(VkDevice dev, VkSwapchainKHR h,
     }
     if (s->pool)
       d->destroy_pool(dev, s->pool, a);
+    if (s->stats_queries && d->destroy_query_pool)
+      d->destroy_query_pool(dev, s->stats_queries, a);
     free(s->images);
     free(s->memory);
     free(s->layouts);
