@@ -145,7 +145,18 @@ PY
 }
 run_check "pe-chpe" check_pe_chpe
 
-# 7. Pure-PC C unit tests (gcc, no GPU/device)
+# 7. Device report parser & privacy filter tests
+if [ -f tools/test_device_report.py ] && [ -f tools/device-report.py ]; then
+    check_device_report() {
+        python3 -I tools/test_device_report.py &&
+            python3 -I tools/device-report.py tests/fixtures/device-info/02-mali-g720-phone.txt --markdown | grep -q '^|'
+    }
+    run_check "device-report" check_device_report
+else
+    record_skip "device-report" "tools/device-report.py absent"
+fi
+
+# 8. Pure-PC C unit tests (gcc, no GPU/device)
 if command -v gcc >/dev/null 2>&1; then
     check_vkb_transport() {
         gcc -std=c11 -O2 -Wall -Wextra -Werror \

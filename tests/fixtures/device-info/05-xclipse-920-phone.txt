@@ -1,0 +1,43 @@
+=== sdk_and_abi ===
+[ro.build.version.release]: [14]
+[ro.build.version.sdk]: [34]
+[ro.product.cpu.abi]: [arm64-v8a]
+[ro.product.cpu.abilist]: [arm64-v8a]
+[ro.product.manufacturer]: [samsung]
+[ro.product.model]: [SM-S901B]
+[ro.product.device]: [r0s]
+[ro.hardware]: [s5e9925]
+[ro.board.platform]: [s5e9925]
+[ro.soc.model]: [Exynos 2200]
+[ro.soc.manufacturer]: [Samsung]
+[ro.hardware.egl]: [angle]
+[ro.hardware.vulkan]: [samsung]
+[ro.opengles.version]: [196610]
+=== uname ===
+Linux localhost 5.10.177-android12-9 #1 SMP PREEMPT Thu Jan 1 00:00:00 UTC 2026 aarch64 Toybox
+=== meminfo ===
+MemTotal:        7790000 kB
+MemFree:          500000 kB
+MemAvailable:    3900000 kB
+=== cpuinfo ===
+processor	: 0
+processor	: 1
+processor	: 2
+processor	: 3
+processor	: 4
+processor	: 5
+processor	: 6
+processor	: 7
+CPU architecture: 8
+Hardware	: Samsung s5e9925
+=== gpu_nodes ===
+ls: /dev/mali0: No such file or directory
+ls: /dev/kgsl-3d0: No such file or directory
+=== gpu_props ===
+GLES: Samsung Electronics Co., Ltd., Samsung Xclipse 920, OpenGL ES 3.2
+=== storage ===
+/dev/block/dm-40 115000000 60000000 55000000 52% /data
+=== page_size ===
+4096
+=== getprop ===
+[ro.build.type]: [user]
