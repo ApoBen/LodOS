@@ -6,15 +6,19 @@
 //! `done` event, as the protocol requires.
 
 use crate::client::Client;
+use crate::keys;
 use crate::proto::{AppMsg, GuestMsg, Purpose};
 use crate::text::{cp_to_byte, span_to_bytes, byte_to_cp};
 use std::error::Error;
+use std::fs::File;
+use std::io::Write;
+use std::os::fd::{AsFd, FromRawFd, OwnedFd};
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use wayland_client::{
     globals::{registry_queue_init, GlobalListContents},
-    protocol::{wl_registry, wl_seat::WlSeat},
+    protocol::{wl_keyboard::{KeyState, KeymapFormat}, wl_registry, wl_seat::WlSeat},
     Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum,
 };
 use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::ContentPurpose;
@@ -22,12 +26,18 @@ use wayland_protocols_misc::zwp_input_method_v2::client::{
     zwp_input_method_manager_v2::ZwpInputMethodManagerV2,
     zwp_input_method_v2::{self, ZwpInputMethodV2},
 };
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
+    zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1,
+    zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
+};
 
 const POLL_MS: i32 = 50;
 
 #[derive(Default)]
 struct State {
     im: Option<ZwpInputMethodV2>,
+    /// Virtual keyboard for key events; `None` if the compositor lacks it.
+    vk: Option<ZwpVirtualKeyboardV1>,
     // Pending until `done`.
     pend_active: Option<bool>,
     pend_purpose: Option<Purpose>,
@@ -114,6 +124,30 @@ impl Dispatch<ZwpInputMethodManagerV2, ()> for State {
     }
 }
 
+impl Dispatch<ZwpVirtualKeyboardManagerV1, ()> for State {
+    fn event(
+        _: &mut Self,
+        _: &ZwpVirtualKeyboardManagerV1,
+        _: <ZwpVirtualKeyboardManagerV1 as Proxy>::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<ZwpVirtualKeyboardV1, ()> for State {
+    fn event(
+        _: &mut Self,
+        _: &ZwpVirtualKeyboardV1,
+        _: <ZwpVirtualKeyboardV1 as Proxy>::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
 impl Dispatch<ZwpInputMethodV2, ()> for State {
     fn event(
         state: &mut Self,
@@ -140,9 +174,29 @@ impl Dispatch<ZwpInputMethodV2, ()> for State {
     }
 }
 
+/// Upload the xkb keymap to the virtual keyboard through a memfd. The size
+/// includes the trailing NUL, as the protocol requires.
+fn upload_keymap(vk: &ZwpVirtualKeyboardV1) -> Result<(), Box<dyn Error>> {
+    let mut bytes = keys::keymap_text().into_bytes();
+    bytes.push(0);
+    // SAFETY: the name is a valid NUL-terminated string; the call has no other
+    // preconditions.
+    let raw = unsafe {
+        libc::memfd_create(b"lodos-keymap\0".as_ptr() as *const libc::c_char, libc::MFD_CLOEXEC)
+    };
+    if raw < 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    // SAFETY: memfd_create returned a fresh fd that nothing else owns.
+    let mut file = File::from(unsafe { OwnedFd::from_raw_fd(raw) });
+    file.write_all(&bytes)?;
+    vk.keymap(KeymapFormat::XkbV1 as u32, file.as_fd(), bytes.len() as u32);
+    Ok(())
+}
+
 /// Apply one app message to the input method. Commit/preedit/delete all end
 /// with `commit(serial)`, which is what makes the compositor apply them.
-fn apply(st: &State, im: &ZwpInputMethodV2, msg: AppMsg) {
+fn apply(st: &State, im: &ZwpInputMethodV2, msg: AppMsg, t0: Instant) {
     match msg {
         AppMsg::Hello(_) => {}
         AppMsg::Commit(t) => {
@@ -162,15 +216,22 @@ fn apply(st: &State, im: &ZwpInputMethodV2, msg: AppMsg) {
             }
             None => eprintln!("lodos-ime: delete without surrounding text; dropped"),
         },
-        // TODO(T153-live): needs zwp_virtual_keyboard_v1 plus an uploaded keymap.
-        AppMsg::Key(k) => eprintln!("lodos-ime: key {k:?} not implemented yet; dropped"),
+        AppMsg::Key(k) => match &st.vk {
+            Some(vk) => {
+                let code = keys::evdev_code(k);
+                let time = t0.elapsed().as_millis() as u32;
+                vk.key(time, code, KeyState::Pressed as u32);
+                vk.key(time, code, KeyState::Released as u32);
+            }
+            None => eprintln!("lodos-ime: key {k:?} dropped; no virtual keyboard"),
+        },
     }
 }
 
 /// Run the Wayland event loop and the socket message pump until the app
 /// socket closes or an error occurs.
 pub fn run(client: &Client, rx: Receiver<AppMsg>) -> Result<(), Box<dyn Error>> {
-    use std::os::fd::{AsFd, AsRawFd};
+    use std::os::fd::AsRawFd;
 
     let conn = Connection::connect_to_env()?;
     let (globals, mut queue): (_, EventQueue<State>) = registry_queue_init(&conn)?;
@@ -180,7 +241,16 @@ pub fn run(client: &Client, rx: Receiver<AppMsg>) -> Result<(), Box<dyn Error>> 
     let seat: WlSeat = globals.bind(&qh, 1..=9, ())?;
     let mgr: ZwpInputMethodManagerV2 = globals.bind(&qh, 1..=1, ())?;
     st.im = Some(mgr.get_input_method(&seat, &qh, ()));
+    match globals.bind::<ZwpVirtualKeyboardManagerV1, _, _>(&qh, 1..=1, ()) {
+        Ok(vkm) => {
+            let vk = vkm.create_virtual_keyboard(&seat, &qh, ());
+            upload_keymap(&vk)?;
+            st.vk = Some(vk);
+        }
+        Err(e) => eprintln!("lodos-ime: no zwp_virtual_keyboard_manager_v1 ({e}); keys dropped"),
+    }
     queue.roundtrip(&mut st)?;
+    let t0 = Instant::now();
 
     let fd = conn.as_fd().as_raw_fd();
     loop {
@@ -205,7 +275,7 @@ pub fn run(client: &Client, rx: Receiver<AppMsg>) -> Result<(), Box<dyn Error>> 
             match rx.try_recv() {
                 Ok(msg) => {
                     if let Some(im) = st.im.clone() {
-                        apply(&st, &im, msg);
+                        apply(&st, &im, msg, t0);
                     }
                 }
                 Err(TryRecvError::Empty) => break,

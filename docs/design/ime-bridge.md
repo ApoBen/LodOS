@@ -24,3 +24,7 @@ Receivers reject unknown commands, wrong field counts, invalid UTF-8/Base64, neg
 * `ImeSocketServer` (`input/`) listens on `<filesDir>/run/ime.sock` (filesystem AF_UNIX via `LocalSocket.bind` + `LocalServerSocket(fd)`); started in `DisplayActivity.surfaceCreated`, closed in `surfaceDestroyed`/`onDestroy`. One client; a newer connection replaces the old one.
 * `ImeSession` (pure Kotlin) owns one connection: encodes app->guest lines, answers guest `hello 1` once, forwards `show`/`hide`, keeps the last `surrounding` text, and counts rejected lines in `rejected`.
 * `deleteSurroundingText` UTF-16 counts are converted to code points via the last `surrounding` text (`ImeSession.deleteUtf16`); without surrounding text the counts pass through.
+
+## Keys (guest side)
+
+`key <name>` is delivered as a press and release on a `zwp_virtual_keyboard_v1` created for the seat (`native/lodos-ime/src/im.rs`). Codes are Linux evdev values (`src/keys.rs`): `Escape` 1, `BackSpace` 14, `Tab` 15, `Enter` 28, `Left` 105, `Right` 106. The keyboard receives a minimal xkb keymap (`keys::keymap_text`, `XKB_V1`) through a memfd, sized with its trailing NUL; each key maps to xkb keycode `evdev + 8` under names `<ESC>`, `<BKSP>`, `<TAB>`, `<RTRN>`, `<LEFT>`, `<RGHT>`. Event time is milliseconds since the bridge started. If the compositor lacks `zwp_virtual_keyboard_manager_v1`, key messages are logged and dropped.
