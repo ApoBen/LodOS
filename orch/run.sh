@@ -62,6 +62,8 @@ PY
 maybe_shutdown(){ # $1 reason
   log "SHUTDOWN-CHECK reason=$1"; checklist; commit "runner: $1"
   if [ -f "$O/NO_SHUTDOWN" ]; then log "NO_SHUTDOWN present -> exit"; exit 0; fi
+  if [ -f "$S/hold_shutdown_until" ] && [ "$(date +%s)" -lt "$(cat "$S/hold_shutdown_until")" ]; then
+    log "HOLD shutdown (codex hesap degisimi bekleniyor, until $(date -d @"$(cat "$S/hold_shutdown_until")" +%H:%M))"; sleep 300; return 0; fi
   local a
   a=$(timeout 300 notify-send -u critical -a LodOS -A cancel="İptal et" --wait \
       "LodOS" "Sebep: $1. Bilgisayar 5 dakika içinde kapanacak." 2>/dev/null)

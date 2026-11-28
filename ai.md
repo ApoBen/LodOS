@@ -210,6 +210,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 13:10 coord: codex quota -> phone push (orch/phone/push.sh: termux-notification via tailscale ssh :8022, adb fallback) + hold_shutdown_until 3h (SWITCH_WAIT) in maybe_shutdown; orch/codex-switch.sh (device-auth) for Termux alias codexdegis; runner reload queued after next task end
 2026-11-28 review52: T123 ok (flow 19/19), T126 ok (7 JVM), T127 ok (adaptive spin, sparse cpu 7x less); T125 -> done by reviewer (data in a3 log; my accept >=6 frames bug, phoc idle): upload nonzero + draw issued yet readback 0 -> +T128 upload/sample/raster probes, T097 deps T128; T110 fails = keyguard -> accept PHONE_LOCKED precheck, max6; +T129 FpsAutoController (gradle) +T130 fg fps cap (PC); R49 R50
 2026-11-28 12:48 coord: phone screen_off_timeout 60000->1800000 (user OK) for T110 keyguard; RESTORE to 60000 after phone tasks
 2026-11-28 review51: T122 ok (fg_flow move 16,0, gray 0), T124 ok (7 JVM); T097 blocked a16 (probe flag never enabled by accept, a14 claim false) -> +T125 probe run, T097 deps T125 max18; +T126 thermal fps governor (gradle) +T127 ring adaptive spin (PC); T123 running; R48
