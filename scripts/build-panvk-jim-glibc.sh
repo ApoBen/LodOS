@@ -118,7 +118,7 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
     /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" /bin/bash -ec '
         root=$ROOT
         src=$root/third_party/src/mali-panvk
-        out=$root/build/panvk-jim-glibc
+        out=$root/build/panvk-jim-glibc-meson
         cross=$root/scripts/cross/aarch64-linux-gnu.ini
         export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
         export PKG_CONFIG_SYSROOT_DIR=/
@@ -136,7 +136,7 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
         ninja -C "$out" src/panfrost/vulkan/libvulkan_panfrost.so
     '
 
-LIB="$BUILD/src/panfrost/vulkan/libvulkan_panfrost.so"
+LIB="$ROOT/build/panvk-jim-glibc-meson/src/panfrost/vulkan/libvulkan_panfrost.so"
 [ -s "$LIB" ] || { echo "PanVK library not produced: $LIB" >&2; exit 1; }
 cp -f "$LIB" "$BUILD/libvulkan_panfrost.so"
 cat > "$BUILD/panfrost_icd.aarch64.json" <<'JSON'

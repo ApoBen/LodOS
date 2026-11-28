@@ -62,9 +62,9 @@ awk '/^## perf diag \(T170\)$/{skip=1; next} /^## /{skip=0} !skip' "$DOC" > "$DO
   echo '## perf diag (T170)'
   echo
   echo "glmark2 $GM_BIN, \`-s $SIZE --off-screen\` (default full scene set), screen awake. Renderer: zink over glibc Turnip (as T162)."
-  echo 'Per variant: score (glmark2 Score), max scene fps, [terrain] fps, Adreno devfreq cur_freq during the run (\`/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq\`) and gpu_load.'
+  echo 'Per variant: score (glmark2 Score), max scene fps, [terrain] fps, Adreno devfreq cur_freq during the run (\`/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq\`) and gpu_load. rc=124 = 30 min timeout, rc=139 = segfault; NA = no score; a max fps of 10000+ with no sync is not a real measurement.'
   echo
-  echo '| variant | env / args | score | max scene fps | terrain fps | cur_freq / gpu_load during run |'
+  echo '| variant | score | max scene fps | terrain fps | cur_freq / gpu_load during run | rc |'
   echo '|---|---|---|---|---|---|'
   while IFS='|' read -r name score maxfps terrain fr rc; do
     echo "| $name | ${score} | ${maxfps} | ${terrain} | ${fr} | ${rc} |"
