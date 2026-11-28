@@ -103,12 +103,17 @@ index 9177b0a..08ebc67 100644
 +				static unsigned long long lodos_frame = 0;
 +				unsigned long long frame = ++lodos_frame;
 +				if (frame <= 5 || frame % 60 == 0) {
-+					unsigned long long sample_sum = 0;
-+					size_t sample_bytes = (size_t)width * height * 4;
-+					if (sample_bytes > 4096) sample_bytes = 4096;
-+					for (size_t i = 0; i < sample_bytes; i++) sample_sum += pixels[i];
-+					wlr_log(WLR_INFO, "LODOS_NODRM shm commit frame=%llu size=%dx%d sample_sum=%llu",
-+						frame, width, height, sample_sum);
++					size_t pixel_count = (size_t)width * height;
++					size_t sample_count = pixel_count < 4096 ? pixel_count : 4096;
++					unsigned long long rgb_sum = 0, nonblack = 0;
++					for (size_t i = 0; i < sample_count; i++) {
++						size_t p = (i * pixel_count / sample_count) * 4;
++						unsigned int rgb = pixels[p] + pixels[p + 1] + pixels[p + 2];
++						rgb_sum += rgb;
++						if (rgb != 0) nonblack++;
++					}
++					wlr_log(WLR_INFO, "LODOS_NODRM shm commit frame=%llu size=%dx%d sample_rgb_sum=%llu nonblack=%llu/%zu",
++						frame, width, height, rgb_sum, nonblack, sample_count);
 +				}
 +				for (int y = 0; y < height; y++) {
 +					uint8_t *dst = (uint8_t *)data + (size_t)y * stride;
