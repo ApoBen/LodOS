@@ -152,6 +152,32 @@ val stageTurnip by tasks.registering {
 
 tasks.named("preBuild").configure { dependsOn(stageTurnip) }
 
+// T190: opt-in bundled PanVK driver. -Plodos.panvkDir=<dir with libvulkan_panfrost.so + one *icd*.json>
+// copies both into assets/panvk/ (installed to <filesDir>/gpu/panvk on first run). Unset = no driver in the APK.
+val panvkDirProperty: String? = providers.gradleProperty("lodos.panvkDir").orNull
+val panvkAssetsOut = layout.buildDirectory.dir("generated/lodosPanvk")
+val stagePanvkAssets by tasks.registering(Sync::class) {
+    into(panvkAssetsOut)
+    if (panvkDirProperty != null) {
+        val src = File(panvkDirProperty)
+        doFirst {
+            check(src.resolve("libvulkan_panfrost.so").isFile) { "lodos.panvkDir: libvulkan_panfrost.so missing in $src" }
+            check(src.listFiles { f -> f.isFile && f.name.contains("icd") && f.name.endsWith(".json") }?.size == 1) {
+                "lodos.panvkDir: need exactly one *icd*.json in $src"
+            }
+        }
+        from(src) {
+            include("libvulkan_panfrost.so", "*icd*.json")
+            into("panvk")
+        }
+    }
+}
+
+android.sourceSets.getByName("main").assets.srcDir(panvkAssetsOut)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(stagePanvkAssets)
+}
+
 dependencies {
     implementation("com.github.termux.termux-app:terminal-view:v0.118.0")
     implementation("com.github.termux.termux-app:terminal-emulator:v0.118.0")

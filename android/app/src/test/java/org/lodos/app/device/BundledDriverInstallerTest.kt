@@ -1,0 +1,128 @@
+package org.lodos.app.device
+
+import java.io.ByteArrayInputStream
+import java.io.File
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class BundledDriverInstallerTest {
+    @get:Rule val tmp = TemporaryFolder()
+
+    private val icdAsset = "panfrost_icd.aarch64.json"
+    private val icdJson = """{"file_format_version":"1.0.0","ICD":{"library_path":"/usr/lib/x/libvulkan_panfrost.so","api_version":"1.3.0"}}"""
+
+    /** Minimal valid AArch64 ELF64 shared-object header, padded to [size] bytes. */
+    private fun elf(size: Int = 128, machine: Int = 183): ByteArray {
+        val b = ByteArray(size)
+        b[0] = 0x7f; b[1] = 'E'.code.toByte(); b[2] = 'L'.code.toByte(); b[3] = 'F'.code.toByte()
+        b[4] = 2; b[5] = 1; b[6] = 1
+        b[16] = 3
+        b[18] = (machine and 0xff).toByte(); b[19] = (machine shr 8).toByte()
+        return b
+    }
+
+    private fun installer(
+        assets: Map<String, ByteArray>,
+        target: File,
+    ) = BundledDriverInstaller(
+        assetNames = assets.keys.toList(),
+        openAsset = { name -> ByteArrayInputStream(assets.getValue(name)) },
+        targetDir = target,
+    )
+
+    private fun bundle(lib: ByteArray = elf(), icd: String = icdJson) = mapOf(
+        GuestGpuEnv.PANVK_LIB to lib,
+        icdAsset to icd.toByteArray(Charsets.UTF_8),
+    )
+
+    private fun target() = File(tmp.root, "gpu/panvk")
+
+    @Test fun noAssetsIsNoOpAndCreatesNothing() {
+        val t = target()
+        val out = installer(emptyMap(), t).install()
+        assertEquals(BundledDriverInstaller.Outcome.NoBundle, out)
+        assertFalse(t.exists())
+    }
+
+    @Test fun freshInstallWritesDriverAndBundledMarker() {
+        val t = target()
+        val lib = elf(200)
+        val out = installer(bundle(lib = lib), t).install()
+        assertEquals(BundledDriverInstaller.Outcome.Installed((lib.size + icdJsonRewrittenSize()).toLong(), replaced = false), out)
+        assertArrayEquals(lib, File(t, GuestGpuEnv.PANVK_LIB).readBytes())
+        val icd = File(t, GuestGpuEnv.PANVK_ICD_JSON).readText()
+        assertTrue(icd.contains("/opt/lodos-gpu/panvk/libvulkan_panfrost.so"))
+        assertTrue(File(t, BundledDriverInstaller.MARKER).readText().contains("source=bundled"))
+        assertFalse(File(t, GuestGpuEnv.PANVK_LIB + ".tmp").exists())
+    }
+
+    @Test fun userImportedDriverIsLeftUntouched() {
+        val t = target()
+        t.mkdirs()
+        File(t, GuestGpuEnv.PANVK_LIB).writeBytes(elf(64))
+        File(t, GuestGpuEnv.PANVK_ICD_JSON).writeText("user icd")
+        File(t, BundledDriverInstaller.MARKER).writeText("source=user\n")
+        val out = installer(bundle(lib = elf(300)), t).install()
+        assertEquals(BundledDriverInstaller.Outcome.UserDriver, out)
+        assertArrayEquals(elf(64), File(t, GuestGpuEnv.PANVK_LIB).readBytes())
+        assertEquals("user icd", File(t, GuestGpuEnv.PANVK_ICD_JSON).readText())
+    }
+
+    @Test fun legacyDriverWithoutMarkerCountsAsUser() {
+        val t = target()
+        t.mkdirs()
+        File(t, GuestGpuEnv.PANVK_LIB).writeBytes(elf(64))
+        val out = installer(bundle(), t).install()
+        assertEquals(BundledDriverInstaller.Outcome.UserDriver, out)
+        assertFalse(File(t, BundledDriverInstaller.MARKER).exists())
+    }
+
+    @Test fun changedBundleSizeReinstallsOverBundledCopy() {
+        val t = target()
+        installer(bundle(lib = elf(200)), t).install()
+        val newLib = elf(500)
+        val out = installer(bundle(lib = newLib), t).install()
+        assertTrue(out is BundledDriverInstaller.Outcome.Installed)
+        assertEquals(true, (out as BundledDriverInstaller.Outcome.Installed).replaced)
+        assertArrayEquals(newLib, File(t, GuestGpuEnv.PANVK_LIB).readBytes())
+    }
+
+    @Test fun sameSizesAreUnchanged() {
+        val t = target()
+        installer(bundle(lib = elf(200)), t).install()
+        assertEquals(BundledDriverInstaller.Outcome.Unchanged, installer(bundle(lib = elf(200)), t).install())
+    }
+
+    @Test fun invalidElfIsRejectedAndTargetUnchanged() {
+        val t = target()
+        installer(bundle(lib = elf(200)), t).install()
+        val before = File(t, GuestGpuEnv.PANVK_LIB).readBytes()
+        val out = installer(bundle(lib = elf(300, machine = 62)), t).install()
+        assertTrue(out is BundledDriverInstaller.Outcome.Rejected)
+        assertTrue((out as BundledDriverInstaller.Outcome.Rejected).reason.contains("architecture"))
+        assertArrayEquals(before, File(t, GuestGpuEnv.PANVK_LIB).readBytes())
+        assertFalse(File(t, GuestGpuEnv.PANVK_LIB + ".tmp").exists())
+    }
+
+    @Test fun invalidIcdRejectedAndNothingWritten() {
+        val t = target()
+        val out = installer(bundle(icd = "not json"), t).install()
+        assertTrue(out is BundledDriverInstaller.Outcome.Rejected)
+        assertFalse(File(t, GuestGpuEnv.PANVK_LIB).exists())
+        assertFalse(File(t, GuestGpuEnv.PANVK_ICD_JSON).exists())
+    }
+
+    @Test fun incompleteBundleIsRejected() {
+        val out = installer(mapOf(icdAsset to icdJson.toByteArray()), target()).install()
+        assertTrue(out is BundledDriverInstaller.Outcome.Rejected)
+    }
+
+    /** Size of the ICD json after DriverImport rewrites library_path to the guest path. */
+    private fun icdJsonRewrittenSize(): Int =
+        (DriverImport.validateIcd(icdJson) as DriverImport.Result.Ok).value.toByteArray(Charsets.UTF_8).size
+}

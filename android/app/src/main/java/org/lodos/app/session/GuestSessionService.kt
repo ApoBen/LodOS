@@ -165,6 +165,20 @@ class GuestSessionService : Service() {
         )
     }
 
+    /** T190: installs the opt-in bundled PanVK driver (no-op in default builds). Runs on the worker thread. */
+    private fun installBundledDriver() {
+        val outcome = try {
+            org.lodos.app.device.BundledDriverInstaller(
+                assetNames = assets.list(org.lodos.app.device.BundledDriverInstaller.ASSET_DIR)?.toList().orEmpty(),
+                openAsset = { name -> assets.open("${org.lodos.app.device.BundledDriverInstaller.ASSET_DIR}/$name") },
+                targetDir = File(filesDir, "gpu/panvk"),
+            ).install()
+        } catch (e: java.io.IOException) {
+            org.lodos.app.device.BundledDriverInstaller.Outcome.Rejected(e.message ?: "I/O error")
+        }
+        Log.i(TAG, "bundled PanVK driver: $outcome")
+    }
+
     private fun runDesktop(
         sdcardGranted: Boolean,
         debugExternalDisplay: Boolean = false,
@@ -173,6 +187,7 @@ class GuestSessionService : Service() {
         try {
             fpsAutoController?.stop()
             fpsAutoController = null
+            installBundledDriver()
             val plan = buildPlan(sdcardGranted)
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
             val planText = plan.steps.joinToString("\n") { step ->
