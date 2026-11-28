@@ -361,3 +361,4 @@ P5 generalize + github + CI
 - 2026-11-28 18:18 coord: reuse scan -> docs/research/reuse-2026-11.md (PanVK-kbase-termux, wlroots-android-bridge zero-copy, tawc/tawcroot, GameNative box64/FEX stack). T171 hint added; T172 research zero-copy display/tawcroot.
 - 2026-11-28 18:28 coord: tablet screen-on glmark2 230 (was 201); Adreno cur_freq stuck 220MHz (min) during run -> devfreq not ramping is the main cap; T170 updated (sustained perf mode / perf hint / remove per-frame sync).
 2026-11-28 T170 a1 (haiku runner): scripts/tablet-glmark2-diag.sh written; 6 variants running (baseline, frame-end none/finish, off-screen=8, glthread, glthread+none) -> docs/research/turnip-tablet.md `## perf diag (T170)`
+- 2026-11-28 19:00 coord: Gemini CLI personal OAuth discontinued by Google ('no longer supported for Code Assist for individuals, migrate to Antigravity') -> AI Pro coding quota only via agy (Antigravity). GEMINI_OFF set.
