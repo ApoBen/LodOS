@@ -299,6 +299,7 @@ index 6a28908..2b0211f 100644
  			wlr_linux_dmabuf_v1_create_with_renderer(wl_display, 4, r) == NULL) {
  		return false;
 
+@@ -225,7 +225,15 @@ static struct wlr_renderer *renderer_autocreate(struct wlr_backend *backend, int drm_fd) {
  	bool own_drm_fd = false;
  
  	if ((is_auto && WLR_HAS_GLES2_RENDERER) || strcmp(renderer_name, "gles2") == 0) {
