@@ -336,6 +336,8 @@ def emit(reg, Gen, Unsupported, cmds, out, hdr):
           '/* decode req, call, encode reply into rep; returns reply length (0 = unknown cmd / no room) */',
           'size_t vkr_srv_dispatch(const vkr_srv_fns *f, void *hctx, vkr_arena *a,',
           '                        const uint8_t *req, size_t len, uint8_t *rep, size_t cap);',
+          '/* T150: VKB_TRACE PUSHW lines; defined in server/vkb_server.c (no-op unless tracing) */',
+          'void vkr_srv_trace_push(const char *name, uint32_t set, uint32_t n, const VkWriteDescriptorSet *ws, VkPipelineLayout layout);',
           '', '#endif', '']
     open(os.path.join(out, 'vkb_rpc.h'), 'w').write('\n'.join(h))
 
@@ -803,6 +805,9 @@ def emit(reg, Gen, Unsupported, cmds, out, hdr):
         args = ', '.join(p.name for p in ps)
         rt = R.ret[c]
         ret_scalar = rt not in ('VkResult', 'void')
+        if c in ('vkCmdPushDescriptorSet', 'vkCmdPushDescriptorSetKHR'):
+            # T150: trace the post-translation writes exactly as handed to the driver
+            m.append('    vkr_srv_trace_push("%s", set, descriptorWriteCount, pDescriptorWrites, layout);' % c)
         if rt == 'VkResult':
             m.append('    VkResult res = f->%s(%s);' % (c, args))
         elif rt == 'void':

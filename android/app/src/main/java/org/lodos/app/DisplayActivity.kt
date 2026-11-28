@@ -14,6 +14,8 @@ import android.view.MotionEvent
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.lodos.app.guest.GuestLaunch
@@ -22,6 +24,9 @@ import org.lodos.app.guest.GuestSpec
 import org.lodos.app.input.TouchMapper
 import org.lodos.app.input.TouchPointer
 import org.lodos.app.input.ImeMsg
+import org.lodos.app.input.ImeSession
+import org.lodos.app.input.ImeSocketServer
+import org.lodos.app.input.ImeVisibilityMapper
 import org.lodos.app.input.LodosInputConnection
 import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.logs.DaemonLogs
@@ -36,6 +41,10 @@ import org.lodos.app.session.GuestSessionService
 class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     private var clientStarted = false
+    private lateinit var displaySurface: SurfaceView
+    @Volatile private var imeSession: ImeSession? = null
+    @Volatile private var imeInputType = android.text.InputType.TYPE_CLASS_TEXT
+    private var imeServer: ImeSocketServer? = null
     private var sessionStartRequested = false
     @Volatile
     private var clientProc: Process? = null
@@ -49,14 +58,19 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val surfaceView = object : SurfaceView(this) {
-            override fun onCheckIsTextEditor() = LodosSettingsStore(this@DisplayActivity).read().keyboard == "android"
+            override fun onCheckIsTextEditor() = androidKeyboardEnabled()
             override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
                 if (!onCheckIsTextEditor()) return null
-                outAttrs.inputType = android.text.InputType.TYPE_CLASS_TEXT
+                outAttrs.inputType = imeInputType
                 outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
-                return LodosInputConnection(this) { msg: ImeMsg -> Log.d(TAG, "IME message: $msg") }
+                return LodosInputConnection(
+                    this,
+                    { msg: ImeMsg -> imeSession?.send(msg) },
+                    { imeSession },
+                )
             }
         }.apply { isFocusableInTouchMode = true }
+        displaySurface = surfaceView
         surfaceView.holder.addCallback(this)
         surfaceView.setOnTouchListener { view, event -> onTouchEvent(view.width, view.height, event) }
         setContentView(surfaceView)
@@ -72,6 +86,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         val sockPath = File(runDir, "wayland-0").absolutePath
         Log.i(TAG, "surfaceCreated -> native start($sockPath)")
         start(sockPath, holder.surface)
+        startImeServer()
 
         if (!sessionStartRequested && intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT &&
             intent?.getBooleanExtra("start_session", true) == true
@@ -109,11 +124,13 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         Log.i(TAG, "surfaceDestroyed -> releaseWindow()")
+        stopImeServer()
         releaseWindow()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        stopImeServer()
         clientProc?.let { p ->
             p.destroy()
             if (!p.waitFor(500, TimeUnit.MILLISECONDS)) {
@@ -122,6 +139,45 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         }
         clientProc = null
         stop()
+    }
+
+    private fun androidKeyboardEnabled(): Boolean =
+        LodosSettingsStore(this).read().keyboard == "android"
+
+    private fun startImeServer() {
+        if (imeServer != null) return
+        val server = ImeSocketServer(
+            socketFile = File(filesDir, "run/ime.sock"),
+            onShow = { purpose -> runOnUiThread { showIme(purpose) } },
+            onHide = { runOnUiThread { hideIme() } },
+            onSession = { imeSession = it },
+        )
+        try {
+            server.start()
+            imeServer = server
+        } catch (e: java.io.IOException) {
+            Log.e(TAG, "ime socket start failed: ${e.message}")
+        }
+    }
+
+    private fun stopImeServer() {
+        imeServer?.close()
+        imeServer = null
+    }
+
+    private fun showIme(purpose: String) {
+        val vis = ImeVisibilityMapper.map(ImeMsg.Show(purpose)) ?: return
+        if (!androidKeyboardEnabled()) return
+        imeInputType = vis.inputType
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        displaySurface.requestFocus()
+        imm.restartInput(displaySurface)
+        imm.showSoftInput(displaySurface, 0)
+    }
+
+    private fun hideIme() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        imm.hideSoftInputFromWindow(displaySurface.windowToken, 0)
     }
 
     private fun onTouchEvent(viewWidth: Int, viewHeight: Int, event: MotionEvent): Boolean {

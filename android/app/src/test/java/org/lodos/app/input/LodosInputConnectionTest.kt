@@ -15,5 +15,16 @@ class LodosInputConnectionTest {
     @Test fun delete() = capture { ed, out -> ed.delete(2, 3); assertEquals(listOf(ImeMsg.Delete(2, 3)), out) }
     @Test fun deleteNegativeClampedToZero() = capture { ed, out -> ed.delete(-1, 4); assertEquals(listOf(ImeMsg.Delete(0, 4)), out) }
     @Test fun enterKey() = capture { ed, out -> assertEquals(true, ed.key(66)); assertEquals(listOf(ImeMsg.Key("Enter")), out) }
+    @Test fun deleteRoutesThroughAttachedSession() {
+        val out = mutableListOf<ImeMsg>()
+        val session = ImeSession(out = {}, onShow = {}, onHide = {})
+        session.onLine("surrounding YfCfmIBi 2 2")
+        val sent = mutableListOf<String>()
+        val s = ImeSession(out = { sent += it }, onShow = {}, onHide = {})
+        s.onLine("surrounding YfCfmIBi 2 2")
+        LodosInputEditor({ out += it }, { s }).delete(2, 0)
+        assertEquals(emptyList<ImeMsg>(), out)
+        assertEquals(listOf("delete 1 0"), sent)
+    }
     @Test fun unsupportedKeyNotConsumed() = capture { ed, out -> assertFalse(ed.key(62)); assertEquals(emptyList<ImeMsg>(), out) }
 }

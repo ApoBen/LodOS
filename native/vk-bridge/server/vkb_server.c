@@ -49,6 +49,27 @@ static void tracef(const char *fmt, ...) {
     pthread_mutex_unlock(&g_trace_mu);
     va_end(ap);
 }
+/* T150: one PUSHW line per write of a vkCmdPushDescriptorSet(KHR), handles already translated
+ * guest->host (what the real driver receives). Called from generated srv_ code, batched or not. */
+void vkr_srv_trace_push(const char *name, uint32_t set, uint32_t n, const VkWriteDescriptorSet *ws, VkPipelineLayout layout) {
+    if (!g_trace) return;
+    tracef("%s set=%u writes=%u", name, set, n);
+    for (uint32_t i = 0; ws && i < n; i++) {
+        const VkWriteDescriptorSet *w = &ws[i];
+        VkSampler smp = VK_NULL_HANDLE;
+        VkImageView view = VK_NULL_HANDLE;
+        uint32_t il = 0;
+        if (w->pImageInfo && w->descriptorCount) {
+            smp = w->pImageInfo[0].sampler;
+            view = w->pImageInfo[0].imageView;
+            il = (uint32_t)w->pImageInfo[0].imageLayout;
+        }
+        tracef("PUSHW i=%u type=%u count=%u binding=%u sampler=0x%" PRIx64 " view=0x%" PRIx64 " layout=%u layout_obj=0x%" PRIx64,
+               i, (unsigned)w->descriptorType, w->descriptorCount, w->dstBinding,
+               (uint64_t)(uintptr_t)smp, (uint64_t)(uintptr_t)view, il, (uint64_t)(uintptr_t)layout);
+    }
+}
+
 #ifdef VKB_CMD_HAS_vkMapMemory
 static PFN_vkMapMemory g_real_vkMapMemory;
 #endif

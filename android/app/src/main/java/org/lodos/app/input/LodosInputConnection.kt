@@ -5,8 +5,12 @@ import android.view.View
 import android.view.inputmethod.BaseInputConnection
 
 /** Thin android adapter; all logic lives in [LodosInputEditor]. */
-class LodosInputConnection(view: View, sink: (ImeMsg) -> Unit) : BaseInputConnection(view, true) {
-    private val editor = LodosInputEditor(sink)
+class LodosInputConnection(
+    view: View,
+    sink: (ImeMsg) -> Unit,
+    session: () -> ImeSession? = { null },
+) : BaseInputConnection(view, true) {
+    private val editor = LodosInputEditor(sink, session)
 
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
         editor.commit(text?.toString() ?: ""); return true
