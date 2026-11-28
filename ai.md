@@ -203,7 +203,7 @@ P5 generalize + github + CI
 ## OPEN (need user)
 - 2026-11-28 review53: T110 status:user — phone passcode overlay shows over DisplayActivity even when dumpsys says keyguard hidden. Q: can you set screen lock to None (or Swipe) during phone tasks, then flip T110 to todo? Also tablet resource/keeper in run.sh = interactive coordinator work (not done headless).
 - 2026-11-28 USER DIRECTIVE tablet (Tab S9 Ultra, Adreno, Turnip/KGSL): 2nd adb device (own TABLET_SERIAL in orch/local/env, never touch phone serial). Keeper on tablet too: black/dim screen during work. Tablet batt<=10% -> power off TABLET only (adb reboot -p), NOT the PC; runner keeps going. Phone is never powered off. Plan: runner 2-device resource "tablet" + tablet keeper, then Turnip GPU phosh + Hades prototype (fast showcase); Mali work continues in parallel.
-- 2026-11-28 review47/52: T110 needs phone UNLOCKED during phone tasks (timeout now 30min; accept prints PHONE_LOCKED if keyguard). Restore timeout 60000 after.
+- 2026-11-28 review47/52: T110 needs phone UNLOCKED; timeout restored 60000 at 13:15 (phone leaving). T110 waits for user to set screen lock None.
 - 2026-11-27 review26: T025 (elogind Inhibit) parked as status:user — no action needed; say if you want it prioritized before P1 polish.
 - 2026-11-27 GitHub: PUBLIC repo https://github.com/ApoBen/LodOS (remote origin, branch master). Before making it public: DONE 2026-11-27: noreply author, serial -> $ANDROID_SERIAL, personal notes removed, LICENSE + README, pre-commit privacy hook.
 - 2026-11-28 USER: Grok OFF (orch/GROK_OFF) - may bill credits; do not re-enable without user OK.
