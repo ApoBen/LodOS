@@ -16,6 +16,8 @@ import android.system.OsConstants
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Toast
+import org.lodos.app.device.AndroidDeviceFacts
+import org.lodos.app.device.DeviceClass
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -40,6 +42,13 @@ object BugReportCollector {
         }
         runCatching { m["page size"] = Os.sysconf(OsConstants._SC_PAGESIZE).toString() }
         runCatching { gpuRenderer()?.let { m["gpu"] = it } }
+        runCatching {
+            val profile = DeviceClass.classify(AndroidDeviceFacts.read(ctx, glRenderer = null))
+            m["deviceClass"] = profile.formFactor.name.lowercase(java.util.Locale.US)
+            m["gpuClass"] = profile.gpu.name.lowercase(java.util.Locale.US)
+            m["ui"] = profile.ui
+            m["gpuDriver"] = profile.gpuDriver
+        }
         runCatching {
             @Suppress("DEPRECATION")
             val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)

@@ -54,12 +54,6 @@
             android:authorities="${applicationId}.bugreport"
             android:exported="false"
             android:grantUriPermissions="true" />
-        <!-- T204: read-only FileProvider for lodos-report-*.zip in cacheDir -->
-        <provider
-            android:name=".report.ReportFileProvider"
-            android:authorities="${applicationId}.reports"
-            android:exported="false"
-            android:grantUriPermissions="true" />
         <!-- T048: guest session (proot -> /sbin/lodos-init PID1) -->
         <service
             android:name=".session.GuestSessionService"
