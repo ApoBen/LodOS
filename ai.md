@@ -188,6 +188,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 11:30 coord: codex 30d quota 100% (reset 12-28), agy OFF, grok OFF -> no implementer; T110 a1 reached phosh lockscreen via launcher (docs/screens/T110-launcher-phosh.png) but accept not run; T097 blocked a8; orch/NO_SHUTDOWN set during interactive session
 2026-11-28 review45: T103 ok (FIRST in-app phosh on phone as app uid, debug harness), T106 ok (M==R9), T107 ok; T099 blocked a8 M=16 (cur reads 0) -> REVIEW45, max11; T097 a7 running; +T108 manifest crash (gradle) T109 FG GPU stats (PC) T110 launcher->phosh (phone); R43
 2026-11-28 review44: T104 ok (luma/pyr maxdiff 0), T105 ok; T097 a6 = glib log filter -> G_MESSAGES_DEBUG=all in pc-phoc-gles.sh, todo max8; T099 split -> T106 prev capture (FRAMEGEN=4, new accept) + T099 blend-only recipe; fsr1_core.c clang-formatted (builds); +T107 patch-doc linter; R42
 2026-11-28 review43: T101,T102 ok (accept PASS, M-before-R checked in layer.c); T097 a5 + T099 a1 running; +T103 phone in-app phosh E2E (never run as app uid), T104 GPU luma/pyramid, T105 lodos-fg install/README (desktop-usable); upstream rows ok
