@@ -1585,14 +1585,20 @@ layer_create_swapchain(VkDevice dev, const VkSwapchainCreateInfoKHR *ci,
   const char *fg_mode_env = getenv("LODOS_FG_FRAMEGEN");
   int fg_mode = fg_mode_env ? atoi(fg_mode_env) : 0;
   if (fg_mode == 3 || fg_mode == 4) {
+    /* Modes 3/4 retain the FSR output in prev. FSR images are UNORM even
+     * when the downstream swapchain is SRGB, so keep the sampled format the
+     * same to avoid applying an extra SRGB decode when blending mode 3. */
+    VkFormat prev_format = fsr_format(ci->imageFormat)
+                               ? VK_FORMAT_R8G8B8A8_UNORM
+                               : ci->imageFormat;
     VkImageUsageFlags prev_usage =
         VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
-    r = fsr_image(d, ci->imageFormat, output, prev_usage, &s->prev,
+    r = fsr_image(d, prev_format, output, prev_usage, &s->prev,
                   &s->prev_mem, &s->prev_view);
     if (r != VK_SUCCESS) {
       prev_usage &= ~VK_IMAGE_USAGE_STORAGE_BIT;
-      r = fsr_image(d, ci->imageFormat, output, prev_usage, &s->prev,
+      r = fsr_image(d, prev_format, output, prev_usage, &s->prev,
                     &s->prev_mem, &s->prev_view);
     }
     if (r != VK_SUCCESS)
