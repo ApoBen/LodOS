@@ -1,0 +1,20 @@
+set -e
+set -o pipefail
+cd /mnt/SSD/LodOS
+source orch/env.sh
+cmake -S native/lodos-fg -B build/lodos-fg -DCMAKE_BUILD_TYPE=Release >/tmp/T130.cmake.log 2>&1 || { tail -20 /tmp/T130.cmake.log; exit 1; }
+cmake --build build/lodos-fg -j8 >/tmp/T130.build.log 2>&1 || { tail -20 /tmp/T130.build.log; exit 1; }
+bash orch/accept/T112.sh >/tmp/T130.t112.log 2>&1 || { echo "T112 regressed"; tail -20 /tmp/T130.t112.log; exit 1; }
+run() { local t0 t1; t0=$(date +%s.%N); env LODOS_FG=1 PH_FRAMES=60 PH_PATTERN=gray VK_LAYER_PATH="$PWD/build/lodos-fg" VK_INSTANCE_LAYERS=VK_LAYER_LODOS_fg "$@" timeout 3m build/lodos-fg/present_headless >/tmp/T130.run.log 2>&1 || { tail -20 /tmp/T130.run.log; exit 1; }; t1=$(date +%s.%N); grep -qiE 'llvmpipe|swiftshader|lavapipe' /tmp/T130.run.log && { echo "software renderer"; exit 1; }; python3 -c "print('%.3f'%($t1-$t0))"; }
+u=$(run); echo "uncapped 60f: ${u}s"
+c=$(run LODOS_FG_FPS_CAP=30 LODOS_FG_STATS=1); echo "cap30 60f: ${c}s"; grep -m2 'LODOS_FG pace' /tmp/T130.run.log
+echo 20 > /tmp/T130.fps
+f=$(run LODOS_FG_FPS_CAP=30 LODOS_FG_FPS_FILE=/tmp/T130.fps); echo "file20 60f: ${f}s"
+python3 -I -c "
+u,c,f=$u,$c,$f
+assert 1.7<=c-0<=3.5, 'cap30 60 frames should take ~2s, got %.2f'%c
+assert 2.6<=f<=4.5, 'file=20 60 frames should take ~3s, got %.2f'%f
+assert c>u+0.5, 'cap had no effect'
+print('ok')"
+grep -q 'LODOS_FG_FPS_CAP' native/lodos-fg/README.md && grep -q 'LODOS_FG_FPS_FILE' native/lodos-fg/README.md
+echo PASS
