@@ -8,8 +8,9 @@ use base64::{engine::general_purpose::STANDARD, Engine as _};
 use std::fmt;
 
 /// Android IME purpose requested by the guest (`show <purpose>`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Purpose {
+    #[default]
     Normal,
     Digits,
     Email,
