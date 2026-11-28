@@ -22,6 +22,10 @@ object GameProfileEnv {
                 put("DXVK_FRAME_RATE", fps.toString())
                 put("MANGOHUD_CONFIG", "fps_limit=$fps")
             }
+            profile.fpsCap?.takeIf { it in 5..240 }?.let { fps ->
+                put("LODOS_FG_FPS_CAP", fps.toString())
+                putIfAbsent("LODOS_FG", "1")
+            }
             if (profile.thermalAuto) put("LODOS_THERMAL_AUTO", "1")
             if (profile.autoFps) {
                 put("LODOS_FPS_AUTO", "1")
