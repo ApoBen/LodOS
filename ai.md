@@ -191,6 +191,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 11:36 coord: user switched codex account (old one limited to 12-01); runner running T110+T112 on codex; phone away ~1h; NO_SHUTDOWN kept
 2026-11-28 review46: T099 ok (blend M=36 midpoint), T108 ok (5 JVM), T109 ok (fsr 0.29ms/insert 0.05ms Arc); T097 a8 zink renderer on Arc but phoc SIGSEGV -> T111 backtrace diag, T097 dep T111 max11; +T112 FG moving scene (PC) T113 daemon logs (gradle); all free quotas hit 03:33 -> poweroff, restarted 11:28; R44
 2026-11-28 11:30 coord: codex 30d quota 100% (reset 12-28), agy OFF, grok OFF -> no implementer; T110 a1 reached phosh lockscreen via launcher (docs/screens/T110-launcher-phosh.png) but accept not run; T097 blocked a8; orch/NO_SHUTDOWN set during interactive session
 2026-11-28 review45: T103 ok (FIRST in-app phosh on phone as app uid, debug harness), T106 ok (M==R9), T107 ok; T099 blocked a8 M=16 (cur reads 0) -> REVIEW45, max11; T097 a7 running; +T108 manifest crash (gradle) T109 FG GPU stats (PC) T110 launcher->phosh (phone); R43
