@@ -7,6 +7,8 @@ Sources (gh api, HEAD at fetch time):
 - https://github.com/termux/termux-packages @ 6c15200c8281bd911df95be359cd91a4542c8346 (packages/mesa/build.sh)
 - https://github.com/GameNative/mesa (.github/workflows/build-termux.yml: Termux/NDK wrapper build, `-Dllvm=disabled -Dvulkan-drivers=wrapper`, no CLC; not a panfrost CLC reference)
 - Reuse scan (`gh search repos panvk kbase --sort updated`): faux123/panvk-faux123-driver-*, soulexit/panvk-*, FristOneRR/FristOneRR-Panvk-Driver, HicirTech/mesa-for-Dimensity. These ship binaries/zips; none found with a public build script that is more useful than the ones above (not inspected in depth).
+- https://github.com/wonderkast02/panvk-g720-kbase-csf (branch android-candidate-beta-1.9.4): origin of the kbase kmod meson hooks cited in zenithblue patches 001/002; G720 kbase CSF reference.
+- https://github.com/wmww/tawc (GPL-3.0): Android Wayland compositor + tawcroot, the proot alternative relevant to the guest side.
 - Local: docs/research/reuse-2026-11.md, docs/research/mali-g720-vk.md, docs/research/ahb-dmabuf.md, patches/panvk-kbase/README.md.
 
 ## A zero-copy
@@ -22,7 +24,7 @@ Facts found:
 6. No existing port passes an fd from host to a glibc guest over a unix socket. The Winlator AHB code (`apps/panvk-launcher/app/src/main/cpp/winlator/ahb.c`, `memfdshim.c`) uses SysV-shm/AHB on the Android side, not kbase import.
 
 Options ranked:
-- A1 (preferred, unverified): host allocates AHB (BLOB, GPU_SAMPLED|COLOR_OUTPUT), guest imports its dma-buf fd via kbase `MEM_IMPORT` (same /dev/mali0, same kernel, proot does not block ioctls). Pass fd via SCM_RIGHTS over unix socket. Needs proof that proot/guest uid can open /dev/mali0 and that `MEM_IMPORT` of a foreign dma-buf works from the guest process (0133 shows it works in-process, not cross-process).
+- A1 (preferred, unverified): host allocates AHB (BLOB, GPU_SAMPLED|COLOR_OUTPUT), guest imports its dma-buf fd via kbase `MEM_IMPORT` (same /dev/mali0, same kernel; ioctl pass-through through proot/tawcroot is UNVERIFIED). Pass fd via SCM_RIGHTS over unix socket. Needs proof that proot/guest uid can open /dev/mali0 and that `MEM_IMPORT` of a foreign dma-buf works from the guest process (0133 shows it works in-process, not cross-process).
 - A2 (fallback, already proven pattern): memfd CPU-shared frames, host copies to AHB/ANativeWindow. Not zero-copy; limited by the 40 FPS wl_shm copy limit noted in reuse-2026-11.md.
 - A3: guest-side kbase BO + export dma-buf: NOT available in any surveyed port (kbase export path absent from zenithblue patch set); do not plan on it.
 
