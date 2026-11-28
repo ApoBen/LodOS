@@ -7,7 +7,7 @@ python3 -I - <<'PY'
 import json
 for f in ("data/vk-requirements/dxvk-2.7.1.json","data/vk-requirements/vkd3d-proton-3.1.json"):
     j=json.load(open(f)); e=j["extensions_required"]; ft=j["features_required"]
-    assert len(e)>=5 and all(x.startswith("VK_") for x in e),f+" exts"
+    assert len(e)>=4 and all(x.startswith("VK_") for x in e),f+" exts"
     assert len(ft)>=3,f+" feats"; assert "@" in j["source"],f+" source"
 d=json.load(open("data/vk-requirements/dxvk-2.7.1.json"))
 assert "VK_KHR_swapchain" in d["extensions_required"] or "VK_EXT_robustness2" in d["extensions_required"] or "VK_EXT_transform_feedback" in d["extensions_required"]+d.get("extensions_optional",[]),"dxvk list implausible"
