@@ -93,7 +93,7 @@ local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
   grep -qsE 'adb|TABLET_SERIAL|lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland|vulkan|zink|ICD|/dev/dri' "$R/$a" && return 1
   [ "$(field "$f" local)" = yes ] || [ "$m" = gemini-4-neon-low ] || { [ "$m" != gemini-4-carbon-high ] && codex_limited; }; }
 # 9router (local gateway, free Gemini API): key in orch/local/9router.key; touch orch/ROUTER_OFF to disable
-ROUTER_MODELS=${ROUTER_MODELS:-"gemini/gemini-4-hydrogen nvidia/moonshotai/kimi-k3.1-pro groq:openai/gpt-oss-120b"}   # groq: = direct Groq provider (key orch/local/groq.key)   # tried in order; per-model 10min cooldown on quota (ROUTER_COOLDOWN)
+ROUTER_MODELS=${ROUTER_MODELS:-"gemini/gemini-4-hydrogen nvidia/moonshotai/kimi-k3.1-pro"}   # groq: = direct Groq provider (key orch/local/groq.key)   # tried in order; per-model 10min cooldown on quota (ROUTER_COOLDOWN)
 router_pick(){ local m k; for m in $ROUTER_MODELS; do case $m in groq:*) [ -s "$O/local/groq.key" ] || continue;; esac; k="$S/router_limited_until.$(echo "$m" | tr '/' '_')"; { [ -f "$k" ] && [ "$(date +%s)" -lt "$(cat "$k")" ]; } || { echo "$m"; return 0; }; done; return 1; }
 router_limited(){ [ -f "$O/ROUTER_OFF" ] || ! router_pick >/dev/null; }
 codex_quota(){ grep -qiE "usage limit|rate.?limit|quota|too many requests|\b429\b|purchase more credits|try again (at|in)" "$1"; }

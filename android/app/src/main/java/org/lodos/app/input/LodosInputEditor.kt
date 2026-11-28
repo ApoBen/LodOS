@@ -4,7 +4,11 @@ package org.lodos.app.input
  * Pure (no android.* deps) translation of IME edit operations into protocol messages.
  * LodosInputConnection is a thin delegate over this class so it can be JVM-tested.
  */
-class LodosInputEditor(private val sink: (ImeMsg) -> Unit) {
+class LodosInputEditor(
+    private val sink: (ImeMsg) -> Unit,
+    /** Returns the attached session, if any; deletes are then converted to code points via it. */
+    private val session: () -> ImeSession? = { null },
+) {
     private var composing = ""
 
     fun commit(text: String) {
@@ -23,7 +27,9 @@ class LodosInputEditor(private val sink: (ImeMsg) -> Unit) {
     }
 
     fun delete(before: Int, after: Int) {
-        sink(ImeMsg.Delete(before.coerceAtLeast(0), after.coerceAtLeast(0)))
+        val s = session()
+        if (s != null) s.deleteUtf16(before, after)
+        else sink(ImeMsg.Delete(before.coerceAtLeast(0), after.coerceAtLeast(0)))
     }
 
     /** Maps an Android keycode (ACTION_DOWN only, caller filters) to a protocol key; false if unsupported. */

@@ -51,13 +51,13 @@ VKB_TRACE="${VKB_TRACE:-}" VK_DRIVER_FILES="$HOST_ICD" VK_ICD_FILENAMES="$HOST_I
 for _ in $(seq 1 100); do grep -q listening "$OUT/t139-vkb.log" && break; sleep 0.05; done
 grep -q listening "$OUT/t139-vkb.log" || { cat "$OUT/t139-vkb.log"; exit 1; }
 
-RESULT=$(EXTRA_BINDS="-b $ROOT:$ROOT -b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env LODOS_VK_SOCK="$VKS" /bin/bash -o pipefail -c '
+RESULT=$(EXTRA_BINDS="-b $ROOT:$ROOT -b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env LODOS_VK_SOCK="$VKS" VKB_ICD_TRACE="${VKB_ICD_TRACE:-}" /bin/bash -o pipefail -c '
 set -e
 cd /mnt/SSD/LodOS
 gcc -O2 -Wall -Wextra -o /tmp/lodos-gpu/glesprobe-guest tools/glesprobe/glesprobe.c -lEGL -lGLESv2
 run_probe() {
   /usr/bin/env EGL_PLATFORM=surfaceless MESA_LOADER_DRIVER_OVERRIDE=zink \
-    VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$LODOS_VK_SOCK" \
+    VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$LODOS_VK_SOCK" VKB_ICD_TRACE="$VKB_ICD_TRACE" \
     LD_LIBRARY_PATH="/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" \
     LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri "$@" \
     /tmp/lodos-gpu/glesprobe-guest
