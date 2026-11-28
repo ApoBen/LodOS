@@ -17,6 +17,8 @@ static int have_mtime;
 static int file_fps;
 static struct timespec deadline;
 static struct timespec last_frame;
+static int have_last_frame;
+static int paced_target;
 static double elapsed;
 static unsigned int measured_count, log_count;
 static int stats_on;
@@ -92,17 +94,10 @@ void lodos_fg_pace(void) {
     int from_file = read_file_fps();
     if (from_file)
       target_fps = from_file;
-    last_frame = now;
     deadline = now;
+    paced_target = target_fps;
     initialized = 1;
   } else {
-    double dt = (double)(now.tv_sec - last_frame.tv_sec) +
-                (double)(now.tv_nsec - last_frame.tv_nsec) / 1e9;
-    if (dt > 0.0) {
-      elapsed += dt;
-      measured_count++;
-    }
-    last_frame = now;
     if (now.tv_sec != checked_at) {
       checked_at = now.tv_sec;
       int from_file = read_file_fps();
@@ -117,16 +112,35 @@ void lodos_fg_pace(void) {
 
   if (target_fps > 0) {
     long period = 1000000000L / target_fps;
-    if (at_or_after(now, deadline))
+    /* Keep the absolute cadence across small overruns. If at least one full
+     * period was missed, restart from now so we do not try to catch up. */
+    struct timespec stale = add_ns(deadline, period);
+    if (target_fps != paced_target || at_or_after(now, stale))
       deadline = now;
     deadline = add_ns(deadline, period);
+    paced_target = target_fps;
     int rc;
     do {
       rc = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &deadline, NULL);
     } while (rc == EINTR);
   } else {
     deadline = now;
+    paced_target = 0;
   }
+
+  /* Measure the application frame interval at the point that will proceed
+   * to the real present, after any pacing sleep. */
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  if (have_last_frame) {
+    double dt = (double)(now.tv_sec - last_frame.tv_sec) +
+                (double)(now.tv_nsec - last_frame.tv_nsec) / 1e9;
+    if (dt > 0.0) {
+      elapsed += dt;
+      measured_count++;
+    }
+  }
+  last_frame = now;
+  have_last_frame = 1;
 
   if (stats_on && ++log_count % 30 == 0) {
     double fps = measured_count && elapsed > 0.0 ? measured_count / elapsed : 0.0;
