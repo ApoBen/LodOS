@@ -214,6 +214,7 @@ class GuestSessionService : Service() {
                     audioBridge.start()
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
+                    configureUnlockedPhosh(spec.paths.rootfsDir)
                     if (org.lodos.app.guest.GuestLaunch.guestEnv(step.spec)["LODOS_FPS_AUTO"] == "1") {
                         fpsAutoController?.stop()
                         fpsAutoController = FpsAutoController(
@@ -229,6 +230,27 @@ class GuestSessionService : Service() {
             Log.e(TAG, "start failed", t)
             controller.fail("desktop start: ${t.message ?: t.javaClass.simpleName}")
             audioBridge.stop()
+        }
+    }
+
+    /** Android already provides the device lock screen; keep the guest shell directly usable. */
+    private fun configureUnlockedPhosh(rootfsPath: String) {
+        val rootfs = File(rootfsPath)
+        val script = File(rootfs, "tmp/lodos-phosh-start.sh")
+        script.parentFile?.mkdirs()
+        script.writeText("""#!/bin/sh
+set -e
+gsettings set org.gnome.desktop.screensaver lock-enabled false
+gsettings set org.gnome.desktop.session idle-delay 0
+exec /usr/libexec/phosh --unlocked
+""")
+        script.setExecutable(true, false)
+        script.setReadable(true, false)
+        val unit = File(rootfs, "etc/systemd/system/lodos-phosh.service")
+        if (unit.isFile) {
+            var text = unit.readText().replace("Environment=GSETTINGS_BACKEND=memory\n", "")
+            text = text.replace("ExecStart=/usr/libexec/phosh", "ExecStart=/tmp/lodos-phosh-start.sh")
+            unit.writeText(text)
         }
     }
 

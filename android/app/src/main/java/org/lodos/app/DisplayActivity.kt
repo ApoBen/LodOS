@@ -115,6 +115,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         val pointers = (0 until event.pointerCount).map { i ->
             TouchPointer(event.getPointerId(i), event.getX(i), event.getY(i))
         }
+        Log.d(TAG, "touch action=${event.actionMasked} pointers=${pointers.size} view=${viewWidth}x${viewHeight}")
         TouchMapper.map(event.actionMasked, event.actionIndex, pointers, viewWidth, viewHeight).forEach {
             touch(it.id, it.action, it.x, it.y)
         }
