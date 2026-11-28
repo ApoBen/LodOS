@@ -1,6 +1,8 @@
 package org.lodos.app.settings
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -11,13 +13,17 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import org.lodos.app.R
 import org.lodos.app.device.DriverImport
 import org.lodos.app.input.KeyboardLayout
 import org.lodos.app.input.KeyboardMode
+import org.lodos.app.report.BugReportCollector
+import org.lodos.app.report.ReportFileProvider
 
 class SettingsActivity : Activity() {
     private val store by lazy { LodosSettingsStore(this) }
@@ -80,7 +86,49 @@ class SettingsActivity : Activity() {
             override fun onStopTrackingTouch(bar: SeekBar?) = Unit
         })
         addGpuDriverSection(layout)
+        addBugReportSection(layout)
         setContentView(layout)
+    }
+
+    private fun addBugReportSection(parent: LinearLayout) {
+        parent.addView(Button(this).apply {
+            text = getString(R.string.bug_report_button)
+            setOnClickListener { shareBugReport() }
+        })
+    }
+
+    /** Collects logs on a worker, then opens the system share sheet with the zip. */
+    private fun shareBugReport() {
+        val ctx = applicationContext
+        Thread {
+            val result = runCatching { BugReportCollector.collect(ctx) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                result.onSuccess { shareReportZip(it) }.onFailure {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.bug_report_failed, it.message ?: "I/O error"),
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun shareReportZip(zip: File) {
+        val uri = ReportFileProvider.uriFor(this, zip)
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "application/zip"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "LodOS bug report")
+            clipData = ClipData.newRawUri(zip.name, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(Intent.createChooser(send, getString(R.string.bug_report_share_title)))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.bug_report_no_app, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun addGpuDriverSection(parent: LinearLayout) {
