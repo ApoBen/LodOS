@@ -686,6 +686,13 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
   const char *fg_env = getenv("LODOS_FG_FRAMEGEN");
   int blend_frame = fg_env && !strcmp(fg_env, "3") && s->blend.pipeline &&
                     s->prev_view && s->dst_view && s->mid_view;
+  const int blend_cur_fsr = s->use_fsr && s->fsr_ready;
+  static int blend_source_reported;
+  if (blend_frame && !blend_source_reported) {
+    fprintf(stderr, "LODOS_FG blend cur=%s fsr_ready=%d\n",
+            blend_cur_fsr ? "dst" : "app", s->fsr_ready);
+    blend_source_reported = 1;
+  }
   VkImage src = blend_frame                    ? s->mid[appidx]
                 : source                       ? source
                 : (s->use_fsr && s->fsr_ready) ? s->dst[appidx]
@@ -696,24 +703,30 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
                                  ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
                                  : s->layouts[appidx];
   if (blend_frame) {
+    VkImage cur_image = blend_cur_fsr ? s->dst[appidx] : s->images[appidx];
+    VkImageLayout cur_layout = blend_cur_fsr
+                                   ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+                                   : s->layouts[appidx];
     VkImageMemoryBarrier inputs[2] = {
         {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
          .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
          .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
-         .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+         .oldLayout = cur_layout,
          .newLayout = VK_IMAGE_LAYOUT_GENERAL,
          .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
          .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
          .image = s->prev,
          .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}},
         {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-         .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+         .srcAccessMask = cur_layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+                              ? VK_ACCESS_TRANSFER_READ_BIT
+                              : VK_ACCESS_MEMORY_WRITE_BIT,
          .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
-         .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+         .oldLayout = cur_layout,
          .newLayout = VK_IMAGE_LAYOUT_GENERAL,
          .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
          .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-         .image = s->dst[appidx],
+         .image = cur_image,
          .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}}};
     VkImageMemoryBarrier output = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
@@ -735,7 +748,9 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
                                           : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, NULL, 0, NULL, 1,
                &output);
-    lodos_blend_record(&s->blend, cmd, s->prev_view, s->dst_view[appidx],
+    lodos_blend_record(&s->blend, cmd, s->prev_view,
+                       blend_cur_fsr ? s->dst_view[appidx]
+                                     : s->src_view[appidx],
                        s->mid_view[appidx], s->real_extent.width,
                        s->real_extent.height);
     VkImageMemoryBarrier done[3] = {
@@ -753,7 +768,7 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
          .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
          .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
          .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-         .image = s->dst[appidx],
+         .image = cur_image,
          .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}},
         {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
          .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
@@ -766,6 +781,21 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
          .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}}};
     d->barrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 3, done);
+    if (!blend_cur_fsr) {
+      VkImageMemoryBarrier restore_cur = {
+          .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+          .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+          .dstAccessMask = 0,
+          .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+          .newLayout = cur_layout,
+          .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+          .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+          .image = cur_image,
+          .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+      d->barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                 VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1,
+                 &restore_cur);
+    }
     s->fsr_initialized[appidx] = 1;
   }
   VkImageMemoryBarrier sb = {
@@ -1671,7 +1701,8 @@ layer_create_swapchain(VkDevice dev, const VkSwapchainCreateInfoKHR *ci,
         goto fail;
       r = fsr_image(d, VK_FORMAT_R8G8B8A8_UNORM, out,
                     VK_IMAGE_USAGE_STORAGE_BIT |
-                        VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                        VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                        VK_IMAGE_USAGE_SAMPLED_BIT,
                     &s->dst[i], &s->dst_mem[i], &s->dst_view[i]);
       if (r != VK_SUCCESS)
         goto fail;

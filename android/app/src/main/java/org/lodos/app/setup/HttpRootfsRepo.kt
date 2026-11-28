@@ -9,6 +9,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -98,6 +99,43 @@ class HttpRootfsRepo(
     override fun cancel() { cancelled = true; connection?.disconnect() }
 
     companion object {
+        fun parseSpec(json: String, abi: String, lite: Boolean): Result<RootfsSpec> = runCatching {
+            require(isJsonObjectShaped(json)) { "Malformed JSON" }
+            val key = if (lite) "$abi-lite" else abi
+            val selected = if (hasManifestKey(json, key)) key else abi
+            val spec = parseManifest(json, selected)
+            val uri = URI(spec.url)
+            require(uri.scheme.equals("https", ignoreCase = true)) { "Rootfs URL must use HTTPS" }
+            require(!uri.host.equals("example.invalid", ignoreCase = true)) { "Rootfs URL uses placeholder host example.invalid" }
+            require(spec.sha256.matches(Regex("(?i)[0-9a-f]{64}"))) { "Invalid SHA-256 in rootfs manifest" }
+            spec
+        }.recoverCatching { error ->
+            if (error is IllegalArgumentException && error.message?.startsWith("Rootfs") == true) throw error
+            throw IllegalArgumentException("Invalid rootfs manifest: ${error.message ?: "malformed JSON"}", error)
+        }
+
+        private fun hasManifestKey(json: String, key: String) = Regex("\\\"${Regex.escape(key)}\\\"\\s*:").containsMatchIn(json)
+
+        private fun isJsonObjectShaped(json: String): Boolean {
+            val text = json.trim()
+            if (!text.startsWith('{') || !text.endsWith('}')) return false
+            var depth = 0
+            var inString = false
+            var escaped = false
+            for (char in text) {
+                if (inString) {
+                    if (escaped) escaped = false
+                    else if (char == '\\') escaped = true
+                    else if (char == '"') inString = false
+                } else when (char) {
+                    '"' -> inString = true
+                    '{' -> depth++
+                    '}' -> { depth--; if (depth < 0) return false }
+                }
+            }
+            return !inString && depth == 0
+        }
+
         fun selectManifestKey(json: String, arch: String, lite: Boolean): String =
             if (lite && Regex("\\\"${Regex.escape("$arch-lite")}\\\"\\s*:").containsMatchIn(json)) "$arch-lite" else arch
 
@@ -113,7 +151,7 @@ class HttpRootfsRepo(
             val json = context.assets.open("rootfs-manifest.json").bufferedReader().use { it.readText() }
             val arch = if (android.os.Build.SUPPORTED_ABIS.any { it.contains("arm64") }) "arm64" else "x86_64"
             val lite = LiteMode.resolve(AndroidDeviceSpec.read(context), LiteModeStore(context).userForce).isLite
-            return parseManifest(json, selectManifestKey(json, arch, lite))
+            return parseSpec(json, arch, lite).getOrThrow()
         }
     }
 }

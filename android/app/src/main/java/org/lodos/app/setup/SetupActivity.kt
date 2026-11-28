@@ -112,7 +112,10 @@ class SetupActivity : Activity() {
         val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         repo = if (isDebuggable && intent.getStringExtra("fake_repo") == "1") {
             FakeRootfsRepo(initiallyInstalled = isRootfsPresentOnDisk(), stepDelayMs = 150L)
-        } else HttpRootfsRepo(this)
+        } else runCatching { HttpRootfsRepo(this) }.getOrElse {
+            // A placeholder repo keeps the UI operational while the manifest error is shown.
+            HttpRootfsRepo(cacheDir, filesDir, RootfsSpec("", "", "invalid"), RootfsExtractor { _, _ -> })
+        }
         val store = SharedPreferencesSetupStore(
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         )
@@ -120,11 +123,15 @@ class SetupActivity : Activity() {
             store = store,
             rootfsInstalled = { repo.isInstalled() || isRootfsPresentOnDisk() }
         )
-        installer = RootfsInstaller(
-            machine = machine,
-            repo = repo,
-            spec = if (repo is HttpRootfsRepo) HttpRootfsRepo.rootfsSpec(this) else RootfsSpec("", "", "test")
-        )
+        val rootfsSpec = if (repo is HttpRootfsRepo && !(isDebuggable && intent.getStringExtra("fake_repo") == "1")) {
+            try {
+                HttpRootfsRepo.rootfsSpec(this).also { installer = RootfsInstaller(machine, repo, it) }
+            } catch (error: Exception) {
+                machine.dispatch(SetupEvent.ContinueFromWelcome)
+                machine.dispatch(SetupEvent.RootfsSpaceInsufficient("Rootfs manifest invalid: ${error.message ?: "unable to read manifest"}"))
+                RootfsSpec("", "", "invalid").also { installer = RootfsInstaller(machine, repo, it) }
+            }
+        } else RootfsSpec("", "", "test").also { installer = RootfsInstaller(machine, repo, it) }
 
         backButton.setOnClickListener {
             machine.dispatch(SetupEvent.Back)
@@ -235,7 +242,10 @@ class SetupActivity : Activity() {
             SetupStep.ROOTFS -> when (state.rootfsStatus) {
                 RootfsStatus.MISSING, RootfsStatus.ERROR -> {
                     if (repo is HttpRootfsRepo) {
-                        val spec = HttpRootfsRepo.rootfsSpec(this)
+                        val spec = try { HttpRootfsRepo.rootfsSpec(this) } catch (error: Exception) {
+                            machine.dispatch(SetupEvent.RootfsSpaceInsufficient("Rootfs manifest invalid: ${error.message ?: "unable to read manifest"}"))
+                            return
+                        }
                         val downloadFree = StatFs(cacheDir.path).availableBytes
                         val dataFree = StatFs(filesDir.path).availableBytes
                         val space = RootfsSpace.check(spec.sizeBytes, downloadFree, dataFree)

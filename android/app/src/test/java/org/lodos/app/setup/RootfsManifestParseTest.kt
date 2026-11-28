@@ -1,0 +1,36 @@
+package org.lodos.app.setup
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class RootfsManifestParseTest {
+    private val sha = "a".repeat(64)
+    private fun manifest(key: String = "arm64") = """{"$key":{"url":"https://downloads.example.org/rootfs.tar.gz","sha256":"$sha"}}"""
+
+    @Test fun parsesValidManifest() {
+        val result = HttpRootfsRepo.parseSpec(manifest(), "arm64", false)
+        assertTrue(result.isSuccess)
+        assertEquals(sha, result.getOrThrow().sha256)
+    }
+
+    @Test fun missingLiteKeyFallsBackToFullKey() {
+        assertTrue(HttpRootfsRepo.parseSpec(manifest(), "arm64", true).isSuccess)
+    }
+
+    @Test fun rejectsPlaceholderHost() {
+        val bad = manifest().replace("downloads.example.org", "example.invalid")
+        assertTrue(HttpRootfsRepo.parseSpec(bad, "arm64", false).isFailure)
+    }
+
+    @Test fun rejectsBadSha() {
+        val bad = manifest().replace(sha, "0")
+        val result = HttpRootfsRepo.parseSpec(bad, "arm64", false)
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("SHA-256"))
+    }
+
+    @Test fun malformedJsonReturnsFailureWithoutThrowing() {
+        val result = HttpRootfsRepo.parseSpec("{ definitely not json", "arm64", false)
+        assertTrue(result.isFailure)
+    }
+}
