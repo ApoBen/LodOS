@@ -1,3 +1,18 @@
+diff --git a/backend/wayland/output.c b/backend/wayland/output.c
+index 437abb9..cba47ef 100644
+--- a/backend/wayland/output.c
++++ b/backend/wayland/output.c
+@@ -28,7 +28,8 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
+ 	WLR_OUTPUT_STATE_BACKEND_OPTIONAL |
+ 	WLR_OUTPUT_STATE_BUFFER |
+ 	WLR_OUTPUT_STATE_ENABLED |
+ 	WLR_OUTPUT_STATE_MODE |
+-	WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED;
++	WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED |
++	WLR_OUTPUT_STATE_RENDER_FORMAT;
+
+ static size_t last_output_num = 0;
+
 diff --git a/include/render/egl.h b/include/render/egl.h
 index 0765cce..855bbbf 100644
 --- a/include/render/egl.h

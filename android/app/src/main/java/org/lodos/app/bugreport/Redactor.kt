@@ -10,7 +10,6 @@ object Redactor {
     fun redact(s: String): String {
         val withoutEmail = email.replace(s, "<email>")
         val withoutPaths = storagePath.replace(withoutEmail) { match ->
-            val prefix = if (match.value.startsWith("/sdcard", ignoreCase = true)) "/sdcard/" else "/storage/emulated/0/"
             "<sdcard>/..."
         }
         val withoutSerial = serial.replace(withoutPaths) { "${it.groupValues[1]}=<serial>" }
