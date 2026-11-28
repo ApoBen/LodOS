@@ -37,18 +37,16 @@ if [ ! -f "$BUILD/build.ninja" ]; then
         -Dfreedreno-kmds=kgsl -Dbuildtype=release \
         -Dllvm=disabled -Dshared-glapi=disabled -Dgbm=disabled \
         -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dglx=disabled \
-        -Dopengl=false -Dshader-cache=disabled -Dtests=false \
+        -Dopengl=false -Dshader-cache=disabled -Dbuild-tests=false \
         -Dvalgrind=disabled -Dlmsensors=disabled -Dlibunwind=disabled
 else
     meson configure "$BUILD"
 fi
 ninja -C "$BUILD"
+ninja -C "$BUILD" install
 
 LIB="$BUILD/install/lib/libvulkan_freedreno.so"
-if [ ! -s "$LIB" ]; then
-    # Some Mesa/Meson combinations leave the driver in the build tree until install.
-    ninja -C "$BUILD" install
-fi
+test -s "$LIB"
 
 # Stage a stable, flat output location for later app/device loading.
 mkdir -p "$BUILD"
