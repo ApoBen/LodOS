@@ -240,71 +240,72 @@ Row-mean correlation (pixman vs zink): upright 1.000, flipped -0.053. The zink f
 
 
 
+
 ## phosh GPU (T192)
 
 Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1848x2960, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T192-tablet-phosh-gpu.png`.
 
-Status: FAILED (unlock failed (diff 0.003337863767188999)). phoc log tail (last 60 lines):
+Status: FAILED (unlock failed (diff 0.015809881675727534)). phoc log tail (last 60 lines):
 
 ```text
-(phosh:28325): phosh-wifiinfo-DEBUG: 21:27:16.075: Updating Wi-Fi status
-(phosh:28325): phosh-bt-info-DEBUG: 21:27:16.075: Updating bt icon to bluetooth-disabled-symbolic
-(phosh:28325): phosh-bt-info-DEBUG: 21:27:16.076: Updating bt enabled 0
-(phosh:28325): phosh-vpn-info-DEBUG: 21:27:16.076: Updating vpn icon
-(phosh:28325): phosh-vpn-info-DEBUG: 21:27:16.077: Updating vpn status: 0
-(phosh:28325): phosh-vpn-info-DEBUG: 21:27:16.077: Updating vpn status
-(phosh:28325): phosh-docked-info-DEBUG: 21:27:16.078: Updating docked status
-(phosh:28325): phosh-screen-saver-manager-DEBUG: 21:27:16.079: Screensaver marked as inactive
-(phosh:28325): phosh-screen-saver-manager-DEBUG: 21:27:16.079: Unarming lock delay timer on power mode change
-
-(phosh:28325): phosh-background-WARNING **: 21:27:16.096: Failed to load background image: Error opening file /usr/share/backgrounds/gnome/adwaita-l.jpg: No such file or directory
-
-(phosh:28325): phosh-background-WARNING **: 21:27:16.097: Failed to load background image: Error opening file /usr/share/backgrounds/gnome/adwaita-l.jpg: No such file or directory
-(phosh:28325): phosh-background-DEBUG: 21:27:16.099: Failed to load background image: Operation was cancelled
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.101: Alpha Layer surface alpha for 0x5500f26a90: alpha: 0.742188
-(phoc:28288): phoc-layer-surface-DEBUG: 21:27:16.101: layer-surface ack'ed serial 11
-(phoc:28288): phoc-layout-transaction-DEBUG: 21:27:16.101: Layout transaction has 2 configures pending
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.102: Geometry changed 0,-155 1848x2960
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.102: New alpha layer_surface 0x5500f2ad80 (res 0x5500f434a0)
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.102: 0x55006922b0: Querying for request mode
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.103: 0x55006922b0: Querying for preferred width
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.103: New stacked layer_surface 0x5500f44580 (res 0x5500f44460)
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.103: 0x55006922b0: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.104: 0x55006922b0: Computed child width = 118
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.104: 0x55006922b0: Computed preferred width: minimum = 118	natural = 366
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.105: 0x55006922b0: Querying preferred height for width = 366
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.105: 0x55006922b0: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.106: 0x55006922b0: Computed children values: width = 118	height = 40	cols = 3	rows = 2
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.106: 0x55006922b0: Computed preferred height: minimum = 86	natural = 86
-(phosh:28325): phosh-home-DEBUG: 21:27:16.113: on_configure_event: 2928x1848, margin: -2913
-(phosh:28325): phosh-home-DEBUG: 21:27:16.114: Drag Handle: 15
-(phosh:28325): phosh-top-panel-DEBUG: 21:27:16.115: on_configure_event: 2960x1848 margin: -2928
-(phosh:28325): phosh-top-panel-DEBUG: 21:27:16.115: Drag Handle: 2778
-(phosh:28325): phosh-shell-DEBUG: 21:27:16.126: Primary monitor 0x55003aae50 scale is 1.000000, mode: 1848x2960, transform is 0
-(phosh:28325): phosh-shell-DEBUG: 21:27:16.127: Primary monitor 0x55003aae50 scale is 1.000000, mode: 1848x2960, transform is 0
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.140: 0x55006922b0: Querying preferred height for width = 720
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.141: 0x55006922b0: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.141: 0x55006922b0: Computed children values: width = 118	height = 40	cols = 3	rows = 2
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.142: 0x55006922b0: Computed preferred height: minimum = 86	natural = 86
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.142: 0x55006922b0: Doing size allocation
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.142: 0x55006922b0: Allocation: x = 546	y = 80	width = 720	height = 86
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.143: 0x55006922b0: Before: revealer width = 0	revealer height = 0	child width = 118	child height = 40
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.143: 0x55006922b0: cols = 3	rows = 2
-(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.143: 0x55006922b0: After:  revealer width = 720	revealer height = 0	child width = 236	child height = 40
-(phosh:28325): phosh-top-panel-DEBUG: 21:27:16.144: Drag Handle: 1416
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.166: Draggable Layer surface margins for 0x5500eefaa0: -2913,0
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.167: Draggable Layer surface margins for 0x5500f017a0: -2928,0
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.167: Draggable Layer surface drag-mode for 0x5500f017a0: 1
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.167: Draggable Layer surface drag-handle for 0x5500f017a0: 2778
-(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.169: apply_margin: margin: 0.842463 -219.139863
-(phosh:28325): phosh-connectivity-manager-DEBUG: 21:27:16.170: Connectivity changed (0), updating icon to 'network-transmit-receive-symbolic'
-
-(phosh:28325): phosh-torch-manager-WARNING **: 21:27:16.170: Failed to get login1 session proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
-
-(phosh:28325): phosh-screen-saver-manager-WARNING **: 21:27:16.171: Failed to get login1 manager proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
-
-(phosh:28325): phosh-suspend-manager-WARNING **: 21:27:16.172: Failed to get login1 manager proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
-(phosh:28325): phosh-mode-manager-DEBUG: 21:27:16.175: Hostname1 interface initialized
-(phosh:28325): phosh-mode-manager-DEBUG: 21:27:16.176: HW flags PHOSH_MODE_HW_POINTER
-(phosh:28325): phosh-bt-manager-DEBUG: 21:27:16.178: BT manager initialized
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.318: 0x5500680fb0: Allocation: x = 0	y = 80	width = 214	height = 270
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.318: 0x5500680fb0: Before: revealer width = 0	revealer height = 0	child width = 105	child height = 40
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.319: 0x5500680fb0: cols = 1	rows = 6
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.319: 0x5500680fb0: After:  revealer width = 214	revealer height = 0	child width = 214	child height = 40
+(phoc:28944): phoc-output-DEBUG: 21:29:29.319: Stacking 'phosh background' below 'phosh home'
+(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.320: Drag Handle: -185
+(phosh:28999): phosh-shell-DEBUG: 21:29:29.371: Primary monitor 0x5500429b70 scale is 1.000000, mode: 1848x2960, transform is 0
+(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.372: on_configure_event: 252x1848 margin: -220
+(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.372: Drag Handle: -185
+(phosh:28999): phosh-home-DEBUG: 21:29:29.373: on_configure_event: 2960x1848, margin: -2945
+(phosh:28999): phosh-home-DEBUG: 21:29:29.373: Drag Handle: 15
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.375: 0x5500680fb0: Querying preferred height for width = 720
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.375: 0x5500680fb0: Configuration: children = 6/9	columns = 3	spacing = 6
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.375: 0x5500680fb0: Computed children values: width = 105	height = 40	cols = 3	rows = 2
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.376: 0x5500680fb0: Computed preferred height: minimum = 86	natural = 86
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.377: 0x5500680fb0: Doing size allocation
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.378: 0x5500680fb0: Allocation: x = 546	y = 80	width = 720	height = 86
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.378: 0x5500680fb0: Before: revealer width = 0	revealer height = 0	child width = 105	child height = 40
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.378: 0x5500680fb0: cols = 3	rows = 2
+(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.379: 0x5500680fb0: After:  revealer width = 720	revealer height = 0	child width = 236	child height = 40
+(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.381: Drag Handle: -150
+phoc-wlroots-INFO: 21:29:29.392: [render/gles2/pass.c:112] LODOS_NODRM shm commit frame=4 size=1848x2960 sample_rgb_sum=1628 nonblack=5/4096
+(phosh:28999): phosh-shell-DEBUG: 21:29:29.395: Primary monitor 0x5500429b70 scale is 1.000000, mode: 1848x2960, transform is 0
+(phosh:28999): phosh-drag-surface-DEBUG: 21:29:29.414: DragSurface 0x550040c470: state, 1
+(phosh:28999): phosh-shell-DEBUG: 21:29:29.415: Adding PHOSH_STATE_OVERVIEW to shells state. New state: PHOSH_STATE_LOCKED | PHOSH_STATE_SETTINGS | PHOSH_STATE_OVERVIEW
+(phosh:28999): phosh-rotation-manager-DEBUG: 21:29:29.416: Shell state changed: 28
+(phosh:28999): phosh-ambient-DEBUG: 21:29:29.416: Shell state changed: 28
+(phosh:28999): phosh-ambient-DEBUG: 21:29:29.416: Found no ambient sensor
+(phosh:28999): phosh-home-DEBUG: 21:29:29.417: Drag Handle: 15
+(phosh:28999): phosh-background-DEBUG: 21:29:29.429: Updating Background 0x55004d8720
+(phosh:28999): phosh-background-cache-DEBUG: 21:29:29.429: Background cache miss for /usr/share/backgrounds/gnome/adwaita-l.jpg
+(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.430: Draggable Layer surface margins for 0x5500efd540: -220,0
+(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.430: Draggable Layer surface margins for 0x5500ecc2c0: -2945,0
+(phosh:28999): phosh-background-manager-DEBUG: 21:29:29.431: Monitor 0x5500429b70 added
+(phosh:28999): phosh-background-manager-DEBUG: 21:29:29.431: Monitor 0x5500429b70 (WL-1) configured, scale 1.000000
+(phosh:28999): phosh-background-DEBUG: 21:29:29.431: Updating Background 0x5500820530
+(phosh:28999): phosh-background-cache-DEBUG: 21:29:29.432: Background cache miss for /usr/share/backgrounds/gnome/adwaita-l.jpg
+(phosh:28999): phosh-layer-surface-DEBUG: 21:29:29.434: Mapped 'phosh background' (0x5500820530)
+(phoc:28944): phoc-layout-transaction-DEBUG: 21:29:29.435: Starting new layout transaction
+(phoc:28944): phoc-layer-surface-DEBUG: 21:29:29.436: Layersurface 0x5500fea2f0: current pending serial: 0, new pending serial 11
+(phoc:28944): phoc-cursor-DEBUG: 21:29:29.436: entered surface 0x5500fe9940, lx: 100.000000, ly: 100.000000, sx: 100.000000, sy: 100.000000
+(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.436: phoc_draggable_layer_surface_slide: start: 0, end: -220 dir: 0
+(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.437: Geometry changed 0,0 1848x2960
+(phoc:28944): phoc-layer-shell-DEBUG: 21:29:29.492: Usable area changed, rearranging views
+(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.522: Alpha Layer surface alpha for 0x5500f27ea0: alpha: 1.000000
+(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.522: Draggable Layer surface drag-mode for 0x5500ecc2c0: 2
+(phosh:28999): phosh-layer-surface-DEBUG: 21:29:29.523: Configured 'phosh top-panel' (0x55006447f0) (1848x2960)
+(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.524: phosh_top_panel_configured: 1848x2960
+(phoc:28944): phoc-wlroots-DEBUG: 21:29:29.524: [types/wlr_compositor.c:771] New wlr_surface 0x55010b8800 (res 0x5500f41830)
+(phoc:28944): phoc-surface-DEBUG: 21:29:29.524: New surface 0x55010b8800
+(phoc:28944): phoc-wlroots-DEBUG: 21:29:29.524: [types/wlr_layer_shell_v1.c:477] new layer_surface 0x55010b8bd0 (res 0x5500f41710)
+(phoc:28944): phoc-layer-shell-DEBUG: 21:29:29.525: New layer surface 0x55010b8e00: namespace phosh background layer 0 anchor 0 size 0x0 margin 0,0,0,0
+(phoc:28944): phoc-layout-transaction-DEBUG: 21:29:29.525: Layout transaction, adding 2th pending configure
+(phoc:28944): phoc-layer-surface-DEBUG: 21:29:29.525: Layersurface 0x55010b8e00: current pending serial: 0, new pending serial 14
+(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.526: apply_margin: margin: 0.297583 -143.755751
+(phoc:28944): phoc-output-DEBUG: 21:29:29.526: Stacking 'phosh top-panel background' below 'phosh top-panel'
+(phoc:28944): phoc-output-DEBUG: 21:29:29.527: Stacking 'phosh lockscreen background' below 'phosh lockscreen'
+(phoc:28944): phoc-layout-transaction-DEBUG: 21:29:29.527: Layout transaction, adding 3th pending configure
+(phoc:28944): phoc-layer-surface-DEBUG: 21:29:29.527: Layersurface 0x5500fed8f0: current pending serial: 0, new pending serial 15
+(phoc:28944): phoc-layer-shell-DEBUG: 21:29:29.527: Usable area changed, rearranging views
 ```
