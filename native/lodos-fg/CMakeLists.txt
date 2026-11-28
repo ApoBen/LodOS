@@ -29,7 +29,7 @@ add_dependencies(fsr1_offscreen fsr1_shaders)
 target_compile_definitions(fsr1_offscreen PRIVATE FSR_EASU_SPV="${SHADER_OUT}/easu.spv" FSR_RCAS_SPV="${SHADER_OUT}/rcas.spv" OUTPUT_PNG="${CMAKE_SOURCE_DIR}/../../docs/screens/T068-fsr1.png")
 target_link_libraries(fsr1_offscreen PRIVATE lodos-fg PNG::PNG m)
 
-add_library(lodos_fg SHARED src/layer.c)
+add_library(lodos_fg SHARED src/layer.c src/pace.c)
 add_dependencies(lodos_fg fsr1_shaders)
 target_include_directories(lodos_fg PRIVATE ${VULKAN_INCLUDE_DIR} ${SHADER_OUT})
 target_include_directories(lodos_fg PRIVATE include third_party/amd-fsr1)

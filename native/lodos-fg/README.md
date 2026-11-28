@@ -62,6 +62,8 @@ The layer is disabled unless `LODOS_FG=1` (also accepts `true` or `yes`). By def
 | `LODOS_FG_DUMP_SEQ` | Select a frame by output sequence number instead of presentation count. |
 | `LODOS_FG_FRAMEGEN` | Frame generation mode: `1` duplicates after each real frame; `2` inserts a duplicate before the next real frame; `3` blends a midpoint; `5` enables midpoint mode with optical-flow diagnostics available through `LODOS_FG_FLOW_LOG=1`. |
 | `LODOS_FG_FLOW_LOG` | Set to `1` with `LODOS_FG_FRAMEGEN=5` to log per-frame GPU optical flow. |
+| `LODOS_FG_FPS_CAP` | Cap application presents at this FPS (valid range 5–240); unset or invalid disables the cap. |
+| `LODOS_FG_FPS_FILE` | Read an integer FPS target (5–240) from this file at most once per second; a valid value overrides `LODOS_FG_FPS_CAP`, while a missing or invalid file falls back to the cap. |
 
 Captures require the surface to support transfer source and destination usage. `present_headless` is a small presentation example, and `fsr1_offscreen` exercises the standalone compute API.
 
