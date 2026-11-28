@@ -78,10 +78,19 @@ def load_device(path):
     exts, feats = set(), {}
     _walk_ext(dev, exts)
     _walk_feat(dev, feats)
-    name = dev.get("deviceName") or dev.get("VkPhysicalDeviceProperties", {}).get("deviceName", "?")
+    cap_dev = dev.get("capabilities", {}).get("device", {}) if isinstance(dev.get("capabilities"), dict) else {}
+    cap_props = cap_dev.get("properties", {}) if isinstance(cap_dev.get("properties"), dict) else {}
+    vk_props = (
+        dev.get("VkPhysicalDeviceProperties")
+        or cap_props.get("VkPhysicalDeviceProperties")
+        or cap_props
+    )
+    if not isinstance(vk_props, dict):
+        vk_props = {}
+    name = dev.get("deviceName") or vk_props.get("deviceName", "?")
     api = dev.get("apiVersion")
     if api is None:
-        api = dev.get("VkPhysicalDeviceProperties", {}).get("apiVersion")
+        api = vk_props.get("apiVersion")
     return (name, _ver(api) if api is not None else None, exts, feats)
 
 
