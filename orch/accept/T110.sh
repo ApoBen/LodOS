@@ -4,6 +4,8 @@ cd /mnt/SSD/LodOS
 source orch/env.sh
 # resource marker: runs gradlew (APK build) -> gradle lane; uses adb -> phone lane
 adb get-state >/dev/null 2>&1 || { echo "no phone"; exit 1; }
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell dumpsys window | grep -q "isKeyguardShowing=true" && { echo "PHONE_LOCKED: Android keyguard showing; user must unlock (not an implementer bug)"; exit 1; }
 test -s scripts/phone-launcher-desktop-test.sh
 ! grep -qE 'session\.START|startservice|start-foreground-service' scripts/phone-launcher-desktop-test.sh
 adb shell am force-stop org.lodos.app || true
@@ -14,6 +16,7 @@ ps=$(adb shell 'ps -A -o USER,NAME')
 echo "$ps" | grep -E '^u0_a[0-9]+ +phoc' || { echo "phoc not app uid"; exit 1; }
 echo "$ps" | grep -E '^u0_a[0-9]+ +phosh' || { echo "phosh not app uid"; exit 1; }
 adb exec-out screencap -p > /tmp/T110.a.png
+adb shell dumpsys window | grep -q "isKeyguardShowing=true" && { echo "PHONE_LOCKED before swipe"; exit 1; }
 adb shell input swipe 540 2300 540 700 300
 sleep 3
 adb exec-out screencap -p > /tmp/T110.b.png

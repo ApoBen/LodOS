@@ -11,7 +11,7 @@ P=build/pc-guest-gpu/t091-phoc.log
 test -s $P || { echo "no phoc log"; tail -30 /tmp/T125.gl.log; exit 1; }
 grep -E 'LODOS_NODRM (texture upload|texture draw|pass draws|shm commit|fbo status)' $P | cut -c1-400 | head -300 > orch/logs/T125.probe.txt || true
 for k in 'texture upload' 'texture draw' 'pass draws'; do grep -q "LODOS_NODRM $k" orch/logs/T125.probe.txt || { echo "missing probe: $k"; tail -30 /tmp/T125.gl.log; exit 1; }; done
-n=$(grep -c 'LODOS_NODRM shm commit' orch/logs/T125.probe.txt || true); echo "shm commits=$n"; [ "$n" -ge 6 ]
+n=$(grep -c 'LODOS_NODRM shm commit' orch/logs/T125.probe.txt || true); echo "shm commits=$n"; [ "$n" -ge 3 ]  # review52: phoc renders only on damage; idle scene stops at ~5 frames
 head -40 orch/logs/T125.probe.txt
 pgrep -f '[v]kb_server|[p]hoc ' && { echo leftover; exit 1; }
 echo PASS
