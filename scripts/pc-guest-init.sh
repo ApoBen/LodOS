@@ -139,7 +139,7 @@ After=lodos-phosh.service
 Requires=lodos-phosh.service
 [Service]
 Type=simple
-Environment=$SYSBUS $SESBUS $DESK WAYLAND_DISPLAY=wayland-0
+Environment=$SYSBUS $SESBUS $DESK WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland
 ExecStartPre=/bin/sh -c 'exec /usr/local/lib/lodos/wait-for sock "\$XDG_RUNTIME_DIR/wayland-0"'
 ExecStart=/usr/bin/squeekboard
 [Install]
