@@ -5,6 +5,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include "fill_spv.h"
 
 static void *library;
 static PFN_vk_icdGetInstanceProcAddr gipa;
@@ -14,7 +16,8 @@ static PFN_vk_icdGetInstanceProcAddr gipa;
     fprintf(stderr, "ERR %s %d\n", step, (int)r_); return 1; } } while (0)
 
 int main(int argc, char **argv) {
-    if (argc != 2) { fprintf(stderr, "ERR usage -1\n"); return 1; }
+    int compute = argc == 3 && strcmp(argv[2], "--compute") == 0;
+    if (argc != 2 && !compute) { fprintf(stderr, "ERR usage -1\n"); return 1; }
     library = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
     if (!library) { fprintf(stderr, "ERR dlopen -1 (%s)\n", dlerror()); return 1; }
     PFN_vk_icdNegotiateLoaderICDInterfaceVersion negotiate =
@@ -70,6 +73,54 @@ int main(int argc, char **argv) {
             .queueCreateInfoCount = 1, .pQueueCreateInfos = &qci };
         VkDevice device = VK_NULL_HANDLE;
         CHECK("create_device", createDevice(devices[d], &dci, NULL, &device));
+        if (compute) {
+            PFN_vkGetDeviceProcAddr gdpa = (PFN_vkGetDeviceProcAddr)gipa(instance, "vkGetDeviceProcAddr");
+            PFN_vkAllocateMemory allocateMemory = (PFN_vkAllocateMemory)gipa(instance, "vkAllocateMemory");
+            VkPhysicalDeviceMemoryProperties mp;
+            getMemory(devices[d], &mp);
+            PFN_vkCreateBuffer cb = (PFN_vkCreateBuffer)gdpa(device, "vkCreateBuffer");
+            PFN_vkGetBufferMemoryRequirements gbmr = (PFN_vkGetBufferMemoryRequirements)gdpa(device, "vkGetBufferMemoryRequirements");
+            PFN_vkBindBufferMemory bbm = (PFN_vkBindBufferMemory)gdpa(device, "vkBindBufferMemory");
+            PFN_vkCreateDescriptorSetLayout cds = (PFN_vkCreateDescriptorSetLayout)gdpa(device, "vkCreateDescriptorSetLayout");
+            PFN_vkCreatePipelineLayout cpl = (PFN_vkCreatePipelineLayout)gdpa(device, "vkCreatePipelineLayout");
+            PFN_vkCreateShaderModule csm = (PFN_vkCreateShaderModule)gdpa(device, "vkCreateShaderModule");
+            PFN_vkCreateComputePipelines ccp = (PFN_vkCreateComputePipelines)gdpa(device, "vkCreateComputePipelines");
+            PFN_vkCreateDescriptorPool cdp = (PFN_vkCreateDescriptorPool)gdpa(device, "vkCreateDescriptorPool");
+            PFN_vkAllocateDescriptorSets ads = (PFN_vkAllocateDescriptorSets)gdpa(device, "vkAllocateDescriptorSets");
+            PFN_vkUpdateDescriptorSets uds = (PFN_vkUpdateDescriptorSets)gdpa(device, "vkUpdateDescriptorSets");
+            PFN_vkCreateCommandPool ccpool = (PFN_vkCreateCommandPool)gdpa(device, "vkCreateCommandPool");
+            PFN_vkAllocateCommandBuffers acb = (PFN_vkAllocateCommandBuffers)gdpa(device, "vkAllocateCommandBuffers");
+            PFN_vkBeginCommandBuffer bcb = (PFN_vkBeginCommandBuffer)gdpa(device, "vkBeginCommandBuffer");
+            PFN_vkCmdBindPipeline bp = (PFN_vkCmdBindPipeline)gdpa(device, "vkCmdBindPipeline");
+            PFN_vkCmdBindDescriptorSets bds = (PFN_vkCmdBindDescriptorSets)gdpa(device, "vkCmdBindDescriptorSets");
+            PFN_vkCmdDispatch dispatch = (PFN_vkCmdDispatch)gdpa(device, "vkCmdDispatch");
+            PFN_vkEndCommandBuffer ecb = (PFN_vkEndCommandBuffer)gdpa(device, "vkEndCommandBuffer");
+            PFN_vkGetDeviceQueue gdq = (PFN_vkGetDeviceQueue)gdpa(device, "vkGetDeviceQueue");
+            PFN_vkQueueSubmit qs = (PFN_vkQueueSubmit)gdpa(device, "vkQueueSubmit");
+            PFN_vkCreateFence cf = (PFN_vkCreateFence)gdpa(device, "vkCreateFence");
+            PFN_vkWaitForFences wf = (PFN_vkWaitForFences)gdpa(device, "vkWaitForFences");
+            PFN_vkDestroyDevice dd = (PFN_vkDestroyDevice)gdpa(device, "vkDestroyDevice");
+            PFN_vkDestroyBuffer db = (PFN_vkDestroyBuffer)gdpa(device, "vkDestroyBuffer");
+            PFN_vkFreeMemory fm = (PFN_vkFreeMemory)gdpa(device, "vkFreeMemory");
+            PFN_vkMapMemory mm = (PFN_vkMapMemory)gdpa(device, "vkMapMemory");
+            PFN_vkUnmapMemory um = (PFN_vkUnmapMemory)gdpa(device, "vkUnmapMemory");
+            if (!gdpa || !cb || !gbmr || !bbm || !cds || !cpl || !csm || !ccp || !cdp || !ads || !uds || !ccpool || !acb || !bcb || !bp || !bds || !dispatch || !ecb || !gdq || !qs || !cf || !wf || !dd || !db || !fm || !mm || !um) { fprintf(stderr, "ERR get_compute_functions -1\n"); return 1; }
+            VkBufferCreateInfo bci = { .sType=VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size=4096, .usage=VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, .sharingMode=VK_SHARING_MODE_EXCLUSIVE };
+            VkBuffer buffer; CHECK("create_buffer", cb(device, &bci, NULL, &buffer));
+            VkMemoryRequirements req; gbmr(device, buffer, &req);
+            uint32_t memType; for (memType=0; memType<mp.memoryTypeCount; ++memType) if ((req.memoryTypeBits & (1u<<memType)) && (mp.memoryTypes[memType].propertyFlags & (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) == (VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT|VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)) break;
+            if (memType==mp.memoryTypeCount) { fprintf(stderr,"ERR coherent_memory_type -1\n"); return 1; }
+            VkMemoryAllocateInfo cai={.sType=VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,.allocationSize=req.size,.memoryTypeIndex=memType}; VkDeviceMemory cm; CHECK("allocate_compute_memory", allocateMemory(device,&cai,NULL,&cm)); CHECK("bind_buffer",bbm(device,buffer,cm,0));
+            VkDescriptorSetLayoutBinding bind={.binding=0,.descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.descriptorCount=1,.stageFlags=VK_SHADER_STAGE_COMPUTE_BIT}; VkDescriptorSetLayoutCreateInfo dsci={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,.bindingCount=1,.pBindings=&bind}; VkDescriptorSetLayout dsl; CHECK("descriptor_layout",cds(device,&dsci,NULL,&dsl));
+            VkPipelineLayoutCreateInfo plci={.sType=VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,.setLayoutCount=1,.pSetLayouts=&dsl}; VkPipelineLayout pl; CHECK("pipeline_layout",cpl(device,&plci,NULL,&pl));
+            VkShaderModuleCreateInfo smci={.sType=VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,.codeSize=sizeof(fill_spv),.pCode=fill_spv}; VkShaderModule sm; CHECK("shader_module",csm(device,&smci,NULL,&sm));
+            VkPipelineShaderStageCreateInfo stage={.sType=VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,.stage=VK_SHADER_STAGE_COMPUTE_BIT,.module=sm,.pName="main"}; VkComputePipelineCreateInfo pci={.sType=VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,.stage=stage,.layout=pl}; VkPipeline pipeline; CHECK("compute_pipeline",ccp(device,VK_NULL_HANDLE,1,&pci,NULL,&pipeline));
+            VkDescriptorPoolSize ps={.type=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.descriptorCount=1}; VkDescriptorPoolCreateInfo dpci={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,.maxSets=1,.poolSizeCount=1,.pPoolSizes=&ps}; VkDescriptorPool dp; CHECK("descriptor_pool",cdp(device,&dpci,NULL,&dp)); VkDescriptorSetAllocateInfo dsai={.sType=VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,.descriptorPool=dp,.descriptorSetCount=1,.pSetLayouts=&dsl}; VkDescriptorSet ds; CHECK("descriptor_set",ads(device,&dsai,&ds));
+            VkDescriptorBufferInfo dbi={.buffer=buffer,.offset=0,.range=4096}; VkWriteDescriptorSet wr={.sType=VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,.dstSet=ds,.dstBinding=0,.descriptorCount=1,.descriptorType=VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,.pBufferInfo=&dbi}; uds(device,1,&wr,0,NULL);
+            VkCommandPoolCreateInfo cpci={.sType=VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,.queueFamilyIndex=qi}; VkCommandPool cp; CHECK("command_pool",ccpool(device,&cpci,NULL,&cp)); VkCommandBufferAllocateInfo cbai={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,.commandPool=cp,.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY,.commandBufferCount=1}; VkCommandBuffer cmd; CHECK("command_buffer",acb(device,&cbai,&cmd)); VkCommandBufferBeginInfo cbi={.sType=VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; CHECK("begin_command",bcb(cmd,&cbi));
+            struct timespec t0,t1; clock_gettime(CLOCK_MONOTONIC,&t0); bp(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline); bds(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pl,0,1,&ds,0,NULL); dispatch(cmd,16,1,1); CHECK("end_command",ecb(cmd)); VkQueue queue; gdq(device,qi,0,&queue); VkFenceCreateInfo fci={.sType=VK_STRUCTURE_TYPE_FENCE_CREATE_INFO}; VkFence fence; CHECK("fence",cf(device,&fci,NULL,&fence)); VkSubmitInfo si={.sType=VK_STRUCTURE_TYPE_SUBMIT_INFO,.commandBufferCount=1,.pCommandBuffers=&cmd}; CHECK("queue_submit",qs(queue,1,&si,fence)); CHECK("fence_wait",wf(device,1,&fence,VK_TRUE,UINT64_MAX)); clock_gettime(CLOCK_MONOTONIC,&t1);
+            uint32_t *vals=NULL; CHECK("map_compute_memory",mm(device,cm,0,4096,0,(void**)&vals)); uint64_t sum=0; for(int i=0;i<1024;i++) sum+=vals[i]; um(device,cm); printf("COMPUTE_OK sum=%llu ms=%.3f\n",(unsigned long long)sum,(t1.tv_sec-t0.tv_sec)*1000.0+(t1.tv_nsec-t0.tv_nsec)/1000000.0); dd(device,NULL); return sum==1048576 ? 0 : 1;
+        }
         PFN_vkAllocateMemory allocateMemory = (PFN_vkAllocateMemory)gipa(instance, "vkAllocateMemory");
         PFN_vkMapMemory mapMemory = (PFN_vkMapMemory)gipa(instance, "vkMapMemory");
         PFN_vkUnmapMemory unmapMemory = (PFN_vkUnmapMemory)gipa(instance, "vkUnmapMemory");

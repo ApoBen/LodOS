@@ -10,6 +10,7 @@ bash scripts/build-audio-relay.sh
 bash scripts/build-init.sh aarch64
 mkdir -p build/elogind-shim
 clang --target=aarch64-linux-gnu -O2 -Wall -fPIC -shared -nostdlib -fno-builtin -fuse-ld=lld \
+  -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 \
   -o build/elogind-shim/libelogind_shim.so native/elogind-shim/elogind_shim.c
 declare -A M=(
   [build/proot/arm64/libproot.so]=libproot.so

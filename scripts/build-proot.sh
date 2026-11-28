@@ -62,7 +62,7 @@ cp -a "$PROOT_SRC/src/." "$POBJ/"
 f=$POBJ/extension/ashmem_memfd/ashmem_memfd.c
 grep -q '<string.h>' "$f" || sed -i '1i #include <string.h>' "$f"
 # CPPFLAGS/LDFLAGS via env so the makefile's += still applies
-CPPFLAGS="-I$ROOT/$TOBJ/include" LDFLAGS="-L$ROOT/$TOBJ" \
+CPPFLAGS="-I$ROOT/$TOBJ/include" LDFLAGS="-L$ROOT/$TOBJ -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384" \
 make -C "$POBJ" -j"$JOBS" \
   CC="$CC" LD="$CC" STRIP="$STRIP" OBJCOPY="$OBJCOPY" OBJDUMP="$OBJDUMP" \
   GIT="git -C $ROOT/$PROOT_SRC" \
