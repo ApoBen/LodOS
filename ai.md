@@ -315,3 +315,4 @@ P5 generalize + github + CI
 2026-11-26 review1: T001 ok; T002->user (HyperOS adb install); +T005-T007 (rootfs/proot via adb shell)
 2026-11-26 T000 orchestration built, service enabled, T001-T004 queued
 2026-11-26 seeded ai.md; plan agreed
+- 2026-11-28 16:42 coord: run.sh haiku implementer (codex->haiku->router->local), cap 5h<0.50 7d<0.85 via rate_limit_event; HAIKU_OFF to disable. 7d util was 0.64.
