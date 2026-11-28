@@ -236,20 +236,23 @@ P5 generalize + github + CI
 [x] T164 wlroots NODRM readback y-flip fixed (corr upright 1.000)
 [x] T172 RESEARCH zero-copy: bridge compositor code lives in labwc-android (unread); tawc gl_import.rs = AHB import ref; tawcroot = proot alt
 [ ] T166 KEYBOARD(b10) phone IME E2E (phone, carbon; deps T171)
-[~] T170 TABLET glmark2 ~240fps cap diag (tablet)
+[x] T170 TABLET glmark2 diag: frame-end=finish 271 vs 230 base; no env helps, no default change
 [ ] T171 PHONE Mali PanVK-kbase glibc ICD runtime in guest (phone, carbon; deps T181; local test only) = D30 PRIORITY
 [x] T173 ahb_import.rs (tawc port, feature ahb-import) 6 host tests + ndk -P29 build; unreachable from exports -> runtime T178
 [x] T174 labwc-android zero-copy doc (GPL-2.0-only -> clean-room default; 4 follow-ups)
 [x] T176 tawcroot spike: true200 ~260ms vs proot ~480ms, getcwd gap -> T179; verdict spike-on-phone, keep proot
 [!] T177 build half ok (aarch64 glibc libvulkan_panfrost + json, host CLC); kbase backend license-gated -> T181/T182
-[ ] T178 TABLET AHB import runtime self-test red px (tablet, carbon; after T170)
+[x] T178 TABLET ahb-selftest bin: AHB_IMPORT_OK px=255,0,0,255 (shell uid)
 [x] T179 tawcroot chdir patch patches/tawc + README + UPSTREAM row; pwd=/ , true200 313 vs proot 445ms
 [x] T180 docs/research/mali-ahb-import.md: CLC = -Dmesa-clc=system (solved); zero-copy only via kbase MEM_IMPORT of AHB dmabuf (unverified)
 [x] T181 zenithblue PanVK-kbase glibc build 986/986, LOCAL-ONLY; csf-v11 series skipped (G720 arch12 maybe uncovered)
 [x] T182 kbase-license.md: JimVulkan/mali-panvk@58f2c55 MIT G720/CSF = shippable candidate; icecream95 lead not found
 [x] T183 GuestGpuEnv panvk branch (<filesDir>/gpu/panvk, bridge fallback), 11+6 JVM
-[ ] T184 build JimVulkan MIT kbase PanVK glibc aarch64 -> build/panvk-jim-glibc (pure PC, carbon)
-[ ] T185 Settings Import GPU driver (SAF -> filesDir/gpu/panvk, ELF aarch64 validator) (gradle)
+[x] T184 build/panvk-jim-glibc libvulkan_panfrost.so aarch64 glibc, /dev/mali0+kbase strings, no patches; not device-tested
+[x] T185 Settings Import GPU driver (SAF, ELF validator, atomic copy) 11+11 JVM; rotation loses picked lib -> T187
+[ ] T186 TABLET phoc gles2 on zink/Turnip nested in lodos-wl headless + PNG (tablet+pcdisplay, carbon)
+[ ] T187 driver import pendingLib survives rotation + DriverImportState JVM test (gradle)
+[ ] T188 RESEARCH kbase_kmod.c provenance/includes/ioctl defs -> ship VERDICT (pure PC)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -269,6 +272,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review71: T170 ok (diag doc, no env win), T178 ok (tablet AHB import red px), T184 ok (accept: aarch64 glibc, mali0/kbase strings, src untracked), T185 ok (22 JVM); phone offline (tablet only) -> T171/T166 wait; +T186 tablet phoc GPU (tablet) +T187 import rotation fix (gradle) +T188 kbase_kmod provenance (PC); no new patches/
 2026-11-28 review70: T181 ok (accept PASS, local-only, csf-v11 skipped), T182 ok (JimVulkan MIT verdict, gh verified), T183 ok (17 JVM); +T184 JimVulkan glibc build (PC) +T185 driver import UI (gradle); T171 REVIEW: try jim build first; D32; lanes: T184 PC, T185 gradle, T171 phone, T170/T178 tablet
 2026-11-28 review69: T179 ok (accept pwd=/, patch+README+UPSTREAM row), T180 ok (CLC solved, zero-copy verdict); T177 blocked 6/6 = kbase license only (build half ok) -> +T181 local-only zenithblue build (T171 deps T181) +T182 shippable kbase research +T183 GuestGpuEnv panvk (gradle); D31; lanes: T181/T182 PC, T183 gradle, T178 tablet after T170
 2026-11-28 review68: T173 ok (6 tests, ndk build; accept passed a2), T174 ok (doc file:line refs), T176 ok (timings; accept weak on getcwd -> T179); T177 a2 running (CLC/LLVM + kbase license blockers), T170 running; +T178 tablet AHB runtime +T179 tawc getcwd patch +T180 Mali AHB/CLC research; OPEN GPL labwc; no new patches/ yet (T179 adds patches/tawc)
