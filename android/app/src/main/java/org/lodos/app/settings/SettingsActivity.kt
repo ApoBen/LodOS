@@ -1,6 +1,8 @@
 package org.lodos.app.settings
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
@@ -9,11 +11,20 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import org.lodos.app.R
+import org.lodos.app.device.DriverImport
 import org.lodos.app.input.KeyboardLayout
 import org.lodos.app.input.KeyboardMode
 
 class SettingsActivity : Activity() {
     private val store by lazy { LodosSettingsStore(this) }
+    private val panvk by lazy { PanvkDriverFiles(filesDir) }
+    private var pendingLib: Uri? = null
+    private var gpuStatus: TextView? = null
+    private var gpuMessage: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,7 +78,152 @@ class SettingsActivity : Activity() {
             override fun onStartTrackingTouch(bar: SeekBar?) = Unit
             override fun onStopTrackingTouch(bar: SeekBar?) = Unit
         })
+        addGpuDriverSection(layout)
         setContentView(layout)
+    }
+
+    private fun addGpuDriverSection(parent: LinearLayout) {
+        parent.addView(TextView(this).apply { text = getString(R.string.gpu_import_intro) })
+        parent.addView(Button(this).apply {
+            text = getString(R.string.gpu_import_button)
+            setOnClickListener { pickDocument(REQ_PICK_LIB, getString(R.string.gpu_pick_lib)) }
+        })
+        parent.addView(Button(this).apply {
+            text = getString(R.string.gpu_remove_button)
+            setOnClickListener {
+                pendingLib = null
+                panvk.remove()
+                gpuMessage = getString(R.string.gpu_removed)
+                refreshGpuStatus()
+            }
+        })
+        gpuStatus = TextView(this).also { parent.addView(it) }
+        refreshGpuStatus()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun pickDocument(request: Int, prompt: String) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        gpuMessage = prompt
+        refreshGpuStatus()
+        startActivityForResult(intent, request)
+    }
+
+    private fun refreshGpuStatus() {
+        val state = if (panvk.isInstalled()) {
+            getString(R.string.gpu_status_installed, PanvkDriverFiles.formatSize(panvk.installedBytes()))
+        } else {
+            getString(R.string.gpu_status_missing)
+        }
+        gpuStatus?.text = listOfNotNull(state, gpuMessage).joinToString("\n")
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_PICK_LIB && requestCode != REQ_PICK_ICD) return
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            gpuMessage = getString(R.string.gpu_cancelled)
+            refreshGpuStatus()
+            return
+        }
+        if (requestCode == REQ_PICK_LIB) importLib(uri) else importIcd(uri)
+    }
+
+    private fun importLib(uri: Uri) {
+        val header = try {
+            contentResolver.openInputStream(uri)?.use { readUpTo(it, DriverImport.LIB_HEADER_BYTES) }
+        } catch (e: IOException) {
+            null
+        }
+        if (header == null) {
+            pendingLib = null
+            gpuMessage = getString(R.string.gpu_read_error)
+            refreshGpuStatus()
+            return
+        }
+        when (val r = DriverImport.validateLib(header)) {
+            is DriverImport.Result.Err -> {
+                pendingLib = null
+                gpuMessage = getString(R.string.gpu_lib_rejected, r.reason)
+                refreshGpuStatus()
+            }
+            is DriverImport.Result.Ok -> {
+                pendingLib = uri
+                pickDocument(REQ_PICK_ICD, getString(R.string.gpu_pick_icd))
+            }
+        }
+    }
+
+    private fun importIcd(uri: Uri) {
+        val lib = pendingLib
+        pendingLib = null
+        if (lib == null) {
+            gpuMessage = getString(R.string.gpu_restart_library)
+            refreshGpuStatus()
+            return
+        }
+        val bytes = try {
+            contentResolver.openInputStream(uri)?.use { readUpTo(it, MAX_ICD_BYTES + 1) }
+        } catch (e: IOException) {
+            null
+        }
+        if (bytes == null) {
+            gpuMessage = getString(R.string.gpu_read_error)
+            refreshGpuStatus()
+            return
+        }
+        if (bytes.size > MAX_ICD_BYTES) {
+            gpuMessage = getString(R.string.gpu_icd_too_large)
+            refreshGpuStatus()
+            return
+        }
+        val icdJson = when (val r = DriverImport.validateIcd(String(bytes, Charsets.UTF_8))) {
+            is DriverImport.Result.Err -> {
+                gpuMessage = getString(R.string.gpu_icd_rejected, r.reason)
+                refreshGpuStatus()
+                return
+            }
+            is DriverImport.Result.Ok -> r.value
+        }
+        // Copy off the UI thread; each file is written to a temp name and renamed into place.
+        Thread {
+            val message = try {
+                panvk.writeAtomic(panvk.libFile) { out ->
+                    contentResolver.openInputStream(lib)?.use { it.copyTo(out) }
+                        ?: throw IOException("library unreadable")
+                }
+                panvk.writeAtomic(panvk.icdFile) { out -> out.write(icdJson.toByteArray(Charsets.UTF_8)) }
+                getString(R.string.gpu_install_ok)
+            } catch (e: IOException) {
+                getString(R.string.gpu_install_failed, e.message ?: "I/O error")
+            }
+            runOnUiThread {
+                gpuMessage = message
+                refreshGpuStatus()
+            }
+        }.start()
+    }
+
+    private fun readUpTo(input: InputStream, max: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < max) {
+            val n = input.read(buf, 0, minOf(buf.size, max - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
+    }
+
+    companion object {
+        private const val REQ_PICK_LIB = 1
+        private const val REQ_PICK_ICD = 2
+        private const val MAX_ICD_BYTES = 256 * 1024
     }
 
     private fun addSpinner(parent: LinearLayout, label: String, choices: List<String>, selected: String): Spinner =

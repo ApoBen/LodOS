@@ -39,4 +39,20 @@
     <string name="onboarding_advanced_tip">Advanced optional ADB tip: adb shell settings put global settings_enable_monitor_phantom_procs 0. This changes a device-wide developer setting; use only if you understand the trade-offs.</string>
     <string name="onboarding_done">Done</string>
     <string name="onboarding_open_guide">Background reliability guide</string>
+    <string name="gpu_import_button">Import GPU driver (PanVK)</string>
+    <string name="gpu_import_intro">The PanVK driver is not bundled. Pick an AArch64 libvulkan_panfrost.so and its ICD json that you have the rights to use.</string>
+    <string name="gpu_remove_button">Remove GPU driver</string>
+    <string name="gpu_status_installed">GPU driver status: installed: %1$s</string>
+    <string name="gpu_status_missing">GPU driver status: not installed</string>
+    <string name="gpu_pick_lib">Step 1 of 2: pick the library (libvulkan_panfrost.so)</string>
+    <string name="gpu_pick_icd">Step 2 of 2: pick the ICD json (panfrost_icd.aarch64.json)</string>
+    <string name="gpu_cancelled">Import cancelled.</string>
+    <string name="gpu_read_error">Could not read the selected file.</string>
+    <string name="gpu_lib_rejected">Library rejected: %1$s</string>
+    <string name="gpu_icd_rejected">ICD json rejected: %1$s</string>
+    <string name="gpu_icd_too_large">ICD json is too large (max 256 KB).</string>
+    <string name="gpu_restart_library">Library selection was lost. Start the import again.</string>
+    <string name="gpu_install_ok">Driver installed. Restart the guest session to use it.</string>
+    <string name="gpu_install_failed">Install failed: %1$s</string>
+    <string name="gpu_removed">Driver removed.</string>
 </resources>
