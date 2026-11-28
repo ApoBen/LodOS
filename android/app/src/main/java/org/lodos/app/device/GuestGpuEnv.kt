@@ -9,8 +9,23 @@ data class GuestGpuPlan(
 
 object GuestGpuEnv {
     const val KGSL_DEVICE = "/dev/kgsl-3d0"
+    const val MALI_DEVICE = "/dev/mali0"
+    const val PANVK_GUEST_DIR = "/opt/lodos-gpu/panvk"
+    const val PANVK_ICD_JSON = "panfrost_icd.aarch64.json"
+    const val PANVK_LIB = "libvulkan_panfrost.so"
 
-    fun plan(gpuDriver: String?, kgslPresent: Boolean): GuestGpuPlan =
+    /**
+     * Pure plan builder (no android imports). Presence flags are probed by the caller.
+     * [panvkDir] is the host path of `<filesDir>/gpu/panvk`; it is bound to [PANVK_GUEST_DIR].
+     */
+    fun plan(
+        gpuDriver: String?,
+        kgslPresent: Boolean,
+        maliPresent: Boolean = false,
+        panvkDir: String? = null,
+        panvkIcdPresent: Boolean = false,
+        panvkLibPresent: Boolean = false,
+    ): GuestGpuPlan =
         if (gpuDriver == "turnip" && kgslPresent) {
             GuestGpuPlan(
                 env = mapOf(
@@ -21,7 +36,28 @@ object GuestGpuEnv {
             )
         } else if (gpuDriver == "turnip") {
             GuestGpuPlan(reason = "Turnip requested but $KGSL_DEVICE is unavailable; using the guest graphics bridge")
+        } else if (gpuDriver == "panvk") {
+            panvkPlan(maliPresent, panvkDir, panvkIcdPresent, panvkLibPresent)
         } else {
             GuestGpuPlan()
         }
+
+    private fun panvkPlan(
+        maliPresent: Boolean,
+        panvkDir: String?,
+        panvkIcdPresent: Boolean,
+        panvkLibPresent: Boolean,
+    ): GuestGpuPlan = when {
+        !maliPresent ->
+            GuestGpuPlan(reason = "PanVK requested but $MALI_DEVICE is unavailable; using the guest graphics bridge")
+        panvkDir == null || !panvkIcdPresent || !panvkLibPresent ->
+            GuestGpuPlan(reason = "PanVK driver not installed (need $PANVK_ICD_JSON and $PANVK_LIB in <filesDir>/gpu/panvk); using the guest graphics bridge")
+        else -> GuestGpuPlan(
+            env = mapOf(
+                "VK_ICD_FILENAMES" to "$PANVK_GUEST_DIR/$PANVK_ICD_JSON",
+                "MESA_LOADER_DRIVER_OVERRIDE" to "zink",
+            ),
+            binds = listOf(MALI_DEVICE, "$panvkDir:$PANVK_GUEST_DIR"),
+        )
+    }
 }
