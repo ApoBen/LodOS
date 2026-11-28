@@ -51,7 +51,7 @@ object ImeProtocol {
             "hello" -> { require(p.size == 2 && p[1] == "1"); ImeMsg.Hello }
             "show" -> { require(p.size == 2 && p[1] in purposes); ImeMsg.Show(p[1]) }
             "hide" -> { require(p.size == 1); ImeMsg.Hide }
-            "surrounding" -> { require(p.size == 4); ImeMsg.Surrounding(dec(p[1]), p[2].toInt(), p[3].toInt()) }
+            "surrounding" -> { require(p.size == 4); ImeMsg.Surrounding(dec(p[1]), p[2].toInt().also { require(it >= 0) }, p[3].toInt().also { require(it >= 0) }) }
             else -> error("unknown IME command")
         }
     }

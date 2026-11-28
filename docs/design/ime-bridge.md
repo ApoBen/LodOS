@@ -28,3 +28,15 @@ Receivers reject unknown commands, wrong field counts, invalid UTF-8/Base64, neg
 ## Keys (guest side)
 
 `key <name>` is delivered as a press and release on a `zwp_virtual_keyboard_v1` created for the seat (`native/lodos-ime/src/im.rs`). Codes are Linux evdev values (`src/keys.rs`): `Escape` 1, `BackSpace` 14, `Tab` 15, `Enter` 28, `Left` 105, `Right` 106. The keyboard receives a minimal xkb keymap (`keys::keymap_text`, `XKB_V1`) through a memfd, sized with its trailing NUL; each key maps to xkb keycode `evdev + 8` under names `<ESC>`, `<BKSP>`, `<TAB>`, `<RTRN>`, `<LEFT>`, `<RGHT>`. Event time is milliseconds since the bridge started. If the compositor lacks `zwp_virtual_keyboard_manager_v1`, key messages are logged and dropped.
+
+## Keyboard mode
+
+Setting: `LodosSettings.keyboard` (SharedPreferences `lodos_settings`, key `keyboard`), chosen in SettingsActivity ("Keyboard"). Values are `KeyboardMode.pref`:
+
+* `android` (`ANDROID_IME`, default; unknown/missing values fall back to it): the app runs the IME bridge. `ImeSocketServer` starts in `DisplayActivity.surfaceCreated`, `showSoftInput` is called on guest `show`.
+* `squeekboard` (`GUEST_OSK`): the app does not start `ImeSocketServer`, never calls `showSoftInput`, and `onCreateInputConnection` returns null. The guest squeekboard provides the on-screen keyboard.
+
+Env passed to the guest (`KeyboardMode.guestEnv`, merged by `SettingsEnv.toEnv`, forwarded by `GuestSessionService`):
+
+* `LODOS_OSK=squeekboard` (GUEST_OSK) or `LODOS_OSK=none` (ANDROID_IME). Guest must honour this: `squeekboard` => start squeekboard and phosh OSK; `none` => do not.
+* `LODOS_IME=0` (GUEST_OSK) or `LODOS_IME=1` (ANDROID_IME). `1` => guest `lodos-ime` bridge connects to the app socket; `0` => it does not.

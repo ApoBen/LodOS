@@ -1,5 +1,6 @@
 package org.lodos.app.settings
 
+import org.lodos.app.input.KeyboardMode
 import org.lodos.app.lite.LiteMode
 import org.lodos.app.lite.LiteProfile
 import org.lodos.app.lite.Tier
@@ -16,6 +17,7 @@ object SettingsEnv {
 
     fun toEnv(settings: LodosSettings, liteTier: Tier, deviceFacts: DeviceFacts? = null): Map<String, String> = buildMap {
         putAll(LiteMode.toGuestEnv(liteProfile(settings, liteTier)))
+        putAll(KeyboardMode.guestEnv(KeyboardMode.fromPref(settings.keyboard)))
         deviceFacts?.let { facts ->
             val profile = DeviceClass.classify(facts, settings.uiMode)
             put("LODOS_UI", profile.ui)

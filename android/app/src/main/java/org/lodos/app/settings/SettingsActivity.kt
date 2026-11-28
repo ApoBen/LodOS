@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import org.lodos.app.input.KeyboardMode
 
 class SettingsActivity : Activity() {
     private val store by lazy { LodosSettingsStore(this) }
@@ -30,7 +31,9 @@ class SettingsActivity : Activity() {
         val presetChoices = listOf("off", "quality", "balanced", "performance")
         val lite = addSpinner(layout, "Lite mode", liteChoices, current.liteMode)
         val preset = addSpinner(layout, "Graphics upscale preset", presetChoices, current.fgPreset)
-        val keyboard = addSpinner(layout, "Keyboard", listOf(LodosSettings.KEYBOARD_ANDROID, LodosSettings.KEYBOARD_SQUEEKBOARD), current.keyboard)
+        // KeyboardMode.values() order: GUEST_OSK (squeekboard), ANDROID_IME (android). Stored value = KeyboardMode.pref.
+        val keyboardChoices = KeyboardMode.values().map { it.pref }
+        val keyboard = addSpinner(layout, "Keyboard (squeekboard = guest OSK, android = Android IME)", keyboardChoices, KeyboardMode.fromPref(current.keyboard).pref)
         val sharpnessLabel = TextView(this).apply { text = "Upscale sharpness: ${current.fgSharpness}" }
         layout.addView(sharpnessLabel)
         val sharpness = SeekBar(this).apply {
