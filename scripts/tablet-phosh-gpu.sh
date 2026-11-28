@@ -181,6 +181,7 @@ devdump() { # $1 = name -> $OUT/$1.ppm via the device ctl (device path, then adb
   wl dump "$RUN/$1.ppm" >/dev/null && "${ADB[@]}" pull "$RUN/$1.ppm" "$OUT/$1.ppm" >/dev/null
 }
 rm -f "$CTLPC"
+for _ in $(seq 100); do "${ADB[@]}" shell "grep -q 'control socket on @$CTLABS' $RUN/lodos-wl.log 2>/dev/null" && break; sleep .1; done
 "${ADB[@]}" forward "localfilesystem:$CTLPC" "localabstract:$CTLABS" >/dev/null || fail 'adb forward of lodos-wl ctl failed'
 devdump lock
 for try in 1 2 3; do
