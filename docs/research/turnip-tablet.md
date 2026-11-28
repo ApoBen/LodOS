@@ -239,71 +239,72 @@ Row-mean correlation (pixman vs zink): upright 1.000, flipped -0.053. The zink f
 
 
 
+
 ## phosh GPU (T192)
 
 Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1848x2960, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T192-tablet-phosh-gpu.png`.
 
-Status: FAILED (unlock failed (diff 0.0033178765590022386)). phoc log tail (last 60 lines):
+Status: FAILED (unlock failed (diff 0.003337863767188999)). phoc log tail (last 60 lines):
 
 ```text
-(phosh:27862): phosh-vpn-info-DEBUG: 21:25:12.186: Updating vpn icon
-(phosh:27862): phosh-vpn-info-DEBUG: 21:25:12.187: Updating vpn status: 0
-(phosh:27862): phosh-vpn-info-DEBUG: 21:25:12.187: Updating vpn status
-(phosh:27862): phosh-docked-info-DEBUG: 21:25:12.188: Updating docked status
-(phosh:27862): phosh-screen-saver-manager-DEBUG: 21:25:12.189: Screensaver marked as inactive
-(phosh:27862): phosh-screen-saver-manager-DEBUG: 21:25:12.189: Unarming lock delay timer on power mode change
+(phosh:28325): phosh-wifiinfo-DEBUG: 21:27:16.075: Updating Wi-Fi status
+(phosh:28325): phosh-bt-info-DEBUG: 21:27:16.075: Updating bt icon to bluetooth-disabled-symbolic
+(phosh:28325): phosh-bt-info-DEBUG: 21:27:16.076: Updating bt enabled 0
+(phosh:28325): phosh-vpn-info-DEBUG: 21:27:16.076: Updating vpn icon
+(phosh:28325): phosh-vpn-info-DEBUG: 21:27:16.077: Updating vpn status: 0
+(phosh:28325): phosh-vpn-info-DEBUG: 21:27:16.077: Updating vpn status
+(phosh:28325): phosh-docked-info-DEBUG: 21:27:16.078: Updating docked status
+(phosh:28325): phosh-screen-saver-manager-DEBUG: 21:27:16.079: Screensaver marked as inactive
+(phosh:28325): phosh-screen-saver-manager-DEBUG: 21:27:16.079: Unarming lock delay timer on power mode change
 
-(phosh:27862): phosh-background-WARNING **: 21:25:12.202: Failed to load background image: Error opening file /usr/share/backgrounds/gnome/adwaita-l.jpg: No such file or directory
+(phosh:28325): phosh-background-WARNING **: 21:27:16.096: Failed to load background image: Error opening file /usr/share/backgrounds/gnome/adwaita-l.jpg: No such file or directory
 
-(phosh:27862): phosh-background-WARNING **: 21:25:12.203: Failed to load background image: Error opening file /usr/share/backgrounds/gnome/adwaita-l.jpg: No such file or directory
-(phosh:27862): phosh-background-DEBUG: 21:25:12.205: Failed to load background image: Operation was cancelled
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.207: Alpha Layer surface alpha for 0x5500f29cf0: alpha: 0.824219
-(phoc:27818): phoc-layer-surface-DEBUG: 21:25:12.207: layer-surface ack'ed serial 11
-(phoc:27818): phoc-layout-transaction-DEBUG: 21:25:12.208: Layout transaction has 2 configures pending
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.208: Geometry changed 0,-133 1848x2960
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.208: 0x5500694910: Querying for request mode
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.209: 0x5500694910: Querying for preferred width
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.209: 0x5500694910: Configuration: children = 6/9	columns = 3	spacing = 6
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.209: New alpha layer_surface 0x5500f277c0 (res 0x5500f44a60)
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.210: New stacked layer_surface 0x5500f37160 (res 0x5500f37040)
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.210: 0x5500694910: Computed child width = 118
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.210: 0x5500694910: Computed preferred width: minimum = 118	natural = 366
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.211: 0x5500694910: Querying preferred height for width = 366
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.211: 0x5500694910: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.211: 0x5500694910: Computed children values: width = 118	height = 40	cols = 3	rows = 2
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.212: 0x5500694910: Computed preferred height: minimum = 86	natural = 86
-(phosh:27862): phosh-home-DEBUG: 21:25:12.218: on_configure_event: 2928x1848, margin: -2913
-(phosh:27862): phosh-home-DEBUG: 21:25:12.218: Drag Handle: 15
-(phosh:27862): phosh-top-panel-DEBUG: 21:25:12.218: on_configure_event: 2960x1848 margin: -2928
-(phosh:27862): phosh-top-panel-DEBUG: 21:25:12.219: Drag Handle: 2778
-(phosh:27862): phosh-connectivity-manager-DEBUG: 21:25:12.219: Connectivity changed (0), updating icon to 'network-transmit-receive-symbolic'
-(phosh:27862): phosh-shell-DEBUG: 21:25:12.228: Primary monitor 0x55003556e0 scale is 1.000000, mode: 1848x2960, transform is 0
-(phosh:27862): phosh-shell-DEBUG: 21:25:12.230: Primary monitor 0x55003556e0 scale is 1.000000, mode: 1848x2960, transform is 0
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.240: 0x5500694910: Querying preferred height for width = 720
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.240: 0x5500694910: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.240: 0x5500694910: Computed children values: width = 118	height = 40	cols = 3	rows = 2
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.241: 0x5500694910: Computed preferred height: minimum = 86	natural = 86
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.241: 0x5500694910: Doing size allocation
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.242: 0x5500694910: Allocation: x = 546	y = 80	width = 720	height = 86
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.242: 0x5500694910: Before: revealer width = 0	revealer height = 0	child width = 118	child height = 40
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.242: 0x5500694910: cols = 3	rows = 2
-(phosh:27862): phosh-quick-settings-box-DEBUG: 21:25:12.242: 0x5500694910: After:  revealer width = 720	revealer height = 0	child width = 236	child height = 40
-(phosh:27862): phosh-top-panel-DEBUG: 21:25:12.243: Drag Handle: 1416
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.254: Draggable Layer surface margins for 0x5500f06b20: -2913,0
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.255: Draggable Layer surface margins for 0x5500ec12c0: -2928,0
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.255: Draggable Layer surface drag-mode for 0x5500ec12c0: 1
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.255: Draggable Layer surface drag-handle for 0x5500ec12c0: 2778
-(phoc:27818): phoc-layer-shell-effects-DEBUG: 21:25:12.256: apply_margin: margin: 0.668533 -211.987975
-(phosh:27862): phosh-bt-manager-DEBUG: 21:25:12.270: BT manager initialized
-(phosh:27862): phosh-mode-manager-DEBUG: 21:25:12.270: Hostname1 interface initialized
-(phosh:27862): phosh-mode-manager-DEBUG: 21:25:12.270: HW flags PHOSH_MODE_HW_POINTER
+(phosh:28325): phosh-background-WARNING **: 21:27:16.097: Failed to load background image: Error opening file /usr/share/backgrounds/gnome/adwaita-l.jpg: No such file or directory
+(phosh:28325): phosh-background-DEBUG: 21:27:16.099: Failed to load background image: Operation was cancelled
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.101: Alpha Layer surface alpha for 0x5500f26a90: alpha: 0.742188
+(phoc:28288): phoc-layer-surface-DEBUG: 21:27:16.101: layer-surface ack'ed serial 11
+(phoc:28288): phoc-layout-transaction-DEBUG: 21:27:16.101: Layout transaction has 2 configures pending
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.102: Geometry changed 0,-155 1848x2960
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.102: New alpha layer_surface 0x5500f2ad80 (res 0x5500f434a0)
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.102: 0x55006922b0: Querying for request mode
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.103: 0x55006922b0: Querying for preferred width
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.103: New stacked layer_surface 0x5500f44580 (res 0x5500f44460)
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.103: 0x55006922b0: Configuration: children = 6/9	columns = 3	spacing = 6
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.104: 0x55006922b0: Computed child width = 118
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.104: 0x55006922b0: Computed preferred width: minimum = 118	natural = 366
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.105: 0x55006922b0: Querying preferred height for width = 366
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.105: 0x55006922b0: Configuration: children = 6/9	columns = 3	spacing = 6
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.106: 0x55006922b0: Computed children values: width = 118	height = 40	cols = 3	rows = 2
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.106: 0x55006922b0: Computed preferred height: minimum = 86	natural = 86
+(phosh:28325): phosh-home-DEBUG: 21:27:16.113: on_configure_event: 2928x1848, margin: -2913
+(phosh:28325): phosh-home-DEBUG: 21:27:16.114: Drag Handle: 15
+(phosh:28325): phosh-top-panel-DEBUG: 21:27:16.115: on_configure_event: 2960x1848 margin: -2928
+(phosh:28325): phosh-top-panel-DEBUG: 21:27:16.115: Drag Handle: 2778
+(phosh:28325): phosh-shell-DEBUG: 21:27:16.126: Primary monitor 0x55003aae50 scale is 1.000000, mode: 1848x2960, transform is 0
+(phosh:28325): phosh-shell-DEBUG: 21:27:16.127: Primary monitor 0x55003aae50 scale is 1.000000, mode: 1848x2960, transform is 0
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.140: 0x55006922b0: Querying preferred height for width = 720
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.141: 0x55006922b0: Configuration: children = 6/9	columns = 3	spacing = 6
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.141: 0x55006922b0: Computed children values: width = 118	height = 40	cols = 3	rows = 2
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.142: 0x55006922b0: Computed preferred height: minimum = 86	natural = 86
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.142: 0x55006922b0: Doing size allocation
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.142: 0x55006922b0: Allocation: x = 546	y = 80	width = 720	height = 86
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.143: 0x55006922b0: Before: revealer width = 0	revealer height = 0	child width = 118	child height = 40
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.143: 0x55006922b0: cols = 3	rows = 2
+(phosh:28325): phosh-quick-settings-box-DEBUG: 21:27:16.143: 0x55006922b0: After:  revealer width = 720	revealer height = 0	child width = 236	child height = 40
+(phosh:28325): phosh-top-panel-DEBUG: 21:27:16.144: Drag Handle: 1416
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.166: Draggable Layer surface margins for 0x5500eefaa0: -2913,0
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.167: Draggable Layer surface margins for 0x5500f017a0: -2928,0
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.167: Draggable Layer surface drag-mode for 0x5500f017a0: 1
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.167: Draggable Layer surface drag-handle for 0x5500f017a0: 2778
+(phoc:28288): phoc-layer-shell-effects-DEBUG: 21:27:16.169: apply_margin: margin: 0.842463 -219.139863
+(phosh:28325): phosh-connectivity-manager-DEBUG: 21:27:16.170: Connectivity changed (0), updating icon to 'network-transmit-receive-symbolic'
 
-(phosh:27862): phosh-torch-manager-WARNING **: 21:25:12.271: Failed to get login1 session proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
+(phosh:28325): phosh-torch-manager-WARNING **: 21:27:16.170: Failed to get login1 session proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
 
-(phosh:27862): phosh-screen-saver-manager-WARNING **: 21:25:12.272: Failed to get login1 manager proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
+(phosh:28325): phosh-screen-saver-manager-WARNING **: 21:27:16.171: Failed to get login1 manager proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
 
-(phosh:27862): phosh-suspend-manager-WARNING **: 21:25:12.272: Failed to get login1 manager proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
-
-(phosh:27862): phosh-emergency-calls-manager-WARNING **: 21:25:12.280: Failed to get emergency contacts: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gnome.Calls was not provided by any .service files
-(phosh:27862): phosh-emergency-calls-manager-DEBUG: 21:25:12.281: Emergency calls disabled in settings
+(phosh:28325): phosh-suspend-manager-WARNING **: 21:27:16.172: Failed to get login1 manager proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
+(phosh:28325): phosh-mode-manager-DEBUG: 21:27:16.175: Hostname1 interface initialized
+(phosh:28325): phosh-mode-manager-DEBUG: 21:27:16.176: HW flags PHOSH_MODE_HW_POINTER
+(phosh:28325): phosh-bt-manager-DEBUG: 21:27:16.178: BT manager initialized
 ```
