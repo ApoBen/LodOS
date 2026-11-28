@@ -6,7 +6,7 @@ import sys
 
 out = pathlib.Path(sys.argv[1])
 parts = ["/* Generated from build-local SPIR-V. */\n#pragma once\n#include <stdint.h>\n"]
-for name, filename in (("easu", sys.argv[2]), ("rcas", sys.argv[3])):
+for name, filename in (("easu", sys.argv[2]), ("rcas", sys.argv[3]), ("blend", sys.argv[4])):
     data = pathlib.Path(filename).read_bytes()
     if len(data) % 4:
         raise SystemExit(f"{filename}: SPIR-V size is not word aligned")

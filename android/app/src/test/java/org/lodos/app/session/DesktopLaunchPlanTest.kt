@@ -67,7 +67,7 @@ class DesktopLaunchPlanTest {
     @Test fun sessionDisplayExtraAndGuestInitAreSet() {
         assertEquals(DesktopLaunchPlan.Step.StartDisplayActivity("session"), plan().steps[1])
         val spec = guest().spec
-        assertEquals("/run/lodos/wayland-0", GuestLaunch.guestEnv(spec)["WAYLAND_DISPLAY"])
+        assertEquals("/run/lodos-host/wayland-0", GuestLaunch.guestEnv(spec)["WAYLAND_DISPLAY"])
         assertEquals("/run/lodos", GuestLaunch.guestEnv(spec)["XDG_RUNTIME_DIR"])
         assertEquals("wayland", GuestLaunch.guestEnv(spec)["WLR_BACKENDS"])
         assertEquals("pixman", GuestLaunch.guestEnv(spec)["WLR_RENDERER"])

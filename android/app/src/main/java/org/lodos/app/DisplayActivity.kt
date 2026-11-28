@@ -52,7 +52,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        val runDir = File(filesDir, "run").apply { mkdirs() }
+        val runDir = displayRunDir().apply { mkdirs() }
         val sockPath = File(runDir, "wayland-0").absolutePath
         Log.i(TAG, "surfaceCreated -> native start($sockPath)")
         start(sockPath, holder.surface)
@@ -72,10 +72,17 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        val sockPath = File(File(filesDir, "run"), "wayland-0").absolutePath
+        val sockPath = File(displayRunDir(), "wayland-0").absolutePath
         Log.i(TAG, "surfaceChanged ${width}x${height} fmt=$format")
         start(sockPath, holder.surface)
     }
+
+    private fun displayRunDir(): File = File(
+        filesDir,
+        if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT) {
+            DesktopLaunchPlan.DISPLAY_DIR_NAME
+        } else "run",
+    )
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         Log.i(TAG, "surfaceDestroyed -> releaseWindow()")

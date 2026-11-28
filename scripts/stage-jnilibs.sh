@@ -7,6 +7,10 @@ D=android/app/src/main/jniLibs/arm64-v8a
 bash scripts/build-rs.sh native/lodos-rootfs --features jni
 bash scripts/build-rs.sh native/lodos-audio --features android
 bash scripts/build-audio-relay.sh
+bash scripts/build-init.sh aarch64
+mkdir -p build/elogind-shim
+clang --target=aarch64-linux-gnu -O2 -Wall -fPIC -shared -nostdlib -fno-builtin -fuse-ld=lld \
+  -o build/elogind-shim/libelogind_shim.so native/elogind-shim/elogind_shim.c
 declare -A M=(
   [build/proot/arm64/libproot.so]=libproot.so
   [build/proot/arm64/libproot-loader.so]=libproot_loader.so
@@ -16,6 +20,9 @@ declare -A M=(
   [build/rs/arm64/liblodos_rootfs.so]=liblodos_rootfs.so
   [build/rs/arm64/lodos-audio]=liblodos_audio.so
   [build/audio-relay/aarch64/lodos-audio-relay]=liblodos_audio_relay.so
+  [build/init/aarch64/lodos-init]=liblodos_init.so
+  [build/init/aarch64/systemctl]=liblodos_systemctl.so
+  [build/elogind-shim/libelogind_shim.so]=liblodos_elogind_shim.so
 )
 for s in "${!M[@]}"; do [ -f "$s" ] || { echo "missing $s (build it first)" >&2; exit 1; }; done
 mkdir -p "$D"
