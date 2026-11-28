@@ -68,10 +68,7 @@ run_probe VKB_NO_BATCH=1 | sed "s/^/NOBATCH /"
 echo "$RESULT"
 
 DOC=docs/research/T097-zink-texture.md
-if grep -q '^## Via bridge (T139)' "$DOC"; then
-  echo 'T139 section already exists in research document' >&2
-  exit 1
-fi
+if ! grep -q '^## Via bridge (T139)' "$DOC"; then
 {
   BATCH_CASES=$(printf '%s\n' "$RESULT" | sed -n '/^BATCH CASE /s/^BATCH //p')
   NOBATCH_CASES=$(printf '%s\n' "$RESULT" | sed -n '/^NOBATCH CASE /s/^NOBATCH //p')
@@ -92,3 +89,5 @@ fi
     printf 'Verdict: all native-red upload cases remain nonblack through the bridge and BATCH/NOBATCH results match, so neither bridge upload handling nor command batching reproduces the native Arc black-upload finding.\n'
   fi
 } >>"$DOC"
+
+fi
