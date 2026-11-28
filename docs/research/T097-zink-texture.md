@@ -54,6 +54,12 @@ Verdict: all sampled texture draws are black in both bridge modes, while BATCH a
 
 The probe now also emits `CASE solid_shader` from a fragment shader that returns opaque red without sampling a texture. On a rerun, red from this case with black sampled-texture cases isolates the failure to texture upload/sampling; black from both points to shader/draw execution through the bridge. This case is not yet measured on Arc.
 
+## T146 trace
+
+Run `VKB_TRACE=build/T146-vkb-trace.log bash scripts/pc-glesprobe-guest.sh` on the Arc runner. The server appends one Vulkan command name per dispatch and enabled device extension names (`EXT ...`) to the trace. The acceptance run saves its captured trace at `orch/logs/T146.accept.log`.
+
+results: see orch/logs/T146.accept.log
+
 ## T142 fix
 
 The requested traced guest rerun could not reach Vulkan: this environment has no `/dev/dri`, and the guest probe exits at `eglInitialize` after failing to create a DRI2 screen. `build/pc-guest-gpu/T142-trace.log` therefore contains only the server startup lines and no Vulkan command records. The previously captured T139 output has no RPC trace, so it does not establish the upload command or a bridge root cause. The generated ICD extension allowlist does not contain `VK_EXT_host_image_copy`; the bridge's current command set consequently does not expose the host-image-copy path. The standard `vkCmdCopyBufferToImage` path is present, but must be confirmed in an Arc trace before attributing the zero samples to its marshalling or mapped-memory synchronization.
