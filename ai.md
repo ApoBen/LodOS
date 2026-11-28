@@ -316,3 +316,4 @@ P5 generalize + github + CI
 2026-11-26 T000 orchestration built, service enabled, T001-T004 queued
 2026-11-26 seeded ai.md; plan agreed
 - 2026-11-28 16:42 coord: run.sh haiku implementer (codex->haiku->router->local), cap 5h<0.50 7d<0.85 via rate_limit_event; HAIKU_OFF to disable. 7d util was 0.64.
+- 2026-11-28 16:50 coord: 9router had died (terminal closed) -> user unit 9router.service (127.0.0.1, Restart=always). gemini-4-hydrogen 429 daily quota; NIM kimi-k3.1-pro hangs (no reply 90s), other NIM coders EOL 410. codex ninerouter: retries 2, idle timeout 180s (was stuck 1h).

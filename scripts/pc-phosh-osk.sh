@@ -54,9 +54,10 @@ PY
 }
 D=$(bottom_diff "$OUT/T147-before.ppm" "$OUT/T147-after.ppm")
 echo "OSK diff_bottom=$D"
-XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env \
-  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
-  gsettings set org.gnome.desktop.input-sources current 1
+# Switch squeekboard's layout as a user would: globe key opens the layout popover, then tap "Turkish".
+wl tap "$((W * 171 / 720))" "$((H * 1532 / 1600))"
+sleep 1
+wl tap "$((W * 160 / 720))" "$((H * 1357 / 1600))"
 sleep 2
 wl dump "$OUT/T147-tr.ppm"
 python3 -I scripts/ppm2png.py "$OUT/T147-tr.ppm" docs/screens/T147-osk-tr.png
