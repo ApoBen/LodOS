@@ -22,7 +22,11 @@ object ImeProtocol {
     private fun dec(s: String): String {
         require(s.matches(Regex("[A-Za-z0-9+/]*={0,2}")) && s.length % 4 == 0) { "invalid base64" }
         val bytes = Base64.getDecoder().decode(s)
-        val value = StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        val value = try {
+            StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        } catch (e: java.nio.charset.CharacterCodingException) {
+            throw IllegalArgumentException("invalid utf-8", e)
+        }
         require(enc(value) == s) { "non-canonical base64" }
         return value
     }
