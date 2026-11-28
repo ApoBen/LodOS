@@ -19,6 +19,7 @@ object GameProfileEnv {
                 put("MANGOHUD_CONFIG", "fps_limit=$fps")
             }
             if (profile.thermalAuto) put("LODOS_THERMAL_AUTO", "1")
+            if (profile.autoFps) put("LODOS_FPS_AUTO", "1")
         }
         val presetId = profile.compatPresetId ?: return profileEnv
         requireNotNull(compatPresets) { "Compatibility presets are required for profile '$presetId'" }

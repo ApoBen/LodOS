@@ -58,4 +58,11 @@ class GameProfileTest {
         assertEquals(listOf(profile), store.load())
         assertTrue(store.match("game.exe").thermalAuto)
     }
+
+    @Test fun autoFpsAddsGuestVariableAndOldJsonDefaultsFalse() {
+        val env = GameProfileEnv.toEnv(GameProfile("game.exe", autoFps = true))
+        assertEquals("1", env["LODOS_FPS_AUTO"])
+        val oldJson = org.json.JSONObject("""{"id":"game.exe"}""")
+        assertFalse(GameProfile.fromJson(oldJson).autoFps)
+    }
 }
