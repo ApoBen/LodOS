@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 CC="aarch64-linux-android29-clang"
 STRIP="llvm-strip"
 
-"$CC" -O2 -Wall -Wextra -fPIE -pie \
+"$CC" -O2 -Wall -Wextra -fPIE -pie -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 \
   native/lodos-wl/test/shm_fill.c \
   -llog \
   -o "$OUT/shm_fill.unstripped"

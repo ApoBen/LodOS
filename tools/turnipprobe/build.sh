@@ -3,5 +3,17 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 source orch/env.sh
 CLANG="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android31-clang"
+GLSLC=/usr/bin/glslc
+"$GLSLC" --target-env=vulkan1.1 -O -o /tmp/turnipprobe-fill.spv tools/turnipprobe/fill.comp
+python3 - <<'PY'
+import struct
+data = open('/tmp/turnipprobe-fill.spv', 'rb').read()
+words = struct.unpack('<%dI' % (len(data) // 4), data)
+with open('tools/turnipprobe/fill_spv.h', 'w') as f:
+    f.write('static const uint32_t fill_spv[] = {\n')
+    for i in range(0, len(words), 8):
+        f.write('    ' + ', '.join('0x%08xu' % x for x in words[i:i+8]) + ',\n')
+    f.write('};\n')
+PY
 mkdir -p tools/turnipprobe
-"$CLANG" -std=c11 -O2 -Wall -Wextra -Werror tools/turnipprobe/turnipprobe.c -ldl -o tools/turnipprobe/turnipprobe
+"$CLANG" -std=c11 -O2 -Wall -Wextra -Werror -Itools/turnipprobe tools/turnipprobe/turnipprobe.c -ldl -o tools/turnipprobe/turnipprobe

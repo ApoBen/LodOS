@@ -29,7 +29,11 @@ android {
 
         externalNativeBuild {
             cmake {
-                cFlags += listOf("-Wall", "-Wextra")
+                cFlags += listOf(
+                    "-Wall", "-Wextra",
+                    "-Wl,-z,max-page-size=16384",
+                    "-Wl,-z,common-page-size=16384"
+                )
             }
         }
     }
@@ -56,7 +60,7 @@ android {
     // D4/T017: exec binaries shipped as lib*.so must exist on disk in nativeLibraryDir
     packaging {
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
             keepDebugSymbols += listOf(
                 "**/libproot.so",
                 "**/libproot_loader.so",
