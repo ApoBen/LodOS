@@ -237,10 +237,146 @@ class ProbeActivity : Activity() {
                 """.trimIndent(),
                 900,
             )
-            if (result.rc == 0) log("DESKTOP_PACKAGES_DONE")
+            if (result.rc == 0) {
+                installDesktopRuntime(rootfs)
+                log("DESKTOP_PACKAGES_DONE")
+            }
             else log("DESKTOP_PACKAGES_FAILED rc=${result.rc} ${tail(result.err, 400)}")
         } catch (t: Throwable) {
             log("DESKTOP_PACKAGES_FAILED ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    private fun installDesktopRuntime(rootfs: File) {
+        fun copyNative(name: String, destination: String) {
+            val source = File(applicationInfo.nativeLibraryDir, name)
+            check(source.isFile) { "missing packaged runtime: $name" }
+            val target = File(rootfs, destination)
+            target.parentFile?.mkdirs()
+            source.inputStream().use { input -> target.outputStream().use(input::copyTo) }
+            check(target.setExecutable(true, false) || target.canExecute()) { "cannot mark $destination executable" }
+        }
+        copyNative("liblodos_init.so", "sbin/lodos-init")
+        copyNative("liblodos_systemctl.so", "bin/systemctl.lodos")
+        copyNative("liblodos_elogind_shim.so", "usr/local/lib/lodos/libelogind_shim.so")
+        File(rootfs, "run/lodos-host").mkdirs()
+
+        val systemConf = File(rootfs, "usr/share/dbus-1/system.conf")
+        if (systemConf.isFile) {
+            val original = systemConf.readText()
+            File(rootfs, "usr/share/dbus-1/system.conf.lodos-orig").writeText(original)
+            systemConf.writeText(original.replace(Regex("(?m)^\\s*<user>messagebus</user>\\s*$"), ""))
+        }
+        val units = File(rootfs, "etc/systemd/system").apply { mkdirs() }
+        val targetWants = File(units, "lodos-phosh.target.wants").apply { mkdirs() }
+        File(units, "lodos-phosh.target").writeText("""
+            [Unit]
+            Description=LodOS Phosh desktop
+            Wants=dbus.service elogind.service lodos-sessbus.service lodos-phoc.service lodos-phosh.service
+        """.trimIndent() + "\n")
+        File(rootfs, "usr/local/lib/lodos").mkdirs()
+        File(rootfs, "usr/local/lib/lodos/wait-for").apply {
+            writeText("""
+                #!/bin/sh
+                n=150
+                while [ \"${'$'}n\" -gt 0 ]; do
+                  case \"${'$'}1\" in
+                    sock) [ -S \"${'$'}2\" ] && exit 0 ;;
+                    bus) busctl --\"${'$'}2\" list 2>/dev/null | grep -q \"^${'$'}3 \" && exit 0 ;;
+                  esac
+                  sleep 0.1
+                  n=${'$'}((n - 1))
+                done
+                exit 1
+            """.trimIndent() + "\n")
+            setExecutable(true, false)
+        }
+        File(rootfs, "tmp/lodos-desk-phoc.ini").apply {
+            parentFile?.mkdirs()
+            writeText("[core]\nxwayland=false\n\n[output:WL-1]\nmode=1080x2400\nscale=1\n")
+        }
+        File(rootfs, "etc/pam.d/phosh").apply {
+            parentFile?.mkdirs()
+            writeText("auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n")
+        }
+        File(units, "lodos-sessbus.service").writeText("""
+            [Unit]
+            Description=LodOS session D-Bus
+            After=dbus.service
+            Requires=dbus.service
+            [Service]
+            Type=simple
+            ExecStart=/usr/bin/dbus-daemon --session --address=unix:path=/run/lodos/session_bus --nofork --nopidfile
+            [Install]
+            WantedBy=lodos-phosh.target
+        """.trimIndent() + "\n")
+        File(units, "dbus.service").writeText("""
+            [Unit]
+            Description=D-Bus system bus (LodOS)
+            [Service]
+            Type=simple
+            ExecStartPre=/bin/rm -f /run/dbus/system_bus_socket /run/dbus/pid
+            ExecStart=/usr/bin/dbus-daemon --system --nofork --nopidfile
+            [Install]
+            WantedBy=lodos-phosh.target
+        """.trimIndent() + "\n")
+        File(units, "elogind.service").writeText("""
+            [Unit]
+            Description=elogind (LodOS)
+            After=dbus.service
+            Requires=dbus.service
+            [Service]
+            Type=simple
+            Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+            Environment=LD_PRELOAD=/usr/local/lib/lodos/libelogind_shim.so
+            ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/dbus/system_bus_socket
+            ExecStart=/usr/libexec/elogind
+            [Install]
+            WantedBy=lodos-phosh.target
+        """.trimIndent() + "\n")
+        File(units, "lodos-phoc.service").writeText("""
+            [Unit]
+            Description=Phoc nested on the Android display
+            After=elogind.service lodos-sessbus.service
+            Requires=elogind.service lodos-sessbus.service
+            [Service]
+            Type=simple
+            Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+            Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
+            Environment=GSETTINGS_BACKEND=memory
+            Environment=XDG_CURRENT_DESKTOP=Phosh:GNOME
+            Environment=XDG_SESSION_TYPE=wayland
+            Environment=XDG_SESSION_DESKTOP=phosh
+            ExecStartPre=/usr/local/lib/lodos/wait-for bus system org.freedesktop.login1
+            ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos/session_bus
+            ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos-host/wayland-0
+            ExecStart=/usr/bin/phoc -C /tmp/lodos-desk-phoc.ini
+            [Install]
+            WantedBy=lodos-phosh.target
+        """.trimIndent() + "\n")
+        File(units, "lodos-phosh.service").writeText("""
+            [Unit]
+            Description=Phosh shell
+            After=lodos-phoc.service
+            Requires=lodos-phoc.service
+            [Service]
+            Type=simple
+            Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
+            Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
+            Environment=GSETTINGS_BACKEND=memory
+            Environment=XDG_CURRENT_DESKTOP=Phosh:GNOME
+            Environment=XDG_SESSION_TYPE=wayland
+            Environment=XDG_SESSION_DESKTOP=phosh
+            Environment=WAYLAND_DISPLAY=wayland-0
+            ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos/wayland-0
+            ExecStart=/usr/libexec/phosh
+            [Install]
+            WantedBy=lodos-phosh.target
+        """.trimIndent() + "\n")
+        for (unit in listOf("dbus", "elogind", "lodos-sessbus", "lodos-phoc", "lodos-phosh")) {
+            val link = File(targetWants, "$unit.service")
+            link.delete()
+            java.nio.file.Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get("/etc/systemd/system/$unit.service"))
         }
     }
 

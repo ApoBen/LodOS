@@ -9,7 +9,7 @@ find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(SHADER_OUT ${CMAKE_CURRENT_BINARY_DIR}/shaders)
 file(MAKE_DIRECTORY ${SHADER_OUT})
-foreach(shader easu rcas)
+foreach(shader easu rcas blend)
  add_custom_command(OUTPUT ${SHADER_OUT}/${shader}.spv
   COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.1 -I${CMAKE_CURRENT_SOURCE_DIR}/third_party/amd-fsr1 -o ${SHADER_OUT}/${shader}.spv ${CMAKE_CURRENT_SOURCE_DIR}/shaders/${shader}.comp
   DEPENDS shaders/${shader}.comp third_party/amd-fsr1/ffx_a.h third_party/amd-fsr1/ffx_fsr1.h VERBATIM)
@@ -17,10 +17,10 @@ foreach(shader easu rcas)
 endforeach()
 set(SHADER_HEADER ${SHADER_OUT}/fsr1_spv.h)
 add_custom_command(OUTPUT ${SHADER_HEADER}
- COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_spv.py ${SHADER_HEADER} ${SHADER_OUT}/easu.spv ${SHADER_OUT}/rcas.spv
+ COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_spv.py ${SHADER_HEADER} ${SHADER_OUT}/easu.spv ${SHADER_OUT}/rcas.spv ${SHADER_OUT}/blend.spv
  DEPENDS ${SPV} tools/embed_spv.py VERBATIM)
 add_custom_target(fsr1_shaders DEPENDS ${SHADER_HEADER})
-add_library(lodos-fg STATIC src/fsr1_core.c)
+add_library(lodos-fg STATIC src/fsr1_core.c src/fg_blend.c)
 add_dependencies(lodos-fg fsr1_shaders)
 target_include_directories(lodos-fg PUBLIC include ${VULKAN_INCLUDE_DIR} PRIVATE third_party/amd-fsr1)
 target_link_libraries(lodos-fg PUBLIC ${VULKAN_LIBRARY})

@@ -17,6 +17,8 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
 
     companion object {
         const val SOCKET_NAME = "wayland-0"
+        const val DISPLAY_DIR_NAME = "display"
+        const val GUEST_DISPLAY_DIR = "/run/lodos-host"
         const val SOCKET_TIMEOUT_MS = 10_000L
         const val SESSION_CLIENT = "session"
 
@@ -31,6 +33,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             audioSocket: String? = null,
         ): DesktopLaunchPlan {
             val runDir = File(filesDir, "run")
+            val displayDir = File(filesDir, DISPLAY_DIR_NAME)
             val paths = GuestPaths(
                 nativeLibDir = nativeLibDir,
                 filesDir = filesDir,
@@ -49,13 +52,16 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 paths = paths,
                 lite = lite,
                 settingsEnv = settingsEnv,
-                extraBinds = audioSocket?.let { listOf(it to GuestLaunch.GUEST_AUDIO_SOCKET) } ?: emptyList(),
+                extraBinds = listOfNotNull(
+                    (audioSocket?.let { it to GuestLaunch.GUEST_AUDIO_SOCKET }),
+                    (File(displayDir, SOCKET_NAME).absolutePath to "$GUEST_DISPLAY_DIR/$SOCKET_NAME"),
+                ),
                 extraEnv = mapOf(
                     "WLR_BACKENDS" to "wayland",
                     "WLR_RENDERER" to "pixman",
                     "WLR_NO_HARDWARE_CURSORS" to "1",
                 ),
-                waylandDisplay = "/run/lodos/$SOCKET_NAME",
+                waylandDisplay = "$GUEST_DISPLAY_DIR/$SOCKET_NAME",
                 lodosInit = true,
                 lodosInitArgs = listOf(
                     "--target=lodos-phosh.target",
@@ -64,9 +70,9 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 ),
             )
             return DesktopLaunchPlan(listOf(
-                Step.EnsureRunDir(runDir),
+                Step.EnsureRunDir(displayDir),
                 Step.StartDisplayActivity(SESSION_CLIENT),
-                Step.WaitForSocket(File(runDir, SOCKET_NAME), SOCKET_TIMEOUT_MS),
+                Step.WaitForSocket(File(displayDir, SOCKET_NAME), SOCKET_TIMEOUT_MS),
                 Step.StartGuest(spec),
             ))
         }
