@@ -59,7 +59,12 @@ object GuestLaunch {
     fun hostEnv(spec: GuestSpec): Map<String, String> = linkedMapOf(
         "PROOT_LOADER" to loaderPath(spec.paths),
         "PROOT_TMP_DIR" to spec.paths.tmpDir,
-    )
+    ).apply {
+        putAll(org.lodos.app.device.TurnipIcd.hostEnv(
+            spec.paths.filesDir,
+            spec.settingsEnv["LODOS_GPU_DRIVER"],
+        ))
+    }
 
     /** Clean guest env (passed via `env -i`); lite env merged, extraEnv wins. */
     fun guestEnv(spec: GuestSpec): Map<String, String> {

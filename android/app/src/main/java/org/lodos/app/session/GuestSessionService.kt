@@ -144,6 +144,11 @@ class GuestSessionService : Service() {
         val settings = LodosSettingsStore(this).read()
         val tier = LiteMode.classify(AndroidDeviceSpec.read(this))
         val lite = SettingsEnv.liteProfile(settings, tier)
+        val deviceEnv = SettingsEnv.toEnv(settings, tier, AndroidDeviceFacts.read(this))
+            .filterKeys { it == "LODOS_UI" || it == "LODOS_GPU_DRIVER" }
+        if (deviceEnv["LODOS_GPU_DRIVER"] == "turnip") {
+            org.lodos.app.device.TurnipIcd.write(filesDir, applicationInfo.nativeLibraryDir)
+        }
         val audioSocket = File(filesDir, "run/${AudioBridge.SOCKET_NAME}")
         return DesktopLaunchPlan.create(
             filesDir = filesDir.absolutePath,
@@ -154,8 +159,7 @@ class GuestSessionService : Service() {
             sdcardGrant = sdcard,
             tmpDir = tmp.absolutePath,
             audioSocket = audioSocket.absolutePath,
-            deviceEnv = SettingsEnv.toEnv(settings, tier, AndroidDeviceFacts.read(this))
-                .filterKeys { it == "LODOS_UI" || it == "LODOS_GPU_DRIVER" },
+            deviceEnv = deviceEnv,
         )
     }
 
