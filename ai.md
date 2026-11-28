@@ -429,3 +429,4 @@ P5 generalize + github + CI
 - 2026-11-29 01:18 workpack1: T210 PASS, T206 PASS after accept fix (dxvk 2.7.1 req exts=4, verified src). local T206 lane still running a4 - recheck
 - 2026-11-29 01:20 workpack2 sent: T211 arch doc, T212 license audit, T213 selftest+CI (status user)
 - 2026-11-29 01:33 workpack2: T211,T212 PASS; T213 2 fails (license-audit FP on gitignored third_party/src GPL texts -> T214; ci-native PLT reloc -> T215 runner). workpack3 sent: T214,T216,T217,T218
+- 2026-11-29 01:44 workpack3: T214(accept fix),T216,T217,T218 PASS; T213 waits T215. workpack4 sent: T219,T220,T222
