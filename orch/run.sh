@@ -112,7 +112,10 @@ haiku_ok(){ [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; no
   [ -f "$S/haiku_limited_until" ] && [ "$now" -lt "$(cat "$S/haiku_limited_until")" ] && return 1
   [ -s "$S/claude_util" ] && read -r u5 r5 u7 r7 < "$S/claude_util"
   [ "$now" -ge "${r5%.*}" ] && u5=0; [ "$now" -ge "${r7%.*}" ] && u7=0
-  awk -v a="$u5" -v b="$u7" -v c="${HAIKU_5H_CAP:-0.85}" -v d="${HAIKU_7D_CAP:-0.80}" 'BEGIN{exit !(a<c && b<d)}'; }
+  # pacing: weekly allowance grows linearly over the week (+5% head start) so Haiku runs all 7 days
+  local el=0; [ "${r7%.*}" -gt 0 ] && el=$(( now - (${r7%.*} - 604800) ))
+  awk -v a="$u5" -v b="$u7" -v c="${HAIKU_5H_CAP:-0.85}" -v d="${HAIKU_7D_CAP:-0.80}" -v e="$el" \
+    'BEGIN{p=0.05+d*e/604800; if(p>d||e<=0)p=d; exit !(a<c && b<p)}'; }
 
 # Gemini CLI (official, AI Pro OAuth; login via orch/gemini-login.sh); touch orch/GEMINI_OFF to disable
 GEMINI=$HOME/.nvm/versions/node/v24.19.0/bin/gemini
