@@ -88,3 +88,20 @@ ICD file uses `/usr/lib/aarch64-linux-gnu/lodos/libvulkan_freedreno.so` as
 `libgcc_s.so.1`, and `libc.so.6`. Acceptance checks also confirm the exported
 `vk_icdGetInstanceProcAddr` and the KGSL KMD string, with no Android-only
 dependencies. Runtime loading on the tablet is covered by T144.
+
+## Guest zink GLES (T151)
+
+Guest: Debian trixie arm64 proot on the tablet. Mesa zink over the glibc Turnip ICD
+(`VK_ICD_FILENAMES`, `MESA_LOADER_DRIVER_OVERRIDE=zink`, `GALLIUM_DRIVER=zink`, `EGL_PLATFORM=surfaceless`, `/dev/kgsl-3d0` bound).
+
+```text
+RENDERER zink Vulkan 1.4(Turnip Adreno (TM) 740 (MESA_TURNIP))
+EXT 1 1
+CASE rgba_linear center=255,0,0,255 glerr=0x0000
+CASE rgba_mipdefault center=0,0,0,255 glerr=0x0000
+CASE bgra_linear center=255,0,0,255 glerr=0x0000
+CASE bgra_rowlength center=255,0,0,255 glerr=0x0000
+CASE bgra_subimage center=255,0,0,255 glerr=0x0000
+CASE rgbx_shader center=255,0,0,255 glerr=0x0000
+CASE solid_shader center=255,0,0,255 glerr=0x0000
+```
