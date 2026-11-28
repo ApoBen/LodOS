@@ -52,10 +52,10 @@ configuration selects `-Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl`,
 disables Gallium, platforms, GLX, EGL, GBM, and LLVM, and uses release mode.
 The existing ICD entry point export patch is applied to the shared checkout.
 
-The staged output is `build/turnip-glibc/libvulkan_freedreno.so`; its ICD file
-uses `/usr/lib/aarch64-linux-gnu/lodos/libvulkan_freedreno.so` as
-`library_path`. Acceptance checks confirm an AArch64 ELF using glibc (`libc.so.6`),
-the exported `vk_icdGetInstanceProcAddr`, and the KGSL KMD string, with no
-Android-only dependencies. Record the exact output size and `DT_NEEDED` list
-here after the cross build completes. Runtime loading on the tablet is covered
-by T144.
+The staged output is `build/turnip-glibc/libvulkan_freedreno.so` (16 MiB); its
+ICD file uses `/usr/lib/aarch64-linux-gnu/lodos/libvulkan_freedreno.so` as
+`library_path`. `readelf` reports ELF64 AArch64 and these `DT_NEEDED` entries:
+`libz.so.1`, `libzstd.so.1`, `libexpat.so.1`, `libstdc++.so.6`, `libm.so.6`,
+`libgcc_s.so.1`, and `libc.so.6`. Acceptance checks also confirm the exported
+`vk_icdGetInstanceProcAddr` and the KGSL KMD string, with no Android-only
+dependencies. Runtime loading on the tablet is covered by T144.
