@@ -162,7 +162,6 @@ P5 generalize + github + CI
 [x] T094 P1 phone input E2E: touch+key LODOS_INPUT_RX on phone (codex)
 [x] T095 bvw README what/why/test/upstreamable (codex)
 [x] T096 patched wlroots full ABI (drm,libinput,xwayland), 327 phoc wlr_* imports exported (codex)
-[ ] T097 phoc via zink: a24 black; root likely = descriptor sets never written via bridge (T142) -> todo max26 deps T142
 [x] T098 FG 4a-1: D copy present AFTER R, gray R32 D32 R40 (codex)
 [x] T099 FG 4a-2b FRAMEGEN=3 blend: gray R32 M36 R40 midpoint PASS (a9, cur sampled view fix) (codex)
 [x] T100 lite rootfs 76.5MB vs 138.7MB (0.552), deterministic; blocked only by my accept SIGPIPE bug (fixed) (codex)
@@ -206,7 +205,7 @@ P5 generalize + github + CI
 [x] T139 guest glesprobe via bridge: all textured cases 0,0,0,0, rgbx_shader 0,0,0,255 -> draw ok, texture data lost in bridge (BATCH=NOBATCH) (codex)
 [x] T140 16KB align: 14 libs bad=0 (termux JNI rebuilt from pinned src) (codex)
 [x] T141 TABLET Turnip compute sum=1048576 7.2ms (codex)
-[ ] T142 doc+regress only; a12 blocked = reviewer accept bug (bgra expected blue, correct=red) -> accept fixed, todo max14 (REVIEW63)
+[x] T142 doc+regress: Arc BATCH+NOBATCH rgba/bgra/rgbx/solid red, T118 regress ok (a13 haiku); AHB host-alloc zero-copy hint kept in task
 [x] T143 Turnip glibc aarch64 KGSL build/turnip-glibc + icd json (codex)
 [x] T144 TABLET guest proot glibc Turnip compute sum=1048576 11.7ms (codex)
 [x] T145 GuestGpuEnv glibc Turnip ICD + kgsl bind, 5 JVM (codex)
@@ -219,12 +218,15 @@ P5 generalize + github + CI
 [x] T149 P5 CI base: scripts/ci-native.sh host cargo tests + .github/workflows/ci.yml (pure PC lane)
 [x] T152 KEYBOARD(b2) app ImeSession + ime.sock LocalServerSocket + show/hide + UTF-16 delete fix (gradle lane)
 [x] T153 KEYBOARD(b3) guest native/lodos-ime crate: codec + vectors + socket client + input-method-v2 (feature wl) (pure PC lane)
-[ ] T097 phoc zink on Arc retry after R55 fix (max28, REVIEW62)
+[~] T097 phoc zink on Arc retry after R55 fix (a25 running, max28)
 [x] T154 KEYBOARD(b4) lodos-ime Key -> zwp_virtual_keyboard + memfd keymap, 15 tests (live delivery untested)
 [x] T155 KEYBOARD(b5) KeyboardMode setting -> LODOS_OSK=squeekboard|none LODOS_IME=0|1, km=6 proto=9 session=8
 [ ] T156 KEYBOARD(b6) guest scripts/lib/keyboard-env.sh honours new LODOS_OSK/LODOS_IME/XKB_DEFAULT_LAYOUT + lodos-ime.service (pcdisplay)
-[ ] T157 KEYBOARD(b7) static musl lodos-ime x86_64+aarch64 feature wl (pure PC)
-[ ] T158 KEYBOARD(c1) hardware keyboard layout setting -> XKB_DEFAULT_LAYOUT (gradle)
+[x] T157 static musl lodos-ime x86_64+aarch64 (scripts/build-lodos-ime.sh), 15 tests (a1 haiku)
+[x] T158 KeyboardLayout 8 layouts -> XKB_DEFAULT_LAYOUT, settings spinner, 8 JVM (a1 haiku)
+[ ] T159 KEYBOARD(b8) liblodos_ime.so in APK + guest bind when LODOS_IME=1 (gradle)
+[ ] T160 KEYBOARD(b9) lodos-ime --dry-run + socket E2E unicode test (pure PC)
+[ ] T161 TABLET glesprobe --bench zink/Turnip perf baseline (tablet)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -242,6 +244,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review64: T142 ok (accept log: all required cases red BATCH+NOBATCH), T157 ok (static aarch64+x86_64 ELF), T158 ok (8+6 JVM); T097 a25 running (pcdisplay), T156 waits on pcdisplay; +T159 ime APK staging (gradle) +T160 lodos-ime dry-run sock E2E (pure PC) +T161 tablet GLES bench (tablet); no new patches/
 2026-11-28 review63: T151 ok (tablet guest zink on Turnip, textured red), T154 ok, T155 ok (guest side still tests LODOS_OSK=1 -> T156); T142 blocked by my accept bug (bgra_linear blue; spec-correct red) -> accept fixed, todo max14; +T156 guest keyboard env (pcdisplay) +T157 static lodos-ime (pure PC) +T158 kbd layout setting (gradle); no new patches/
 2026-11-28 review62: T149/T152/T153 ok (accept logs verified); T150 closed done by reviewer: ICD UpdateDescriptorSetWithTemplate param-order bug fixed -> bridge textures red (R55 closed); T142 -> doc/regress only; T097 max28 retry; +T154 lodos-ime keys (pure PC) +T155 keyboard mode setting (gradle); no new patches/
 2026-11-28 review61: T147 ok (TR squeekboard PNG verified), T148 ok (18 JVM, pure editor); +T152 app IME transport (gradle) +T153 guest lodos-ime crate (pure PC); queue T149 doing, T150/T151/T152/T153 todo, T142 deps T150; no new patches/
