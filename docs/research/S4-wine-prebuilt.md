@@ -25,8 +25,8 @@ Primary: Hangover 11.16, Debian 13 arm64 tar. Run inside the trixie arm64 proot 
 # in the guest, as the normal (non-root) guest user
 mkdir -p "$HOME/dl/hangover" && cd "$HOME/dl/hangover"
 curl -fLO https://github.com/AndreRH/hangover/releases/download/hangover-11.16/hangover_11.16_debian13_trixie_arm64.tar
-sha256sum hangover_11.16_debian13_trixie_arm64.tar        # compare with the release digest before use (not recorded here yet)
-tar -tf hangover_11.16_debian13_trixie_arm64.tar | head -50   # inspect layout first (not yet verified)
+sha256sum hangover_11.16_debian13_trixie_arm64.tar        # must be b5493f59...e861a (verified, see below)
+tar -tf hangover_11.16_debian13_trixie_arm64.tar | head -50   # layout verified, see below
 tar -xf hangover_11.16_debian13_trixie_arm64.tar
 ```
 
@@ -64,14 +64,13 @@ Use `BOX64_LOG=0` (box64 log output breaks wide stdout, see T024). Upgrading to 
 
 ## verdict
 
-- **Primary: Hangover 11.16 `debian13_trixie_arm64`.** It is the only prebuilt that targets our exact guest (Debian 13 arm64, glibc). It ships ARM64EC Wine and `libarm64ecfex.dll` (the FEX path from [S4-wine.md](S4-wine.md), decision D7). Licenses are LGPL-2.1 (Hangover) plus bundled components under their own licenses (FEX MIT, Box64 MIT); all GPL-3 compatible with notices kept. Its tar is 293 MB, above the 50 MB guideline for this task, so it was not downloaded.
+- **Primary: Hangover 11.16 `debian13_trixie_arm64`.** It is the only prebuilt that targets our exact guest (Debian 13 arm64, glibc). It ships ARM64EC Wine and `libarm64ecfex.dll` (the FEX path from [S4-wine.md](S4-wine.md), decision D7). Licenses are LGPL-2.1 (Hangover) plus bundled components under their own licenses (FEX MIT, Box64 MIT); all GPL-3 compatible with notices kept. Its tar is 293 MB, above the 50 MB guideline for this task; it was downloaded and verified in T195 (see verified layout).
 - **Fallback: Kron4ek Wine 11.22 amd64-wow64 (x86_64) + Debian trixie box64 0.3.4.** No ARM64EC. Reuses the T024 guest box64. Both pieces are MIT/LGPL.
 - **Missing / caveats:**
-  - Hangover tar contents not yet inspected (layout, whether it is a `.deb` or a prefix, and the exact `Depends:` list). The recipe marks these as unverified.
   - No trixie arm64 FEX package exists. The FEX runtime must come from the Hangover tar, or we build FEX ourselves.
   - Hangover's `libarm64ecfex.dll` runs FEX JIT under proot; kernel/proot behaviour is untested (R5).
   - DXVK/VKD3D needs features the Mali ICD lacks (see [S4-wine.md](S4-wine.md), [mali-g720-vk.md](mali-g720-vk.md)). Assume WineD3D first.
-  - Upstream does not publish an SHA256 in the release body; verify the digest from the tar itself before extracting.
+  - Upstream does not publish an SHA256 in the release body; the digest comes from the GitHub release API asset `digest` field (`scripts/fetch-hangover.sh` checks it before extracting).
   - Wine (and Hangover's ARM64EC Wine) needs `wine-mono`/`wine-gecko`; Hangover says the auto-download is broken, so `WINEDEBUG=wininet wine wineboot -u` is needed.
 - **Not picked:** GameNative/proton-wine (Bionic `.wcp`), tur-dists/hangover-libarm64ecfex (Termux deb), lacamar/wine-arm64ec-rpm (Arch packages, usable as a build reference only), mgriepentrog/wine-arm64ec (stale since 2025-05).
 
@@ -86,3 +85,21 @@ Queries and results (`gh search repos`, sorted by update):
 - `FEX-Emu`: FEX-Emu/FEX (MIT, source), pkgforge-dev/FEX-Emu-AppImage (AppImage, not glibc-Debian packaging; not checked further), gamextra4u/FEXDroid (Android, rejected).
 - Debian trixie: `box64` 0.3.4+dfsg-1 arm64 (present); `fex-emu` and Wine ARM64EC not packaged; `wine` 10.0 (x86_64).
 - Upstream confirmed via `gh api`: FEX-Emu/FEX, ptitSeb/box64, Kron4ek/Wine-Builds, GameNative/proton-wine, lacamar/wine-arm64ec-rpm, mgriepentrog/wine-arm64ec, tur-dists/hangover-libarm64ecfex, AndreRH/hangover.
+
+## verified layout
+
+Checked 2026-11-28 by T195 (`scripts/fetch-hangover.sh`, output `build/hangover/MANIFEST.txt`, PC only, nothing executed).
+
+- Asset: `hangover_11.16_debian13_trixie_arm64.tar`, 293 099 520 bytes, release `hangover-11.16`.
+- sha256: `b5493f5903ab3c05f78bf4c03b06ac0005eb26f732437748c1592fefa45e861a`. Matches the GitHub release API `digest` field.
+- Layout: a tar of 5 entries, not a prefix:
+  - `hangover-wine_11.16~trixie_arm64.deb` (274 MB)
+  - `hangover-libarm64ecfex_11.16_arm64.deb` (0.7 MB)
+  - `hangover-libwow64fex_11.16_arm64.deb` (0.7 MB)
+  - `hangover-wowbox64_11.16_arm64.deb` (0.9 MB)
+  - `dxvk-v2.7.1.tar.gz` (16 MB)
+- Unpacked with `dpkg-deb -x` into `build/hangover/root/`. Wine loader: `usr/bin/wine` (ELF 64-bit, ARM aarch64). FEX DLL: `usr/lib/wine/aarch64-windows/libarm64ecfex.dll`.
+- `Depends:` (from `dpkg-deb -f`):
+  - `hangover-wine`: libasound2t64 (>= 1.0.16), libavcodec61 (>= 7:7.1.5), libavformat61 (>= 7:7.1.5), libavutil59 (>= 7:7.1.5), libc6 (>= 2.38), libglib2.0-0t64 (>= 2.80.0), libgphoto2-6t64 (>= 2.5.10), libgphoto2-port12t64 (>= 2.5.10), libgstreamer-plugins-base1.0-0 (>= 1.18.0), libgstreamer1.0-0 (>= 1.14.0), libpulse0 (>= 0.99.1), libsane1 (>= 1.0.27), libudev1 (>= 183), libusb-1.0-0 (>= 2:1.0.21), libwayland-client0 (>= 1.23.0), libwayland-egl1 (>= 1.15.0), libx11-6, libxext6, libxkbcommon0 (>= 1.0.0), libxkbregistry0 (>= 1.0.0), libncurses6 | libncurses5 | libncurses, hangover-libarm64ecfex | fex-emu-wine, hangover-wowbox64
+  - `hangover-libarm64ecfex`, `hangover-libwow64fex`, `hangover-wowbox64`: no Depends field
+- Install still needs root in the guest (`apt install ./*.deb`), so it is left to the runner. Not run here.
