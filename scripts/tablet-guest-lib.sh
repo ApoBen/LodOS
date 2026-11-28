@@ -60,7 +60,7 @@ guest() {
   "${ADB[@]}" shell "mkdir -p $L/shm && chmod 1777 $L/shm && cd $L && \
     PROOT_NO_SECCOMP=1 PROOT_LOADER=$PROOT_DIR/libproot-loader.so PROOT_TMP_DIR=$L/tmp \
     $PROOT_DIR/libproot.so -0 -r $RFS --link2symlink --sysvipc --kill-on-exit \
-    -b /dev -b $L/shm:/dev/shm -b /proc -b /sys -b /dev/kgsl-3d0 -w /root \
+    -b /dev -b $L/shm:/dev/shm -b /proc -b /sys -b /dev/kgsl-3d0 ${EXTRA_BINDS:-} -w /root \
     /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TERM=xterm \
     /bin/sh -c '$q'"
 }
