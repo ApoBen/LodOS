@@ -218,8 +218,15 @@ index 9177b0a..0d6c357 100644
 +	}
  
  	switch (options->filter_mode) {
-@@ -201,6 +300,19 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+@@ -201,6 +300,26 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
  
++	/* Ensure no-DRM SHM sampling uses a complete level-0 filter. */
++	if (texture->target == GL_TEXTURE_2D && getenv("LODOS_WLR_NODRM") != NULL &&
++			strcmp(getenv("LODOS_WLR_NODRM"), "1") == 0) {
++		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	}
++
  	render(&dst_box, options->clip, shader->pos_attrib);
  
 +	if (lodos_probe) {
