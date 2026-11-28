@@ -9,3 +9,4 @@ Flow: agent writes the patch + README -> reviewer marks "upstreamable: yes" cand
 | mesa | 0001-egl-wayland-zink-kopper-without-render-node | honor LIBGL_KOPPER_DRI2 in Wayland EGL without a DRM render node | yes | candidate | — |
 | wlroots | 0001-lodos-nodrm-gles2-shm-readback | GLES2 surfaceless EGL with SHM render-target readback for no-DRM nested Wayland | yes | candidate | — |
 | mesa (turnip) | mesa-turnip/0001-export-android-icd-symbols | export vk_icd* entry points in Android version script so Turnip loads as standalone ICD | maybe (check upstream android build intent) | candidate | — |
+| tawc (tawcroot) | tawc/0001-tawcroot-chdir-to-rootfs-when-cwd-outside-view | move launcher cwd into guest root when inherited cwd is outside the rootfs (fixes getcwd ENOENT in guest shells) | yes | candidate | https://github.com/wmww/tawc |
