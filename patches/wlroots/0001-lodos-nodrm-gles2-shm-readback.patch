@@ -74,7 +74,7 @@ diff --git a/render/gles2/pass.c b/render/gles2/pass.c
 index 9177b0a..26e455a 100644
 --- a/render/gles2/pass.c
 +++ b/render/gles2/pass.c
-@@ -3,6 +3,8 @@
+@@ -3,6 +3,9 @@
  #include <pixman.h>
  #include <time.h>
  #include <wlr/types/wlr_matrix.h>
@@ -83,11 +83,11 @@ index 9177b0a..26e455a 100644
  #include <wlr/util/transform.h>
  #include "render/gles2.h"
  #include "types/wlr_matrix.h"
-@@ -36,6 +38,78 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
++static unsigned int lodos_texture_draws = 0;
+@@ -36,6 +38,74 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
  		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
  	}
  
-+	static unsigned int lodos_texture_draws = 0;
 +	/* Read GLES FBO pixels into the SHM buffer for no-DRM Wayland outputs. */
 +	if (pass->buffer->shm_target) {
 +		const char *probe = getenv("LODOS_NODRM_SCENE_PROBE");
@@ -159,7 +159,7 @@ index 9177b0a..26e455a 100644
  	glFlush();
  	glBindFramebuffer(GL_FRAMEBUFFER, 0);
  
-@@ -168,6 +242,20 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+@@ -168,6 +242,14 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
  	wlr_render_texture_options_get_src_box(options, &src_fbox);
  	wlr_render_texture_options_get_dst_box(options, &dst_box);
  	float alpha = wlr_render_texture_options_get_alpha(options);
@@ -174,7 +174,7 @@ index 9177b0a..26e455a 100644
  
  	src_fbox.x /= options->texture->width;
  	src_fbox.y /= options->texture->height;
-@@ -200,6 +271,10 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+@@ -200,6 +271,16 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
  	set_tex_matrix(shader->tex_proj, options->transform, &src_fbox);
  
  	render(&dst_box, options->clip, shader->pos_attrib);
