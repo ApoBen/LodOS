@@ -424,3 +424,4 @@ P5 generalize + github + CI
 - 2026-11-29 00:32 user: HAIKU_OFF (pause)
 - 2026-11-29 01:02 9router: +gemini key 'ademinkey' (work acct, pri1) works; lodos key 429
 - 2026-11-29 01:02 router: cheap-first (3.8/3.7-flash), att>=3 -> hydrogen/argon first (ROUTER_HARD)
+- 2026-11-29 01:03 router: hydrogen first again (free tier: same $0, flash free ~20 RPD)
