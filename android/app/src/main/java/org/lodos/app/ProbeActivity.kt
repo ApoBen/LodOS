@@ -4,12 +4,16 @@ import android.app.Activity
 import android.os.Bundle
 import android.os.Process
 import android.system.Os
+import android.util.DisplayMetrics
 import android.util.Log
 import java.io.File
+import java.util.concurrent.TimeUnit
+import org.lodos.app.device.AndroidDeviceFacts
+import org.lodos.app.device.DeviceClass
 import org.lodos.app.guest.GuestLaunch
 import org.lodos.app.guest.GuestPaths
 import org.lodos.app.guest.GuestSpec
-import java.util.concurrent.TimeUnit
+import org.lodos.app.session.CompositorIni
 
 /**
  * T017/T020: app-uid probes (R8/R10/R13).
@@ -297,9 +301,18 @@ class ProbeActivity : Activity() {
             """.trimIndent() + "\n")
             setExecutable(true, false)
         }
+        val displayMetrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        val deviceProfile = DeviceClass.classify(AndroidDeviceFacts.read(this))
         File(rootfs, "tmp/lodos-desk-phoc.ini").apply {
             parentFile?.mkdirs()
-            writeText("[core]\nxwayland=false\n\n[output:WL-1]\nmode=1080x2400\nscale=1\n")
+            writeText(CompositorIni.render(
+                displayMetrics.widthPixels,
+                displayMetrics.heightPixels,
+                displayMetrics.densityDpi,
+                deviceProfile,
+            ))
         }
         File(rootfs, "etc/pam.d/phosh").apply {
             parentFile?.mkdirs()
