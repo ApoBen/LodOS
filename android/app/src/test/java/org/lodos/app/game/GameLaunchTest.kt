@@ -23,12 +23,39 @@ class GameLaunchTest {
     @Test fun noMatchKeepsOnlyGlobalEnvironmentAndExecutableArguments() {
         val plan = GameLaunch.resolve("/games/missing app.exe", listOf("one", "two words"), store(), mapOf("A" to "global"))
         assertEquals(mapOf("A" to "global"), plan.env)
-        assertEquals(listOf("/bin/bash", "-lc", "'/games/missing app.exe' 'one' 'two words'"), plan.command)
+        assertEquals(listOf("/bin/bash", "-lc", "box64 /opt/wine-x86_64/bin/wine64 '/games/missing app.exe' 'one' 'two words'"), plan.command)
     }
 
     @Test fun shellQuotesSingleQuotesDollarAndSpaces() {
         val plan = GameLaunch.resolve("/a game's/\$x.exe", listOf("it's here", "\$HOME"), store())
-        assertEquals("'/a game'\\''s/\$x.exe' 'it'\\''s here' '\$HOME'", plan.command.last())
+        assertEquals("box64 /opt/wine-x86_64/bin/wine64 '/a game'\\''s/\$x.exe' 'it'\\''s here' '\$HOME'", plan.command.last())
+    }
+
+    @Test fun hangoverRuntimeExeRunsThroughUsrBinWine() {
+        val presets = CompatPresets.parse("""{"version":1,"presets":[{"id":"hg","name":"HG","runtime":"hangover-arm64ec","box64":{},"wine":{},"dxvk":{},"notes":""}]}""")
+        val plan = GameLaunch.resolve("/games/app.exe", emptyList(),
+            store(GameProfile("app.exe", compatPresetId = "hg")), emptyMap(), presets)
+        assertTrue(plan.command.last().startsWith("/usr/bin/wine '/games/app.exe'"))
+    }
+
+    @Test fun defaultBox64RuntimeExeStartsWithBox64() {
+        val plan = GameLaunch.resolve("game.exe", emptyList(), store())
+        assertTrue(plan.command.last().startsWith("box64 /opt/wine-x86_64/bin/wine64 'game.exe'"))
+    }
+
+    @Test fun uppercaseExeExtensionIsWrapped() {
+        val plan = GameLaunch.resolve("/games/GAME.EXE", emptyList(), store())
+        assertTrue(plan.command.last().startsWith("box64 "))
+    }
+
+    @Test fun linuxBinaryIsNotWrapped() {
+        val plan = GameLaunch.resolve("/games/native-game", listOf("a b"), store())
+        assertEquals("'/games/native-game' 'a b'", plan.command.last())
+    }
+
+    @Test fun windowsExeArgumentsWithSpacesStayQuoted() {
+        val plan = GameLaunch.resolve("game.exe", listOf("-name=my game"), store())
+        assertEquals("box64 /opt/wine-x86_64/bin/wine64 'game.exe' '-name=my game'", plan.command.last())
     }
 
     @Test fun profileFpsAndFrameGenerationEnvironmentKeysArePresent() {

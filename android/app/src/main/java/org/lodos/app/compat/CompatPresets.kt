@@ -46,6 +46,18 @@ class CompatPresets private constructor(private val presetsById: Map<String, Pre
         const val RUNTIME_HANGOVER = "hangover-arm64ec"
         private val ALLOWED_RUNTIMES = setOf(RUNTIME_BOX64, RUNTIME_HANGOVER)
 
+        /** Hangover debs install wine here in the trixie guest (docs/research/S4-wine-prebuilt.md). */
+        const val HANGOVER_WINE = "/usr/bin/wine"
+        /** Kron4ek Wine 11.22 amd64-wow64 extracted here, run under guest box64 (S4 fallback recipe). */
+        const val BOX64_WINE = "/opt/wine-x86_64/bin/wine64"
+
+        /** Command prefix that runs a Windows executable with [runtime]. Constants only, no I/O. */
+        fun launcherFor(runtime: String): List<String> = when (runtime) {
+            RUNTIME_HANGOVER -> listOf(HANGOVER_WINE)
+            RUNTIME_BOX64 -> listOf("box64", BOX64_WINE)
+            else -> throw IllegalArgumentException("Unknown runtime: $runtime")
+        }
+
         fun parse(json: String): CompatPresets {
             try {
                 val root = JSONObject(json)
