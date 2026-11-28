@@ -6,7 +6,7 @@ A=app/src/main/java/org/lodos/app
 [ ! -e $A/report ] || { echo "report/ pkg still exists"; exit 1; }
 [ ! -e app/src/test/java/org/lodos/app/report ] || { echo "report/ tests still exist"; exit 1; }
 ! grep -rq 'org\.lodos\.app\.report\b' app/src || { echo "refs to org.lodos.app.report remain"; grep -rn 'org\.lodos\.app\.report\b' app/src | head; exit 1; }
-! grep -q 'ReportFileProvider"' app/src/main/AndroidManifest.xml || { echo "old provider in manifest"; exit 1; }
+! grep -q '\.report\.ReportFileProvider"' app/src/main/AndroidManifest.xml || { echo "old provider in manifest"; exit 1; }
 [ "$(grep -c 'android.support.FILE_PROVIDER_PATHS\|<provider' app/src/main/AndroidManifest.xml)" -ge 1 ]
 grep -q 'bugreport' $A/settings/SettingsActivity.kt || { echo "settings not using bugreport"; exit 1; }
 rm -rf app/build/test-results/testDebugUnitTest

@@ -76,6 +76,9 @@ lodos_guest_prepare
 # Idempotent by patch sha (T191).
 bash scripts/tablet-wlroots-build.sh
 guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in phosh phoc squeekboard gnome-session-bin dbus-user-session dbus-daemon elogind libpam-elogind gnome-settings-daemon-common wayland-utils xkb-data fonts-dejavu-core libegl-mesa0 libgl1-mesa-dri libvulkan1 procps; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; apt-get clean; }'
+# Guest-only dev unlock (same as scripts/pc-desktop.sh T042): phosh PAM service = pam_permit, else
+# the default stack rejects the passcode (a4: unlock never left PHOSH_STATE_LOCKED).
+"${ADB[@]}" shell "mkdir -p $RFS/etc/pam.d && printf 'auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n' > $RFS/etc/pam.d/phosh"
 "${ADB[@]}" shell "mkdir -p $RFS/usr/local/lib/lodos $GTH"
 "${ADB[@]}" push build/u2a/libunix2abstract.so "$RFS/usr/local/lib/lodos/libunix2abstract.so" >/dev/null
 "${ADB[@]}" shell "chmod 755 $RFS/usr/local/lib/lodos/libunix2abstract.so"
