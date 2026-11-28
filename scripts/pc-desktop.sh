@@ -138,7 +138,6 @@ if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ] || [
   printf 'auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n' >"$RFS/etc/pam.d/phosh"
   mkdir -p "$RFS/tmp/lodos-desk"; rm -f "$RFS/tmp/lodos-desk/init.log"
   GCMD=(/sbin/lodos-init --target=lodos-phosh.target --log=/tmp/lodos-desk/init.log --stop-timeout-ms=3000)
-  [ "$MODE" = osk ] && GENV+=(GSETTINGS_BACKEND=dconf)
 elif [ "$MODE" != foot ]; then
   install -m 755 scripts/pc-phosh-session.sh "$RFS/tmp/lodos-desk-phosh.sh"
   GCMD=(/tmp/lodos-desk-phosh.sh /tmp/lodos-desk-phoc.ini)

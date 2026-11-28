@@ -3,7 +3,8 @@
 set -euo pipefail
 CTL=$1; W=$2; H=$3; OUT=$4; RUN=$5
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
-wl() { python3 -I tools/wlctl.py "$CTL" "$@"; }+guest() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env \
+wl() { python3 -I tools/wlctl.py "$CTL" "$@"; }
+guest() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env \
   WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus \
   GSETTINGS_BACKEND=dconf "$@"; }
 gwlr() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env WAYLAND_DISPLAY=wayland-0 wlrctl "$@" 2>/dev/null; }
