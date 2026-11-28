@@ -14,7 +14,7 @@ GEN="$OUT/gen"
 rm -rf "$OUT"; mkdir -p "$GEN"
 python3 "$SRC/gen/gen.py" "$VKH/registry/vk.xml" "$SRC/gen/cmds_icd.txt" "$GEN"
 CC=${CC:-gcc}
-CFLAGS=(-std=c11 -O2 -g -Wall -Wextra -Werror -I "$VKH/include" -I "$SRC/gen" -I "$GEN" -I "$SRC/client")
+CFLAGS=(-std=c11 -O2 -g -Wall -Wextra -Werror -DVK_ENABLE_BETA_EXTENSIONS -I "$VKH/include" -I "$SRC/gen" -I "$GEN" -I "$SRC/client")
 "$CC" "${CFLAGS[@]}" "$SRC/server/vkb_server.c" "$GEN/vkb_rpc_common.c" "$GEN/vkb_rpc_server.c" "$SRC/transport/ring.c" "$SRC/transport/sock.c" -ldl -lpthread -o "$OUT/vkb_server"
 "$CC" "${CFLAGS[@]}" -fPIC -shared -Wl,--version-script="$SRC/icd/icd.map" "$SRC/icd/icd.c" "$SRC/client/vkbc.c" "$GEN/vkb_rpc_common.c" "$GEN/vkb_rpc_client.c" "$SRC/transport/ring.c" "$SRC/transport/sock.c" -lpthread -o "$OUT/libvulkan_lodos.so"
 cat > "$OUT/lodos_icd.json" <<EOF

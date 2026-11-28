@@ -2,7 +2,7 @@ diff --git a/backend/wayland/output.c b/backend/wayland/output.c
 index 437abb9..cba47ef 100644
 --- a/backend/wayland/output.c
 +++ b/backend/wayland/output.c
-@@ -28,7 +28,9 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
+@@ -28,5 +28,7 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
  	WLR_OUTPUT_STATE_BACKEND_OPTIONAL |
  	WLR_OUTPUT_STATE_BUFFER |
  	WLR_OUTPUT_STATE_ENABLED |
@@ -84,7 +84,7 @@ index 9177b0a..08ebc67 100644
  #include <wlr/util/transform.h>
  #include "render/gles2.h"
  #include "types/wlr_matrix.h"
-@@ -36,6 +38,67 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
+@@ -36,6 +38,66 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
  		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
  	}
  
@@ -286,7 +286,7 @@ index 6a28908..2b0211f 100644
  #endif
  
  #if WLR_HAS_VULKAN_RENDERER
-@@ -82,8 +82,11 @@ bool wlr_renderer_init_wl_display(struct wlr_renderer *r,
+@@ -82,7 +82,10 @@ bool wlr_renderer_init_wl_display(struct wlr_renderer *r,
  		return false;
  	}
  
@@ -299,7 +299,6 @@ index 6a28908..2b0211f 100644
  			wlr_linux_dmabuf_v1_create_with_renderer(wl_display, 4, r) == NULL) {
  		return false;
 
-@@ -225,7 +225,15 @@ static struct wlr_renderer *renderer_autocreate(struct wlr_backend *backend, int
  	bool own_drm_fd = false;
  
  	if ((is_auto && WLR_HAS_GLES2_RENDERER) || strcmp(renderer_name, "gles2") == 0) {
@@ -320,7 +319,7 @@ diff --git a/types/wlr_linux_dmabuf_v1.c b/types/wlr_linux_dmabuf_v1.c
 index 7a00000..7a00001 100644
 --- a/types/wlr_linux_dmabuf_v1.c
 +++ b/types/wlr_linux_dmabuf_v1.c
-@@ -992,6 +992,11 @@ struct wlr_linux_dmabuf_v1 *wlr_linux_dmabuf_v1_create_with_renderer(struct wl_display *display,
+@@ -992,4 +992,9 @@ struct wlr_linux_dmabuf_v1 *wlr_linux_dmabuf_v1_create_with_renderer(struct wl_display *display,
  		uint32_t version, struct wlr_renderer *renderer) {
 +	/* SHM-only no-DRM compositors have no valid DMA-BUF feedback table. */
 +	const char *nodrm = getenv("LODOS_WLR_NODRM");
