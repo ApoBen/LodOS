@@ -47,6 +47,8 @@ LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb
 
 ## Mimari
 
+Ayrıntılı teknik mimari belgesi: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ```
 Android uygulaması (Kotlin)
  ├─ DisplayActivity ── lodos-wl (Rust Wayland sunucusu) ── ekran / dokunmatik
