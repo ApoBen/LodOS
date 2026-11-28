@@ -18,14 +18,14 @@ Scope: PC (x86_64 host) only. No phone, no GUI. Script: `scripts/tawcroot-spike.
 | `dpkg -l \| wc -l` | OK (781) | OK (781) | |
 | `python3 -c 'import ssl'` | OK (OpenSSL 3.5.7) | OK | |
 | `ls /proc/self/fd` | OK | OK | needs `-b /proc` |
-| `pwd` (inherited cwd) | **FAIL**: `getcwd() failed: No such file or directory` | OK (`/root`) | see gap 1 |
+| `pwd` (inherited cwd) | **FAIL** before T179: `getcwd() failed: No such file or directory`. **OK after T179 patch** (`/`) | OK (`/root`) | see gap 1, `patches/tawc/0001-*` |
 | `bash` fork+exec x200 | OK (warning on stderr, rc 0) | OK | |
 | `/bin/true` x200, median of 5 runs | **~274 ms** (range 257-362) | **~505 ms** (range 472-599) | ~1.8x faster; the loop also execs `env -i`, so both numbers include that exec |
 
 Raw: `TAWCROOT_OK` / `PROOT_OK` / `TIME` lines from `scripts/tawcroot-spike.sh`.
 
 ## Syscall and behaviour gaps hit
-1. **getcwd after chroot (blocking for shells).** tawcroot does not remap the process cwd when it enters the new root. The host cwd (`/`, or any host path) stays in the process, so `getcwd()` returns ENOENT. Shells print `getcwd() failed` at startup and `pwd` fails. Python `os.getcwd()` raises `FileNotFoundError`. Commands still exit 0 and `apt`/`dpkg`/`python` work, but this would surface in every login shell. Workaround to try: `chdir("/")` inside the loader before exec (upstream fix, or a small patch under `patches/tawcroot/`).
+1. **getcwd after chroot (blocking for shells; FIXED by `patches/tawc/0001-*`, T179).** tawcroot does not remap the process cwd when it enters the new root. The host cwd (`/`, or any host path) stays in the process, so `getcwd()` returns ENOENT. Shells print `getcwd() failed` at startup and `pwd` fails. Python `os.getcwd()` raises `FileNotFoundError`. Commands still exit 0 and `apt`/`dpkg`/`python` work, but this would surface in every login shell. Fix (T179): the launcher chdirs to the rootfs before the guest starts when its cwd is outside the view. Spike rerun: `TAWCROOT_OK pwd => /`, no getcwd error in any `TAWCROOT_` line.
 2. Bind-mount targets are required. Without `-b /proc:/proc` the `/proc/self/fd` probe fails.
 3. Not tested here: `/dev/shm`, Unix sockets to a Wayland display, `io_uring`/`memfd`/`pidfd`/`userfaultfd`, glibc signal-heavy code (Mesa, box64, Wine), and any GUI. These are the risks for phosh.
 
@@ -39,4 +39,4 @@ Raw: `TAWCROOT_OK` / `PROOT_OK` / `TIME` lines from `scripts/tawcroot-spike.sh`.
 - Works on PC for the apt, dpkg, python and /proc path. Speed: 5 runs gave a median of ~1.8x faster than proot on the exec loop, but the acceptance run gave 563 vs 480 ms, so the advantage is not reliable on this host yet. Upstream stat/open micro-benchmarks were not re-measured here.
 - Blocker before any adoption: gap 1 (getcwd). Fix it or patch it before a guest session can rely on tawcroot.
 - Keep proot as default (D4). The phone spike needs an arm64 build of tawcroot (not built here), the Android phantom-process killer (tawc README, R6 in ai.md), and Mali/Phosh smoke tests. None of that is done.
-- Next steps: (a) patch getcwd (`chdir("/")` after chroot) and add a test; (b) build arm64 via `tawcroot/build.sh`; (c) phone spike: phosh start + `apt-get --version` under tawcroot vs proot.
+- Next steps: (a) ~~patch getcwd~~ done in T179 (`patches/tawc/0001-*`, candidate upstream; test still open: no handler test yet); (b) build arm64 via `tawcroot/build.sh`; (c) phone spike: phosh start + `apt-get --version` under tawcroot vs proot.
