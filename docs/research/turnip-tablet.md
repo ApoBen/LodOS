@@ -217,3 +217,12 @@ Recommended default: no change to `scripts/tablet-guest-zink.sh`. None of the te
 Tablet guest: Debian trixie arm64 proot. phoc (Debian trixie) against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (T165, `LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1848x2960, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T186-tablet-phoc-gpu.png`.
 
 Status: PASS. renderer `zink Vulkan 1.4(Turnip Adreno (TM) 740 (MESA_TURNIP))`; startup (wall from phoc launch): GL renderer 0s, nested toplevel NAs, first non-black GLES SHM readback 0s; frame 1848x2960, luminance stddev 12.52. Image: `docs/screens/T186-tablet-phoc-gpu.png`. Notes: (1) libEGL's surfaceless display has no DRM device on KGSL and falls back to the swrast winsys with GALLIUM_DRIVER=zink; wlroots flags that device as software, so WLR_RENDERER_ALLOW_SOFTWARE=1 is set. The renderer is zink on Turnip (not llvmpipe); the GL renderer string is the evidence. (2) The frame is vertically flipped (same y-flip as T164); not fixed here. (3) phoc's first commits are black until foot paints (~4 s).
+
+## y-flip (T191)
+
+Rebuilt `/opt/wlr-lodos` from the current `patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch` (T164 flip fix) via `scripts/tablet-wlroots-build.sh`, now run on every `scripts/tablet-phoc-gpu.sh` call (idempotent by patch sha). Same scene (foot), same settle wait, two renderers:
+
+- pixman (`PHOC_RENDERER=pixman`, `WLR_RENDERER=pixman`): `docs/screens/T191-tablet-pixman.png`, stddev 12.93.
+- zink (default, gles2 on zink/Turnip, renderer `zink Vulkan 1.4(Turnip Adreno (TM) 740 (MESA_TURNIP))`): `docs/screens/T191-tablet-zink.png`, stddev 12.93.
+
+Row-mean correlation (pixman vs zink): upright 1.000, flipped -0.053. The zink frame is upright (visually checked: title reads correctly). The T186 y-flip is fixed by the T164 patch on the tablet; the T186 PNG/section is unchanged.
