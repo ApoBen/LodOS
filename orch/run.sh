@@ -29,6 +29,7 @@ task_res(){ local f=$1 a; a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] && echo phone
   { [ "$(field "$f" needs_tablet)" = yes ] || grep -qs 'TABLET_SERIAL' "$R/$a"; } && { echo tablet; true; } || { grep -qs 'adb' "$R/$a" && echo phone; }
   grep -qs 'gradlew' "$R/$a" && echo gradle
+  local_ok && local_eligible "$f" && echo pcdisplay   # local LLM uses the Arc GPU: no GPU tests meanwhile
   grep -qsE 'lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland' "$R/$a" "$f" && echo pcdisplay
   true; }
 res_busy(){ local r; for r in $(task_res "$1" | sort -u); do grep -qsx "$r" "$RUN_D"/* && return 0; done; return 1; }
@@ -82,6 +83,13 @@ codex_limited(){ [ -f "$O/CODEX_OFF" ] || [ ! -x "$CODEX" ] || { [ -f "$S/codex_
 GROK_COOLDOWN=${GROK_COOLDOWN:-18000}
 GROK=$HOME/.local/bin/grok
 grok_limited(){ [ -f "$O/GROK_OFF" ] || [ ! -x "$GROK" ] || { [ -f "$S/grok_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/grok_limited_until")" ]; }; }
+# local implementer (ollama via codex --oss): only cheap, non-GPU/non-device tasks; never the last attempt. touch orch/LOCAL_OFF to disable
+LOCAL_MODEL=${LOCAL_MODEL:-qwen3-coder-lodos}
+local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && ollama list 2>/dev/null | grep -q "^$LOCAL_MODEL"; }
+local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
+  [ "$(field "$f" needs_phone)" = yes ] || [ "$(field "$f" needs_tablet)" = yes ] && return 1
+  grep -qsE 'adb|TABLET_SERIAL|lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland|vulkan|zink|ICD|/dev/dri' "$R/$a" && return 1
+  [ "$(field "$f" local)" = yes ] || [ "$m" = gemini-4-neon-low ] || { [ "$m" != gemini-4-carbon-high ] && codex_limited; }; }
 codex_quota(){ grep -qiE "usage limit|rate.?limit|quota|too many requests|\b429\b|purchase more credits|try again (at|in)" "$1"; }
 claude_limited(){ grep -qiE 'usage limit|limit reached|rate.?limit|out of (extra )?usage|resets? (at|in)' "$1" \
   && grep -qE '"is_error": *true' "$1"; }
@@ -103,7 +111,13 @@ $(tail -40 "$L/$id.accept.log")"
   prompt="You are a LodOS implementation agent. First read /mnt/SSD/LodOS/GEMINI.md (rules). Your task file: $f (attempt $att/$max). Do the task described in it. Acceptance is checked afterwards by: $acc
 $prev"
   out="$L/$id.a$att.json"
-  if agy_limited && ! codex_limited; then
+  if agy_limited && [ "$att" -lt "$((max-1))" ] && local_ok && local_eligible "$f"; then
+    log "RUN $id a$att implementer=local ($LOCAL_MODEL)"
+    timeout 2h "$CODEX" exec --oss --local-provider ollama -m "$LOCAL_MODEL" -s workspace-write --skip-git-repo-check -C "$R" \
+       -c "sandbox_workspace_write.writable_roots=[\"$HOME/.cargo\",\"$HOME/.gradle\",\"$HOME/.cache\",\"/tmp\"]" \
+       "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" </dev/null >"$out" 2>&1
+    log "LOCAL $id a$att finished rc=$?"
+  elif agy_limited && ! codex_limited; then
     log "RUN $id a$att implementer=codex (agy off/cooldown)"
     timeout 3h "$CODEX" exec -s workspace-write --skip-git-repo-check -C "$R" \
        -c sandbox_workspace_write.network_access=true \

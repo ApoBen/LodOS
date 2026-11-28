@@ -60,6 +60,28 @@ int main(void) {
     pthread_mutex_unlock(&g_mu);
     if (!empty) return 1;
 
+    /* Regression: the zink image/sampler template entry must survive the
+     * ICD registry and retain its image-info layout for expansion. */
+    VkDescriptorUpdateTemplateEntry image_entry = {
+        .dstBinding = 3, .dstArrayElement = 0, .descriptorCount = 1,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .offset = 0, .stride = sizeof(VkDescriptorImageInfo),
+    };
+    VkDescriptorUpdateTemplateCreateInfo image_info = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_UPDATE_TEMPLATE_CREATE_INFO,
+        .templateType = VK_DESCRIPTOR_UPDATE_TEMPLATE_TYPE_DESCRIPTOR_SET,
+        .descriptorUpdateEntryCount = 1,
+        .pDescriptorUpdateEntries = &image_entry,
+    };
+    VkDescriptorUpdateTemplate image_handle = VK_NULL_HANDLE;
+    if (icd_vkCreateDescriptorUpdateTemplate(VK_NULL_HANDLE, &image_info, NULL,
+                                             &image_handle) != VK_SUCCESS) return 1;
+    icd_desc_template *image_t = icd_find_desc_template(image_handle);
+    if (!image_t || image_t->entry_count != 1 ||
+        image_t->entries[0].descriptorType != VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER ||
+        image_t->entries[0].stride != sizeof(VkDescriptorImageInfo)) return 1;
+    icd_vkDestroyDescriptorUpdateTemplate(VK_NULL_HANDLE, image_handle, NULL);
+
     printf("desc_template ok threads=%d iters=%d\n", THREADS, ITERS);
     return 0;
 }

@@ -73,6 +73,10 @@ typedef struct icd_desc_template {
 
 static icd_desc_template *g_desc_templates;
 static uint64_t g_next_desc_template = UINT64_C(0x10000);
+static int icd_trace_enabled(void) {
+    const char *v = getenv("VKB_ICD_TRACE");
+    return v && *v && strcmp(v, "0") != 0;
+}
 
 _Static_assert(offsetof(icd_instance, loader_data) == 0, "VK_LOADER_DATA must be at offset 0");
 _Static_assert(offsetof(icd_pdev, loader_data) == 0, "VK_LOADER_DATA must be at offset 0");
@@ -1005,6 +1009,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL icd_vkCreateDescriptorUpdateTemplate(
     g_desc_templates = t;
     pthread_mutex_unlock(&g_mu);
     *pDescriptorUpdateTemplate = (VkDescriptorUpdateTemplate)t->handle;
+    if (icd_trace_enabled()) fprintf(stderr, "VKB_ICD_TRACE CreateDescriptorUpdateTemplate entries=%u handle=%llu\n", n, (unsigned long long)t->handle);
     return VK_SUCCESS;
 }
 
@@ -1026,6 +1031,9 @@ static icd_desc_template *icd_find_desc_template(VkDescriptorUpdateTemplate hand
     icd_desc_template *t = g_desc_templates;
     while (t && t->handle != (uint64_t)handle) t = t->next;
     pthread_mutex_unlock(&g_mu);
+    if (icd_trace_enabled())
+        fprintf(stderr, "VKB_ICD_TRACE find_template handle=%llu %s\n",
+                (unsigned long long)handle, t ? "hit" : "miss");
     return t;
 }
 
@@ -1128,6 +1136,7 @@ static void icd_apply_desc_template(
     }
 
     if (nwr > 0) {
+        if (icd_trace_enabled()) fprintf(stderr, "VKB_ICD_TRACE expanded_template writes=%u\n", nwr);
         pthread_mutex_lock(&g_mu);
         vkbc *c = icd_conn_locked();
         if (c) {
@@ -1150,6 +1159,7 @@ cleanup:
 static VKAPI_ATTR void VKAPI_CALL icd_vkUpdateDescriptorSetWithTemplate(
     VkDevice device, VkDescriptorUpdateTemplate descriptorUpdateTemplate,
     VkDescriptorSet descriptorSet, const void *pData) {
+    if (icd_trace_enabled()) fprintf(stderr, "VKB_ICD_TRACE UpdateDescriptorSetWithTemplate handle=%llu\n", (unsigned long long)descriptorUpdateTemplate);
     const icd_desc_template *t = icd_find_desc_template(descriptorUpdateTemplate);
     icd_apply_desc_template(device, VK_NULL_HANDLE, t, descriptorSet, VK_NULL_HANDLE, 0, pData);
 }
@@ -1177,6 +1187,14 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL icd_vkGetDeviceProcAddr(VkDevice
 
 #define ENT(nm, fn) { nm, (PFN_vkVoidFunction)(fn) }
 
+/* ICD-only wrappers need explicit proc aliases; the RPC generator does not
+ * emit these wrappers and therefore cannot emit their registry aliases. */
+static const proc_ent k_desc_template_aliases[] = {
+    ENT("vkCreateDescriptorUpdateTemplateKHR", icd_vkCreateDescriptorUpdateTemplate),
+    ENT("vkDestroyDescriptorUpdateTemplateKHR", icd_vkDestroyDescriptorUpdateTemplate),
+    ENT("vkUpdateDescriptorSetWithTemplateKHR", icd_vkUpdateDescriptorSetWithTemplate),
+};
+
 static const proc_ent k_global_procs[] = {
     ENT("vkGetInstanceProcAddr", vk_icdGetInstanceProcAddr),
     ENT("vkEnumerateInstanceVersion", icd_vkEnumerateInstanceVersion),
@@ -1198,6 +1216,7 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL icd_vkGetDeviceProcAddr(VkDevice
     if (!device || !pName) return NULL;
     PFN_vkVoidFunction fn = lookup_proc(k_dev_procs, sizeof(k_dev_procs) / sizeof(k_dev_procs[0]), pName);
     if (!fn) fn = lookup_proc(k_wsi_dev_procs, sizeof(k_wsi_dev_procs) / sizeof(k_wsi_dev_procs[0]), pName);
+    if (!fn) fn = lookup_proc(k_desc_template_aliases, sizeof(k_desc_template_aliases) / sizeof(k_desc_template_aliases[0]), pName);
     if (!fn) log_missing("GDPA", pName);
     return fn;
 }
