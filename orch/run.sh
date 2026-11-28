@@ -92,6 +92,9 @@ local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] || [ "$(field "$f" needs_tablet)" = yes ] && return 1
   grep -qsE 'adb|TABLET_SERIAL|lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland|vulkan|zink|ICD|/dev/dri' "$R/$a" && return 1
   [ "$(field "$f" local)" = yes ] || [ "$m" = gemini-4-neon-low ] || { [ "$m" != gemini-4-carbon-high ] && codex_limited; }; }
+# 9router (local gateway, free Gemini API): key in orch/local/9router.key; touch orch/ROUTER_OFF to disable
+ROUTER_MODEL=${ROUTER_MODEL:-gemini/gemini-4-hydrogen}
+router_limited(){ [ -f "$O/ROUTER_OFF" ] || [ ! -s "$O/local/9router.key" ] || { [ -f "$S/router_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/router_limited_until")" ]; }; }
 codex_quota(){ grep -qiE "usage limit|rate.?limit|quota|too many requests|\b429\b|purchase more credits|try again (at|in)" "$1"; }
 claude_limited(){ grep -qiE 'usage limit|limit reached|rate.?limit|out of (extra )?usage|resets? (at|in)' "$1" \
   && grep -qE '"is_error": *true' "$1"; }
@@ -113,7 +116,20 @@ $(tail -40 "$L/$id.accept.log")"
   prompt="You are a LodOS implementation agent. First read /mnt/SSD/LodOS/GEMINI.md (rules). Your task file: $f (attempt $att/$max). Do the task described in it. Acceptance is checked afterwards by: $acc
 $prev"
   out="$L/$id.a$att.json"
-  if agy_limited && [ "$att" -lt "$((max-1))" ] && local_ok && local_eligible "$f"; then
+  if agy_limited && codex_limited && ! router_limited; then
+    log "RUN $id a$att implementer=router ($ROUTER_MODEL)"
+    NINEROUTER_API_KEY=$(cat "$O/local/9router.key") timeout 3h "$CODEX" exec -c model_provider=ninerouter -m "$ROUTER_MODEL" -s workspace-write --skip-git-repo-check -C "$R" \
+       -c sandbox_workspace_write.network_access=true \
+       -c "sandbox_workspace_write.writable_roots=[\"$HOME/.cargo\",\"$HOME/.gradle\",\"$HOME/.cache\",\"/tmp\"]" \
+       "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" </dev/null >"$out" 2>&1
+    local rrc=$?
+    if [ $rrc -ne 0 ] && codex_quota "$out"; then
+      setf "$f" attempts "$((att-1))"; setf "$f" status todo
+      echo $(( $(date +%s) + 3600 )) > "$S/router_limited_until"
+      log "router quota (rc=$rrc) -> next implementer for 3600s"; return 0
+    fi
+    log "ROUTER $id a$att finished rc=$rrc"
+  elif agy_limited && [ "$att" -lt "$((max-1))" ] && local_ok && local_eligible "$f"; then
     log "RUN $id a$att implementer=local ($LOCAL_MODEL)"
     local_up || log "LOCAL llama-coder failed to start"
     timeout 2h "$CODEX" exec -c model_provider=llamacpp -m "$LOCAL_MODEL" -s workspace-write --skip-git-repo-check -C "$R" \
