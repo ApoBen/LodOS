@@ -5,7 +5,7 @@ import org.junit.Test
 
 class DeviceClassTest {
     @Test fun pocoX7Pro() {
-        assertEquals(DeviceProfile(FormFactor.PHONE, Gpu.MALI, "mobile", "vkbridge"),
+        assertEquals(DeviceProfile(FormFactor.PHONE, Gpu.MALI, "mobile", "panvk"),
             DeviceClass.classify(DeviceFacts(392, "Mali-G720", "MT6991", "")))
     }
 

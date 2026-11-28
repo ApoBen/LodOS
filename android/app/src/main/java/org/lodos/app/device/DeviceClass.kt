@@ -36,7 +36,7 @@ object DeviceClass {
             else -> detectedUi
         }
         return DeviceProfile(formFactor, gpu, ui, when (gpu) {
-            Gpu.MALI -> "vkbridge"
+            Gpu.MALI -> "panvk"
             Gpu.ADRENO -> "turnip"
             Gpu.OTHER -> "none"
         })

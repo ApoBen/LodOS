@@ -31,6 +31,8 @@ data class GuestSpec(
     val lodosInitArgs: List<String> = emptyList(),
     /** Optional device-presence override for deterministic callers/tests; null probes the host device. */
     val kgslPresent: Boolean? = null,
+    /** Optional /dev/mali0 presence override (T183); null probes the host device. */
+    val maliPresent: Boolean? = null,
 )
 
 /** Pure builder for the app-uid proot guest command (T046). No process spawn here. */
@@ -90,10 +92,18 @@ object GuestLaunch {
         return e
     }
 
-    private fun guestGpuPlan(spec: GuestSpec) = org.lodos.app.device.GuestGpuEnv.plan(
-        spec.settingsEnv["LODOS_GPU_DRIVER"],
-        spec.kgslPresent ?: File(org.lodos.app.device.GuestGpuEnv.KGSL_DEVICE).exists(),
-    )
+    private fun guestGpuPlan(spec: GuestSpec): org.lodos.app.device.GuestGpuPlan {
+        val gpu = org.lodos.app.device.GuestGpuEnv
+        val panvkDir = File(spec.paths.filesDir, "gpu/panvk")
+        return gpu.plan(
+            spec.settingsEnv["LODOS_GPU_DRIVER"],
+            spec.kgslPresent ?: File(gpu.KGSL_DEVICE).exists(),
+            maliPresent = spec.maliPresent ?: File(gpu.MALI_DEVICE).exists(),
+            panvkDir = panvkDir.absolutePath,
+            panvkIcdPresent = File(panvkDir, gpu.PANVK_ICD_JSON).isFile,
+            panvkLibPresent = File(panvkDir, gpu.PANVK_LIB).isFile,
+        )
+    }
 
     /** hostEnv + guestEnv (guest keys never shadow PROOT_*). */
     fun buildEnv(spec: GuestSpec): Map<String, String> {

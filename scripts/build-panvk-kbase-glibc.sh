@@ -3,10 +3,12 @@
 # Same flow as scripts/build-turnip-glibc.sh: pinned upstream Mesa source,
 # optional LodOS patch series, meson cross build inside the PC trixie rootfs.
 #
-# Kbase (/dev/mali0) backend: NOT yet present. Upstream Mesa 5a07217 has no
-# kbase pan_kmod backend (grep: no "/dev/mali" in src/panfrost/lib/kmod).
-# Drop the kbase patch series into patches/panvk-kbase/*.patch to add it; the
-# script applies every *.patch there in sorted order and fails on drift.
+# Kbase (/dev/mali0) backend. Default LODOS_KBASE_SRC=zenithblue: the kbase series of
+# zenithblue-oss/panvk-kbase-android (pinned; same Mesa base 5a07217) is applied onto the
+# pinned Mesa tree at build time. That source is NOT tracked by LodOS and NOT copied into
+# patches/ or any tracked path. LOCAL-ONLY until the license is cleared (ai.md D31).
+# LODOS_KBASE_SRC=none builds plain Mesa + patches/panvk-kbase/*.patch only.
+# Our own glue patches (glibc/cross, see patches/panvk-kbase/README.md) are applied last.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC="$ROOT/third_party/src/panvk-kbase"
@@ -19,29 +21,91 @@ COMMIT=5a07217f034b3e50d8c7c7794f97a2df1742613b
 CROSS="$ROOT/scripts/cross/aarch64-linux-gnu.ini"
 PATCH_DIR="$ROOT/patches/panvk-kbase"
 
-if [ ! -d "$SRC/.git" ]; then
-    mkdir -p "$SRC"
-    git -C "$SRC" init -q
-    git -C "$SRC" remote add origin "$REPO"
-fi
-if [ "$(git -C "$SRC" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$COMMIT" ]; then
-    git -C "$SRC" fetch -q --depth 1 origin "$COMMIT"
-    git -C "$SRC" checkout -q -f FETCH_HEAD
-fi
-actual=$(git -C "$SRC" rev-parse HEAD)
-[ "$actual" = "$COMMIT" ] || { echo "Mesa source mismatch: $actual (expected $COMMIT)" >&2; exit 1; }
+KBASE_SRC=${LODOS_KBASE_SRC:-zenithblue}
+ZB_REPO=https://github.com/zenithblue-oss/panvk-kbase-android
+ZB_COMMIT=cf70e02b918e1864cbcd746a7fefa57b96c673ce
+ZB_SRC="$ROOT/third_party/src/panvk-kbase-android"
+# Series order = scripts/apply-patches.sh order for a CSF target. Skipped on purpose:
+# android/ (bionic AHB/gralloc), wsi/ (Android swapchain), csf-v11 (G615 quirks; the
+# pinned tree has no csf-v12 family yet, and the target is G720 = arch 12).
+ZB_SERIES=""
+MESON_KMDS=()
+case "$KBASE_SRC" in
+    zenithblue) ZB_SERIES="common kbase-common app-loader csf"; MESON_KMDS=(-Dpanfrost-kmds=panfrost,panthor,kbase) ;;
+    none) ;;
+    *) echo "LODOS_KBASE_SRC must be zenithblue or none (got $KBASE_SRC)" >&2; exit 1 ;;
+esac
 
-# Apply the LodOS/kbase patch series (none yet). Reverse-check first so reruns are idempotent.
-shopt -s nullglob
-for p in "$PATCH_DIR"/*.patch; do
-    if git -C "$SRC" apply --reverse --check "$p" >/dev/null 2>&1; then
-        continue
+# Clone (if needed) and check out an exact commit; verify HEAD.
+fetch_pinned() { # dir repo commit
+    local dir=$1 repo=$2 commit=$3 actual
+    if [ ! -d "$dir/.git" ]; then
+        mkdir -p "$dir"
+        git -C "$dir" init -q
+        git -C "$dir" remote add origin "$repo"
     fi
-    git -C "$SRC" apply --check "$p"
-    git -C "$SRC" apply "$p"
-    echo "applied $(basename "$p")"
-done
-shopt -u nullglob
+    if [ "$(git -C "$dir" rev-parse -q --verify HEAD 2>/dev/null || true)" != "$commit" ]; then
+        git -C "$dir" fetch -q --depth 1 origin "$commit"
+        git -C "$dir" checkout -q -f FETCH_HEAD
+    fi
+    actual=$(git -C "$dir" rev-parse HEAD)
+    [ "$actual" = "$commit" ] || { echo "source mismatch in $dir: $actual (expected $commit)" >&2; exit 1; }
+}
+
+fetch_pinned "$SRC" "$REPO" "$COMMIT"
+
+if [ "$KBASE_SRC" = zenithblue ]; then
+    fetch_pinned "$ZB_SRC" "$ZB_REPO" "$ZB_COMMIT"
+    # The kbase series is only valid on the Mesa commit it was made for.
+    zb_mesa=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['mesaCommit'])" "$ZB_SRC/sources.lock")
+    [ "$zb_mesa" = "$COMMIT" ] || { echo "zenithblue pins Mesa $zb_mesa, LodOS pins $COMMIT" >&2; exit 1; }
+fi
+
+# Identity of everything that goes into the Mesa tree; a change re-prepares the tree.
+series_id() {
+    shopt -s nullglob
+    {
+        echo "$COMMIT $KBASE_SRC $ZB_COMMIT"
+        for fam in $ZB_SERIES; do
+            for p in "$ZB_SRC/patches/$fam"/*.patch; do sha256sum "$p"; done
+            if [ -d "$ZB_SRC/patches/$fam/files" ]; then
+                (cd "$ZB_SRC/patches/$fam/files" && find . -type f ! -name README -exec sha256sum {} + | sort)
+            fi
+        done
+        for p in "$PATCH_DIR"/*.patch; do sha256sum "$p"; done
+    } | sha256sum | cut -d' ' -f1
+    shopt -u nullglob
+}
+
+apply_one() { # repo patch
+    git -C "$1" apply "$2" 2>/dev/null || git -C "$1" apply --recount "$2" || { echo "PATCH-DRIFT: $2 does not apply" >&2; exit 1; }
+}
+
+# Rebuild the Mesa tree (pinned commit + series) only when the series identity changes.
+want_id=$(series_id)
+if [ "$(cat "$SRC/.lodos-series-id" 2>/dev/null || true)" != "$want_id" ]; then
+    git -C "$SRC" reset -q --hard "$COMMIT"
+    git -C "$SRC" clean -fdxq
+    shopt -s nullglob
+    for fam in $ZB_SERIES; do
+        for p in "$ZB_SRC/patches/$fam"/*.patch; do
+            apply_one "$SRC" "$p"
+            echo "applied [$fam] $(basename "$p")"
+        done
+        if [ -d "$ZB_SRC/patches/$fam/files" ]; then
+            (cd "$ZB_SRC/patches/$fam/files" && find . -type f ! -name README -print0 | tar --null -cf - -T -) | (cd "$SRC" && tar -xf -)
+            echo "copied [$fam] files/"
+        fi
+    done
+    for p in "$PATCH_DIR"/*.patch; do
+        apply_one "$SRC" "$p"
+        echo "applied lodos $(basename "$p")"
+    done
+    shopt -u nullglob
+    echo "$want_id" > "$SRC/.lodos-series-id"
+else
+    echo "Mesa tree already prepared (series $want_id)"
+fi
 
 [ -x "$RFS/bin/sh" ] || { echo "PC rootfs missing; run scripts/pc-guest.sh setup first" >&2; exit 1; }
 [ -x "$PROOT" ] || bash "$ROOT/scripts/build-proot-pc.sh"
@@ -94,7 +158,7 @@ fi
 # still builds the Vulkan ICD. Zink/GL are not built: the T171 target needs only Vulkan.
 PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
     -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
-    /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" /bin/bash -ec '
+    /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" KMDS_OPT="${MESON_KMDS[*]:-}" /bin/bash -ec '
         root=$ROOT
         src=$root/third_party/src/panvk-kbase
         out=$root/build/panvk-kbase-glibc
@@ -106,7 +170,7 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
             -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=
             -Dmesa-clc=system -Dprecomp-compiler=system -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=disabled
             -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
-            -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled"
+            -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled $KMDS_OPT"
         if [ ! -f "$out/build.ninja" ]; then
           meson setup "$out" "$src" --cross-file "$cross" $opts
         else
@@ -128,6 +192,10 @@ cat > "$BUILD/panfrost_icd.aarch64.json" <<'JSON'
 }
 JSON
 if ! strings "$BUILD/libvulkan_panfrost.so" | grep -q '/dev/mali'; then
-    echo "WARNING: kbase (/dev/mali0) backend not compiled in; patches/panvk-kbase/ is empty or incomplete" >&2
+    if [ "$KBASE_SRC" = zenithblue ]; then
+        echo "kbase (/dev/mali0) backend NOT compiled in (zenithblue series applied: $want_id)" >&2
+        exit 1
+    fi
+    echo "WARNING: kbase (/dev/mali0) backend not compiled in (LODOS_KBASE_SRC=none)" >&2
 fi
 printf 'PanVK glibc aarch64 build: %s (%s bytes)\n' "$BUILD/libvulkan_panfrost.so" "$(stat -c %s "$BUILD/libvulkan_panfrost.so")"
