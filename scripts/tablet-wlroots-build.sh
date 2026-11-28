@@ -10,12 +10,14 @@ source "$(dirname "$0")/tablet-guest-lib.sh"
 WLR_REPO=$ROOT/build/wlroots-src            # pinned upstream 0.18.2 checkout (T090/T096)
 WLR_REF=cda69b696d65a53d5d5e75dfed059a3803e0d700
 PATCH=$ROOT/patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch
+PATCH2=$ROOT/patches/wlroots/0002-revert-layer-shell-0-dimension-anchor-check.patch  # T192: phosh home
 PREFIX=/opt/wlr-lodos
 
 [ -d "$WLR_REPO/.git" ] || { echo "wlroots source missing: $WLR_REPO (run T090 PC build first)" >&2; exit 1; }
 [ -s "$PATCH" ] || { echo "patch missing: $PATCH" >&2; exit 1; }
+[ -s "$PATCH2" ] || { echo "patch missing: $PATCH2" >&2; exit 1; }
 git -C "$WLR_REPO" cat-file -e "$WLR_REF^{commit}" || { echo "pinned wlroots commit missing" >&2; exit 1; }
-PATCH_SHA=$(sha256sum "$PATCH" | cut -c1-64)
+PATCH_SHA=$(cat "$PATCH" "$PATCH2" | sha256sum | cut -c1-64)
 
 lodos_guest_prepare
 
@@ -31,6 +33,7 @@ else
   TMPD=$(mktemp -d)
   git -C "$WLR_REPO" archive --format=tar --prefix=wlroots/ -o "$TMPD/wlroots.tar" "$WLR_REF"
   cp "$PATCH" "$TMPD/lodos.patch"
+  cp "$PATCH2" "$TMPD/lodos2.patch"
   cat > "$TMPD/build.sh" <<'GUEST'
 #!/bin/sh
 set -eu
@@ -52,6 +55,7 @@ rm -rf /tmp/wlroots-src /tmp/wlroots-build "$PREFIX"
 mkdir -p /tmp/wlroots-src
 tar -xf /tmp/wlroots.tar -C /tmp/wlroots-src
 patch -d /tmp/wlroots-src/wlroots -p1 < /tmp/lodos.patch
+patch -d /tmp/wlroots-src/wlroots -p1 < /tmp/lodos2.patch
 meson setup /tmp/wlroots-build /tmp/wlroots-src/wlroots \
   --prefix="$PREFIX" --libdir=lib --buildtype=release \
   -Dbackends=drm,libinput \
@@ -68,6 +72,7 @@ echo "T165 build_seconds=$((end - start))"
 GUEST
   "${ADB[@]}" push "$TMPD/wlroots.tar" "$RFS/tmp/wlroots.tar" >/dev/null
   "${ADB[@]}" push "$TMPD/lodos.patch" "$RFS/tmp/lodos.patch" >/dev/null
+  "${ADB[@]}" push "$TMPD/lodos2.patch" "$RFS/tmp/lodos2.patch" >/dev/null
   "${ADB[@]}" push "$TMPD/build.sh" "$RFS/tmp/lodos-wlr-build.sh" >/dev/null
   rm -rf "$TMPD"
   guest "sh /tmp/lodos-wlr-build.sh" | tr -d '\r' | tee build/tablet-wlroots-build.log
