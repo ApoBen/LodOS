@@ -16,6 +16,7 @@ path = "src/main.rs"
 [features]
 default = []
 headless = []
+ahb-import = []
 
 [dependencies]
 jni-sys = "0.4"

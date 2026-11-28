@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# T176: tawcroot (wmww/tawc, rootless seccomp+SIGSYS chroot, no ptrace) vs proot (D4) on PC x86_64.
+# Read-only use of build/pc-rootfs (never written to: no mkdir/bind targets created in it).
+# Output lines (parsed by orch/accept/T176.sh):
+#   TAWCROOT_OK <cmd> | TAWCROOT_FAIL <cmd> <err>
+#   PROOT_OK <cmd>    | PROOT_FAIL <cmd> <err>
+#   TIME tawcroot true200=<ms> | TIME proot true200=<ms>
+# usage: scripts/tawcroot-spike.sh            (env: N=200 loop count)
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+TAWC_URL=https://github.com/wmww/tawc.git
+TAWC_COMMIT=a49a4075228f4801dadc1eee584aed33fe8ea4ce   # same pin as docs/research/zero-copy-display.md
+SRC=$ROOT/third_party/src/tawc
+TAWCROOT=$SRC/build/tawcroot-host/tawcroot
+RFS=$ROOT/build/pc-rootfs
+PROOT=$ROOT/build/proot/x86_64/proot
+STATE=$ROOT/build/pc-guest              # proot tmp dir (same as scripts/pc-guest.sh)
+N=${N:-200}
+log() { echo "[tawcroot-spike] $*" >&2; }
+
+# 1. source at pinned commit (third_party/src is gitignored)
+if [ ! -d "$SRC/.git" ]; then
+  mkdir -p "$ROOT/third_party/src"
+  git clone -q "$TAWC_URL" "$SRC"
+fi
+if [ "$(git -C "$SRC" rev-parse HEAD)" != "$TAWC_COMMIT" ]; then
+  git -C "$SRC" fetch -q origin "$TAWC_COMMIT" 2>/dev/null || git -C "$SRC" fetch -q origin
+  git -C "$SRC" -c advice.detachedHead=false checkout -q "$TAWC_COMMIT"
+fi
+
+# 2. build tawcroot (host x86_64, static, freestanding). Build cmd: make -C tawcroot tawcroot (CC=cc)
+if [ ! -x "$TAWCROOT" ]; then
+  log "building tawcroot: make -C third_party/src/tawc/tawcroot tawcroot"
+  make -C "$SRC/tawcroot" -j"$(nproc)" tawcroot >&2
+fi
+[ -x "$PROOT" ] || { log "missing $PROOT (run scripts/build-proot-pc.sh)"; exit 1; }
+[ -x "$RFS/bin/sh" ] || { log "missing rootfs $RFS (run scripts/pc-guest.sh setup)"; exit 1; }
+mkdir -p "$STATE/tmp"
+
+# Guest commands. Label = first word(s) used in OK/FAIL lines.
+CMDS=(
+  "apt-get --version|/usr/bin/apt-get --version"
+  "dpkg -l|/bin/sh -c 'dpkg -l | wc -l'"
+  "python3 ssl|/usr/bin/python3 -c 'import ssl; print(ssl.OPENSSL_VERSION)'"
+  "ls /proc/self/fd|/bin/bash -c 'ls /proc/self/fd'"
+  "pwd|/bin/sh -c pwd"
+  "fork-exec x200|/bin/bash -c 'for i in \$(seq 200); do /bin/true; done; echo done'"
+)
+
+# Backend runners. Both run from "/" so the host cwd is valid; guest cwd set inside.
+run_tawcroot() { # $@ = guest argv
+  (cd / && exec "$TAWCROOT" -r "$RFS" -b /dev:/dev -b /proc:/proc -b /sys:/sys -- \
+     /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+     TERM=xterm LANG=C.UTF-8 "$@")
+}
+run_proot() { # $@ = guest argv; same flags as scripts/pc-guest.sh (minus shm/xdg binds: rootfs stays untouched)
+  (cd / && PROOT_TMP_DIR=$STATE/tmp exec "$PROOT" -0 -r "$RFS" \
+     --link2symlink --sysvipc --kill-on-exit \
+     -b /dev -b /proc -b /sys -w /root \
+     /usr/bin/env -i HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+     TERM=xterm LANG=C.UTF-8 "$@")
+}
+
+check() { # $1=tag $2=runner-fn $3=label $4=guest cmd string
+  local tag=$1 fn=$2 label=$3 cmd=$4 out rc=0
+  out=$($fn /bin/sh -c "$cmd" 2>&1) || rc=$?
+  local summary; summary=$(tr '\n' ' ' <<<"$out" | tr -d '\r' | cut -c1-120)
+  if [ $rc -eq 0 ]; then
+    echo "${tag}_OK $label => ${summary}"
+  else
+    echo "${tag}_FAIL $label $(tail -1 <<<"$out" | tr -d '\r' | cut -c1-160) (rc=$rc)"
+  fi
+}
+
+bench() { # $1=tag $2=runner-fn ; prints TIME line
+  local tag=$1 fn=$2 i t0 t1 rc=0
+  t0=$(date +%s%N)
+  for ((i = 0; i < N; i++)); do
+    $fn /bin/true >/dev/null 2>&1 || { rc=$?; break; }
+  done
+  t1=$(date +%s%N)
+  if [ $rc -ne 0 ]; then echo "TIME $tag true200=FAIL(rc=$rc)"; return; fi
+  echo "TIME $tag true200=$(( (t1 - t0) / 1000000 ))"
+}
+
+# Guest-side commands run via /bin/sh -c. apt-get/python3 are direct execs; wrap them so
+# the same string works through check(). Run each through the runner.
+for spec in "${CMDS[@]}"; do
+  label=${spec%%|*}; cmd=${spec#*|}
+  check TAWCROOT run_tawcroot "$label" "$cmd"
+  check PROOT    run_proot    "$label" "$cmd"
+done
+
+bench tawcroot run_tawcroot
+bench proot    run_proot
