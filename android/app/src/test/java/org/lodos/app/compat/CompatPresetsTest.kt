@@ -64,4 +64,47 @@ class CompatPresetsTest {
             assertTrue(e.message!!.contains("Unsupported compatibility presets version: 2"))
         }
     }
+
+    private fun inline(runtimeJson: String, box64: String = "{\"BOX64_DYNAREC\":\"1\",\"SHARED\":\"x\"}", wine: String = "{}") =
+        CompatPresets.parse(
+            "{\"version\":1,\"presets\":[{\"id\":\"p\",\"name\":\"P\"$runtimeJson," +
+                "\"box64\":$box64,\"wine\":$wine,\"dxvk\":{},\"notes\":\"\"}]}"
+        )
+
+    @Test fun absentRuntimeDefaultsToBox64Wow64() {
+        val p = inline("")
+        assertEquals("box64-wow64", p.preset("p").runtime)
+        assertEquals("1", p.envFor("p", emptyMap())["BOX64_DYNAREC"])
+    }
+
+    @Test fun hangoverRuntimeDropsBox64Keys() {
+        val env = inline(",\"runtime\":\"hangover-arm64ec\"").envFor("p", emptyMap())
+        assertFalse(env.keys.any { it.startsWith("BOX64_") })
+        assertEquals("x", env["SHARED"])
+    }
+
+    @Test fun hangoverRuntimeDefaultsHodll64AndWinedebug() {
+        val env = inline(",\"runtime\":\"hangover-arm64ec\"").envFor("p", emptyMap())
+        assertEquals("libarm64ecfex.dll", env["HODLL64"])
+        assertEquals("-all", env["WINEDEBUG"])
+        val wineSet = inline(",\"runtime\":\"hangover-arm64ec\"", wine = "{\"HODLL64\":\"custom.dll\"}")
+            .envFor("p", emptyMap())
+        assertEquals("custom.dll", wineSet["HODLL64"])
+    }
+
+    @Test fun overrideBeatsHangoverDefault() {
+        val env = inline(",\"runtime\":\"hangover-arm64ec\"")
+            .envFor("p", mapOf("WINEDEBUG" to "+warn", "HODLL64" to ""))
+        assertEquals("+warn", env["WINEDEBUG"])
+        assertFalse(env.containsKey("HODLL64"))
+    }
+
+    @Test fun unknownRuntimeIsRejected() {
+        try {
+            inline(",\"runtime\":\"wine-magic\"")
+            fail("expected unknown runtime failure")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("wine-magic"))
+        }
+    }
 }

@@ -169,4 +169,4 @@ cleanup; GPID=; trap - EXIT INT TERM
 LEFT=$(guest 'pgrep -x phoc; pgrep -x foot; true' 2>/dev/null | tr -d '\r' || true)
 [ -z "$LEFT" ] || echo "WARNING leftover guest processes: $LEFT"
 write_doc "Status: PASS. renderer \`$R\`; startup (wall from phoc launch): GL renderer ${G_T:-NA}s, nested toplevel ${X_T:-NA}s, first non-black GLES SHM readback ${N_T}s; frame ${W}x${H}, luminance stddev $S. Image: \`$PNG\`. Notes: (1) libEGL's surfaceless display has no DRM device on KGSL and falls back to the swrast winsys with GALLIUM_DRIVER=zink; wlroots flags that device as software, so WLR_RENDERER_ALLOW_SOFTWARE=1 is set. The renderer is zink on Turnip (not llvmpipe); the GL renderer string is the evidence. (2) The frame is vertically flipped (same y-flip as T164); not fixed here. (3) phoc's first commits are black until foot paints (~4 s)." ""
-echo "docs/screens/T186-tablet-phoc-gpu.png written"
+echo "$PNG written (renderer $RENDERER)"
