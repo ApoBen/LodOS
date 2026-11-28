@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.18)
 project(lodos_fg C)
+include(GNUInstallDirs)
 set(CMAKE_C_STANDARD 11)
 find_path(VULKAN_INCLUDE_DIR vulkan/vulkan.h HINTS ${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/src/Vulkan-Headers/include REQUIRED)
 find_library(VULKAN_LIBRARY vulkan REQUIRED)
@@ -36,7 +37,17 @@ target_link_libraries(lodos_fg PRIVATE lodos-fg ${VULKAN_LIBRARY})
 set_target_properties(lodos_fg PROPERTIES OUTPUT_NAME lodos_fg)
 # layer exports vkGetInstanceProcAddr: bind own symbols locally, else they resolve to libvulkan trampolines (recursion via device_select)
 target_link_options(lodos_fg PRIVATE -Wl,-Bsymbolic)
+# Keep the build-tree manifest usable by tests and development runs.
+set(LODOS_FG_LIBRARY_PATH "./liblodos_fg.so")
 configure_file(lodos_fg.json.in lodos_fg.json @ONLY)
+# Installed manifests use an absolute path so the Vulkan loader can find the
+# layer regardless of its current working directory.
+set(LODOS_FG_LIBRARY_PATH "${CMAKE_INSTALL_FULL_LIBDIR}/liblodos_fg.so")
+configure_file(lodos_fg.json.in lodos_fg-install.json @ONLY)
+install(TARGETS lodos_fg LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/lodos_fg-install.json
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/vulkan/explicit_layer.d
+        RENAME lodos_fg.json)
 add_executable(present_headless test/present_headless.c)
 target_include_directories(present_headless PRIVATE ${VULKAN_INCLUDE_DIR})
 target_link_libraries(present_headless PRIVATE ${VULKAN_LIBRARY} PNG::PNG)
