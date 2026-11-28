@@ -1,7 +1,6 @@
 package org.lodos.app
 
 import org.lodos.app.setup.SetupState
-import org.lodos.app.setup.SetupStep
 
 /** Pure launcher decision; Android persistence and filesystem checks happen at the call site. */
 object LaunchRouter {
@@ -15,7 +14,7 @@ object LaunchRouter {
 
     fun route(state: State): Destination = when {
         !state.onboardingComplete -> Destination.Onboarding
-        state.setup.step == SetupStep.START && state.rootfsPresent -> Destination.Desktop
+        state.rootfsPresent -> Destination.Desktop
         else -> Destination.Setup
     }
 }

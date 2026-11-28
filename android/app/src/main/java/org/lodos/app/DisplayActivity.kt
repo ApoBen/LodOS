@@ -20,6 +20,7 @@ import org.lodos.app.guest.GuestSpec
 import org.lodos.app.input.TouchMapper
 import org.lodos.app.input.TouchPointer
 import org.lodos.app.session.DesktopLaunchPlan
+import org.lodos.app.session.GuestSessionService
 
 /**
  * T022 (S2 v0): Fullscreen Wayland SurfaceView host.
@@ -44,6 +45,12 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         surfaceView.holder.addCallback(this)
         surfaceView.setOnTouchListener { view, event -> onTouchEvent(view.width, view.height, event) }
         setContentView(surfaceView)
+
+        if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT &&
+            savedInstanceState == null && intent?.getBooleanExtra("start_session", true) == true
+        ) {
+            GuestSessionService.startForDisplay(this)
+        }
 
         window.insetsController?.let {
             it.hide(WindowInsets.Type.systemBars())
