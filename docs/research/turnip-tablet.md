@@ -64,10 +64,10 @@ The guest glibc compute probe loaded the ICD directly and completed the same
 
 ```text
 DEVICE name=Turnip Adreno (TM) 740 api=1.4.354 driverVersion=0x6802005 vendor=0x5143
-COMPUTE_OK sum=1048576 ms=10.184
+COMPUTE_OK sum=1048576 ms=9.960
 ```
 
-The measured guest dispatch took 10.184 ms, compared with 7.682 ms in T141's
+The measured guest dispatch took 9.960 ms, compared with 7.682 ms in T141's
 tablet bionic probe. Both returned the expected sum, showing the proot guest
 can open KGSL and execute the compute workload through glibc Turnip.
 
