@@ -2,7 +2,7 @@ diff --git a/backend/wayland/output.c b/backend/wayland/output.c
 index 437abb9..cba47ef 100644
 --- a/backend/wayland/output.c
 +++ b/backend/wayland/output.c
-@@ -28,5 +28,7 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
+@@ -28,8 +28,10 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
  	WLR_OUTPUT_STATE_BACKEND_OPTIONAL |
  	WLR_OUTPUT_STATE_BUFFER |
  	WLR_OUTPUT_STATE_ENABLED |
