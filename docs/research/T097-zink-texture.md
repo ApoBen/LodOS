@@ -50,4 +50,4 @@ NOBATCH CASE bgra_subimage center=0,0,0,0 glerr=0x0000
 NOBATCH CASE rgbx_shader center=0,0,0,255 glerr=0x0000
 ```
 
-Verdict: at least one native-red upload case is black in both bridge modes, while BATCH and NOBATCH results match; the black result is in bridge upload handling, independent of batching.
+Verdict: all sampled texture draws are black in both bridge modes, while BATCH and NOBATCH match. This proves that the end-to-end bridged GLES rendering path differs from native Zink; it does not isolate the fault specifically to upload handling. The probe logs only the final sampled color, not staging-buffer contents, Vulkan image contents, or command execution results. Inspect those stages before attributing the failure to the ICD or changing it.
