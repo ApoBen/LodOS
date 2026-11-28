@@ -29,7 +29,7 @@ task_res(){ local f=$1 a; a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] && echo phone
   { [ "$(field "$f" needs_tablet)" = yes ] || grep -qs 'TABLET_SERIAL' "$R/$a"; } && { echo tablet; true; } || { grep -qs 'adb' "$R/$a" && echo phone; }
   grep -qs 'gradlew' "$R/$a" && echo gradle
-  if ! haiku_ok && router_limited && local_ok && local_eligible "$f"; then echo pcdisplay; fi   # local LLM uses the Arc GPU (only when haiku+router unavailable)
+  if ! haiku_ok && ! gemini_ok && router_limited && local_ok && local_eligible "$f"; then echo pcdisplay; fi   # local LLM uses the Arc GPU (only when haiku+router unavailable)
   grep -qsE 'lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland' "$R/$a" "$f" && echo pcdisplay
   true; }
 res_busy(){ local r; for r in $(task_res "$1" | sort -u); do grep -qsx "$r" "$RUN_D"/* && return 0; done; return 1; }
@@ -114,6 +114,10 @@ haiku_ok(){ [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; no
   [ "$now" -ge "${r5%.*}" ] && u5=0; [ "$now" -ge "${r7%.*}" ] && u7=0
   awk -v a="$u5" -v b="$u7" -v c="${HAIKU_5H_CAP:-0.85}" -v d="${HAIKU_7D_CAP:-0.80}" 'BEGIN{exit !(a<c && b<d)}'; }
 
+# Gemini CLI (official, AI Pro OAuth; login via orch/gemini-login.sh); touch orch/GEMINI_OFF to disable
+GEMINI=$HOME/.nvm/versions/node/v24.19.0/bin/gemini
+gemini_ok(){ [ ! -f "$O/GEMINI_OFF" ] && [ -x "$GEMINI" ] && [ -s "$HOME/.gemini/oauth_creds.json" ] && ! { [ -f "$S/gemini_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/gemini_limited_until")" ]; }; }
+
 review(){
   bash "$O/review.sh"; local rc=$?
   [ $rc -eq 0 ] && echo 0 > "$S/since_review"
@@ -142,6 +146,17 @@ $prev"
       log "haiku claude limit (rc=$hrc) -> off 1h"; return 0
     fi
     log "HAIKU $id a$att finished rc=$hrc util=$(cat "$S/claude_util" 2>/dev/null)"
+  elif agy_limited && codex_limited && gemini_ok; then
+    log "RUN $id a$att implementer=gemini-cli"
+    ( cd "$R" && PATH=$(dirname "$GEMINI"):$PATH timeout 3h "$GEMINI" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
+       --approval-mode yolo -o json ) </dev/null >"$out" 2>&1
+    local grc2=$?
+    if [ $grc2 -ne 0 ] && grep -qiE 'RESOURCE_EXHAUSTED|quota|rate.?limit|\b429\b|exhausted your' "$out"; then
+      setf "$f" attempts "$((att-1))"; setf "$f" status todo
+      echo $(( $(date +%s) + 3600 )) > "$S/gemini_limited_until"
+      log "gemini-cli quota (rc=$grc2) -> off 1h"; return 0
+    fi
+    log "GEMINI $id a$att finished rc=$grc2"
   elif agy_limited && codex_limited && ! router_limited; then
     local ROUTER_MODEL; ROUTER_MODEL=$(router_pick)
     log "RUN $id a$att implementer=router ($ROUTER_MODEL)"
