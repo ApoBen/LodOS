@@ -10,7 +10,7 @@ echo "== Gemini CLI girişi =="
 echo "Menü çıkarsa: \"Sign in with Google\" (Google ile giriş) seç, API key DEĞİL."
 echo "Adres çıkınca telefonda aç -> Google hesabını seç -> izin ver -> kodu kopyala -> buraya yapıştır."
 echo "Giriş bitince /quit yaz (ya da Ctrl+C iki kez)."
-gemini
+script -q -c gemini /tmp/gemini-login-session.log
 if timeout 90 gemini -p "Reply with exactly: gemini ok" </dev/null 2>&1 | tee /tmp/gemini-login-test.txt | grep -q "gemini ok"; then
   echo "TAMAM: Gemini CLI çalışıyor."
   echo "$(date '+%F %T') gemini cli login via gemini-login.sh" >> /mnt/SSD/LodOS/orch/logs/runner.log
