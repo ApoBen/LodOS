@@ -29,7 +29,7 @@ task_res(){ local f=$1 a; a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] && echo phone
   { [ "$(field "$f" needs_tablet)" = yes ] || grep -qs 'TABLET_SERIAL' "$R/$a"; } && { echo tablet; true; } || { grep -qs 'adb' "$R/$a" && echo phone; }
   grep -qs 'gradlew' "$R/$a" && echo gradle
-  if ! haiku_ok && ! gemini_ok && router_limited && local_ok && local_eligible "$f"; then echo pcdisplay; fi   # local LLM uses the Arc GPU (only when haiku+router unavailable)
+  if ! haiku_ok && ! gemini_ok && ! oc_pick >/dev/null && router_limited && local_ok && local_eligible "$f"; then echo pcdisplay; fi   # local LLM uses the Arc GPU (only when haiku+router unavailable)
   grep -qsE 'lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland' "$R/$a" "$f" && echo pcdisplay
   true; }
 res_busy(){ local r; for r in $(task_res "$1" | sort -u); do grep -qsx "$r" "$RUN_D"/* && return 0; done; return 1; }
@@ -118,6 +118,11 @@ haiku_ok(){ [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; no
 GEMINI=$HOME/.nvm/versions/node/v24.19.0/bin/gemini
 gemini_ok(){ [ ! -f "$O/GEMINI_OFF" ] && [ -x "$GEMINI" ] && [ -s "$HOME/.gemini/oauth_creds.json" ] && ! { [ -f "$S/gemini_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/gemini_limited_until")" ]; }; }
 
+# OpenCode free models (opencode run, chat-completions native; no key). touch orch/OC_OFF to disable
+OC_MODELS=${OC_MODELS:-"opencode/deepseek-v4.1-flash-free opencode/mimo-v2.6-flash-free opencode/nemotron-3-ultra-free"}
+oc_pick(){ local m k; [ -f "$O/OC_OFF" ] && return 1; command -v opencode >/dev/null || return 1
+  for m in $OC_MODELS; do k="$S/oc_limited_until.$(echo "$m" | tr '/' '_')"; { [ -f "$k" ] && [ "$(date +%s)" -lt "$(cat "$k")" ]; } || { echo "$m"; return 0; }; done; return 1; }
+
 review(){
   bash "$O/review.sh"; local rc=$?
   [ $rc -eq 0 ] && echo 0 > "$S/since_review"
@@ -146,6 +151,17 @@ $prev"
       log "haiku claude limit (rc=$hrc) -> off 1h"; return 0
     fi
     log "HAIKU $id a$att finished rc=$hrc util=$(cat "$S/claude_util" 2>/dev/null)"
+  elif agy_limited && codex_limited && oc_pick >/dev/null; then
+    local OCM; OCM=$(oc_pick)
+    log "RUN $id a$att implementer=opencode ($OCM)"
+    ( cd "$R" && timeout 3h opencode run -m "$OCM" "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1
+    local orc=$?
+    if [ $orc -ne 0 ] && grep -qiE 'rate.?limit|\b429\b|quota|too many requests|insufficient|exhausted' "$out"; then
+      setf "$f" attempts "$((att-1))"; setf "$f" status todo
+      echo $(( $(date +%s) + 1800 )) > "$S/oc_limited_until.$(echo "$OCM" | tr '/' '_')"
+      log "opencode quota (rc=$orc) $OCM -> cooldown 30m"; return 0
+    fi
+    log "OPENCODE $id a$att finished rc=$orc"
   elif agy_limited && codex_limited && gemini_ok; then
     log "RUN $id a$att implementer=gemini-cli"
     ( cd "$R" && PATH=$(dirname "$GEMINI"):$PATH timeout 3h "$GEMINI" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
