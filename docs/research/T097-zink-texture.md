@@ -115,3 +115,7 @@ NOBATCH CASE solid_shader center=255,0,0,255 glerr=0x0000
 Pre-fix Arc (`orch/logs/T142.accept.log`, 14:48): all textured cases `0,0,0,0`, `rgbx_shader` `0,0,0,255`, `solid_shader` red.
 
 Open blocker for `orch/accept/T142.sh`: the accept requires `bgra_linear` to be blue. The probe fills those bytes as `(0,0,255,255)` and uploads them as `GL_BGRA_EXT`/`GL_UNSIGNED_BYTE`. Byte 0 is B, so the correct sample is red (`255,0,0`), which both Turnip and the fixed bridge produce. The accept's blue check cannot pass on a correct driver. Probe pixel values and the accept script must not be edited per task rules, so this needs a decision from the owner. Arc post-fix accept output is still pending.
+
+### T142 a11: Arc post-fix run (commit d639e2f)
+
+`orch/accept/T142.sh` on Arc A750 (zink, Vulkan 1.3), both modes: `solid_shader`, `rgba_linear`, `rgbx_shader`, `bgra_*` all `center=255,0,0,255`, `glerr=0x0000`. Textured cases now sample real data (pre-fix: `0,0,0,0`). The script still fails at `BATCH bgra_linear not blue`. The probe bytes are `(0,0,255,255)` in `GL_BGRA_EXT`, which is R=255, so red is the correct output. Accept not passable without editing the probe or accept (forbidden). Owner decision needed on the `bgra_linear` expectation.
