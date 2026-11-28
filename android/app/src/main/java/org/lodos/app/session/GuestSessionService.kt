@@ -236,12 +236,23 @@ class GuestSessionService : Service() {
     /** Android already provides the device lock screen; keep the guest shell directly usable. */
     private fun configureUnlockedPhosh(rootfsPath: String) {
         val rootfs = File(rootfsPath)
+        val wallpaper = File(rootfs, "usr/share/backgrounds/lodos-default.svg")
+        wallpaper.parentFile?.mkdirs()
+        wallpaper.writeText("""<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#182b49"/><stop offset="1" stop-color="#397b91"/></linearGradient></defs>
+<rect width="1080" height="2400" fill="url(#sky)"/><circle cx="820" cy="510" r="145" fill="#f4d58a"/>
+<path d="M0 1500 270 980 490 1430 720 820 1080 1510V2400H0Z" fill="#26445b"/>
+<path d="m0 1770 300-470 260 420 300-540 220 420v800H0Z" fill="#172d40"/>
+<path d="M0 2020q270-160 540 0t540 0v380H0Z" fill="#101f30"/>
+</svg>""")
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
         script.writeText("""#!/bin/sh
 set -e
 gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
+gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg'
+gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
 exec /usr/libexec/phosh --unlocked
 """)
         script.setExecutable(true, false)
