@@ -84,7 +84,7 @@ index 9177b0a..08ebc67 100644
  #include <wlr/util/transform.h>
  #include "render/gles2.h"
  #include "types/wlr_matrix.h"
-@@ -36,6 +38,43 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
+@@ -36,6 +38,48 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
  		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
  	}
  
