@@ -62,4 +62,16 @@ All requirements below come directly from the Android build configuration and ru
 
 ## How to Report Your Device
 
-If you build and test LodOS on a phone or tablet not listed above, please open an issue using the **Device Test Report** template in `CONTRIBUTING.md`. Include your device model, SoC, GPU, Android version/API level, page size, git commit SHA, and redacted logs — never include personal device serial numbers or unredacted `/sdcard` paths.
+Want to check if LodOS can run on your phone or tablet, or submit a hardware row for this matrix?
+
+1. Enable USB debugging on your Android device (`adb devices`), then run the privacy-filtered collector script on your PC:
+   ```bash
+   bash scripts/collect-device-info.sh my-device.txt
+   ```
+   The script dumps `getprop`, `/proc/meminfo`, `/proc/cpuinfo`, `uname -a`, Android SDK/ABI, `/data` free space, and `/dev/mali0` / `/dev/kgsl-3d0` / `/dev/dri` permissions while stripping serial numbers (`ro.serialno`, `ro.boot.serialno`), IMEI, MAC addresses, and `persist.sys.*` user properties.
+2. Parse the dump to print a compatibility verdict or Markdown table row via `tools/device-report.py`:
+   ```bash
+   python3 -I tools/device-report.py my-device.txt
+   python3 -I tools/device-report.py my-device.txt --markdown
+   ```
+3. Verify no personal data appears in the output, then open an issue using the **Device Test Report** template in `CONTRIBUTING.md` (attach redacted logs — never include personal serials or unredacted `/sdcard` paths).

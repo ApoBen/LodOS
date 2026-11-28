@@ -1,0 +1,48 @@
+=== sdk_and_abi ===
+[ro.build.version.release]: [16]
+[ro.build.version.sdk]: [36]
+[ro.product.cpu.abi]: [arm64-v8a]
+[ro.product.cpu.abilist]: [arm64-v8a,armeabi-v7a,armeabi]
+[ro.product.manufacturer]: [samsung]
+[ro.product.model]: [SM-X910]
+[ro.product.device]: [gts9u]
+[ro.hardware]: [qcom]
+[ro.board.platform]: [kalama]
+[ro.soc.model]: [SM8550]
+[ro.soc.manufacturer]: [QTI]
+[ro.hardware.egl]: [adreno]
+[ro.hardware.vulkan]: [adreno]
+[ro.opengles.version]: [196610]
+=== uname ===
+Linux localhost 5.15.148-android13-8-00001 #1 SMP PREEMPT Thu Jan 1 00:00:00 UTC 2026 aarch64 Toybox
+=== meminfo ===
+MemTotal:       11482904 kB
+MemFree:          812400 kB
+MemAvailable:    6210440 kB
+=== cpuinfo ===
+processor	: 0
+processor	: 1
+processor	: 2
+processor	: 3
+processor	: 4
+processor	: 5
+processor	: 6
+processor	: 7
+Features	: fp asimd evtstrm aes pmull sha1 sha2 crc32 atomics
+CPU architecture: 8
+Hardware	: Qualcomm Technologies, Inc SM8550
+=== gpu_nodes ===
+ls: /dev/mali0: No such file or directory
+crw-rw-rw- 1 system graphics 242,   0 2026-11-28 00:00 /dev/kgsl-3d0
+/dev/dri:
+total 0
+=== gpu_props ===
+GLES: Qualcomm, Adreno (TM) 740, OpenGL ES 3.2 V@0746.0
+=== storage ===
+Filesystem     1K-blocks     Used Available Use% Mounted on
+/dev/block/dm-52 224812032 64120000 160692032  29% /data
+=== page_size ===
+4096
+=== getprop ===
+[ro.build.type]: [user]
+[ro.debuggable]: [0]

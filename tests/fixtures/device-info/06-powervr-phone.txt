@@ -1,0 +1,43 @@
+=== sdk_and_abi ===
+[ro.build.version.release]: [12]
+[ro.build.version.sdk]: [31]
+[ro.product.cpu.abi]: [arm64-v8a]
+[ro.product.cpu.abilist]: [arm64-v8a,armeabi-v7a,armeabi]
+[ro.product.manufacturer]: [Motorola]
+[ro.product.model]: [moto g pure]
+[ro.product.device]: [ellis]
+[ro.hardware]: [mt6762]
+[ro.board.platform]: [mt6765]
+[ro.soc.model]: [MT6762G]
+[ro.soc.manufacturer]: [Mediatek]
+[ro.hardware.egl]: [powervr]
+[ro.hardware.vulkan]: [powervr]
+[ro.opengles.version]: [196610]
+=== uname ===
+Linux localhost 4.19.157-android11 #1 SMP PREEMPT Thu Jan 1 00:00:00 UTC 2026 aarch64 Toybox
+=== meminfo ===
+MemTotal:        2910000 kB
+MemFree:          220000 kB
+MemAvailable:    1200000 kB
+=== cpuinfo ===
+processor	: 0
+processor	: 1
+processor	: 2
+processor	: 3
+processor	: 4
+processor	: 5
+processor	: 6
+processor	: 7
+CPU architecture: 8
+Hardware	: MT6765
+=== gpu_nodes ===
+ls: /dev/mali0: No such file or directory
+ls: /dev/kgsl-3d0: No such file or directory
+=== gpu_props ===
+GLES: Imagination Technologies, PowerVR Rogue GE8320, OpenGL ES 3.2 build 1.13@5776728
+=== storage ===
+/dev/block/dm-20 26000000 18000000 8000000 69% /data
+=== page_size ===
+4096
+=== getprop ===
+[ro.build.type]: [user]
