@@ -31,6 +31,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             sdcardGrant: String? = null,
             tmpDir: String = "$filesDir/cache/proot-tmp",
             audioSocket: String? = null,
+            deviceEnv: Map<String, String> = emptyMap(),
         ): DesktopLaunchPlan {
             val runDir = File(filesDir, "run")
             val displayDir = File(filesDir, DISPLAY_DIR_NAME)
@@ -48,6 +49,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 settingsEnv["LODOS_FG_PRESET"] = fgPreset
                 settingsEnv["LODOS_FG_SHARPNESS"] = fgSharpness.coerceIn(0f, 1f).toString()
             }
+            settingsEnv.putAll(deviceEnv)
             val spec = GuestSpec(
                 paths = paths,
                 lite = lite,
