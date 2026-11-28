@@ -165,11 +165,13 @@ index 9177b0a..26e455a 100644
  	glFlush();
  	glBindFramebuffer(GL_FRAMEBUFFER, 0);
  
-@@ -168,6 +242,14 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+@@ -168,8 +242,14 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
  	wlr_render_texture_options_get_src_box(options, &src_fbox);
  	wlr_render_texture_options_get_dst_box(options, &dst_box);
  	float alpha = wlr_render_texture_options_get_alpha(options);
 +	unsigned int lodos_draw = ++lodos_texture_draws;
+-	glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0,
+-		fmt->gl_format, fmt->gl_type, data);
 +	const char *lodos_probe_env = getenv("LODOS_NODRM_SCENE_PROBE");
 +	bool lodos_probe = lodos_probe_env != NULL && strcmp(lodos_probe_env, "1") == 0;
 +	if (lodos_probe) {
@@ -325,7 +327,7 @@ diff --git a/render/gles2/texture.c b/render/gles2/texture.c
 index f9ad4cc..c7b92f6 100644
 --- a/render/gles2/texture.c
 +++ b/render/gles2/texture.c
-@@ -344,6 +344,22 @@ static struct wlr_texture *gles2_texture_from_pixels(
+@@ -344,4 +344,21 @@ static struct wlr_texture *gles2_texture_from_pixels(
  	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
  	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
  	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, stride / drm_fmt->bytes_per_block);
@@ -343,10 +345,9 @@ index f9ad4cc..c7b92f6 100644
 +		wlr_log(WLR_ERROR, "LODOS_NODRM texture upload=%u fmt=0x%x size=%ux%u stride=%u data_bytes=%zu data_sum=%llu glerr=0x%x",
 +			upload, drm_format, width, height, stride, count, sum, upload_err);
 +	} else {
- 	glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0,
-+		fmt->gl_format, fmt->gl_type, data);
++		glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0,
++			fmt->gl_format, fmt->gl_type, data);
 +	}
- 		fmt->gl_format, fmt->gl_type, data);
  	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, 0);
 diff --git a/render/wlr_renderer.c b/render/wlr_renderer.c
 index 6a28908..4ebfd89 100644

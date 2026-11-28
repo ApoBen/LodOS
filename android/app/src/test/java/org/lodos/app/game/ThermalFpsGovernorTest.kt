@@ -13,7 +13,7 @@ class ThermalFpsGovernorTest {
         val governor = ThermalFpsGovernor(maxFps = 120)
         governor.update(0.95f, 0)
         governor.update(0.70f, 5_000)
-        assertEquals(60, governor.update(0.70f, 15_000))
+        assertEquals(120, governor.update(0.70f, 15_000))
     }
 
     @Test fun coolDoesNotStepUpBeforeTenSeconds() {
@@ -28,7 +28,7 @@ class ThermalFpsGovernorTest {
         governor.update(0.95f, 0)
         governor.update(0.70f, 0)
         assertEquals(90, governor.update(0.70f, 14_999))
-        assertEquals(60, governor.update(0.70f, 15_000))
+        assertEquals(120, governor.update(0.70f, 15_000))
     }
 
     @Test fun hotNeverStepsBelowThirty() {
