@@ -173,10 +173,19 @@ if command -v gcc >/dev/null 2>&1; then
             -lm -o "$TMP/test_mid" && "$TMP/test_mid"
     }
     run_check "lodos-fg-mid" check_fg_mid
+    check_ahb_wsi_proto() {
+        cc -std=c11 -O2 -Wall -Wextra -Werror \
+            -Inative/vk-bridge/icd \
+            native/vk-bridge/tests/test_ahb_wsi_proto.c \
+            native/vk-bridge/icd/ahb_wsi_proto.c \
+            -o "$TMP/test_ahb_wsi_proto" && "$TMP/test_ahb_wsi_proto"
+    }
+    run_check "ahb_wsi_proto" check_ahb_wsi_proto
 else
     record_skip "vk-bridge-transport" "gcc not installed"
     record_skip "lodos-fg-flow" "gcc not installed"
     record_skip "lodos-fg-mid" "gcc not installed"
+    record_skip "ahb_wsi_proto" "gcc not installed"
 fi
 
 # 8. Rust host test suite via scripts/ci-native.sh (needs cargo)
