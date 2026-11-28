@@ -228,8 +228,76 @@ Rebuilt `/opt/wlr-lodos` from the current `patches/wlroots/0001-lodos-nodrm-gles
 Row-mean correlation (pixman vs zink): upright 1.000, flipped -0.053. The zink frame is upright (visually checked: title reads correctly). The T186 y-flip is fixed by the T164 patch on the tablet; the T186 PNG/section is unchanged.
 
 
+
+
+
+
+
 ## phosh GPU (T192)
 
-Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1848x2960, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `build/diag-phosh-pixman.png`.
+Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 720x1600, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T192-tablet-phosh-gpu.png`.
 
 Status: FAILED (phosh not running at dump time). phoc log tail (last 60 lines):
+
+```text
+(phosh:12497): Gdk-DEBUG: 19:38:43.933: zwlr_layer_surface_v1#81: error 1: height 0 requested without setting top and bottom anchors
+
+(phoc:12456): phoc-surface-DEBUG: 19:38:43.935: Surface 0x5500f00630 destroyed
+(phosh:12497): phosh-layer-surface-DEBUG: 19:38:43.935: Trying to stack an unmapped layer surface 'phosh background'
+
+(phosh:12497): phosh-drag-surface-CRITICAL **: 19:38:43.937: on_phosh_drag_surface_mapped: assertion 'priv->drag_surface' failed
+(phoc:12456): phoc-surface-DEBUG: 19:38:43.939: Surface 0x5500f673b0 destroyed
+(phoc:12456): phoc-wlroots-DEBUG: 19:38:43.941: [types/output/cursor.c:410] Falling back to software cursor on output 'WL-1'
+(phosh:12497): phosh-layer-surface-DEBUG: 19:38:43.945: Mapped 'phosh background' (0x55003f21f0)
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.947: Destroying layer_shell_effects 0x5500ebc980 (res 0x5500f32c30)
+(phosh:12497): phosh-app-grid-DEBUG: 19:38:43.948: Filter-adaptive: 1
+(phoc:12456): phoc-phosh-private-DEBUG: 19:38:43.949: Destroying phosh 0x5500ed3780 (res 0x5500f328d0)
+(phosh:12497): phosh-home-DEBUG: 19:38:43.950: Setting state to PHOSH_HOME_STATE_UNFOLDED
+(phosh:12497): phosh-home-DEBUG: 19:38:43.952: Drag Handle: 15
+(phoc:12456): phoc-device-state-DEBUG: 19:38:43.952: Destroying device_state 0x5500ece660 (res 0x5500f30560)
+(phoc:12456): phoc-phosh-private-DEBUG: 19:38:43.954: Destroying private_keyboard_event 0x5500fc6c50 (res 0x5500f34d50)
+(phosh:12497): phosh-keyboard-events-DEBUG: 19:38:43.955: Grabbing accelerator XF86PowerOff
+(phoc:12456): phoc-cursor-DEBUG: 19:38:43.956: entered surface 0x5500f67e00, lx: 100.000000, ly: 100.000000, sx: 100.000000, sy: 100.000000
+(phoc:12456): phoc-seat-DEBUG: 19:38:43.957: Trying to focus view (nil)
+(phoc:12456): phoc-surface-DEBUG: 19:38:43.959: Surface 0x5500f67780 destroyed
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.963: Destroying alpha_layer_surface 0x5500f26880 (res 0x5500f35530)
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.966: Destroying stacked_layer_surface 0x5500f35410 (res 0x5500f352f0)
+(phoc:12456): phoc-output-DEBUG: 19:38:43.967: Stacking 'phosh top-panel background' below 'phosh top-panel'
+(phoc:12456): phoc-wlroots-DEBUG: 19:38:43.968: [types/output/cursor.c:410] Falling back to software cursor on output 'WL-1'
+(phoc:12456): phoc-cursor-DEBUG: 19:38:43.970: entered surface (nil), lx: 100.000000, ly: 100.000000, sx: 0.000000, sy: 0.000000
+(phoc:12456): phoc-surface-DEBUG: 19:38:43.971: Surface 0x5500f67e00 destroyed
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.974: Destroying alpha_layer_surface 0x5500f26990 (res 0x5500f362b0)
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.974: Destroying stacked_layer_surface 0x5500f363d0 (res 0x5500f36190)
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.976: Destroying stacked_layer_surface 0x5500f3c100 (res 0x5500f3bfe0)
+(phosh:12497): phosh-proximity-DEBUG: 19:38:43.976: Found no proximity sensor
+(phoc:12456): phoc-surface-DEBUG: 19:38:43.977: Surface 0x5500feffe0 destroyed
+(phosh:12497): phosh-ambient-DEBUG: 19:38:43.977: Found no ambient sensor
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.978: Destroying draggable_layer_surface 0x5500efe8e0 (res 0x5500f3c340)
+(phoc:12456): phoc-phosh-private-DEBUG: 19:38:43.978: Destroying startup_tracker 0x5500f695d0 (res 0x5500f37ff0)
+(phoc:12456): phoc-surface-DEBUG: 19:38:43.979: Surface 0x5500fecae0 destroyed
+(phoc:12456): phoc-surface-DEBUG: 19:38:43.980: Surface 0x5500fecef0 destroyed
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.980: Destroying alpha_layer_surface 0x5500f26110 (res 0x5500f3c220)
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.981: Destroying alpha_layer_surface 0x5500f26220 (res 0x5500f32d50)
+(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.983: Destroying stacked_layer_surface 0x5500f3cb20 (res 0x5500f3ca00)
+(phoc:12456): phoc-surface-DEBUG: 19:38:43.984: Surface 0x5500ff0630 destroyed
+(phosh:12497): GLib-GIO-DEBUG: 19:38:43.984: mnt_monitor_get_fd failed: Operation not permitted
+(phosh:12497): phosh-mount-manager-DEBUG: 19:38:43.994: Session active: 0
+(phosh:12497): GLib-DEBUG: 19:38:44.001: unsetenv() is not thread-safe and should not be used after threads are created
+(phosh:12497): phosh-gnome-shell-manager-DEBUG: 19:38:44.002: Creating gnome shell DBus manager
+(phosh:12497): phosh-gnome-shell-manager-DEBUG: 19:38:44.005: Key repeat enabled (delay: 500, interval: 30)
+(phosh:12497): phosh-keyboard-events-DEBUG: 19:38:44.007: Grabbing accelerator <Shift>Print
+(phosh:12497): phosh-keyboard-events-DEBUG: 19:38:44.011: Grabbing accelerator <Alt>F2
+(phosh:12497): phosh-network-auth-manager-DEBUG: 19:38:44.014: Network-auth-manager initialized
+phoc-wlroots-INFO: 19:38:44.018: [render/gles2/pass.c:112] LODOS_NODRM shm commit frame=4 size=720x1600 sample_rgb_sum=0 nonblack=0/4096
+(phosh:12497): phosh-emergency-calls-manager-DEBUG: 19:38:44.019: Emergency calls disabled in settings
+phosh-emergency-calls-manager-Message: 19:38:44.021: Disabling emergency calls
+(phosh:12497): phosh-shell-DEBUG: 19:38:44.024: Primary monitor 0x550026cde0 scale is 1.000000, mode: 720x1600, transform is 0
+phosh-main-Message: 19:38:44.025: Phosh ready after 1.78s
+Gdk-Message: 19:38:44.028: Error 71 (Protocol error) dispatching to Wayland display.
+(phoc:12456): phoc-input-device-DEBUG: 19:38:44.047: Device destroy 0x5500f974a0
+(phoc:12456): phoc-seat-DEBUG: 19:38:44.048: Removing pointer device: wayland-pointer-seat0
+(phoc:12456): phoc-input-device-DEBUG: 19:38:44.050: Device destroy 0x5500efaa40
+(phoc:12456): phoc-seat-DEBUG: 19:38:44.051: Removing touch device: wayland-touch-seat0
+(phoc:12456): phoc-input-device-DEBUG: 19:38:44.052: Device destroy 0x5500ecf050
+(phoc:12456): GLib-DEBUG: 19:38:44.095: unsetenv() is not thread-safe and should not be used after threads are created
+```
