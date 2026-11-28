@@ -13,8 +13,8 @@ object LaunchRouter {
     )
 
     fun route(state: State): Destination = when {
-        !state.onboardingComplete -> Destination.Onboarding
         state.rootfsPresent -> Destination.Desktop
+        !state.onboardingComplete -> Destination.Onboarding
         else -> Destination.Setup
     }
 }

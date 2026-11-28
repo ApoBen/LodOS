@@ -46,7 +46,8 @@ class MainActivity : Activity() {
         ))) {
             Destination.Onboarding -> startActivityForResult(Intent(this, OnboardingActivity::class.java), REQUEST_ONBOARDING)
             Destination.Setup -> startActivity(Intent(this, SetupActivity::class.java))
-            Destination.Desktop -> startActivity(Intent(this, DisplayActivity::class.java))
+            Destination.Desktop -> startActivity(Intent(this, DisplayActivity::class.java)
+                .putExtra("client", org.lodos.app.session.DesktopLaunchPlan.SESSION_CLIENT))
         }
     }
 
