@@ -38,9 +38,22 @@ object GameLaunch {
         env.putAll(explicitOverrides)
         // The shell command is a single argument to bash -lc. Quote every guest
         // argument independently so whitespace, quotes, and expansions stay literal.
-        val shell = (listOf(exePath) + args).joinToString(" ") { shellQuote(it) }
+        val runtime = if (profile != GameProfile.DEFAULT) {
+            profile.compatPresetId?.let { compatPresets?.preset(it)?.runtime }
+        } else {
+            null
+        } ?: CompatPresets.RUNTIME_BOX64
+        val launcher = if (isWindowsExecutable(exePath)) CompatPresets.launcherFor(runtime) else emptyList()
+        val shell = (launcher + listOf(exePath) + args).mapIndexed { i, v ->
+            if (i < launcher.size) v else shellQuote(v)
+        }.joinToString(" ")
         return GameLaunchPlan(listOf("/bin/bash", "-lc", shell), env.toMap())
     }
+
+    private val WINDOWS_EXTENSIONS = setOf("exe", "bat", "msi")
+
+    private fun isWindowsExecutable(path: String): Boolean =
+        path.substringAfterLast('.', "").lowercase() in WINDOWS_EXTENSIONS
 
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
 }
