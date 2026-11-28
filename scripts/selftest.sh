@@ -210,7 +210,14 @@ else
     record_skip "ahb_wsi_client" "gcc not installed"
 fi
 
-# 8. Rust host test suite via scripts/ci-native.sh (needs cargo)
+# 8. Cross-language Rust <-> C AHB-WSI E2E test (needs cargo + cc)
+if command -v cargo >/dev/null 2>&1 && command -v cc >/dev/null 2>&1; then
+    run_check "ahb-e2e" bash scripts/ahb-e2e-test.sh
+else
+    record_skip "ahb-e2e" "cargo or cc not installed"
+fi
+
+# 9. Rust host test suite via scripts/ci-native.sh (needs cargo)
 if command -v cargo >/dev/null 2>&1; then
     run_check "ci-native" bash scripts/ci-native.sh
 else

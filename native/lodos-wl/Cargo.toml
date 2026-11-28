@@ -15,6 +15,10 @@ crate-type = ["cdylib", "rlib"]
 name = "lodos-wl"
 path = "src/main.rs"
 
+[[bin]]
+name = "ahb-mock-server"
+path = "src/bin/ahb_mock_server.rs"
+
 [features]
 default = []
 headless = []
