@@ -191,7 +191,9 @@ cat > "$BUILD/panfrost_icd.aarch64.json" <<'JSON'
   }
 }
 JSON
-if ! strings "$BUILD/libvulkan_panfrost.so" | grep -q '/dev/mali'; then
+# Capture first: with pipefail, `strings | grep -q` reports SIGPIPE as failure.
+S=$(strings "$BUILD/libvulkan_panfrost.so")
+if ! grep -q '/dev/mali' <<<"$S"; then
     if [ "$KBASE_SRC" = zenithblue ]; then
         echo "kbase (/dev/mali0) backend NOT compiled in (zenithblue series applied: $want_id)" >&2
         exit 1
