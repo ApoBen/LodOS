@@ -17,7 +17,10 @@ echo "$ps" | grep -E '^u0_a[0-9]+ +phoc' || { echo "phoc not app uid"; exit 1; }
 echo "$ps" | grep -E '^u0_a[0-9]+ +phosh' || { echo "phosh not app uid"; exit 1; }
 adb exec-out screencap -p > /tmp/T110.a.png
 adb shell dumpsys window | grep -q "isKeyguardShowing=true" && { echo "PHONE_LOCKED before swipe"; exit 1; }
-adb shell input swipe 540 2300 540 700 300
+H=$(adb shell wm size | tr -d "\r" | awk -F"[x ]" '/Physical/{print $NF}'); W=$(adb shell wm size | tr -d "\r" | awk -F"[ x]" '/Physical/{print $(NF-1)}')
+[ -n "$H" ] || H=2712; [ -n "$W" ] || W=1220
+echo "display ${W}x${H}"
+adb shell input swipe $((W/2)) $((H-40)) $((W/2)) $((H/3)) 300
 sleep 3
 adb exec-out screencap -p > /tmp/T110.b.png
 python3 -I - <<'PY'
