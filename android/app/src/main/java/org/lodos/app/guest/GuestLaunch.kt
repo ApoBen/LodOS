@@ -29,6 +29,8 @@ data class GuestSpec(
     val lodosInit: Boolean = false,
     /** Arguments for /sbin/lodos-init, used by managed desktop sessions. */
     val lodosInitArgs: List<String> = emptyList(),
+    /** Optional device-presence override for deterministic callers/tests; null probes the host device. */
+    val kgslPresent: Boolean? = null,
 )
 
 /** Pure builder for the app-uid proot guest command (T046). No process spawn here. */
@@ -68,6 +70,7 @@ object GuestLaunch {
 
     /** Clean guest env (passed via `env -i`); lite env merged, extraEnv wins. */
     fun guestEnv(spec: GuestSpec): Map<String, String> {
+        val gpuPlan = guestGpuPlan(spec)
         val e = linkedMapOf(
             "HOME" to "/root",
             "PATH" to GUEST_PATH,
@@ -81,8 +84,16 @@ object GuestLaunch {
         if (spec.lite != null) e["LODOS_GSETTINGS_OVERRIDE"] = "$GUEST_SCHEMA_DIR/99-lodos.gschema.override"
         e.putAll(spec.settingsEnv)
         e.putAll(spec.extraEnv)
+        // TU_DEBUG is reserved for explicit developer tooling, and must not leak into guest Turnip.
+        if (gpuPlan.binds.isNotEmpty()) e.remove("TU_DEBUG")
+        e.putAll(gpuPlan.env)
         return e
     }
+
+    private fun guestGpuPlan(spec: GuestSpec) = org.lodos.app.device.GuestGpuEnv.plan(
+        spec.settingsEnv["LODOS_GPU_DRIVER"],
+        spec.kgslPresent ?: File(org.lodos.app.device.GuestGpuEnv.KGSL_DEVICE).exists(),
+    )
 
     /** hostEnv + guestEnv (guest keys never shadow PROOT_*). */
     fun buildEnv(spec: GuestSpec): Map<String, String> {
@@ -103,6 +114,7 @@ object GuestLaunch {
             "-b", "${p.runDir}:$GUEST_RUN",
         )
         p.sdcard?.let { a += listOf("-b", "$it:/sdcard") }
+        guestGpuPlan(spec).binds.forEach { device -> a += listOf("-b", device) }
         spec.extraBinds.forEach { (h, g) -> a += listOf("-b", "$h:$g") }
         spec.lite?.let { profile ->
             val override = File(p.filesDir, "lite/99-lodos.gschema.override")
