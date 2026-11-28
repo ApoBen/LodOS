@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# T110: launch the installed app through its real launcher entry point and
-# verify the app-uid phoc/phosh session reaches the hosted display.
+# T110: exercise the normal launcher -> desktop session path on the phone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source orch/env.sh
@@ -21,8 +20,8 @@ mkdir -p "$OUT" docs/screens
 ready=0
 for _ in $(seq 1 120); do
   ps=$("${ADB[@]}" shell 'ps -A -o USER,NAME' | tr -d '\r')
-  if grep -Eq '^u0_a[0-9]+ +phoc([[:space:]]|$)' <<<"$ps" &&
-     grep -Eq '^u0_a[0-9]+ +phosh([[:space:]]|$)' <<<"$ps"; then
+  if grep -Eq '^u0_a[0-9]+[[:space:]]+phoc([[:space:]]|$)' <<< "$ps" &&
+     grep -Eq '^u0_a[0-9]+[[:space:]]+phosh([[:space:]]|$)' <<< "$ps"; then
     ready=1
     break
   fi
@@ -39,6 +38,6 @@ done
 }
 
 sleep 2
-"${ADB[@]}" exec-out screencap -p > "$OUT/launcher-phosh.png"
-cp "$OUT/launcher-phosh.png" docs/screens/T110-launcher-phosh.png
+"${ADB[@]}" exec-out screencap -p > "$OUT/T110.png"
+cp "$OUT/T110.png" docs/screens/T110-launcher-phosh.png
 echo "PHONE_LAUNCHER_DESKTOP READY"

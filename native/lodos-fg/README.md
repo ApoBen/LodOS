@@ -50,6 +50,7 @@ The layer is disabled unless `LODOS_FG=1` (also accepts `true` or `yes`). By def
 
 | Variable | Meaning |
 |---|---|
+| `PH_PATTERN` | Test harness pattern: `gray` or moving white square `move` (default checker). |
 | `LODOS_FG` | Enables the layer when set to `1`, `true`, or `yes`. |
 | `LODOS_FG_DEBUG` | Set to `1` to log swapchain capability scaling diagnostics. |
 | `LODOS_FG_PRESET` | Scale preset: `quality` (1.5x), `performance` (2x), or default `balanced` (1.7x). |
