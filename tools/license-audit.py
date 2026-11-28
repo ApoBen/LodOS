@@ -14,35 +14,43 @@ OWN_SOURCE_EXTS = {
     ".java", ".kt", ".kts", ".map", ".pa", ".py", ".rs", ".sh",
 }
 OWN_SOURCE_NAMES = {"CMakeLists.txt", "gradlew", "pre-commit"}
-SPDX_RE = re.compile(r"SPDX-License-Identifier:\s*([A-Za-z0-9_.+\-()]+(?:\s+(?:OR|AND|WITH)\s+[A-Za-z0-9_.+\-()]+)*)", re.I)
+SPDX_RE = re.compile(
+    r"SPDX-License-Identifier:\s*([A-Za-z0-9_.+\-()]+(?:\s+(?:OR|AND|WITH)\s+[A-Za-z0-9_.+\-()]+)*)",
+    re.I,
+)
 
 COMPAT_PATTERNS = (
     "gpl-3.0-or-later",
     "gpl-3.0",
     "gpl-2.0-or-later",
+    "gpl-2.0-only",
+    "gpl-2.0",
     "lgpl-3.0-or-later",
     "lgpl-3.0",
+    "lgpl-2.1-or-later",
     "lgpl-2.1",
+    "lgpl-2.0",
     "apache-2.0",
     "apache 2.0",
     "bsd-3-clause",
     "bsd-2-clause",
+    "bsd",
     "0bsd",
     "unlicense",
     "zlib",
     "isc",
+    "mpl-2.0",
     "khronos",
     "mit",
 )
 
 INCOMPAT_PATTERNS = (
-    "proprietary",
+    "proprietary license",
+    "proprietary software",
+    "end user license agreement",
     "cc-by-nc",
     "cc by-nc",
     "non-commercial",
-    "gpl-2.0-only",
-    "gplv2 only",
-    "gpl-2.0 only",
 )
 
 
@@ -64,6 +72,18 @@ def git_tracked_files(root: Path) -> list[str]:
             continue
         out.append(rel)
     return out
+
+
+def is_gitignored(root: Path, rel_path: str) -> bool:
+    if not (root / ".git").exists():
+        return False
+    proc = subprocess.run(
+        ["git", "-C", str(root), "check-ignore", "-q", rel_path],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return proc.returncode == 0
 
 
 def is_own_source(rel: str) -> bool:
@@ -135,9 +155,11 @@ def classify_license_text(lic_text: str) -> str:
         return "unknown"
     for pat in INCOMPAT_PATTERNS:
         if pat in low:
-            if "gpl-2.0" in pat and "linux-syscall-note" in low:
-                continue
             return "no"
+    if re.search(r"\bproprietary\b", low) and not any(
+        re.search(rf"\b{re.escape(c)}\b", low) for c in COMPAT_PATTERNS
+    ):
+        return "no"
     for pat in COMPAT_PATTERNS:
         if re.search(rf"\b{re.escape(pat)}\b", low):
             return "yes"
@@ -147,26 +169,72 @@ def classify_license_text(lic_text: str) -> str:
 
 
 def extract_license_summary(text: str) -> str | None:
-    for line in text.splitlines():
+    """Identify license from the first ~45 lines (titles, SPDX, explicit grants)."""
+    head_lines = text.splitlines()[:45]
+    head = "\n".join(head_lines)
+    low = head.lower()
+
+    for line in head_lines:
         m = re.match(r"^\s*(?:[-*]\s*)?(?:\*\*)?License(?:\*\*)?\s*:\s*(.+)$", line, re.I)
         if m:
             return m.group(1).strip()
-    m = SPDX_RE.search(text)
+
+    m = SPDX_RE.search(head)
     if m:
         return m.group(1).strip()
-    low = text.lower()
-    if "permission is hereby granted, free of charge" in low:
+
+    # Standard FSF / OSI license headers (check before any proprietary keyword heuristics).
+    if "gnu lesser general public license" in low or "gnu library general public license" in low:
+        if "version 3" in low:
+            return "LGPL-3.0-or-later"
+        if "version 2.1" in low:
+            return "LGPL-2.1"
+        if "version 2" in low:
+            return "LGPL-2.0"
+        return "LGPL"
+
+    if "gnu general public license" in low:
+        if "version 3" in low:
+            return "GPL-3.0-or-later"
+        if "version 2" in low or "either version 2" in low:
+            if "any later version" in low or "or (at your option)" in low:
+                return "GPL-2.0-or-later"
+            return "GPL-2.0-only (separate process)"
+        return "GPL"
+
+    if "apache license" in low and ("2.0" in low or "version 2" in low):
+        return "Apache-2.0"
+    if "mit license" in low or "permission is hereby granted, free of charge" in low:
         return "MIT"
+    if "redistribution and use in source and binary forms" in low:
+        if "neither the name" in low:
+            return "BSD-3-Clause"
+        return "BSD-2-Clause"
+    if "isc license" in low:
+        return "ISC"
+    if "this is free and unencumbered software" in low or "the unlicense" in low:
+        return "Unlicense"
+    if "mozilla public license" in low and "2.0" in low:
+        return "MPL-2.0"
+
     for pat in INCOMPAT_PATTERNS:
         if pat in low:
             return pat
+    if re.search(r"\beula\b", low) or (
+        "all rights reserved" in low
+        and not any(g in low for g in ("permission is hereby granted", "redistribution", "free software", "apache"))
+    ):
+        return "proprietary (all rights reserved / EULA)"
+
     for pat in COMPAT_PATTERNS:
         if re.search(rf"\b{re.escape(pat)}\b", low):
             return pat.upper() if pat in ("mit", "isc", "bsd") else pat
     return None
 
 
-def audit_component(root: Path, rel_dir: str, kind: str, tp_rows: dict[str, tuple[str, str]]) -> dict[str, str]:
+def audit_component(
+    root: Path, rel_dir: str, kind: str, tp_rows: dict[str, tuple[str, str]], local_only: bool
+) -> dict[str, str | bool]:
     comp_dir = root / rel_dir
     comp_name = comp_dir.name
     readme_text = ""
@@ -186,13 +254,14 @@ def audit_component(root: Path, rel_dir: str, kind: str, tp_rows: dict[str, tupl
                 "license": summary,
                 "evidence": lf.relative_to(root).as_posix(),
                 "compatible": classify_license_text(summary),
+                "local_only": local_only,
             }
 
     # 2) README.md in the component directory.
     readme = comp_dir / "README.md"
     if readme.is_file():
         readme_text = readme.read_text(encoding="utf-8", errors="replace")
-        for line in readme_text.splitlines():
+        for line in readme_text.splitlines()[:45]:
             m = re.match(r"^\s*(?:[-*]\s*)?(?:\*\*)?License(?:\*\*)?\s*:\s*(.+)$", line, re.I)
             if m:
                 lic = m.group(1).strip()
@@ -202,6 +271,7 @@ def audit_component(root: Path, rel_dir: str, kind: str, tp_rows: dict[str, tupl
                     "license": lic,
                     "evidence": readme.relative_to(root).as_posix(),
                     "compatible": classify_license_text(lic),
+                    "local_only": local_only,
                 }
 
     # 3) Matching row in THIRD_PARTY.md.
@@ -214,9 +284,10 @@ def audit_component(root: Path, rel_dir: str, kind: str, tp_rows: dict[str, tupl
             "license": lic,
             "evidence": evidence,
             "compatible": classify_license_text(lic),
+            "local_only": local_only,
         }
 
-    # 4) Fallback scan of any tracked text/header inside the component directory.
+    # 4) Fallback scan of files directly inside the component directory.
     for f in sorted(comp_dir.iterdir()):
         if f.is_file():
             txt = f.read_text(encoding="utf-8", errors="replace")[:4096]
@@ -228,6 +299,7 @@ def audit_component(root: Path, rel_dir: str, kind: str, tp_rows: dict[str, tupl
                     "license": summary,
                     "evidence": f.relative_to(root).as_posix(),
                     "compatible": classify_license_text(summary),
+                    "local_only": local_only,
                 }
 
     return {
@@ -235,24 +307,25 @@ def audit_component(root: Path, rel_dir: str, kind: str, tp_rows: dict[str, tupl
         "kind": kind,
         "license": "missing",
         "evidence": rel_dir,
-        "compatible": "no",
+        "compatible": "unknown" if local_only else "no",
+        "local_only": local_only,
     }
 
 
-def discover_components(root: Path, tracked: list[str]) -> list[tuple[str, str]]:
-    seen: dict[str, str] = {}
+def discover_components(root: Path, tracked: list[str]) -> list[tuple[str, str, bool]]:
+    seen: dict[str, tuple[str, bool]] = {}
     for rel in tracked:
         parts = Path(rel).parts
         if len(parts) >= 2 and parts[0] == "patches":
             comp_rel = f"patches/{parts[1]}"
             if (root / comp_rel).is_dir():
-                seen.setdefault(comp_rel, "patches")
+                seen.setdefault(comp_rel, ("patches", False))
         elif "third_party" in parts:
             idx = parts.index("third_party")
             if idx + 1 < len(parts):
                 comp_rel = "/".join(parts[: idx + 2])
                 if (root / comp_rel).is_dir():
-                    seen.setdefault(comp_rel, "third_party")
+                    seen.setdefault(comp_rel, ("third_party", False))
 
     tp_root = root / "third_party"
     if tp_root.is_dir():
@@ -263,16 +336,19 @@ def discover_components(root: Path, tracked: list[str]) -> list[tuple[str, str]]
                 subs = [s for s in sorted(entry.iterdir()) if s.is_dir()]
                 if subs:
                     for s in subs:
-                        seen.setdefault(s.relative_to(root).as_posix(), "third_party")
+                        rel_s = s.relative_to(root).as_posix()
+                        seen.setdefault(rel_s, ("third_party", is_gitignored(root, rel_s)))
                     continue
-            seen.setdefault(entry.relative_to(root).as_posix(), "third_party")
+            rel_e = entry.relative_to(root).as_posix()
+            seen.setdefault(rel_e, ("third_party", is_gitignored(root, rel_e)))
 
-    return sorted(seen.items())
+    return [(k, v[0], v[1]) for k, v in sorted(seen.items())]
 
 
 def render_markdown(
     summary: dict[str, int],
-    components: list[dict[str, str]],
+    shipped_components: list[dict[str, str | bool]],
+    local_components: list[dict[str, str | bool]],
     nospdx_files: list[str],
     spdx_files: list[tuple[str, str]],
     counts_by_class: dict[str, int],
@@ -289,18 +365,34 @@ def render_markdown(
         f"- Own source files: **{summary['own']}** (`spdx={summary['spdx']}`, `nospdx={summary['nospdx']}`)",
         f"- Classification counts: `own={counts_by_class['own']}`, `third_party={counts_by_class['third_party']}`, `patches={counts_by_class['patches']}`, `data={counts_by_class['data']}`, `docs={counts_by_class['docs']}`, `other={counts_by_class['other']}`",
         f"- Audited third-party/patch components: **{summary['thirdparty']}** (`unknown={summary['unknown']}`, `incompat={summary['incompat']}`)",
-        "- Note: gitignored upstream checkouts (if cloned locally) live under `third_party/src/` and are tracked in `THIRD_PARTY.md`.",
+        "- Note: gitignored upstream checkouts under `third_party/src/` are listed in the local-only table below and never shipped in the repo.",
         "",
         "## Third-Party & Patched Components",
         "",
         "| Component | Kind | License | Evidence | GPL-3.0 Compatible |",
         "| :--- | :--- | :--- | :--- | :--- |",
     ]
-    for row in components:
-        lic = row["license"].replace("|", "\\|")
+    for row in shipped_components:
+        lic = str(row["license"]).replace("|", "\\|")
         lines.append(
             f"| `{row['component']}` | {row['kind']} | {lic} | `{row['evidence']}` | {row['compatible']} |"
         )
+
+    lines.extend([
+        "",
+        "## Local-only (not shipped)",
+        "",
+        "| Component | Kind | License | Evidence | Note |",
+        "| :--- | :--- | :--- | :--- | :--- |",
+    ])
+    if local_components:
+        for row in local_components:
+            lic = str(row["license"]).replace("|", "\\|")
+            lines.append(
+                f"| `{row['component']}` | {row['kind']} | {lic} | `{row['evidence']}` | local-only (compatible: {row['compatible']}) |"
+            )
+    else:
+        lines.append("| _none present locally_ | — | — | `third_party/src/` | gitignored local clones not present |")
 
     lines.extend(["", "## Own Source Files With SPDX", ""])
     if spdx_files:
@@ -354,12 +446,18 @@ def main(argv: list[str]) -> int:
             counts_by_class["other"] += 1
 
     comp_specs = discover_components(root, tracked)
-    components: list[dict[str, str]] = []
+    shipped_components: list[dict[str, str | bool]] = []
+    local_components: list[dict[str, str | bool]] = []
     unknown_count = 0
     incompat_count = 0
-    for comp_rel, kind in comp_specs:
-        res = audit_component(root, comp_rel, kind, tp_rows)
-        components.append(res)
+
+    for comp_rel, kind, local_only in comp_specs:
+        res = audit_component(root, comp_rel, kind, tp_rows, local_only)
+        if local_only:
+            local_components.append(res)
+            print(f"LOCAL-ONLY {res['component']}: {res['license']} ({res['evidence']})")
+            continue
+        shipped_components.append(res)
         if res["compatible"] == "unknown":
             unknown_count += 1
             print(f"UNKNOWN {res['component']}: {res['license']} ({res['evidence']})")
@@ -374,7 +472,7 @@ def main(argv: list[str]) -> int:
         "own": counts_by_class["own"],
         "spdx": len(spdx_files),
         "nospdx": len(nospdx_files),
-        "thirdparty": len(components),
+        "thirdparty": len(shipped_components) + len(local_components),
         "unknown": unknown_count,
         "incompat": incompat_count,
     }
@@ -383,7 +481,9 @@ def main(argv: list[str]) -> int:
         out_path = Path(args.markdown)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(
-            render_markdown(summary, components, nospdx_files, spdx_files, counts_by_class),
+            render_markdown(
+                summary, shipped_components, local_components, nospdx_files, spdx_files, counts_by_class
+            ),
             encoding="utf-8",
         )
 
