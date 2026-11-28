@@ -3,6 +3,8 @@ package org.lodos.app.settings
 import org.lodos.app.lite.LiteMode
 import org.lodos.app.lite.LiteProfile
 import org.lodos.app.lite.Tier
+import org.lodos.app.device.DeviceClass
+import org.lodos.app.device.DeviceFacts
 
 /** Pure mapping from persisted choices to guest environment variables. */
 object SettingsEnv {
@@ -12,8 +14,13 @@ object SettingsEnv {
         else -> LiteMode.profileFor(liteTier)
     }
 
-    fun toEnv(settings: LodosSettings, liteTier: Tier): Map<String, String> = buildMap {
+    fun toEnv(settings: LodosSettings, liteTier: Tier, deviceFacts: DeviceFacts? = null): Map<String, String> = buildMap {
         putAll(LiteMode.toGuestEnv(liteProfile(settings, liteTier)))
+        deviceFacts?.let { facts ->
+            val profile = DeviceClass.classify(facts, settings.uiMode)
+            put("LODOS_UI", profile.ui)
+            put("LODOS_GPU_DRIVER", profile.gpuDriver)
+        }
         when (settings.fgPreset) {
             LodosSettings.FG_QUALITY, LodosSettings.FG_BALANCED, LodosSettings.FG_PERFORMANCE -> {
                 put("LODOS_FG", "1")

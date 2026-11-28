@@ -31,7 +31,7 @@ export PATH="$TOOLBIN:$PATH"
 if [ ! -f "$BUILD/build.ninja" ]; then
     meson setup "$BUILD" "$SRC" \
         --cross-file "$CROSS" \
-        --prefix="$BUILD/install" --libdir=lib --buildtype=release \
+        --prefix="$BUILD/install" --libdir=lib \
         -Dplatforms=android -Dandroid-stub=true \
         -Dgallium-drivers= -Dvulkan-drivers=freedreno \
         -Dfreedreno-kmds=kgsl -Dbuildtype=release \

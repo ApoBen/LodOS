@@ -21,6 +21,7 @@ import org.lodos.app.DisplayActivity
 import org.lodos.app.guest.GuestSpec
 import org.lodos.app.lite.AndroidDeviceSpec
 import org.lodos.app.lite.LiteMode
+import org.lodos.app.device.AndroidDeviceFacts
 import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.settings.SettingsEnv
 import org.lodos.app.storage.StorageAccess
@@ -153,6 +154,8 @@ class GuestSessionService : Service() {
             sdcardGrant = sdcard,
             tmpDir = tmp.absolutePath,
             audioSocket = audioSocket.absolutePath,
+            deviceEnv = SettingsEnv.toEnv(settings, tier, AndroidDeviceFacts.read(this))
+                .filterKeys { it == "LODOS_UI" || it == "LODOS_GPU_DRIVER" },
         )
     }
 
