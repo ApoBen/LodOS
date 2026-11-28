@@ -1,5 +1,6 @@
 #define VK_NO_PROTOTYPES
 #include "fg_blend.h"
+#include "fg_flow.h"
 #include "fsr1_core.h"
 #include "fsr1_spv.h"
 #include <stdint.h>
@@ -75,6 +76,7 @@ typedef struct DeviceDispatch {
   PFN_vkCmdWriteTimestamp write_timestamp;
   PFN_vkGetQueryPoolResults get_query_results;
   LodosFsr1Vk fsr_vk;
+  fg_flow_vk flow_vk;
   VkPhysicalDevice physical;
   VkQueue queue;
   uint32_t queue_family;
@@ -101,6 +103,11 @@ typedef struct ProxySwapchain {
   VkDeviceMemory *mid_mem, *dst_mem;
   VkImageView *src_view, *mid_view, *dst_view;
   VkImageView prev_view;
+  VkImage flow_prev;
+  VkDeviceMemory flow_prev_mem;
+  VkImageView flow_prev_view;
+  VkImageLayout flow_prev_layout;
+  int flow_prev_valid;
   uint8_t *fsr_initialized;
   /* Last completed downstream frame, retained independently of swapchain
    * image ownership so it remains valid after that image is reacquired. */
@@ -110,7 +117,9 @@ typedef struct ProxySwapchain {
   VkImageLayout prev_layout;
   LodosFsr1 fsr;
   LodosBlend blend;
+  fg_flow *flow;
   int fsr_ready, use_fsr;
+  int flow_recorded;
   VkQueryPool stats_queries;
   uint64_t stats_fsr_total, stats_insert_total;
   uint32_t stats_count;
@@ -538,6 +547,18 @@ static VkResult VKAPI_CALL layer_create_device(VkPhysicalDevice p,
   FSR_LOAD(CmdDispatch, PFN_vkCmdDispatch, "vkCmdDispatch");
   FSR_LOAD(CmdPipelineBarrier, PFN_vkCmdPipelineBarrier,
            "vkCmdPipelineBarrier");
+  d->flow_vk.CreateBuffer = (PFN_vkCreateBuffer)gdpa(*out, "vkCreateBuffer");
+  d->flow_vk.DestroyBuffer = (PFN_vkDestroyBuffer)gdpa(*out, "vkDestroyBuffer");
+  d->flow_vk.GetBufferMemoryRequirements = (PFN_vkGetBufferMemoryRequirements)gdpa(*out, "vkGetBufferMemoryRequirements");
+  d->flow_vk.AllocateMemory = (PFN_vkAllocateMemory)gdpa(*out, "vkAllocateMemory");
+  d->flow_vk.FreeMemory = (PFN_vkFreeMemory)gdpa(*out, "vkFreeMemory");
+  d->flow_vk.BindBufferMemory = (PFN_vkBindBufferMemory)gdpa(*out, "vkBindBufferMemory");
+  d->flow_vk.MapMemory = (PFN_vkMapMemory)gdpa(*out, "vkMapMemory");
+  d->flow_vk.UnmapMemory = (PFN_vkUnmapMemory)gdpa(*out, "vkUnmapMemory");
+  d->flow_vk.GetPhysicalDeviceMemoryProperties =
+      (PFN_vkGetPhysicalDeviceMemoryProperties)id->gipa(
+          id->instance, "vkGetPhysicalDeviceMemoryProperties");
+  d->flow_vk.CmdCopyImageToBuffer = (PFN_vkCmdCopyImageToBuffer)gdpa(*out, "vkCmdCopyImageToBuffer");
 #undef FSR_LOAD
   d->physical = p;
   if (id->get_properties) {
@@ -750,6 +771,84 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
     VkImageLayout cur_layout = blend_cur_fsr
                                    ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
                                    : s->layouts[appidx];
+    if (fg_env && !strcmp(fg_env, "5") && s->flow_prev_valid &&
+        s->flow_prev_view) {
+      VkImageView cur_view = s->src_view[appidx];
+      if (!cur_view && d->create_view) {
+        VkImageViewCreateInfo vi = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+            .image = s->images[appidx], .viewType = VK_IMAGE_VIEW_TYPE_2D,
+            .format = s->format,
+            .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        if (d->create_view(d->device, &vi, NULL, &cur_view) == VK_SUCCESS)
+          s->src_view[appidx] = cur_view;
+      }
+      if (cur_view) {
+        if (!s->flow) {
+          fg_flow_vk fv = d->flow_vk;
+          fv.CreateSampler=d->fsr_vk.CreateSampler;
+          fv.DestroySampler=d->fsr_vk.DestroySampler;
+          fv.CreateDescriptorSetLayout=d->fsr_vk.CreateDescriptorSetLayout;
+          fv.DestroyDescriptorSetLayout=d->fsr_vk.DestroyDescriptorSetLayout;
+          fv.CreatePipelineLayout=d->fsr_vk.CreatePipelineLayout;
+          fv.DestroyPipelineLayout=d->fsr_vk.DestroyPipelineLayout;
+          fv.CreateShaderModule=d->fsr_vk.CreateShaderModule;
+          fv.DestroyShaderModule=d->fsr_vk.DestroyShaderModule;
+          fv.CreateComputePipelines=d->fsr_vk.CreateComputePipelines;
+          fv.DestroyPipeline=d->fsr_vk.DestroyPipeline;
+          fv.CreateDescriptorPool=d->fsr_vk.CreateDescriptorPool;
+          fv.DestroyDescriptorPool=d->fsr_vk.DestroyDescriptorPool;
+          fv.AllocateDescriptorSets=d->fsr_vk.AllocateDescriptorSets;
+          fv.UpdateDescriptorSets=d->fsr_vk.UpdateDescriptorSets;
+          fv.CmdPipelineBarrier=d->fsr_vk.CmdPipelineBarrier;
+          fv.CmdBindPipeline=d->fsr_vk.CmdBindPipeline;
+          fv.CmdBindDescriptorSets=d->fsr_vk.CmdBindDescriptorSets;
+          fv.CmdPushConstants=d->fsr_vk.CmdPushConstants;
+          fv.CmdDispatch=d->fsr_vk.CmdDispatch;
+          s->flow = fg_flow_create(&fv, d->device, d->physical,
+                                   s->app_extent.width, s->app_extent.height);
+        }
+        if (s->flow) {
+          VkImage flow_cur = s->images[appidx];
+          VkImageLayout flow_cur_layout = s->layouts[appidx];
+          VkImageMemoryBarrier fb[2] = {
+              {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+               .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+               .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+               .oldLayout = s->flow_prev_layout,
+               .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+               .image = s->flow_prev,
+               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}},
+              {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+               .srcAccessMask = flow_cur_layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+                                    ? VK_ACCESS_TRANSFER_READ_BIT
+                                    : VK_ACCESS_MEMORY_WRITE_BIT,
+               .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+               .oldLayout = flow_cur_layout,
+               .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+               .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+               .image = flow_cur,
+               .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}}};
+          d->barrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, NULL, 0,
+                     NULL, 2, fb);
+          fg_flow_record(s->flow, cmd, s->flow_prev_view, cur_view);
+          fb[0].srcAccessMask = fb[1].srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+          fb[0].dstAccessMask = fb[1].dstAccessMask = 0;
+          fb[0].oldLayout = fb[1].oldLayout =
+              VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+          fb[0].newLayout = s->flow_prev_layout;
+          fb[1].newLayout = flow_cur_layout;
+          d->barrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                     VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0,
+                     NULL, 2, fb);
+          s->flow_recorded = 1;
+        }
+      }
+    }
     VkImageMemoryBarrier inputs[2] = {
         {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
          .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
@@ -999,6 +1098,15 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
       fprintf(stderr, "LODOS_FG present seq=%llu kind=D src=%llu\n",
               (unsigned long long)seq, (unsigned long long)s->present_count);
     d->wait_idle(q);
+    if (s->flow_recorded && getenv("LODOS_FG_FLOW_LOG") &&
+        !strcmp(getenv("LODOS_FG_FLOW_LOG"), "1")) {
+      int blocks, moving, dx, dy;
+      if (fg_flow_stats(s->flow, &blocks, &moving, &dx, &dy))
+        fprintf(stderr, "LODOS_FG flow seq=%llu blocks=%d moving=%d mode_dx=%d mode_dy=%d\n",
+                (unsigned long long)(s->present_count * 2 - 1), blocks,
+                moving, dx, dy);
+    }
+    s->flow_recorded = 0;
     if (capture && buf && mem) {
       void *map = NULL;
       if (d->map_memory(d->device, mem, 0, sz, 0, &map) == VK_SUCCESS) {
@@ -1101,6 +1209,66 @@ static VkResult capture_prev(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
   dst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
   d->barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
              VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &dst);
+  if (s->flow_prev) {
+    VkImage app_image = s->images[appidx];
+    VkImageLayout app_layout = s->layouts[appidx];
+    VkImageMemoryBarrier app_src = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+        .srcAccessMask = app_layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+                             ? VK_ACCESS_TRANSFER_READ_BIT
+                             : VK_ACCESS_MEMORY_WRITE_BIT,
+        .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+        .oldLayout = app_layout,
+        .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .image = app_image,
+        .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    VkImageMemoryBarrier app_dst = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+        .srcAccessMask = s->flow_prev_layout == VK_IMAGE_LAYOUT_UNDEFINED
+                             ? 0
+                             : VK_ACCESS_TRANSFER_READ_BIT,
+        .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+        .oldLayout = s->flow_prev_layout,
+        .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .image = s->flow_prev,
+        .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    d->barrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+               VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1,
+               &app_src);
+    d->barrier(cmd, s->flow_prev_layout == VK_IMAGE_LAYOUT_UNDEFINED
+                        ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
+                        : VK_PIPELINE_STAGE_TRANSFER_BIT,
+               VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1,
+               &app_dst);
+    VkImageBlit app_blit = {
+        .srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+        .srcOffsets = {{0, 0, 0}, {(int32_t)s->app_extent.width,
+                                  (int32_t)s->app_extent.height, 1}},
+        .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+        .dstOffsets = {{0, 0, 0}, {(int32_t)s->app_extent.width,
+                                  (int32_t)s->app_extent.height, 1}}};
+    d->blit(cmd, app_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            s->flow_prev, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &app_blit,
+            VK_FILTER_NEAREST);
+    app_src.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    app_src.dstAccessMask = 0;
+    app_src.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    app_src.newLayout = app_layout;
+    d->barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+               VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1,
+               &app_src);
+    app_dst.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    app_dst.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    app_dst.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    app_dst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    d->barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+               VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1,
+               &app_dst);
+  }
   d->end_cmd(cmd);
   VkSubmitInfo sub = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                       .commandBufferCount = 1,
@@ -1109,6 +1277,10 @@ static VkResult capture_prev(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
   if (r == VK_SUCCESS) {
     d->wait_idle(q);
     s->prev_layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    if (s->flow_prev) {
+      s->flow_prev_layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+      s->flow_prev_valid = 1;
+    }
   }
   d->free_cmd(d->device, s->pool, 1, &cmd);
   return r;
@@ -1723,6 +1895,17 @@ layer_create_swapchain(VkDevice dev, const VkSwapchainCreateInfoKHR *ci,
     if (r != VK_SUCCESS)
       goto fail;
     s->prev_layout = VK_IMAGE_LAYOUT_UNDEFINED;
+    if (fg_mode == 5) {
+      VkExtent2D app = s->app_extent;
+      r = fsr_image(d, s->format, app,
+                    VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                        VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                        VK_IMAGE_USAGE_SAMPLED_BIT,
+                    &s->flow_prev, &s->flow_prev_mem, &s->flow_prev_view);
+      if (r != VK_SUCCESS)
+        goto fail;
+      s->flow_prev_layout = VK_IMAGE_LAYOUT_UNDEFINED;
+    }
   }
   for (uint32_t i = 0; i < s->count; i++) {
     VkImageCreateInfo im = {
@@ -1825,13 +2008,20 @@ fail:
     d->destroy_query_pool(dev, s->stats_queries, a);
   if (s->prev_view)
     d->destroy_view(dev, s->prev_view, a);
+  if (s->flow_prev_view)
+    d->destroy_view(dev, s->flow_prev_view, a);
   if (s->prev)
     d->destroy_image(dev, s->prev, a);
+  if (s->flow_prev)
+    d->destroy_image(dev, s->flow_prev, a);
   if (s->prev_mem)
     d->free_memory(dev, s->prev_mem, a);
+  if (s->flow_prev_mem)
+    d->free_memory(dev, s->flow_prev_mem, a);
   if (s->fsr_ready)
     lodos_fsr1_destroy(&s->fsr);
   lodos_blend_destroy(&s->blend);
+  fg_flow_destroy(s->flow);
   if (s->src_view)
     for (uint32_t i = 0; i < s->count; i++) {
       if (s->src_view[i])
@@ -1895,12 +2085,19 @@ static void VKAPI_CALL layer_destroy_swapchain(VkDevice dev, VkSwapchainKHR h,
     if (s->fsr_ready)
       lodos_fsr1_destroy(&s->fsr);
     lodos_blend_destroy(&s->blend);
+    fg_flow_destroy(s->flow);
     if (s->prev_view)
       d->destroy_view(dev, s->prev_view, a);
+    if (s->flow_prev_view)
+      d->destroy_view(dev, s->flow_prev_view, a);
     if (s->prev)
       d->destroy_image(dev, s->prev, a);
+    if (s->flow_prev)
+      d->destroy_image(dev, s->flow_prev, a);
     if (s->prev_mem)
       d->free_memory(dev, s->prev_mem, a);
+    if (s->flow_prev_mem)
+      d->free_memory(dev, s->flow_prev_mem, a);
     for (uint32_t i = 0; i < s->count; i++) {
       if (s->done[i])
         d->destroy_semaphore(dev, s->done[i], a);
