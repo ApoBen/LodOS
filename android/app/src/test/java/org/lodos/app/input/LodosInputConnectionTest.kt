@@ -7,7 +7,7 @@ import org.junit.Test
 // Tests the pure LodosInputEditor (no android deps); LodosInputConnection is a thin delegate.
 class LodosInputConnectionTest {
     private fun capture(block: (LodosInputEditor, MutableList<ImeMsg>) -> Unit) {
-        val out = mutableListOf<ImeMsg>(); block(LodosInputEditor { out += it }, out)
+        val out = mutableListOf<ImeMsg>(); block(LodosInputEditor(sink = { out += it }), out)
     }
     @Test fun commit() = capture { ed, out -> ed.commit("hello"); assertEquals(listOf(ImeMsg.Commit("hello")), out) }
     @Test fun composingThenFinishCommits() = capture { ed, out -> ed.setComposing("ğ😀"); ed.finishComposing(); assertEquals(listOf(ImeMsg.Preedit("ğ😀", 2), ImeMsg.Commit("ğ😀")), out) }
@@ -16,9 +16,8 @@ class LodosInputConnectionTest {
     @Test fun deleteNegativeClampedToZero() = capture { ed, out -> ed.delete(-1, 4); assertEquals(listOf(ImeMsg.Delete(0, 4)), out) }
     @Test fun enterKey() = capture { ed, out -> assertEquals(true, ed.key(66)); assertEquals(listOf(ImeMsg.Key("Enter")), out) }
     @Test fun deleteRoutesThroughAttachedSession() {
+        // session attached -> UTF-16 before=2 over "a😀b" (cursor after emoji) becomes code points 1 on the session's wire
         val out = mutableListOf<ImeMsg>()
-        val session = ImeSession(out = {}, onShow = {}, onHide = {})
-        session.onLine("surrounding YfCfmIBi 2 2")
         val sent = mutableListOf<String>()
         val s = ImeSession(out = { sent += it }, onShow = {}, onHide = {})
         s.onLine("surrounding YfCfmIBi 2 2")

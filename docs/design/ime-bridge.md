@@ -18,3 +18,9 @@ Guest to app:
 * `hello 1` starts protocol negotiation.
 
 Receivers reject unknown commands, wrong field counts, invalid UTF-8/Base64, negative counts, unsupported purposes, and unsupported key names. Lines do not include their newline terminator when passed to the decoder.
+
+## Transport (app side)
+
+* `ImeSocketServer` (`input/`) listens on `<filesDir>/run/ime.sock` (filesystem AF_UNIX via `LocalSocket.bind` + `LocalServerSocket(fd)`); started in `DisplayActivity.surfaceCreated`, closed in `surfaceDestroyed`/`onDestroy`. One client; a newer connection replaces the old one.
+* `ImeSession` (pure Kotlin) owns one connection: encodes app->guest lines, answers guest `hello 1` once, forwards `show`/`hide`, keeps the last `surrounding` text, and counts rejected lines in `rejected`.
+* `deleteSurroundingText` UTF-16 counts are converted to code points via the last `surrounding` text (`ImeSession.deleteUtf16`); without surrounding text the counts pass through.

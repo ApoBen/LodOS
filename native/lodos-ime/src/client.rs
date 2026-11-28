@@ -1,0 +1,116 @@
+//! Unix-socket client for the app side of the IME bridge.
+//!
+//! Connects to `$LODOS_IME_SOCK` (default `/run/lodos/ime.sock`), sends
+//! `hello 1`, and forwards decoded app messages on a channel.
+
+use crate::proto::{decode_app, encode_guest, AppMsg, GuestMsg};
+use std::io::{self, BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+
+pub const DEFAULT_SOCK: &str = "/run/lodos/ime.sock";
+pub const PROTO_VERSION: u32 = 1;
+
+/// Socket path from `LODOS_IME_SOCK`, else the default.
+pub fn socket_path() -> PathBuf {
+    std::env::var_os("LODOS_IME_SOCK")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(DEFAULT_SOCK))
+}
+
+pub struct Client {
+    stream: UnixStream,
+}
+
+impl Client {
+    /// Connect, send `hello 1`, and start a reader thread. Lines that fail to
+    /// decode are reported on stderr and dropped. The receiver closes when the
+    /// connection ends.
+    pub fn connect(path: &Path) -> io::Result<(Client, Receiver<AppMsg>)> {
+        let stream = UnixStream::connect(path)?;
+        let mut writer = stream.try_clone()?;
+        writeln!(writer, "hello {PROTO_VERSION}")?;
+        let reader = BufReader::new(stream.try_clone()?);
+        let (tx, rx) = mpsc::channel();
+        thread::spawn(move || {
+            for line in reader.lines() {
+                let Ok(line) = line else { break };
+                match decode_app(&line) {
+                    Ok(msg) => {
+                        if tx.send(msg).is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) => eprintln!("lodos-ime: dropping app line: {e}"),
+                }
+            }
+        });
+        Ok((Client { stream }, rx))
+    }
+
+    /// Send one guest message as a newline-terminated line.
+    pub fn send(&self, msg: &GuestMsg) -> io::Result<()> {
+        let mut w = &self.stream;
+        let mut line = encode_guest(msg);
+        line.push('\n');
+        w.write_all(line.as_bytes())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::proto::{encode_app, Purpose};
+    use std::io::Read;
+    use std::os::unix::net::UnixListener;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    fn unique_dir() -> PathBuf {
+        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("lodos-ime-{}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn roundtrip_hello_commit_show() {
+        let dir = unique_dir();
+        let sock = dir.join("ime.sock");
+        let listener = UnixListener::bind(&sock).unwrap();
+
+        let server = thread::spawn(move || {
+            let (mut conn, _) = listener.accept().unwrap();
+            conn.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            // Read the client's hello line, then reply with hello + commit.
+            let mut hello = [0u8; 8];
+            conn.read_exact(&mut hello).unwrap();
+            assert_eq!(&hello, b"hello 1\n");
+            conn.write_all(b"hello 1\ncommit xJ/Fn8SxxLA=\n").unwrap();
+            // Read the client's show reply.
+            let mut buf = [0u8; 12];
+            conn.read_exact(&mut buf).unwrap();
+            assert_eq!(&buf, b"show normal\n");
+        });
+
+        let (client, rx) = Client::connect(&sock).unwrap();
+        let first = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(first, AppMsg::Hello(1));
+        let second = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert_eq!(second, AppMsg::Commit("ğşıİ".to_owned()));
+        assert_eq!(encode_app(&second), "commit xJ/Fn8SxxLA=");
+        client.send(&GuestMsg::Show(Purpose::Normal)).unwrap();
+
+        server.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn socket_path_default() {
+        // Only checks the default when the variable is unset in this process.
+        if std::env::var_os("LODOS_IME_SOCK").is_none() {
+            assert_eq!(socket_path(), PathBuf::from(DEFAULT_SOCK));
+        }
+    }
+}

@@ -1,0 +1,31 @@
+[package]
+name = "lodos-ime"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Guest-side IME bridge client for LodOS (D29): socket protocol + zwp_input_method_v2"
+
+[lib]
+name = "lodos_ime"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lodos-ime"
+path = "src/main.rs"
+
+[features]
+default = []
+# Wayland input-method-v2 binding (needs wayland client libs at runtime).
+wl = ["dep:wayland-client", "dep:wayland-protocols", "dep:wayland-protocols-misc", "dep:libc"]
+
+[dependencies]
+base64 = "0.22"
+wayland-client = { version = "0.31", optional = true }
+wayland-protocols = { version = "0.32", features = ["client", "unstable"], optional = true }
+wayland-protocols-misc = { version = "0.3", features = ["client"], optional = true }
+libc = { version = "0.2", optional = true }
+
+[profile.release]
+strip = true
+lto = true
+opt-level = "s"
