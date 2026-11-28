@@ -26,6 +26,13 @@ actual=$(git -C "$SRC" rev-parse HEAD)
     exit 1
 }
 
+# Keep the Mesa checkout pristine and apply the tracked Android ICD export fix.
+PATCH="$ROOT/patches/mesa-turnip/0001-export-android-icd-symbols.patch"
+if ! git -C "$SRC" apply --reverse --check "$PATCH" >/dev/null 2>&1; then
+    git -C "$SRC" apply --check "$PATCH"
+    git -C "$SRC" apply "$PATCH"
+fi
+
 mkdir -p "$BUILD"
 export PATH="$TOOLBIN:$PATH"
 if [ ! -f "$BUILD/build.ninja" ]; then
