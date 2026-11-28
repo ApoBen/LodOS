@@ -186,7 +186,7 @@ index 4694b2a..d4d44c1 100644
  static const struct wlr_drm_format_set *gles2_get_render_formats(
  		struct wlr_renderer *wlr_renderer) {
  	struct wlr_gles2_renderer *renderer = gles2_get_renderer(wlr_renderer);
-+	if (renderer->drm_fd < 0 && getenv("LODOS_WLR_NODRM") != NULL &&
++	if (getenv("LODOS_WLR_NODRM") != NULL &&
 +			strcmp(getenv("LODOS_WLR_NODRM"), "1") == 0) {
 +		static struct wlr_drm_format_set formats;
 +		if (formats.len == 0) {
