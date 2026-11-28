@@ -10,9 +10,11 @@
 #include "../transport/sock.h"
 #include <dlfcn.h>
 #include <errno.h>
+#include <inttypes.h>
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,6 +34,21 @@ static vkr_srv_fns g_real_fns;
 static vkr_srv_fns g_fns;
 static pthread_mutex_t g_load_mu = PTHREAD_MUTEX_INITIALIZER;
 static int g_missing_fns = 1;
+/* T146: NULL unless VKB_TRACE was set before startup. */
+static FILE *g_trace;
+static pthread_mutex_t g_trace_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static void tracef(const char *fmt, ...) {
+    if (!g_trace) return;
+    va_list ap;
+    va_start(ap, fmt);
+    pthread_mutex_lock(&g_trace_mu);
+    vfprintf(g_trace, fmt, ap);
+    fputc('\n', g_trace);
+    fflush(g_trace);
+    pthread_mutex_unlock(&g_trace_mu);
+    va_end(ap);
+}
 #ifdef VKB_CMD_HAS_vkMapMemory
 static PFN_vkMapMemory g_real_vkMapMemory;
 #endif
@@ -226,6 +243,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkAllocateMemory(
 
 static VKAPI_ATTR void VKAPI_CALL srv_wrap_vkUnmapMemory(VkDevice dev, VkDeviceMemory mem) {
     srv_mem *m = srv_mem_find(t_cli, dev, mem);
+    tracef("vkUnmapMemory memory=%" PRIu64, (uint64_t)(uintptr_t)mem);
     if (m && m->shm_ptr) {
         if (m->host_ptr && m->map_size) memcpy(m->host_ptr, m->shm_ptr, (size_t)m->map_size);
         munmap(m->shm_ptr, m->shm_map_len);
@@ -263,6 +281,10 @@ static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkFlushMappedMemoryRanges(
     VkDevice dev, uint32_t count, const VkMappedMemoryRange *pRanges) {
     if (pRanges)
         for (uint32_t i = 0; i < count; i++)
+            tracef("vkFlushMappedMemoryRanges memory=%" PRIu64 " offset=%" PRIu64 " size=%" PRIu64,
+                   (uint64_t)(uintptr_t)pRanges[i].memory, (uint64_t)pRanges[i].offset, (uint64_t)pRanges[i].size);
+    if (pRanges)
+        for (uint32_t i = 0; i < count; i++)
             srv_sync_range(srv_mem_find(t_cli, dev, pRanges[i].memory), pRanges[i].offset, pRanges[i].size, 1);
     return g_real_fns.vkFlushMappedMemoryRanges(dev, count, pRanges);
 }
@@ -270,6 +292,9 @@ static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkFlushMappedMemoryRanges(
 static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkInvalidateMappedMemoryRanges(
     VkDevice dev, uint32_t count, const VkMappedMemoryRange *pRanges) {
     VkResult r = g_real_fns.vkInvalidateMappedMemoryRanges(dev, count, pRanges);
+    if (pRanges) for (uint32_t i = 0; i < count; i++)
+        tracef("vkInvalidateMappedMemoryRanges memory=%" PRIu64 " offset=%" PRIu64 " size=%" PRIu64,
+               (uint64_t)(uintptr_t)pRanges[i].memory, (uint64_t)pRanges[i].offset, (uint64_t)pRanges[i].size);
     if (r >= 0 && pRanges)
         for (uint32_t i = 0; i < count; i++)
             srv_sync_range(srv_mem_find(t_cli, dev, pRanges[i].memory), pRanges[i].offset, pRanges[i].size, 0);
@@ -278,6 +303,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkInvalidateMappedMemoryRanges(
 
 static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkQueueSubmit(
     VkQueue queue, uint32_t submitCount, const VkSubmitInfo *pSubmits, VkFence fence) {
+    tracef("vkQueueSubmit submitCount=%u", submitCount);
     srv_sync_all(t_cli, 1);
     return g_real_fns.vkQueueSubmit(queue, submitCount, pSubmits, fence);
 }
@@ -310,6 +336,7 @@ static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkGetFenceStatus(VkDevice dev, Vk
 #ifdef VKB_HAS_vkQueueSubmit2
 static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkQueueSubmit2(
     VkQueue queue, uint32_t submitCount, const VkSubmitInfo2 *pSubmits, VkFence fence) {
+    tracef("vkQueueSubmit2 submitCount=%u", submitCount);
     srv_sync_all(t_cli, 1);
     return g_real_fns.vkQueueSubmit2(queue, submitCount, pSubmits, fence);
 }
@@ -472,6 +499,8 @@ static size_t srv_vkMapMemory(client *c, htab *ht, const uint8_t *req, size_t le
         vkr_put(&w, &e, sizeof e);
         return w.err ? 0 : w.off;
     }
+    tracef("vkMapMemory memory=%" PRIu64 " offset=%" PRIu64 " size=%" PRIu64,
+           (uint64_t)(uintptr_t)mem, (uint64_t)offset, (uint64_t)size);
     srv_mem *m = srv_mem_find(c, dev, mem);
     if (!m || m->shm_ptr || offset > m->alloc_size || (size != VK_WHOLE_SIZE && size > m->alloc_size - offset)) {
         VkResult e = VK_ERROR_MEMORY_MAP_FAILED;
@@ -541,6 +570,9 @@ static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkCreateInstance(
 static VKAPI_ATTR VkResult VKAPI_CALL srv_wrap_vkCreateDevice(
     VkPhysicalDevice pd, const VkDeviceCreateInfo *pCI,
     const VkAllocationCallbacks *pAlloc, VkDevice *pDev) {
+    if (pCI) for (uint32_t i = 0; i < pCI->enabledExtensionCount; i++)
+        tracef("EXT %s", pCI->ppEnabledExtensionNames && pCI->ppEnabledExtensionNames[i]
+               ? pCI->ppEnabledExtensionNames[i] : "(null)");
     VkResult r = g_real_fns.vkCreateDevice(pd, pCI, pAlloc, pDev);
     if (r == VK_SUCCESS && pDev && *pDev && g_gdpa) {
         pthread_mutex_lock(&g_load_mu);
@@ -649,14 +681,14 @@ static void *client_fn(void *arg) {
     pthread_create(&c->watcher, NULL, watch_fn, c);
     sock_send(c->sock, "ok", 2, NULL, 0);
     uint64_t ncalls = 0;
-    const char *tr_env = getenv("LODOS_VK_TRACE");
-    int trace = tr_env && tr_env[0] == '1';
     for (;;) {
         int64_t len = ring_pop(&c->c2s, req, reqcap);
         if (len < 0) { fprintf(stderr, "vkb_server: ring_pop %lld\n", (long long)len); break; }
         uint32_t cmd = 0;
         if (len >= 4) memcpy(&cmd, req, 4);
         if (cmd == VKR_CMD_BYE) break;
+        if (g_trace)
+            tracef("%s", cmd < VKB_CMD_COUNT ? vkb_cmd_names[cmd] : "?");
         vkr_arena a = { arena_mem, ARENA_SZ, 0 };
 #ifdef VKB_CMD_HAS_vkMapMemory
         size_t rl = (cmd == VKB_CMD_vkMapMemory)
@@ -668,13 +700,6 @@ static void *client_fn(void *arg) {
         if (!rl) { /* unknown cmd / malformed header: reply cmd + VK_ERROR_FEATURE_NOT_PRESENT */
             VkResult e = VK_ERROR_FEATURE_NOT_PRESENT;
             memcpy(rep, &cmd, 4); memcpy(rep + 4, &e, 4); rl = 8;
-        }
-        if (trace) {
-            int32_t rres = 0;
-            if (rl >= 8) memcpy(&rres, rep + 4, 4);
-            fprintf(stderr, "vkb_trace[%llu]: %s (%u) -> %d (rl=%zu)\n",
-                    (unsigned long long)ncalls,
-                    cmd < VKB_CMD_COUNT ? vkb_cmd_names[cmd] : "?", cmd, (int)rres, rl);
         }
         ring_push(&c->s2c, rep, (uint32_t)rl);
         ncalls++;
@@ -704,6 +729,12 @@ static void *client_fn(void *arg) {
 }
 
 int main(int argc, char **argv) {
+    const char *trace_path = getenv("VKB_TRACE");
+    if (trace_path && *trace_path) {
+        g_trace = fopen(trace_path, "a");
+        if (!g_trace) { perror("vkb_server: VKB_TRACE"); return 1; }
+        setvbuf(g_trace, NULL, _IOLBF, 0);
+    }
     const char *name = getenv("LODOS_VK_SOCK");
     if (!name || !*name) name = "lodos-vk";
     const char *lib = getenv("LODOS_VK_LIB");

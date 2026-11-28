@@ -47,7 +47,7 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT INT TERM
-VK_DRIVER_FILES="$HOST_ICD" VK_ICD_FILENAMES="$HOST_ICD" LODOS_VK_SOCK="$VKS" "$OUT/vkb_server" >"$OUT/t139-vkb.log" 2>&1 & VK_PID=$!
+VKB_TRACE="${VKB_TRACE:-}" VK_DRIVER_FILES="$HOST_ICD" VK_ICD_FILENAMES="$HOST_ICD" LODOS_VK_SOCK="$VKS" "$OUT/vkb_server" >"$OUT/t139-vkb.log" 2>&1 & VK_PID=$!
 for _ in $(seq 1 100); do grep -q listening "$OUT/t139-vkb.log" && break; sleep 0.05; done
 grep -q listening "$OUT/t139-vkb.log" || { cat "$OUT/t139-vkb.log"; exit 1; }
 
