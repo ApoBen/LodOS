@@ -4,6 +4,7 @@
 export PATH=$HOME/.nvm/versions/node/v24.19.0/bin:$PATH NO_BROWSER=true
 cd /tmp
 echo "== Gemini CLI girişi =="
+echo "Menü çıkarsa: \"Sign in with Google\" (Google ile giriş) seç, API key DEĞİL."
 echo "Adres çıkınca telefonda aç -> Google hesabını seç -> izin ver -> kodu kopyala -> buraya yapıştır."
 echo "Giriş bitince /quit yaz (ya da Ctrl+C iki kez)."
 gemini
