@@ -10,6 +10,8 @@ data class Preset(
     val wine: Map<String, String>,
     val dxvk: Map<String, String>,
     val notes: String,
+    /** Wine runtime: "box64-wow64" (default) or "hangover-arm64ec". */
+    val runtime: String = CompatPresets.RUNTIME_BOX64,
 ) {
     /** Wrapper selection is metadata and must be handled by the launcher. */
     val wrapper: String get() = dxvk["wrapper"].orEmpty()
@@ -25,13 +27,25 @@ class CompatPresets private constructor(private val presetsById: Map<String, Pre
     fun envFor(presetId: String, overrides: Map<String, String>): Map<String, String> {
         val preset = preset(presetId)
         return buildMap {
-            putAll(preset.box64)
+            when (preset.runtime) {
+                RUNTIME_HANGOVER -> {
+                    // Hangover (FEX) ignores BOX64_* settings; provide its defaults.
+                    preset.box64.filterKeys { !it.startsWith("BOX64_") }.let { putAll(it) }
+                    put("HODLL64", "libarm64ecfex.dll")
+                    put("WINEDEBUG", "-all")
+                }
+                else -> putAll(preset.box64)
+            }
             putAll(preset.wine)
             putAll(overrides)
         }.filterValues { it.isNotEmpty() }
     }
 
     companion object {
+        const val RUNTIME_BOX64 = "box64-wow64"
+        const val RUNTIME_HANGOVER = "hangover-arm64ec"
+        private val ALLOWED_RUNTIMES = setOf(RUNTIME_BOX64, RUNTIME_HANGOVER)
+
         fun parse(json: String): CompatPresets {
             try {
                 val root = JSONObject(json)
@@ -42,6 +56,10 @@ class CompatPresets private constructor(private val presetsById: Map<String, Pre
                 for (i in 0 until array.length()) {
                     val item = array.getJSONObject(i)
                     val id = item.getString("id")
+                    val runtime = if (item.has("runtime")) item.getString("runtime") else RUNTIME_BOX64
+                    require(runtime in ALLOWED_RUNTIMES) {
+                        "Unknown runtime for compatibility preset $id: $runtime"
+                    }
                     val preset = Preset(
                         id = id,
                         name = item.getString("name"),
@@ -49,6 +67,7 @@ class CompatPresets private constructor(private val presetsById: Map<String, Pre
                         wine = item.stringMap("wine"),
                         dxvk = item.stringMap("dxvk"),
                         notes = item.getString("notes"),
+                        runtime = runtime,
                     )
                     require(parsed.put(id, preset) == null) { "Duplicate compatibility preset id: $id" }
                 }
