@@ -174,12 +174,18 @@ $prev"
   elif agy_limited && codex_limited && oc_pick >/dev/null; then
     local OCM; OCM=$(oc_pick)
     log "RUN $id a$att implementer=opencode ($OCM)"
-    ( cd "$R" && timeout 3h opencode run -m "$OCM" "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1
+    # sandbox: whole FS read-only except repo, /tmp, build caches and opencode state (a test run deleted files outside its dir)
+    local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
+    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.local/share/opencode" "$HOME/.local/state/opencode" "$HOME/.config/opencode" "$XDG_RUNTIME_DIR"; do [ -d "$d" ] && BW="$BW --bind $d $d"; done
+    ( cd "$R" && timeout 3h $BW opencode run -m "$OCM" "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1
     local orc=$?
-    if [ $orc -ne 0 ] && grep -qiE 'rate.?limit|\b429\b|quota|too many requests|insufficient|exhausted' "$out"; then
+    if [ $orc -ne 0 ] && grep -qiE 'usage limit|rate.?limit|\b429\b|quota|too many requests|insufficient|exhausted' "$out"; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo
-      echo $(( $(date +%s) + 1800 )) > "$S/oc_limited_until.$(echo "$OCM" | tr '/' '_')"
-      log "opencode quota (rc=$orc) $OCM -> cooldown 30m"; return 0
+      local m2; if grep -qi 'free usage limit' "$out"; then   # shared across all opencode free models
+        for m2 in $OC_MODELS; do echo $(( $(date +%s) + 14400 )) > "$S/oc_limited_until.$(echo "$m2" | tr '/' '_')"; done
+        log "opencode FREE usage limit (shared) -> all free models off 4h"
+      else echo $(( $(date +%s) + 1800 )) > "$S/oc_limited_until.$(echo "$OCM" | tr '/' '_')"; log "opencode quota (rc=$orc) $OCM -> cooldown 30m"; fi
+      return 0
     fi
     log "OPENCODE $id a$att finished rc=$orc"
   elif agy_limited && codex_limited && gemini_ok; then
