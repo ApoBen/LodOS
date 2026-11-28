@@ -228,6 +228,17 @@ else
     record_skip "check-doc-links" "tools/check-doc-links.py absent"
 fi
 
+# 7d. Android strings completeness & format checker (pure Python stdlib)
+if [ -f tools/test_check_strings.py ] && [ -f tools/check-strings.py ]; then
+    check_strings() {
+        python3 -I tools/test_check_strings.py &&
+            python3 -I tools/check-strings.py android/app/src/main/res
+    }
+    run_check "check-strings" check_strings
+else
+    record_skip "check-strings" "tools/check-strings.py absent"
+fi
+
 # 8. Cross-language Rust <-> C AHB-WSI E2E test (needs cargo + cc)
 if command -v cargo >/dev/null 2>&1 && command -v cc >/dev/null 2>&1; then
     run_check "ahb-e2e" bash scripts/ahb-e2e-test.sh
