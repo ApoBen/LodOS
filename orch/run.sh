@@ -14,6 +14,7 @@ log(){ echo "$(date '+%F %T') $*" | tee -a "$L/runner.log"; }
 field(){ sed -n "s/^$2: *//p" "$1" | head -1; }
 setf(){ sed -i "0,/^$2:.*/s//$2: $3/" "$1"; }
 phone_ok(){ adb get-state 2>/dev/null | grep -q device; }
+tablet_ok(){ [ -n "${TABLET_SERIAL:-}" ] && adb -s "$TABLET_SERIAL" get-state 2>/dev/null | grep -q device; }
 checklist(){ bash "$O/checklist.sh" >/dev/null 2>&1; }
 commit(){ ( flock 8; git add -A >/dev/null 2>&1; local o; o=$(git commit -qm "$1" 2>&1) || { echo "$o" | grep -q 'pre-commit' && { log "COMMIT BLOCKED ($1): $(echo "$o" | head -2 | tr '\n' ' ')"; notify-send -u critical -a LodOS "LodOS: commit engellendi" "Kişisel/gizli veri bulundu, bkz runner.log" 2>/dev/null; }; }; true ) 8>"$S/git.lock"; }
 
@@ -26,7 +27,7 @@ RUN_D=$S/running
 # resources a task needs exclusively (from needs_phone + its accept script)
 task_res(){ local f=$1 a; a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] && echo phone
-  grep -qs 'adb' "$R/$a" && echo phone
+  { [ "$(field "$f" needs_tablet)" = yes ] || grep -qs 'TABLET_SERIAL' "$R/$a"; } && { echo tablet; true; } || { grep -qs 'adb' "$R/$a" && echo phone; }
   grep -qs 'gradlew' "$R/$a" && echo gradle
   grep -qsE 'lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland' "$R/$a" "$f" && echo pcdisplay
   true; }
@@ -40,6 +41,7 @@ next_task(){
       id=$(basename "$f" .md); [ -e "$RUN_D/$id" ] && continue
       deps_done "$f" || continue
       if [ "$(field "$f" needs_phone)" = yes ] && ! phone_ok; then continue; fi
+      if [ "$(field "$f" needs_tablet)" = yes ] && ! tablet_ok; then continue; fi
       res_busy "$f" && continue
       echo "$f"; return 0
     done

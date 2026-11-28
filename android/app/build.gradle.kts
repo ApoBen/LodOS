@@ -100,6 +100,25 @@ val stageAudioDaemon by tasks.registering(Exec::class) {
 
 tasks.named("preBuild").configure { dependsOn(stageAudioDaemon) }
 
+// Turnip is an optional staged build artifact. Keep APK builds usable when it is absent.
+val stageTurnip by tasks.registering {
+    val root = rootProject.projectDir.parentFile
+    val source = root.resolve("build/turnip/libvulkan_freedreno.so")
+    val destination = project.file("src/main/jniLibs/arm64-v8a/libvulkan_freedreno.so")
+    inputs.file(source).optional()
+    outputs.file(destination)
+    doLast {
+        if (source.isFile) {
+            destination.parentFile.mkdirs()
+            source.copyTo(destination, overwrite = true)
+        } else {
+            logger.warn("Turnip library missing at $source; APK will not include Turnip")
+        }
+    }
+}
+
+tasks.named("preBuild").configure { dependsOn(stageTurnip) }
+
 dependencies {
     implementation("com.github.termux.termux-app:terminal-view:v0.118.0")
     implementation("com.github.termux.termux-app:terminal-emulator:v0.118.0")
