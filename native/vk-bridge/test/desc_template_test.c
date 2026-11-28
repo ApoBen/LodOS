@@ -3,6 +3,9 @@
 
 #include <inttypes.h>
 #include <pthread.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 #define THREADS 4
 #define ITERS 1000
@@ -80,6 +83,34 @@ int main(void) {
     if (!image_t || image_t->entry_count != 1 ||
         image_t->entries[0].descriptorType != VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER ||
         image_t->entries[0].stride != sizeof(VkDescriptorImageInfo)) return 1;
+
+    /* T150 regression: vkUpdateDescriptorSetWithTemplate is (device, set, template, pData).
+     * The ICD once took (template, set) and looked the set handle up as a template. Drive the
+     * spec order and require the trace to report a registry hit for the template handle. */
+    setenv("VKB_ICD_TRACE", "1", 1);
+    char cap_path[] = "/tmp/lodos-desc-template-cap.XXXXXX";
+    int cap_fd = mkstemp(cap_path);
+    if (cap_fd < 0) return 1;
+    fflush(stderr);
+    int saved_err = dup(STDERR_FILENO);
+    dup2(cap_fd, STDERR_FILENO);
+    /* pData NULL: apply_desc_template returns before icd_conn_locked (no vkbc link in this unit test) */
+    icd_vkUpdateDescriptorSetWithTemplate(VK_NULL_HANDLE, (VkDescriptorSet)(uintptr_t)0x2a,
+                                          image_handle, NULL);
+    fflush(stderr);
+    dup2(saved_err, STDERR_FILENO);
+    close(saved_err);
+    char want[128];
+    snprintf(want, sizeof want, "find_template handle=%llu hit", (unsigned long long)(uintptr_t)image_handle);
+    lseek(cap_fd, 0, SEEK_SET);
+    char cap[4096] = {0};
+    ssize_t got = read(cap_fd, cap, sizeof cap - 1);
+    close(cap_fd);
+    unlink(cap_path);
+    if (got < 0 || !strstr(cap, want) || !strstr(cap, "set=42")) {
+        fprintf(stderr, "update-with-template order regression: trace was:\n%s\n", cap);
+        return 1;
+    }
     icd_vkDestroyDescriptorUpdateTemplate(VK_NULL_HANDLE, image_handle, NULL);
 
     printf("desc_template ok threads=%d iters=%d\n", THREADS, ITERS);

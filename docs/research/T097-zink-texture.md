@@ -78,3 +78,11 @@ Goal: prove whether push-descriptor image/sampler handles survive guest->host.
 - Nested-handle check: `vkrr_VkDescriptorImageInfo` already unwraps sampler and imageView via `vkr_h_in` in the generated decoder (`gen/rpcgen.py`), so no fix was needed. Confirmed by reading the generated code; runtime not yet verified on Arc.
 - Compare ICD `push_image sampler=N view=M` with server `PUSHW ... sampler=0x.. view=0x..` for the same write. ICD values are wire IDs and server values are host handles, so they should not be equal; a zero or missing server handle where the ICD had a nonzero ID is the failure signature.
 - Run: `scripts/pc-glesprobe-guest.sh` with `VKB_TRACE=<file> VKB_ICD_TRACE=1` (needs the Arc host GPU).
+
+### T150 a2: findings from the a1 Arc run and the fix
+- a1 Arc run (`orch/logs/T150.accept.log`): server `PUSHW` shows only `type=6` (UNIFORM_BUFFER), bindings 0-4, from template 65536 (`templates[0]`, UBO-only push set). No image push write ever reached the server.
+- `UpdateDescriptorSetWithTemplate` was called with handles 80/58/92/114/103, which the ICD never issued (template ids start at 65536). Template 65537 was created but never used.
+- Root cause: the spec signature is `vkUpdateDescriptorSetWithTemplate(device, descriptorSet, template, pData)`. `icd/icd.c` declared `(device, template, set, pData)`, so the set handle was looked up as a template, missed, and every texture update was dropped. zink calls the spec order (`zink_descriptors.c`: `UpdateDescriptorSetWithTemplate(dev, desc_sets[type], templates[type+1], ...)`). This explains "textures sample 0" more directly than push-descriptor handle loss.
+- Fix: parameter order corrected in `icd_vkUpdateDescriptorSetWithTemplate`; the trace now prints `set=`. Regression check in `test/desc_template_test.c` drives the spec order and requires a registry hit. Passing the old order no longer compiles (pointer-type mismatch).
+- Trace additions: `expanded_template` now prints `push_write`/`push_image` (cmdbuf path, template push) and `update_write`/`update_image` (descriptor-set path, where zink's texture writes go).
+- Note: zink does not push texture descriptors (the push set is UBO-only), so `push_image` will not appear for texture writes. Texture evidence is in `update_image`. The accept's `push_image` grep cannot match the zink texture path as written.
