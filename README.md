@@ -1,3 +1,5 @@
+[English](README.md) | [Türkçe](README.tr.md)
+
 <h1 align="center">LodOS</h1>
 
 <p align="center">
