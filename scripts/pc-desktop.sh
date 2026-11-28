@@ -61,6 +61,12 @@ if [ "$MODE" = xwayland ] && ! bash scripts/pc-guest.sh run /bin/sh -c '
   log "guest missing Xwayland/X11 packages -> pc-guest.sh setup"
   bash scripts/pc-guest.sh setup >&2
 fi
+if [ "$MODE" = osk ] && ! bash scripts/pc-guest.sh run /bin/sh -c '
+  dpkg -s squeekboard 2>/dev/null | grep -q "^Status: install ok installed"
+'; then
+  log "guest missing squeekboard -> pc-guest.sh setup"
+  bash scripts/pc-guest.sh setup >&2
+fi
 
 log "building lodos-wl (headless)"
 (cd native/lodos-wl && cargo build --release --features headless -q)
