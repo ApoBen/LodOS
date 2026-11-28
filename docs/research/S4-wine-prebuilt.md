@@ -126,3 +126,40 @@ Guest install: `scripts/guest-hangover-dxvk.sh [WINEPREFIX]` (default `$HOME/.wi
 - `DXVK_DIR` = directory holding `x64/` and `x32/`. Default is the PC path `build/hangover/dxvk/dxvk-v2.7.1`; in the guest, copy that directory and point `DXVK_DIR` at it.
 
 Vulkan requirements: the tar has no README, so DXVK 2.7.1's exact Vulkan 1.3 feature list is not verified here. Check https://github.com/doitsujin/dxvk/wiki/Driver-support before the tablet test. Turnip has not been checked against it. The Mali-G720 gaps in [mali-g720-vk.md](mali-g720-vk.md) (missing robustness2, BCn) still apply to any DXVK version; the Turnip test (T196 onwards) decides whether this DXVK runs there.
+
+## DXVK ARM64EC (T200)
+
+Tool: `tools/pe-chpe.py` (stdlib, reads only). Marker = non-zero CHPEMetadataPointer (load config +0xC8) in PE32+ DLLs. Output of `python3 -I tools/pe-chpe.py` on the d3d8/d3d9/d3d10core/d3d11/dxgi DLLs:
+
+```
+dxvk-v2.7.1/x64/d3d8.dll machine=0x8664 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x64/d3d9.dll machine=0x8664 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x64/d3d10core.dll machine=0x8664 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x64/d3d11.dll machine=0x8664 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x64/dxgi.dll machine=0x8664 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/arm64ec/d3d8.dll machine=0x8664 chpe=0x1800f4f80 arm64ec=yes
+dxvk-v2.7.1/arm64ec/d3d9.dll machine=0x8664 chpe=0x18029aed0 arm64ec=yes
+dxvk-v2.7.1/arm64ec/d3d10core.dll machine=0x8664 chpe=0x180030fb0 arm64ec=yes
+dxvk-v2.7.1/arm64ec/d3d11.dll machine=0x8664 chpe=0x1802f58c0 arm64ec=yes
+dxvk-v2.7.1/arm64ec/dxgi.dll machine=0x8664 chpe=0x1801d2ab0 arm64ec=yes
+dxvk-v2.7.1/aarch64/d3d8.dll machine=0xaa64 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/aarch64/d3d9.dll machine=0xaa64 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/aarch64/d3d10core.dll machine=0xaa64 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/aarch64/d3d11.dll machine=0xaa64 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/aarch64/dxgi.dll machine=0xaa64 chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x32/d3d8.dll machine=0x014c chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x32/d3d9.dll machine=0x014c chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x32/d3d10core.dll machine=0x014c chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x32/d3d11.dll machine=0x014c chpe=0x0 arm64ec=no
+dxvk-v2.7.1/x32/dxgi.dll machine=0x014c chpe=0x0 arm64ec=no
+```
+
+Verdict: `arm64ec/` DLLs carry CHPE metadata (machine stays 0x8664 but `arm64ec=yes`), so they are real ARM64EC builds. `x64/` and `x32/` have no CHPE (`arm64ec=no`); `aarch64/` is pure ARM64 (0xaa64, `arm64ec=no`). T199's skip of `arm64ec/` on machine alone was wrong; the CHPE check is the correct test.
+
+Install script: `scripts/guest-hangover-dxvk.sh` gains `DXVK_ARCH=x64|arm64ec`.
+- Default: `arm64ec` when `$DXVK_DIR/arm64ec` exists, else `x64`. Reason: under Hangover ARM64EC the ARM64EC DXVK runs natively, without FEX JIT, so it is expected to be faster. Not measured yet; the tablet test decides.
+- `x64` keeps the old behaviour (system32 from `x64/`). syswow64 always from `x32/`.
+- `DRY_RUN=1` prints the header `# DXVK_DIR=... DXVK_ARCH=...` and the chosen cp paths.
+- Not verified on a guest: the choice is untested at runtime. Hangover's ARM64EC loader behaviour for these DLLs is unconfirmed.
+
+Accept: `orch/accept/T200.sh`.

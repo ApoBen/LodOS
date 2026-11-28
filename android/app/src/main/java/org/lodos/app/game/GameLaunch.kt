@@ -25,6 +25,7 @@ object GameLaunch {
         globalSettingsEnv: Map<String, String> = emptyMap(),
         compatPresets: CompatPresets? = null,
         explicitOverrides: Map<String, String> = emptyMap(),
+        vulkanOk: Boolean = false,
     ): GameLaunchPlan {
         val profile = profiles.match(exePath)
         val env = linkedMapOf<String, String>().apply { putAll(globalSettingsEnv) }
@@ -38,16 +39,20 @@ object GameLaunch {
         env.putAll(explicitOverrides)
         // The shell command is a single argument to bash -lc. Quote every guest
         // argument independently so whitespace, quotes, and expansions stay literal.
-        val runtime = if (profile != GameProfile.DEFAULT) {
-            profile.compatPresetId?.let { compatPresets?.preset(it)?.runtime }
+        val preset = if (profile != GameProfile.DEFAULT) {
+            profile.compatPresetId?.let { compatPresets?.preset(it) }
         } else {
             null
-        } ?: CompatPresets.RUNTIME_BOX64
-        val launcher = if (isWindowsExecutable(exePath)) CompatPresets.launcherFor(runtime) else emptyList()
+        }
+        val runtime = preset?.runtime ?: CompatPresets.RUNTIME_BOX64
+        val windows = isWindowsExecutable(exePath)
+        val launcher = if (windows) CompatPresets.launcherFor(runtime) else emptyList()
         val shell = (launcher + listOf(exePath) + args).mapIndexed { i, v ->
             if (i < launcher.size) v else shellQuote(v)
         }.joinToString(" ")
-        return GameLaunchPlan(listOf("/bin/bash", "-lc", shell), env.toMap())
+        // First .exe launch initialises the Wine prefix once (and DXVK when wanted).
+        val prelude = if (windows) WinePrefixPlan.prelude(runtime, preset?.wrapper.orEmpty(), vulkanOk) else ""
+        return GameLaunchPlan(listOf("/bin/bash", "-lc", prelude + shell), env.toMap())
     }
 
     private val WINDOWS_EXTENSIONS = setOf("exe", "bat", "msi")
