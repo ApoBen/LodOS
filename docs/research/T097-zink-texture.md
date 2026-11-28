@@ -15,4 +15,18 @@ CASE rgbx_shader center=255,0,0,255 glerr=0x0000
 
 The BGRA upload, row-length, subimage, and RGBX shader cases work on llvmpipe; only the deliberately mip-incomplete default-filter control is black. This does not establish zink behavior; the acceptance run on Arc must supply that evidence.
 
-Conclusion: No zink bug is demonstrated locally; if Arc's zink probe renders all BGRA cases red, the failure is in wlroots' GL state or draw path. Suggested wlroots patch: explicitly set `GL_TEXTURE_MIN_FILTER` and `GL_TEXTURE_MAG_FILTER` to `GL_LINEAR` on every shm texture creation/update path, then verify the active texture unit and sampler binding before drawing.
+Arc runner result from T136 (`orch/logs/T136.accept.log`):
+
+```text
+RENDERER zink Vulkan 1.4(Intel(R) Arc(tm) A750 Graphics (DG2) (INTEL_OPEN_SOURCE_MESA))
+EXT 1 1
+CASE rgba_linear center=255,0,0,255 glerr=0x0000
+CASE rgba_mipdefault center=0,0,0,255 glerr=0x0000
+CASE bgra_linear center=255,0,0,255 glerr=0x0000
+CASE bgra_rowlength center=255,0,0,255 glerr=0x0000
+CASE bgra_subimage center=255,0,0,255 glerr=0x0000
+CASE rgbx_shader center=255,0,0,255 glerr=0x0000
+PASS
+```
+
+Conclusion: Zink correctly samples all tested wlroots-style upload formats. This points to wlroots GL state/draw sequencing, not BGRA upload. The no-DRM draw path now reapplies linear min/mag filters after the requested filter mode, ensuring that override is the effective sampling state. The Arc T089 run must confirm whether this fixes the draw.
