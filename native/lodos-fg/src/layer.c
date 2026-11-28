@@ -727,7 +727,7 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
   if (s->stats_queries && d->write_timestamp)
     d->write_timestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, s->stats_queries, 2);
   const char *fg_env = getenv("LODOS_FG_FRAMEGEN");
-  int blend_frame = fg_env && !strcmp(fg_env, "3") && s->blend.pipeline &&
+  int blend_frame = fg_env && (!strcmp(fg_env, "3") || !strcmp(fg_env, "5")) && s->blend.pipeline &&
                     s->prev_view && s->dst_view && s->mid_view;
   const int blend_cur_fsr = s->use_fsr && s->fsr_ready;
   static int blend_source_reported;
@@ -1347,7 +1347,7 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
     uint64_t real_seq = framegen ? thisframe * 2 - 1 : thisframe;
     /* Modes 2/3 emit their real-frame record after the inserted frame,
      * so the sequence log follows the downstream present order. */
-    if (framegen != 2 && framegen != 3 && framegen != 4)
+    if (framegen != 2 && framegen != 3 && framegen != 4 && framegen != 5)
       fprintf(stderr, "LODOS_FG present seq=%llu kind=R src=%llu\n",
               (unsigned long long)(framegen ? real_seq : thisframe),
               (unsigned long long)thisframe);
@@ -1472,7 +1472,7 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
     if (fg && (!strcmp(fg, "true") || !strcmp(fg, "yes")))
       framegen = 1;
     if ((result == VK_SUCCESS) &&
-        (framegen == 2 || framegen == 3 || framegen == 4))
+        (framegen == 2 || framegen == 3 || framegen == 4 || framegen == 5))
       for (uint32_t j = 0; j < n; j++) {
         ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
         if (s && s->present_count >= 2) {
@@ -1486,7 +1486,7 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
             fprintf(stderr, "LODOS_FG inserted frame failed r=%d\n", mr);
         }
       }
-    if (framegen == 3 || framegen == 4)
+    if (framegen == 3 || framegen == 4 || framegen == 5)
       for (uint32_t j = 0; j < n; j++) {
         ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
         if (s) {
@@ -1495,7 +1495,7 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
             fprintf(stderr, "LODOS_FG prev capture failed r=%d\n", cr);
         }
       }
-    if (framegen == 2 || framegen == 3 || framegen == 4)
+    if (framegen == 2 || framegen == 3 || framegen == 4 || framegen == 5)
       for (uint32_t j = 0; j < n; j++) {
         ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
         if (s)
@@ -1703,7 +1703,7 @@ layer_create_swapchain(VkDevice dev, const VkSwapchainCreateInfoKHR *ci,
     goto fail;
   const char *fg_mode_env = getenv("LODOS_FG_FRAMEGEN");
   int fg_mode = fg_mode_env ? atoi(fg_mode_env) : 0;
-  if (fg_mode == 3 || fg_mode == 4) {
+  if (fg_mode == 3 || fg_mode == 4 || fg_mode == 5) {
     /* Modes 3/4 retain the FSR output in prev. FSR images are UNORM even
      * when the downstream swapchain is SRGB, so keep the sampled format the
      * same to avoid applying an extra SRGB decode when blending mode 3. */
@@ -1801,7 +1801,7 @@ layer_create_swapchain(VkDevice dev, const VkSwapchainCreateInfoKHR *ci,
                           lodos_rcas_spv_size);
     if (r != VK_SUCCESS)
       goto fail;
-    if (fg_mode == 3) {
+    if (fg_mode == 3 || fg_mode == 5) {
       r = lodos_blend_create(&s->blend, dev, &d->fsr_vk, lodos_blend_spv,
                              lodos_blend_spv_size);
       if (r != VK_SUCCESS)
