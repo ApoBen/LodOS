@@ -103,3 +103,26 @@ Checked 2026-11-28 by T195 (`scripts/fetch-hangover.sh`, output `build/hangover/
   - `hangover-wine`: libasound2t64 (>= 1.0.16), libavcodec61 (>= 7:7.1.5), libavformat61 (>= 7:7.1.5), libavutil59 (>= 7:7.1.5), libc6 (>= 2.38), libglib2.0-0t64 (>= 2.80.0), libgphoto2-6t64 (>= 2.5.10), libgphoto2-port12t64 (>= 2.5.10), libgstreamer-plugins-base1.0-0 (>= 1.18.0), libgstreamer1.0-0 (>= 1.14.0), libpulse0 (>= 0.99.1), libsane1 (>= 1.0.27), libudev1 (>= 183), libusb-1.0-0 (>= 2:1.0.21), libwayland-client0 (>= 1.23.0), libwayland-egl1 (>= 1.15.0), libx11-6, libxext6, libxkbcommon0 (>= 1.0.0), libxkbregistry0 (>= 1.0.0), libncurses6 | libncurses5 | libncurses, hangover-libarm64ecfex | fex-emu-wine, hangover-wowbox64
   - `hangover-libarm64ecfex`, `hangover-libwow64fex`, `hangover-wowbox64`: no Depends field
 - Install still needs root in the guest (`apt install ./*.deb`), so it is left to the runner. Not run here.
+
+## DXVK (T199)
+
+Source: `dxvk-v2.7.1.tar.gz` inside the Hangover 11.16 tar (T195), extracted to `build/hangover/dxvk/` (untracked). Nothing from it was executed; only `file`/`objdump` read the DLLs. No own DXVK build (reuse-first, D33 unchanged).
+
+PE machine per DLL (identical set for d3d8, d3d9, d3d10core, d3d11, dxgi):
+
+| dir | PE format | PE machine | role in Hangover ARM64EC guest |
+|---|---|---|---|
+| `x64/` | PE32+ | x86-64 (0x8664) | system32; x86-64 apps run through FEX (`libarm64ecfex.dll`) |
+| `x32/` | PE32 | i386 (0x14c) | syswow64; 32-bit apps run through `libwow64fex.dll` |
+| `arm64ec/` | PE32+ | x86-64 (0x8664) | not used by `scripts/guest-hangover-dxvk.sh`; hybrid/ARM64EC metadata not checked |
+| `aarch64/` | PE32+ | ARM64 (0xAA64) | not used; pure arm64 PE needs a native ARM64 Windows side, which Hangover does not provide |
+
+Hangover's Wine ships `usr/lib/wine/aarch64-windows/` and `usr/lib/wine/i386-windows/` only (no `x86_64-windows/`). The x86-64 PE in `system32` is therefore run by FEX, which matches the `x64/` -> system32 mapping.
+
+Guest install: `scripts/guest-hangover-dxvk.sh [WINEPREFIX]` (default `$HOME/.wine`).
+- Copies `x64/*.dll` -> `<prefix>/drive_c/windows/system32/` and `x32/*.dll` -> `<prefix>/drive_c/windows/syswow64/`.
+- Sets `HKCU\Software\Wine\DllOverrides` = `native` for d3d8, d3d9, d3d10core, d3d11, dxgi.
+- `DRY_RUN=1` prints every cp/reg command and touches nothing. The prefix must already exist (run `wineboot` first).
+- `DXVK_DIR` = directory holding `x64/` and `x32/`. Default is the PC path `build/hangover/dxvk/dxvk-v2.7.1`; in the guest, copy that directory and point `DXVK_DIR` at it.
+
+Vulkan requirements: the tar has no README, so DXVK 2.7.1's exact Vulkan 1.3 feature list is not verified here. Check https://github.com/doitsujin/dxvk/wiki/Driver-support before the tablet test. Turnip has not been checked against it. The Mali-G720 gaps in [mali-g720-vk.md](mali-g720-vk.md) (missing robustness2, BCn) still apply to any DXVK version; the Turnip test (T196 onwards) decides whether this DXVK runs there.
