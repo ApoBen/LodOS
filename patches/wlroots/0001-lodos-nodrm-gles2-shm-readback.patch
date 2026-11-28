@@ -74,7 +74,7 @@ diff --git a/render/gles2/pass.c b/render/gles2/pass.c
 index 9177b0a..26e455a 100644
 --- a/render/gles2/pass.c
 +++ b/render/gles2/pass.c
-@@ -3,6 +3,9 @@
+@@ -3,6 +3,8 @@
  #include <pixman.h>
  #include <time.h>
  #include <wlr/types/wlr_matrix.h>
@@ -83,8 +83,12 @@ index 9177b0a..26e455a 100644
  #include <wlr/util/transform.h>
  #include "render/gles2.h"
  #include "types/wlr_matrix.h"
+@@ -10,2 +10,4 @@
+ #define MAX_QUADS 86 // 4kb
+ 
 +static unsigned int lodos_texture_draws = 0;
-@@ -36,6 +38,74 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
++
+@@ -36,6 +42,74 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
  		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
  	}
  
