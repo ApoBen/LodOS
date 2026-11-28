@@ -233,71 +233,74 @@ Row-mean correlation (pixman vs zink): upright 1.000, flipped -0.053. The zink f
 
 
 
+
+
+
 ## phosh GPU (T192)
 
-Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 720x1600, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T192-tablet-phosh-gpu.png`.
+Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1848x2960, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T192-tablet-phosh-gpu.png`.
 
-Status: FAILED (phosh not running at dump time). phoc log tail (last 60 lines):
+Status: FAILED (frame flat/black (stddev=7.76)). phoc log tail (last 60 lines):
 
 ```text
-(phosh:12497): Gdk-DEBUG: 19:38:43.933: zwlr_layer_surface_v1#81: error 1: height 0 requested without setting top and bottom anchors
-
-(phoc:12456): phoc-surface-DEBUG: 19:38:43.935: Surface 0x5500f00630 destroyed
-(phosh:12497): phosh-layer-surface-DEBUG: 19:38:43.935: Trying to stack an unmapped layer surface 'phosh background'
-
-(phosh:12497): phosh-drag-surface-CRITICAL **: 19:38:43.937: on_phosh_drag_surface_mapped: assertion 'priv->drag_surface' failed
-(phoc:12456): phoc-surface-DEBUG: 19:38:43.939: Surface 0x5500f673b0 destroyed
-(phoc:12456): phoc-wlroots-DEBUG: 19:38:43.941: [types/output/cursor.c:410] Falling back to software cursor on output 'WL-1'
-(phosh:12497): phosh-layer-surface-DEBUG: 19:38:43.945: Mapped 'phosh background' (0x55003f21f0)
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.947: Destroying layer_shell_effects 0x5500ebc980 (res 0x5500f32c30)
-(phosh:12497): phosh-app-grid-DEBUG: 19:38:43.948: Filter-adaptive: 1
-(phoc:12456): phoc-phosh-private-DEBUG: 19:38:43.949: Destroying phosh 0x5500ed3780 (res 0x5500f328d0)
-(phosh:12497): phosh-home-DEBUG: 19:38:43.950: Setting state to PHOSH_HOME_STATE_UNFOLDED
-(phosh:12497): phosh-home-DEBUG: 19:38:43.952: Drag Handle: 15
-(phoc:12456): phoc-device-state-DEBUG: 19:38:43.952: Destroying device_state 0x5500ece660 (res 0x5500f30560)
-(phoc:12456): phoc-phosh-private-DEBUG: 19:38:43.954: Destroying private_keyboard_event 0x5500fc6c50 (res 0x5500f34d50)
-(phosh:12497): phosh-keyboard-events-DEBUG: 19:38:43.955: Grabbing accelerator XF86PowerOff
-(phoc:12456): phoc-cursor-DEBUG: 19:38:43.956: entered surface 0x5500f67e00, lx: 100.000000, ly: 100.000000, sx: 100.000000, sy: 100.000000
-(phoc:12456): phoc-seat-DEBUG: 19:38:43.957: Trying to focus view (nil)
-(phoc:12456): phoc-surface-DEBUG: 19:38:43.959: Surface 0x5500f67780 destroyed
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.963: Destroying alpha_layer_surface 0x5500f26880 (res 0x5500f35530)
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.966: Destroying stacked_layer_surface 0x5500f35410 (res 0x5500f352f0)
-(phoc:12456): phoc-output-DEBUG: 19:38:43.967: Stacking 'phosh top-panel background' below 'phosh top-panel'
-(phoc:12456): phoc-wlroots-DEBUG: 19:38:43.968: [types/output/cursor.c:410] Falling back to software cursor on output 'WL-1'
-(phoc:12456): phoc-cursor-DEBUG: 19:38:43.970: entered surface (nil), lx: 100.000000, ly: 100.000000, sx: 0.000000, sy: 0.000000
-(phoc:12456): phoc-surface-DEBUG: 19:38:43.971: Surface 0x5500f67e00 destroyed
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.974: Destroying alpha_layer_surface 0x5500f26990 (res 0x5500f362b0)
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.974: Destroying stacked_layer_surface 0x5500f363d0 (res 0x5500f36190)
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.976: Destroying stacked_layer_surface 0x5500f3c100 (res 0x5500f3bfe0)
-(phosh:12497): phosh-proximity-DEBUG: 19:38:43.976: Found no proximity sensor
-(phoc:12456): phoc-surface-DEBUG: 19:38:43.977: Surface 0x5500feffe0 destroyed
-(phosh:12497): phosh-ambient-DEBUG: 19:38:43.977: Found no ambient sensor
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.978: Destroying draggable_layer_surface 0x5500efe8e0 (res 0x5500f3c340)
-(phoc:12456): phoc-phosh-private-DEBUG: 19:38:43.978: Destroying startup_tracker 0x5500f695d0 (res 0x5500f37ff0)
-(phoc:12456): phoc-surface-DEBUG: 19:38:43.979: Surface 0x5500fecae0 destroyed
-(phoc:12456): phoc-surface-DEBUG: 19:38:43.980: Surface 0x5500fecef0 destroyed
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.980: Destroying alpha_layer_surface 0x5500f26110 (res 0x5500f3c220)
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.981: Destroying alpha_layer_surface 0x5500f26220 (res 0x5500f32d50)
-(phoc:12456): phoc-layer-shell-effects-DEBUG: 19:38:43.983: Destroying stacked_layer_surface 0x5500f3cb20 (res 0x5500f3ca00)
-(phoc:12456): phoc-surface-DEBUG: 19:38:43.984: Surface 0x5500ff0630 destroyed
-(phosh:12497): GLib-GIO-DEBUG: 19:38:43.984: mnt_monitor_get_fd failed: Operation not permitted
-(phosh:12497): phosh-mount-manager-DEBUG: 19:38:43.994: Session active: 0
-(phosh:12497): GLib-DEBUG: 19:38:44.001: unsetenv() is not thread-safe and should not be used after threads are created
-(phosh:12497): phosh-gnome-shell-manager-DEBUG: 19:38:44.002: Creating gnome shell DBus manager
-(phosh:12497): phosh-gnome-shell-manager-DEBUG: 19:38:44.005: Key repeat enabled (delay: 500, interval: 30)
-(phosh:12497): phosh-keyboard-events-DEBUG: 19:38:44.007: Grabbing accelerator <Shift>Print
-(phosh:12497): phosh-keyboard-events-DEBUG: 19:38:44.011: Grabbing accelerator <Alt>F2
-(phosh:12497): phosh-network-auth-manager-DEBUG: 19:38:44.014: Network-auth-manager initialized
-phoc-wlroots-INFO: 19:38:44.018: [render/gles2/pass.c:112] LODOS_NODRM shm commit frame=4 size=720x1600 sample_rgb_sum=0 nonblack=0/4096
-(phosh:12497): phosh-emergency-calls-manager-DEBUG: 19:38:44.019: Emergency calls disabled in settings
-phosh-emergency-calls-manager-Message: 19:38:44.021: Disabling emergency calls
-(phosh:12497): phosh-shell-DEBUG: 19:38:44.024: Primary monitor 0x550026cde0 scale is 1.000000, mode: 720x1600, transform is 0
-phosh-main-Message: 19:38:44.025: Phosh ready after 1.78s
-Gdk-Message: 19:38:44.028: Error 71 (Protocol error) dispatching to Wayland display.
-(phoc:12456): phoc-input-device-DEBUG: 19:38:44.047: Device destroy 0x5500f974a0
-(phoc:12456): phoc-seat-DEBUG: 19:38:44.048: Removing pointer device: wayland-pointer-seat0
-(phoc:12456): phoc-input-device-DEBUG: 19:38:44.050: Device destroy 0x5500efaa40
-(phoc:12456): phoc-seat-DEBUG: 19:38:44.051: Removing touch device: wayland-touch-seat0
-(phoc:12456): phoc-input-device-DEBUG: 19:38:44.052: Device destroy 0x5500ecf050
-(phoc:12456): GLib-DEBUG: 19:38:44.095: unsetenv() is not thread-safe and should not be used after threads are created
+(phosh:16882): phosh-portal-access-manager-DEBUG: 19:53:29.510: Acquired name mobi.phosh.Shell.Portal
+(phosh:16882): phosh-home-DEBUG: 19:53:29.511: on_configure_event: 174x216, margin: -159
+(phosh:16882): phosh-home-DEBUG: 19:53:29.512: Drag Handle: 15
+(phosh:16882): phosh-monitor-manager-DEBUG: 19:53:29.513: GSD Color initialized
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.515: New alpha layer_surface 0x5500f25010 (res 0x5500f3a170)
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.516: New stacked layer_surface 0x5500f3a290 (res 0x5500f3a050)
+(phoc:16841): phoc-layer-surface-DEBUG: 19:53:29.516: layer-surface ack'ed serial 10
+(phoc:16841): phoc-layout-transaction-DEBUG: 19:53:29.517: Layout transaction finished after 199ms
+(phoc:16841): phoc-layout-transaction-DEBUG: 19:53:29.517: Would apply layout transaction
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.518: Sliding 0x5500eccb20: 1
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.518: phoc_draggable_layer_surface_slide: start: 0, end: 0 dir: 1
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.518: 0x5500694810: Querying for request mode
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.519: Alpha Layer surface alpha for 0x5500f25010: alpha: 0.000000
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.519: 0x5500694810: Querying for preferred width
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.520: Draggable Layer surface drag-mode for 0x5500eccb20: 1
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.520: 0x5500694810: Configuration: children = 6/9	columns = 3	spacing = 6
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.521: Draggable Layer surface drag-handle for 0x5500eccb20: 15
+(phoc:16841): phoc-phosh-private-DEBUG: 19:53:29.521: Accelerator is registered: Lookup -> (nil)
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.522: 0x5500694810: Computed child width = 105
+(phoc:16841): phoc-phosh-private-DEBUG: 19:53:29.522: Registered accelerator XF86PowerOff (sym 269025066 mod 0) on phosh_private_keyboard_event 0x5500f274b0 (client 0x5500f95ce0)
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.522: 0x5500694810: Computed preferred width: minimum = 105	natural = 327
+(phoc:16841): phoc-phosh-private-DEBUG: 19:53:29.523: Accelerator is registered: Lookup -> (nil)
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.523: 0x5500694810: Querying preferred height for width = 360
+(phoc:16841): phoc-phosh-private-DEBUG: 19:53:29.523: Registered accelerator <Shift>Print (sym 65377 mod 1) on phosh_private_keyboard_event 0x5500f274b0 (client 0x5500f95ce0)
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.524: 0x5500694810: Configuration: children = 6/9	columns = 3	spacing = 6
+(phoc:16841): phoc-phosh-private-DEBUG: 19:53:29.524: Accelerator is registered: Lookup -> (nil)
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.525: 0x5500694810: Computed children values: width = 105	height = 40	cols = 3	rows = 2
+(phoc:16841): phoc-phosh-private-DEBUG: 19:53:29.525: Registered accelerator <Alt>F2 (sym 65471 mod 8) on phosh_private_keyboard_event 0x5500f274b0 (client 0x5500f95ce0)
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.525: 0x5500694810: Computed preferred height: minimum = 86	natural = 86
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.526: Draggable Layer surface margins for 0x5500efdbb0: -273,0
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.526: 0x5500694810: Querying preferred height for width = 214
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.527: Draggable Layer surface margins for 0x5500eccb20: -159,0
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.527: Ending animation for 0x5500eccb20, margin: 0.000000
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.527: 0x5500694810: Configuration: children = 6/9	columns = 3	spacing = 6
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.528: 0x5500694810: Computed children values: width = 105	height = 40	cols = 1	rows = 6
+(phoc:16841): phoc-layer-shell-effects-DEBUG: 19:53:29.528: apply_margin: margin: 0.000000 0.000000
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.529: 0x5500694810: Computed preferred height: minimum = 270	natural = 270
+(phoc:16841): phoc-output-DEBUG: 19:53:29.530: Stacking 'phosh background' below 'phosh home'
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.530: 0x5500694810: Doing size allocation
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.531: 0x5500694810: Allocation: x = 0	y = 80	width = 214	height = 270
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.532: 0x5500694810: Before: revealer width = 0	revealer height = 0	child width = 105	child height = 40
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.533: 0x5500694810: cols = 1	rows = 6
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.533: 0x5500694810: After:  revealer width = 214	revealer height = 0	child width = 214	child height = 40
+(phosh:16882): phosh-top-panel-DEBUG: 19:53:29.535: Drag Handle: -185
+phoc-wlroots-INFO: 19:53:29.580: [render/gles2/pass.c:112] LODOS_NODRM shm commit frame=4 size=1848x2960 sample_rgb_sum=1195 nonblack=5/4096
+(phosh:16882): phosh-shell-DEBUG: 19:53:29.598: Primary monitor 0x55003f0fb0 scale is 1.000000, mode: 1848x2960, transform is 0
+(phosh:16882): phosh-top-panel-DEBUG: 19:53:29.599: on_configure_event: 252x1848 margin: -220
+(phosh:16882): phosh-top-panel-DEBUG: 19:53:29.600: Drag Handle: -185
+(phosh:16882): phosh-home-DEBUG: 19:53:29.600: on_configure_event: 2960x1848, margin: -2945
+(phosh:16882): phosh-home-DEBUG: 19:53:29.601: Drag Handle: 15
+(phosh:16882): phosh-drag-surface-DEBUG: 19:53:29.602: DragSurface 0x55004b3e90: state, 1
+(phosh:16882): phosh-shell-DEBUG: 19:53:29.602: Adding PHOSH_STATE_OVERVIEW to shells state. New state: PHOSH_STATE_LOCKED | PHOSH_STATE_SETTINGS | PHOSH_STATE_OVERVIEW
+(phosh:16882): phosh-rotation-manager-DEBUG: 19:53:29.603: Shell state changed: 28
+(phosh:16882): phosh-ambient-DEBUG: 19:53:29.603: Shell state changed: 28
+(phosh:16882): phosh-ambient-DEBUG: 19:53:29.603: Found no ambient sensor
+(phosh:16882): phosh-home-DEBUG: 19:53:29.604: Drag Handle: 15
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.606: 0x5500694810: Querying preferred height for width = 720
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.607: 0x5500694810: Configuration: children = 6/9	columns = 3	spacing = 6
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.607: 0x5500694810: Computed children values: width = 105	height = 40	cols = 3	rows = 2
+(phosh:16882): phosh-quick-settings-box-DEBUG: 19:53:29.607: 0x5500694810: Computed preferred height: minimum = 86	natural = 86
 ```
