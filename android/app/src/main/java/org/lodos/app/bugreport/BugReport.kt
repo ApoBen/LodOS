@@ -20,6 +20,9 @@ import java.util.zip.ZipOutputStream
 object BugReport {
     const val ISSUE_REPO_URL = "https://github.com/ApoBen/LodOS"
     const val ISSUE_URL_MAX_LENGTH = 7000
+    // Percent encoding can expand each UTF-8 byte to three URL characters. Keep the
+    // generated issue body small enough that even non-ASCII report text fits.
+    private const val ISSUE_BODY_URL_SAFE_MAX_BYTES = 1600
     const val LOG_FILE_CAP_BYTES = 512 * 1024
     const val LOGCAT_CAP_BYTES = 1024 * 1024
     const val ISSUE_BODY_MAX_BYTES = 6000
@@ -186,9 +189,10 @@ object BugReport {
     // ---- GitHub issue ----
     fun issueBody(reportMd: String, maxBytes: Int = ISSUE_BODY_MAX_BYTES): String {
         val red = redact(reportMd)
-        if (red.toByteArray(StandardCharsets.UTF_8).size <= maxBytes) return red
+        val effectiveMaxBytes = minOf(maxBytes, ISSUE_BODY_URL_SAFE_MAX_BYTES)
+        if (red.toByteArray(StandardCharsets.UTF_8).size <= effectiveMaxBytes) return red
         val noteLen = TRUNC_NOTE.toByteArray(StandardCharsets.UTF_8).size
-        val cut = truncateUtf8(red, maxBytes - noteLen - 4)
+        val cut = truncateUtf8(red, effectiveMaxBytes - noteLen - 4)
         // keep markdown sane: close an unterminated code fence (4 bytes reserved above)
         val fences = Regex("(?m)^```").findAll(cut).count()
         val closer = if (fences % 2 == 1) "\n```" else ""
