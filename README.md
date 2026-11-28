@@ -19,7 +19,7 @@
 
 > **Uyarı:** LodOS henüz alpha sürümü değildir. Kurulabilir bir APK yayımlanmadı; depo, geliştirme sürecini açık yürütmek için paylaşılıyor.
 
-Belgeler: [Desteklenen Cihazlar](docs/DEVICES.md) · [FAQ (EN)](docs/FAQ.md) · [SSS (TR)](docs/FAQ.tr.md) · [Mimari](docs/ARCHITECTURE.md) · [Derleme](docs/BUILDING.md)
+Belgeler: [Desteklenen Cihazlar](docs/DEVICES.md) · [FAQ (EN)](docs/FAQ.md) · [SSS (TR)](docs/FAQ.tr.md) · [Değişiklik Günlüğü](CHANGELOG.md) · [Sürüm Kontrol Listesi](docs/RELEASE.md) · [Mimari](docs/ARCHITECTURE.md) · [Derleme](docs/BUILDING.md) · [Web Sayfası](docs/site/index.html)
 
 ---
 
