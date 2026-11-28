@@ -50,6 +50,7 @@ D28 Adreno guest GPU = glibc Turnip w/ KGSL kmd loaded in guest (Winlator-style)
 D29 Android IME bridge = guest input-method-v2 client (lodos-ime, Rust, later) <-> app over <filesDir>/run/ime.sock line protocol (docs/design/ime-bridge.md, T148); commit unicode, not keycodes
 D10 own repo of custom builds (mesa/zink, bridge, box64, fex, wine, dxvk)
 
+D31 kbase src w/o LICENSE: build locally for private device tests only (third_party gitignored, never committed/in APK) until license cleared (review69); APK loads Mali driver from <filesDir>/gpu/panvk, not bundled (T183)
 D30 Mali guest GPU = REUSE-FIRST glibc build of community PanVK-kbase (zenithblue-oss/panvk-kbase-android; open Mesa PanVK on Android mali_kbase /dev/mali0, rootless, G720 tested) loaded in guest like D28 Turnip; zink on top. vk-bridge (D13) becomes fallback for unsupported Mali gens. Alpha REQUIRES Mali accel (user 2026-11-28). T171 first.
 
 ## HARD LIMITS (unsolvable rootless)
@@ -235,14 +236,17 @@ P5 generalize + github + CI
 [x] T172 RESEARCH zero-copy: bridge compositor code lives in labwc-android (unread); tawc gl_import.rs = AHB import ref; tawcroot = proot alt
 [ ] T166 KEYBOARD(b10) phone IME E2E (phone, carbon; deps T171)
 [~] T170 TABLET glmark2 ~240fps cap diag (tablet)
-[ ] T171 PHONE Mali PanVK-kbase glibc ICD runtime in guest (phone, carbon; deps T177) = D30 PRIORITY
+[ ] T171 PHONE Mali PanVK-kbase glibc ICD runtime in guest (phone, carbon; deps T181; local test only) = D30 PRIORITY
 [x] T173 ahb_import.rs (tawc port, feature ahb-import) 6 host tests + ndk -P29 build; unreachable from exports -> runtime T178
 [x] T174 labwc-android zero-copy doc (GPL-2.0-only -> clean-room default; 4 follow-ups)
 [x] T176 tawcroot spike: true200 ~260ms vs proot ~480ms, getcwd gap -> T179; verdict spike-on-phone, keep proot
-[~] T177 PanVK-kbase glibc aarch64 cross build on PC (a1: CLC needs LLVM, kbase src license) -> T180 answers CLC flags
+[!] T177 build half ok (aarch64 glibc libvulkan_panfrost + json, host CLC); kbase backend license-gated -> T181/T182
 [ ] T178 TABLET AHB import runtime self-test red px (tablet, carbon; after T170)
-[ ] T179 tawcroot getcwd patch patches/tawc + UPSTREAM candidate (pure PC)
-[ ] T180 RESEARCH Mali AHB zero-copy + panvk CLC cross flags (pure PC, carbon)
+[x] T179 tawcroot chdir patch patches/tawc + README + UPSTREAM row; pwd=/ , true200 313 vs proot 445ms
+[x] T180 docs/research/mali-ahb-import.md: CLC = -Dmesa-clc=system (solved); zero-copy only via kbase MEM_IMPORT of AHB dmabuf (unverified)
+[ ] T181 PanVK-kbase glibc build w/ zenithblue kbase LOCAL-ONLY (gitignored, not in APK) (pure PC, carbon)
+[ ] T182 RESEARCH shippable kbase backend (icecream95 mesa, UAPI syscall-note) (pure PC, carbon)
+[ ] T183 GuestGpuEnv panvk branch: <filesDir>/gpu/panvk user-provided driver, vkbridge fallback (gradle)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -262,6 +266,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review69: T179 ok (accept pwd=/, patch+README+UPSTREAM row), T180 ok (CLC solved, zero-copy verdict); T177 blocked 6/6 = kbase license only (build half ok) -> +T181 local-only zenithblue build (T171 deps T181) +T182 shippable kbase research +T183 GuestGpuEnv panvk (gradle); D31; lanes: T181/T182 PC, T183 gradle, T178 tablet after T170
 2026-11-28 review68: T173 ok (6 tests, ndk build; accept passed a2), T174 ok (doc file:line refs), T176 ok (timings; accept weak on getcwd -> T179); T177 a2 running (CLC/LLVM + kbase license blockers), T170 running; +T178 tablet AHB runtime +T179 tawc getcwd patch +T180 Mali AHB/CLC research; OPEN GPL labwc; no new patches/ yet (T179 adds patches/tawc)
 2026-11-28 review67: T163 ok (accept native 4754/zink 3691), T164 ok (corr 1.000), T172 ok (doc w/ file refs; zero-copy code in labwc-android unread); phone off adb (tablet only) -> T171 build half split to T177 (PC cross, theonuverse/panvk-kbase-termux MIT), T171 deps T177; +T173 AHB import (tawc) +T174 labwc research +T176 tawcroot PC spike; no new patches/ (wlroots README/UPSTREAM row already present)
 2026-11-28 review66: T162 ok (glmark2 201 zink/Turnip), T165 ok (accept: aarch64 ELF, 762 exports, patch sha); T166 deps+=T171 so Mali gets phone lane first; lanes: T163 pcdisplay, T171 phone, T172 PC, T170 tablet, T164 after T163; OPEN: PanVK fork license; no new patches/
