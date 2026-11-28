@@ -83,12 +83,21 @@ index 9177b0a..26e455a 100644
  #include <wlr/util/transform.h>
  #include "render/gles2.h"
  #include "types/wlr_matrix.h"
-@@ -36,6 +38,66 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
+@@ -36,6 +38,78 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
  		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
  	}
  
++	static unsigned int lodos_texture_draws = 0;
 +	/* Read GLES FBO pixels into the SHM buffer for no-DRM Wayland outputs. */
 +	if (pass->buffer->shm_target) {
++		const char *probe = getenv("LODOS_NODRM_SCENE_PROBE");
++		if (probe != NULL && strcmp(probe, "1") == 0) {
++			GLint vp[4] = {0}, sc[4] = {0};
++			glGetIntegerv(GL_VIEWPORT, vp);
++			glGetIntegerv(GL_SCISSOR_BOX, sc);
++			wlr_log(WLR_ERROR, "LODOS_NODRM pass draws=%u viewport=%d,%d %dx%d scissor=%d box=%d,%d %dx%d", lodos_texture_draws, vp[0], vp[1], vp[2], vp[3], glIsEnabled(GL_SCISSOR_TEST), sc[0], sc[1], sc[2], sc[3]);
++			lodos_texture_draws = 0;
++		}
 +		void *data = NULL;
 +		uint32_t format = 0;
 +		size_t stride = 0;
@@ -150,11 +159,10 @@ index 9177b0a..26e455a 100644
  	glFlush();
  	glBindFramebuffer(GL_FRAMEBUFFER, 0);
  
-@@ -168,6 +230,15 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+@@ -168,6 +242,20 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
  	wlr_render_texture_options_get_src_box(options, &src_fbox);
  	wlr_render_texture_options_get_dst_box(options, &dst_box);
  	float alpha = wlr_render_texture_options_get_alpha(options);
-+	static unsigned int lodos_texture_draws = 0;
 +	unsigned int lodos_draw = ++lodos_texture_draws;
 +	const char *lodos_probe_env = getenv("LODOS_NODRM_SCENE_PROBE");
 +	bool lodos_probe = lodos_probe_env != NULL && strcmp(lodos_probe_env, "1") == 0;
@@ -172,7 +180,13 @@ index 9177b0a..26e455a 100644
  	render(&dst_box, options->clip, shader->pos_attrib);
 +	if (lodos_probe && lodos_draw <= 20) {
 +		GLenum err = glGetError();
-+		wlr_log(WLR_ERROR, "LODOS_NODRM texture draw complete=%u glerr=0x%x", lodos_draw, err);
++		GLint vp[4] = {0};
++		glGetIntegerv(GL_VIEWPORT, vp);
++		int px = dst_box.x + dst_box.width / 2;
++		int py = vp[1] + vp[3] - (dst_box.y + dst_box.height / 2);
++		uint8_t rgba[4] = {0};
++		if (px >= vp[0] && px < vp[0] + vp[2] && py >= vp[1] && py < vp[1] + vp[3]) glReadPixels(px, py, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
++		wlr_log(WLR_ERROR, "LODOS_NODRM texture draw complete=%u pixel=%u,%u,%u,%u glerr=0x%x", lodos_draw, rgba[0], rgba[1], rgba[2], rgba[3], err);
 +	}
  
  	glBindTexture(texture->target, 0);
