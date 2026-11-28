@@ -263,8 +263,10 @@ P5 generalize + github + CI
 [x] T195 scripts/fetch-hangover.sh sha256 = API digest, 4 debs + dxvk-v2.7.1 tar, wine=/usr/bin/wine (a1)
 [ ] T196 TABLET hangover wine smoke: x86_64 hello.exe via ARM64EC/FEX (tablet, carbon; deps T195)
 [x] T197 Preset.runtime, hangover drops BOX64_*, HODLL64=libarm64ecfex.dll, 13 JVM (a1)
-[ ] T198 GameLaunch wraps .exe via runtime launcher (gradle)
-[ ] T199 DXVK 2.7.1 from Hangover tar: PE arch table + guest-hangover-dxvk.sh DRY_RUN (pure PC)
+[x] T198 GameLaunch .exe -> launcherFor(runtime) (hangover /usr/bin/wine | box64 wine64), 11+13 JVM
+[x] T199 DXVK 2.7.1 classified + scripts/guest-hangover-dxvk.sh DRY_RUN (x64/x32; arm64ec skipped -> T200)
+[ ] T200 DXVK arm64ec CHPE check (tools/pe-chpe.py) + DXVK_ARCH in install script (pure PC)
+[ ] T201 WinePrefixPlan: first-run wineboot+DXVK prelude in GameLaunch (gradle)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -284,6 +286,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review76: T198/T199 ok (accept PASS, diffs checked); T199 skipped arm64ec DLLs on machine=0x8664 (expected for ARM64EC; CHPE marker) -> T200; +T201 prefix/DXVK prelude (gradle); T192 running (tablet), T196 queued behind it; phone offline -> T171/T166 wait; no new patches/
 2026-11-28 review75: T191/T195/T197 ok (accept logs PASS: corr 1.000 Turnip, sha=digest, 13 JVM); T192 running (tablet); phone offline -> T171/T166 wait; +T198 exe launcher by runtime (gradle) +T199 Hangover DXVK layout (PC); reuse: DXVK from Hangover tar, no own build; no new patches/
 2026-11-28 review74: T177/T189/T193/T194 ok (haiku 1-3min each; accept logs + T189 DRY_RUN + T193 diff checked); T191 running (tablet); phone offline -> T171/T166 wait; +T195 hangover fetch (PC) +T196 tablet wine smoke (tablet) +T197 compat runtime field (gradle); D33 R66; reuse: T194 searched 8 repos -> upstream Hangover debs; no new patches/
 2026-11-28 review73: T186 ok (accept: renderer zink Turnip, stddev 12.5; y-flip = tablet wlroots built pre-T164, script builds only if lib missing), T190 ok (9 JVM, opt-in branch ran); T177 a7/T189 a1 running (router hydrogen); phone offline -> T171/T166 wait; +T191 tablet y-flip +T192 tablet phosh GPU (tablet) +T193 installer manifest (gradle) +T194 S4 wine prebuilt research (PC, reuse-first); no new patches/
