@@ -74,7 +74,7 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::proto::{encode_app, Purpose};
+    use crate::proto::{encode_app, KeyName, Purpose};
     use std::io::Read;
     use std::os::unix::net::UnixListener;
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -116,6 +116,15 @@ mod tests {
 
         server.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn act_line_formats_each_variant() {
+        assert_eq!(act_line(&AppMsg::Hello(1)), "ACT hello 1");
+        assert_eq!(act_line(&AppMsg::Commit("ğşıİ".to_owned())), "ACT commit ğşıİ");
+        assert_eq!(act_line(&AppMsg::Preedit("ı".to_owned(), 0)), "ACT preedit ı 0");
+        assert_eq!(act_line(&AppMsg::Delete(1, 0)), "ACT delete 1 0");
+        assert_eq!(act_line(&AppMsg::Key(KeyName::Enter)), "ACT key Enter");
     }
 
     #[test]

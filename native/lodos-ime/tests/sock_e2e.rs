@@ -34,9 +34,12 @@ fn dry_run_prints_act_lines_in_order() {
     conn.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
 
     // The client opens with `hello 1`.
-    let mut reader = BufReader::new(conn.try_clone().unwrap());
     let mut hello = String::new();
-    reader.read_line(&mut hello).unwrap();
+    {
+        // Scoped so the dup'd fd is closed before we wait on the child (EOF).
+        let mut reader = BufReader::new(conn.try_clone().unwrap());
+        reader.read_line(&mut hello).unwrap();
+    }
     assert_eq!(hello, "hello 1\n");
 
     let msgs = [
