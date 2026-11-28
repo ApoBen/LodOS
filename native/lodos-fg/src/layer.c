@@ -18,6 +18,8 @@ typedef struct InstanceDispatch {
   PFN_vkEnumeratePhysicalDevices enumerate_physical_devices;
   PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR get_caps;
   PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR get_caps2;
+  PFN_vkGetPhysicalDeviceQueueFamilyProperties get_queue_families;
+  PFN_vkGetPhysicalDeviceProperties get_properties;
   struct InstanceDispatch *next;
 } InstanceDispatch;
 typedef struct PhysicalDispatch {
@@ -67,11 +69,18 @@ typedef struct DeviceDispatch {
   PFN_vkCreateFence create_fence;
   PFN_vkWaitForFences wait_fences;
   PFN_vkDestroyFence destroy_fence;
+  PFN_vkCreateQueryPool create_query_pool;
+  PFN_vkDestroyQueryPool destroy_query_pool;
+  PFN_vkCmdResetQueryPool reset_query_pool;
+  PFN_vkCmdWriteTimestamp write_timestamp;
+  PFN_vkGetQueryPoolResults get_query_results;
   LodosFsr1Vk fsr_vk;
   VkPhysicalDevice physical;
   VkQueue queue;
   uint32_t queue_family;
   uint64_t downstream_presents;
+  float timestamp_period;
+  uint32_t timestamp_valid_bits;
   struct ProxySwapchain *swaps;
   struct DeviceDispatch *next;
 } DeviceDispatch;
@@ -102,7 +111,14 @@ typedef struct ProxySwapchain {
   LodosFsr1 fsr;
   LodosBlend blend;
   int fsr_ready, use_fsr;
+  VkQueryPool stats_queries;
+  uint64_t stats_fsr_total, stats_insert_total;
+  uint32_t stats_count;
 } ProxySwapchain;
+static int stats_enabled(void) {
+  const char *v = getenv("LODOS_FG_STATS");
+  return v && !strcmp(v, "1");
+}
 static InstanceDispatch *instances;
 static DeviceDispatch *devices;
 static PhysicalDispatch *physical_devices;
@@ -365,6 +381,10 @@ static VkResult VKAPI_CALL layer_create_instance(const VkInstanceCreateInfo *ci,
       *out, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
   d->get_caps2 = (PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR)gipa(
       *out, "vkGetPhysicalDeviceSurfaceCapabilities2KHR");
+  d->get_queue_families = (PFN_vkGetPhysicalDeviceQueueFamilyProperties)gipa(
+      *out, "vkGetPhysicalDeviceQueueFamilyProperties");
+  d->get_properties = (PFN_vkGetPhysicalDeviceProperties)gipa(
+      *out, "vkGetPhysicalDeviceProperties");
   if (!d->gdpa || !d->destroy_instance || !d->enumerate_physical_devices) {
     PFN_vkDestroyInstance destroy =
         (PFN_vkDestroyInstance)gipa(*out, "vkDestroyInstance");
@@ -480,6 +500,11 @@ static VkResult VKAPI_CALL layer_create_device(VkPhysicalDevice p,
   d->create_fence = (PFN_vkCreateFence)gdpa(*out, "vkCreateFence");
   d->wait_fences = (PFN_vkWaitForFences)gdpa(*out, "vkWaitForFences");
   d->destroy_fence = (PFN_vkDestroyFence)gdpa(*out, "vkDestroyFence");
+  d->create_query_pool = (PFN_vkCreateQueryPool)gdpa(*out, "vkCreateQueryPool");
+  d->destroy_query_pool = (PFN_vkDestroyQueryPool)gdpa(*out, "vkDestroyQueryPool");
+  d->reset_query_pool = (PFN_vkCmdResetQueryPool)gdpa(*out, "vkCmdResetQueryPool");
+  d->write_timestamp = (PFN_vkCmdWriteTimestamp)gdpa(*out, "vkCmdWriteTimestamp");
+  d->get_query_results = (PFN_vkGetQueryPoolResults)gdpa(*out, "vkGetQueryPoolResults");
 #define FSR_LOAD(field, type, name) d->fsr_vk.field = (type)gdpa(*out, name)
   FSR_LOAD(CreateShaderModule, PFN_vkCreateShaderModule,
            "vkCreateShaderModule");
@@ -515,6 +540,22 @@ static VkResult VKAPI_CALL layer_create_device(VkPhysicalDevice p,
            "vkCmdPipelineBarrier");
 #undef FSR_LOAD
   d->physical = p;
+  if (id->get_properties) {
+    VkPhysicalDeviceProperties props;
+    id->get_properties(p, &props);
+    d->timestamp_period = props.limits.timestampPeriod;
+  }
+  if (id->get_queue_families) {
+    uint32_t count = 0;
+    id->get_queue_families(p, &count, NULL);
+    VkQueueFamilyProperties *families = calloc(count, sizeof(*families));
+    if (families) {
+      id->get_queue_families(p, &count, families);
+      if (d->queue_family < count)
+        d->timestamp_valid_bits = families[d->queue_family].timestampValidBits;
+      free(families);
+    }
+  }
   if (!d->destroy_device) {
     PFN_vkDestroyDevice destroy =
         (PFN_vkDestroyDevice)gdpa(*out, "vkDestroyDevice");
