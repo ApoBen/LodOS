@@ -11,4 +11,4 @@ index 7148e09..3c2fe3b 100644
 +		vk_icdNegotiateLoaderICDInterfaceVersion;
  
  	local:
-
+ 		# When static linking LLVM, all its symbols are public API.
