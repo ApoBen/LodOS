@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PC desktop bring-up: lodos-wl headless (host) -> phoc nested (guest, wlroots wayland backend, pixman) -> foot.
-# usage: scripts/pc-desktop.sh [foot|phosh|phosh-home|init-phosh|apps|xwayland]
+# usage: scripts/pc-desktop.sh [foot|phosh|phosh-home|init-phosh|apps|xwayland|osk]
 #   foot  (default): phoc -E foot running a colour demo -> docs/screens/T037-phoc-foot.png
 #   phosh: guest system dbus + elogind, then session dbus + phoc -E phosh -> docs/screens/T038-phosh.png,
 #          guest stderr (phoc/phosh) -> build/T038-phosh.log
@@ -44,6 +44,8 @@ case "$MODE" in
          PHOSH_LOG=$ROOT/build/T050-apps.log;;
   xwayland) PNG=docs/screens/T065-xterm.png; CLIENT=phosh; SETTLE=${PC_DESKTOP_WAIT:-8}
          PHOSH_LOG=$ROOT/build/T065-xwayland.log;;
+  osk) PNG=; CLIENT=phosh; SETTLE=${PC_DESKTOP_WAIT:-8}
+         PHOSH_LOG=$ROOT/build/T147-osk.log;;
   *) log "unknown mode $MODE"; exit 2;;
 esac
 [ -x "$RFS/usr/bin/phoc" ] || { log "guest missing phoc -> run scripts/pc-guest.sh setup"; exit 1; }
@@ -126,12 +128,17 @@ printf '[core]\nxwayland=%s\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$XWAYLAND"
 
 GENV=()
 [ "$MODE" = phosh-home ] && GENV=(LODOS_PHOSH_NOAUTH=1)
-if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ]; then
+if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ] || [ "$MODE" = osk ]; then
   bash scripts/pc-guest-init.sh
+  if [ "$MODE" = osk ]; then
+    # dconf must be shared by Phosh and the text editor in this run.
+    sed -i 's/GSETTINGS_BACKEND=memory/GSETTINGS_BACKEND=dconf/' "$RFS/etc/systemd/system/lodos-phosh.service"
+  fi
   # lockscreen auth always succeeds (guest-only dev setting, same as T042 LODOS_PHOSH_NOAUTH)
   printf 'auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n' >"$RFS/etc/pam.d/phosh"
   mkdir -p "$RFS/tmp/lodos-desk"; rm -f "$RFS/tmp/lodos-desk/init.log"
   GCMD=(/sbin/lodos-init --target=lodos-phosh.target --log=/tmp/lodos-desk/init.log --stop-timeout-ms=3000)
+  [ "$MODE" = osk ] && GENV+=(GSETTINGS_BACKEND=dconf)
 elif [ "$MODE" != foot ]; then
   install -m 755 scripts/pc-phosh-session.sh "$RFS/tmp/lodos-desk-phosh.sh"
   GCMD=(/tmp/lodos-desk-phosh.sh /tmp/lodos-desk-phoc.ini)
@@ -255,6 +262,8 @@ PY
   python3 -I tools/wlctl.py "$CTL" dump "$OUT/T065-xterm.ppm"
   python3 -I scripts/ppm2png.py "$OUT/T065-xterm.ppm" "$PNG"
   echo "XWAYLAND ok"
+elif [ "$MODE" = osk ]; then
+  bash scripts/pc-phosh-osk.sh "$CTL" "$W" "$H" "$OUT" "$RUN"
 else
   n0=$(grep -c "dumped PPM" "$OUT/lodos-wl.log" || true)
   kill -USR1 "$WL_PID"
@@ -263,7 +272,7 @@ else
   python3 -I scripts/ppm2png.py "$OUT/fb.ppm" "$PNG"
 fi
 
-if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ]; then
+if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ] || [ "$MODE" = osk ]; then
   # clean shutdown: SIGTERM lodos-init -> reverse-order unit stop; proot exits once init exits
   gpids=$(descendants "$G_PID" | tr "\n" " " || true)
   ipid=; for p in $gpids; do [ "$(ps -o comm= -p "$p" 2>/dev/null || true)" = lodos-init ] && { ipid=$p; break; }; done
