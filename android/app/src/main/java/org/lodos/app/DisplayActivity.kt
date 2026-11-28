@@ -19,6 +19,7 @@ import org.lodos.app.guest.GuestPaths
 import org.lodos.app.guest.GuestSpec
 import org.lodos.app.input.TouchMapper
 import org.lodos.app.input.TouchPointer
+import org.lodos.app.logs.DaemonLogs
 import org.lodos.app.session.DesktopLaunchPlan
 import org.lodos.app.session.GuestSessionService
 
@@ -140,12 +141,12 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                 if (benchFrames > 0) {
                     cmd += listOf("--bench", benchFrames.toString())
                 }
-                val logFile = File(cacheDir, "shmfill.log")
+                val logFile = DaemonLogs.forContext(this, "shmfill")
                 val pb = ProcessBuilder(cmd)
                 pb.environment()["WAYLAND_DISPLAY"] = sockPath
                 pb.environment()["XDG_RUNTIME_DIR"] = runDir.absolutePath
                 pb.redirectErrorStream(true)
-                pb.redirectOutput(logFile)
+                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
                 Log.i(TAG, "starting client ${bin.absolutePath} WAYLAND_DISPLAY=$sockPath")
                 val p = pb.start()
                 clientProc = p
@@ -205,8 +206,8 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                 val argv = listOf(GuestLaunch.prootPath(paths)) + GuestLaunch.buildArgv(spec).drop(1)
                 val pb = ProcessBuilder(argv)
                 pb.environment().putAll(GuestLaunch.buildEnv(spec))
-                val logFile = File(cacheDir, if (isInputProbe) "input-probe.log" else "guest-wl-client.log")
-                pb.redirectErrorStream(true).redirectOutput(logFile)
+                val logFile = DaemonLogs.forContext(this, if (isInputProbe) "input-probe" else "guest-wl-client")
+                pb.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(logFile))
                 Log.i(TAG, "starting Debian guest wl_shm client rootfs=${rootfs.absolutePath} display=/run/lodos/wayland-0")
                 val p = pb.start()
                 clientProc = p
