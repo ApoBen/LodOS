@@ -23,7 +23,8 @@ def bright(p):
     assert xs, p+' no square'
     return sum(xs)/len(xs), w
 a,w=bright('/tmp/T112_s9.png'); b,_=bright('/tmp/T112_s11.png')
-sc=w/1280.0; sh=(b-a)/sc
+import re
+aw=int(re.search(r'app extent (\d+)x',open('/tmp/T112_s9.log').read()).group(1)); sc=w/float(aw); sh=(b-a)/sc
 print('R9 cx=%.1f R11 cx=%.1f shift(app px)=%.1f'%(a,b,sh))
 assert 10<=sh<=22, 'square must move ~16px per real frame'
 im,(w,h)=load('/tmp/T112_s10.png')
