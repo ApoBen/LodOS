@@ -49,3 +49,14 @@ T183-candidate "kbase shippable port: JimVulkan@58f2c55 onto Mesa 5a07217f":
 5. Build with `scripts/build-panvk-kbase-glibc.sh`; `orch/accept/T177.sh` must find the `/dev/mali` string and the kbase symbols.
 6. Legal: ask the user to approve shipping `kbase_kmod.c` (MIT, XclipseTools/JimVulkan header) with per-file notices; confirm no GPL UAPI headers are copied (grep `mali_kbase_ioctl.h` / `kbase_uapi.h` must be absent from `patches/` and the APK).
 7. Phone (T171) runs stay local-only until step 6 is approved.
+
+## T184 build
+
+Source: `github.com/JimVulkan/mali-panvk` @ `58f2c55854bd48b18df756edb11f187af9cd2fde` (MIT, Mesa 27.0.0-devel tree), built directly, no port onto Mesa 26.3. kbase is always compiled in (`src/panfrost/lib/kmod/kbase_kmod.c` is in the base `meson.build`; there is no `panfrost-kmds` option in this tree; `pan_kmod_dev_create` recognises `/dev/mali*` and uses kbase).
+
+- Script: `scripts/build-panvk-jim-glibc.sh` (idempotent; native CLC stage in `build/panvk-jim-clc-native`, cross stage in `build/panvk-jim-glibc-meson`).
+- Flags: `-Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms= -Dmesa-clc=system -Dprecomp-compiler=system -Dllvm=disabled -Dexpat=enabled -Dzstd=enabled -Dbuildtype=release`, cross file `scripts/cross/aarch64-linux-gnu.ini`. Native stage: `-Dmesa-clc=enabled -Dprecomp-compiler=enabled -Dllvm=enabled -Dvulkan-drivers=panfrost -Dtools=` (no `-Dtools=panfrost`: that subdir does not exist in this tree).
+- Output: `build/panvk-jim-glibc/libvulkan_panfrost.so` (ARM aarch64, 22.9 MB, NEEDED: libdrm, libz, libzstd, libexpat, libstdc++, libm, libgcc_s, libc.so.6) and `panfrost_icd.aarch64.json` (library_path `/usr/lib/aarch64-linux-gnu/lodos/libvulkan_panfrost.so`).
+- Checks: `strings` contains `/dev/mali0` and `/dev/mali`, kbase strings (115 lines matching kbase), `Mali-G720` / `G720` model names; `pan_model.c` maps `PAN_PROD_ID(12, 8, 0)` to G720 (arch 12). `vk_icdGetInstanceProcAddr` exported.
+- Patched: nothing. Upstream tree is pristine (`git reset --hard` to the pin on each prepare). No `patches/mali-panvk/` yet.
+- Not run on a device (T171 decides at runtime).

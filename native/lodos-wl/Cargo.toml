@@ -18,6 +18,11 @@ default = []
 headless = []
 ahb-import = []
 
+[[bin]]
+name = "ahb-selftest"
+path = "src/bin/ahb_selftest.rs"
+required-features = ["ahb-import"]
+
 [dependencies]
 jni-sys = "0.4"
 libc = "0.2"
