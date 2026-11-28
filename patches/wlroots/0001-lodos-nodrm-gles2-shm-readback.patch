@@ -195,7 +195,7 @@ index 9177b0a..0d6c357 100644
  
  	src_fbox.x /= options->texture->width;
  	src_fbox.y /= options->texture->height;
-@@ -177,6 +271,11 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+@@ -177,6 +271,17 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
  	push_gles2_debug(renderer);
  	setup_blending(!texture->has_alpha && alpha == 1.0 ?
  		WLR_RENDER_BLEND_MODE_NONE : options->blend_mode);
@@ -207,6 +207,17 @@ index 9177b0a..0d6c357 100644
  
  	glUseProgram(shader->program);
  
+@@ -189,6 +293,14 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+ 	glActiveTexture(GL_TEXTURE0);
+ 	glBindTexture(texture->target, texture->tex);
++	/* Keep SHM client textures complete after rebinding in the sampling pass. */
++	if (texture->target == GL_TEXTURE_2D && getenv("LODOS_WLR_NODRM") != NULL &&
++			strcmp(getenv("LODOS_WLR_NODRM"), "1") == 0) {
++		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	}
+ 
+ 	switch (options->filter_mode) {
 @@ -201,6 +300,19 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
  
  	render(&dst_box, options->clip, shader->pos_attrib);
