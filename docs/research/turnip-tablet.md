@@ -117,6 +117,15 @@ EXT 1 1
 BENCH frames=600 ms=557.1 fps=1077.0 mpix_s=7940
 ```
 
+## wlroots aarch64 (T165)
+
+wlroots 0.18.2 (`cda69b6`, same as PC T090/T096) + `patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch`, built natively in the tablet guest (Debian trixie arm64 proot) with `scripts/tablet-wlroots-build.sh`. Options: `-Dbackends=drm,libinput -Dxwayland=enabled -Drenderers=gles2,vulkan`, install prefix `/opt/wlr-lodos`.
+
+- Build time: 92 s (ninja 336/336, guest reports 6 CPUs).
+- Exported `wlr_` symbols: 762 (`nm -D --defined-only`).
+- Library: `/opt/wlr-lodos/lib/libwlroots-0.18.so` (ARM aarch64); `PATCH_SHA` = patch sha256; `LODOS_WLR_NODRM` present.
+- Notes: first run failed only at install-path lookup (meson default libdir is `lib/aarch64-linux-gnu`); fixed with `--libdir=lib`. Guest lacked `file`; script now installs `file binutils`.
+
 ## glmark2 (T162)
 
 glmark2 22c527cb0556f3a1ac4445aaa52cc532760928d5 (upstream 2023.01-48, GPL-3.0), flavor `null-glesv2`, built in the guest with meson.
@@ -135,49 +144,40 @@ Renderer: Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES`, `MESA_LOADER_
     Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
     Surface Size:   1280x720 windowed
 =======================================================
-[build] use-vbo=false: FPS: 181 FrameTime: 5.548 ms
-[build] use-vbo=true: FPS: 238 FrameTime: 4.215 ms
-[texture] texture-filter=nearest: FPS: 222 FrameTime: 4.508 ms
-[texture] texture-filter=linear: FPS: 234 FrameTime: 4.278 ms
-[texture] texture-filter=mipmap: FPS: 236 FrameTime: 4.244 ms
-[shading] shading=gouraud: FPS: 229 FrameTime: 4.379 ms
-[shading] shading=blinn-phong-inf: FPS: 226 FrameTime: 4.428 ms
-[shading] shading=phong: FPS: 223 FrameTime: 4.492 ms
-[shading] shading=cel: FPS: 247 FrameTime: 4.056 ms
-[bump] bump-render=high-poly: FPS: 234 FrameTime: 4.283 ms
-[bump] bump-render=normals: FPS: 227 FrameTime: 4.406 ms
-[bump] bump-render=height: FPS: 225 FrameTime: 4.458 ms
-[effect2d] kernel=0,1,0;1,-4,1;0,1,0;: FPS: 229 FrameTime: 4.378 ms
-[effect2d] kernel=1,1,1,1,1;1,1,1,1,1;1,1,1,1,1;: FPS: 204 FrameTime: 4.904 ms
-[pulsar] light=false:quads=5:texture=false: FPS: 215 FrameTime: 4.666 ms
-[desktop] blur-radius=5:effect=blur:passes=1:separable=true:windows=4: FPS: 163 FrameTime: 6.143 ms
-[desktop] effect=shadow:windows=4: FPS: 210 FrameTime: 4.771 ms
-[buffer] columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=map: FPS: 154 FrameTime: 6.517 ms
-[buffer] columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=subdata: FPS: 147 FrameTime: 6.824 ms
-[buffer] columns=200:interleave=true:update-dispersion=0.9:update-fraction=0.5:update-method=map: FPS: 180 FrameTime: 5.556 ms
-[ideas] speed=duration: FPS: 73 FrameTime: 13.841 ms
-[jellyfish] <default>: FPS: 209 FrameTime: 4.797 ms
-[terrain] <default>: FPS: 52 FrameTime: 19.379 ms
-[shadow] <default>: FPS: 183 FrameTime: 5.490 ms
-[refract] <default>: FPS: 130 FrameTime: 7.714 ms
-[conditionals] fragment-steps=0:vertex-steps=0: FPS: 226 FrameTime: 4.434 ms
-[conditionals] fragment-steps=5:vertex-steps=0: FPS: 227 FrameTime: 4.415 ms
-[conditionals] fragment-steps=0:vertex-steps=5: FPS: 229 FrameTime: 4.386 ms
-[function] fragment-complexity=low:fragment-steps=5: FPS: 228 FrameTime: 4.390 ms
-[function] fragment-complexity=medium:fragment-steps=5: FPS: 230 FrameTime: 4.361 ms
-[loop] fragment-loop=false:fragment-steps=5:vertex-steps=5: FPS: 228 FrameTime: 4.387 ms
-[loop] fragment-steps=5:fragment-uniform=false:vertex-steps=5: FPS: 224 FrameTime: 4.468 ms
-[loop] fragment-steps=5:fragment-uniform=true:vertex-steps=5: FPS: 226 FrameTime: 4.428 ms
+[build] use-vbo=false: FPS: 186 FrameTime: 5.402 ms
+[build] use-vbo=true: FPS: 269 FrameTime: 3.731 ms
+[texture] texture-filter=nearest: FPS: 263 FrameTime: 3.806 ms
+[texture] texture-filter=linear: FPS: 237 FrameTime: 4.220 ms
+[texture] texture-filter=mipmap: FPS: 267 FrameTime: 3.750 ms
+[shading] shading=gouraud: FPS: 310 FrameTime: 3.229 ms
+[shading] shading=blinn-phong-inf: FPS: 239 FrameTime: 4.191 ms
+[shading] shading=phong: FPS: 261 FrameTime: 3.839 ms
+[shading] shading=cel: FPS: 266 FrameTime: 3.763 ms
+[bump] bump-render=high-poly: FPS: 248 FrameTime: 4.048 ms
+[bump] bump-render=normals: FPS: 251 FrameTime: 3.993 ms
+[bump] bump-render=height: FPS: 271 FrameTime: 3.702 ms
+[effect2d] kernel=0,1,0;1,-4,1;0,1,0;: FPS: 261 FrameTime: 3.837 ms
+[effect2d] kernel=1,1,1,1,1;1,1,1,1,1;1,1,1,1,1;: FPS: 215 FrameTime: 4.660 ms
+[pulsar] light=false:quads=5:texture=false: FPS: 264 FrameTime: 3.797 ms
+[desktop] blur-radius=5:effect=blur:passes=1:separable=true:windows=4: FPS: 202 FrameTime: 4.956 ms
+[desktop] effect=shadow:windows=4: FPS: 211 FrameTime: 4.749 ms
+[buffer] columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=map: FPS: 172 FrameTime: 5.840 ms
+[buffer] columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=subdata: FPS: 156 FrameTime: 6.427 ms
+[buffer] columns=200:interleave=true:update-dispersion=0.9:update-fraction=0.5:update-method=map: FPS: 179 FrameTime: 5.595 ms
+[ideas] speed=duration: FPS: 156 FrameTime: 6.430 ms
+[jellyfish] <default>: FPS: 257 FrameTime: 3.895 ms
+[terrain] <default>: FPS: 89 FrameTime: 11.348 ms
+[shadow] <default>: FPS: 229 FrameTime: 4.379 ms
+[refract] <default>: FPS: 137 FrameTime: 7.314 ms
+[conditionals] fragment-steps=0:vertex-steps=0: FPS: 237 FrameTime: 4.227 ms
+[conditionals] fragment-steps=5:vertex-steps=0: FPS: 269 FrameTime: 3.726 ms
+[conditionals] fragment-steps=0:vertex-steps=5: FPS: 268 FrameTime: 3.744 ms
+[function] fragment-complexity=low:fragment-steps=5: FPS: 240 FrameTime: 4.169 ms
+[function] fragment-complexity=medium:fragment-steps=5: FPS: 267 FrameTime: 3.759 ms
+[loop] fragment-loop=false:fragment-steps=5:vertex-steps=5: FPS: 264 FrameTime: 3.788 ms
+[loop] fragment-steps=5:fragment-uniform=false:vertex-steps=5: FPS: 237 FrameTime: 4.228 ms
+[loop] fragment-steps=5:fragment-uniform=true:vertex-steps=5: FPS: 268 FrameTime: 3.734 ms
 =======================================================
-                                  glmark2 Score: 201 
+                                  glmark2 Score: 230 
 =======================================================
 ```
-
-## wlroots aarch64 (T165)
-
-wlroots 0.18.2 (`cda69b6`, same as PC T090/T096) + `patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch`, built natively in the tablet guest (Debian trixie arm64 proot) with `scripts/tablet-wlroots-build.sh`. Options: `-Dbackends=drm,libinput -Dxwayland=enabled -Drenderers=gles2,vulkan`, install prefix `/opt/wlr-lodos`.
-
-- Build time: 92 s (ninja 336/336, guest reports 6 CPUs).
-- Exported `wlr_` symbols: 762 (`nm -D --defined-only`).
-- Library: `/opt/wlr-lodos/lib/libwlroots-0.18.so` (ARM aarch64); `PATCH_SHA` = patch sha256; `LODOS_WLR_NODRM` present.
-- Notes: first run failed only at install-path lookup (meson default libdir is `lib/aarch64-linux-gnu`); fixed with `--libdir=lib`. Guest lacked `file`; script now installs `file binutils`.
