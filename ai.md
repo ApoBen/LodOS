@@ -432,3 +432,4 @@ P5 generalize + github + CI
 - 2026-11-29 01:44 workpack3: T214(accept fix),T216,T217,T218 PASS; T213 waits T215. workpack4 sent: T219,T220,T222
 - 2026-11-29 02:08 workpack5 ready: T223,T224,T225
 - 2026-11-29 02:12 workpack4 (agy neon): T219,T220,T222 PASS; T219 claims spot-checked vs mesa main panvk_vX_physical_device.c (exact lines match). PanVK G720: DXVK missing 6 core feats (fillModeNonSolid,multiViewport,clip/cull dist,GS drirc), vkd3d missing 2 (xfb,robustImageAccess2). T220 decision: host-alloc AHB + guest dmabuf import, 3 slots, sync_fd; T220-1..7 breakdown
+- 2026-11-29 02:16 workpack6 ready: T226 (rust ahb_proto), T227 (panvk feats plan), T228 (C proto)
