@@ -29,6 +29,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         title = "Settings"
+        pendingLib = DriverImportState.fromBundleValue(savedInstanceState?.getString(DriverImportState.KEY))?.let { Uri.parse(it) }
         val padding = (20 * resources.displayMetrics.density).toInt()
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -99,6 +100,11 @@ class SettingsActivity : Activity() {
         })
         gpuStatus = TextView(this).also { parent.addView(it) }
         refreshGpuStatus()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        DriverImportState.toBundleValue(pendingLib?.toString())?.let { outState.putString(DriverImportState.KEY, it) }
     }
 
     @Suppress("DEPRECATION")
