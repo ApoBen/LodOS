@@ -9,9 +9,14 @@ data class GameProfile(
     val fgPreset: String = FG_OFF,
     val thermalAuto: Boolean = false,
     val compatPresetId: String? = null,
+    val sharpness: Float? = null,
+    val upscaleMode: String = UPSCALE_FSR,
+    val frameGen: Boolean = false,
 ) {
     init {
         require(fgPreset in setOf(FG_OFF, FG_QUALITY, FG_BALANCED, FG_PERFORMANCE)) { "Unknown frame generation preset: $fgPreset" }
+        require(sharpness == null || (sharpness.isFinite() && sharpness in 0.0f..1.0f)) { "Sharpness must be between 0.0 and 1.0" }
+        require(upscaleMode in setOf(UPSCALE_FSR, UPSCALE_BLIT)) { "Unknown upscale mode: $upscaleMode" }
     }
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -20,6 +25,9 @@ data class GameProfile(
         put("fgPreset", fgPreset)
         put("thermalAuto", thermalAuto)
         put("compatPresetId", compatPresetId ?: JSONObject.NULL)
+        put("sharpness", sharpness ?: JSONObject.NULL)
+        put("upscaleMode", upscaleMode)
+        put("frameGen", frameGen)
     }
 
     companion object {
@@ -27,6 +35,8 @@ data class GameProfile(
         const val FG_QUALITY = "quality"
         const val FG_BALANCED = "balanced"
         const val FG_PERFORMANCE = "performance"
+        const val UPSCALE_FSR = "fsr"
+        const val UPSCALE_BLIT = "blit"
 
         fun fromJson(json: JSONObject): GameProfile = GameProfile(
             id = json.getString("id"),
@@ -34,6 +44,9 @@ data class GameProfile(
             fgPreset = json.optString("fgPreset", FG_OFF),
             thermalAuto = json.optBoolean("thermalAuto", false),
             compatPresetId = if (json.isNull("compatPresetId")) null else json.getString("compatPresetId"),
+            sharpness = if (json.isNull("sharpness")) null else json.getDouble("sharpness").toFloat(),
+            upscaleMode = json.optString("upscaleMode", UPSCALE_FSR),
+            frameGen = json.optBoolean("frameGen", false),
         )
 
         val DEFAULT = GameProfile(id = "*")
