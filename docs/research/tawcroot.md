@@ -29,14 +29,14 @@ Raw: `TAWCROOT_OK` / `PROOT_OK` / `TIME` lines from `scripts/tawcroot-spike.sh`.
 2. Bind-mount targets are required. Without `-b /proc:/proc` the `/proc/self/fd` probe fails.
 3. Not tested here: `/dev/shm`, Unix sockets to a Wayland display, `io_uring`/`memfd`/`pidfd`/`userfaultfd`, glibc signal-heavy code (Mesa, box64, Wine), and any GUI. These are the risks for phosh.
 
-## Licence (files we would ship)
-- `LICENSE` (repo root): GPL-3.0.
+## License (files we would ship)
+- `LICENSE` (repo root), project license: GPL-3.0.
 - `LICENSE.MIT`: MIT, copyright 2026 Sophie Winter. README "Licensing": all code outside `deps/` is MIT. `tawcroot/` has no per-file SPDX headers, so it takes the MIT grant.
 - Ship only `tawcroot/` (MIT). Its MIT code is GPL-3 compatible. `deps/` (GPL-3 termux-shared widget) is not needed.
 - Recorded in `THIRD_PARTY.md`.
 
 ## Verdict: **spike-on-phone (not adopt, not reject)**
-- Works on PC for the apt, dpkg, python and /proc path, and runs about 1.8x faster than proot on exec-heavy startup. That matches the claim in T172 that the gain is in path/exec-heavy work, but the stat and open micro-benchmarks from upstream were not re-measured here.
+- Works on PC for the apt, dpkg, python and /proc path. Speed: 5 runs gave a median of ~1.8x faster than proot on the exec loop, but the acceptance run gave 563 vs 480 ms, so the advantage is not reliable on this host yet. Upstream stat/open micro-benchmarks were not re-measured here.
 - Blocker before any adoption: gap 1 (getcwd). Fix it or patch it before a guest session can rely on tawcroot.
 - Keep proot as default (D4). The phone spike needs an arm64 build of tawcroot (not built here), the Android phantom-process killer (tawc README, R6 in ai.md), and Mali/Phosh smoke tests. None of that is done.
 - Next steps: (a) patch getcwd (`chdir("/")` after chroot) and add a test; (b) build arm64 via `tawcroot/build.sh`; (c) phone spike: phosh start + `apt-get --version` under tawcroot vs proot.
