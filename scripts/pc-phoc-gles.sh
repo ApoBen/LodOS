@@ -18,6 +18,14 @@ export XDG_RUNTIME_DIR="$RUN"
 [ -f "$HOST_ICD" ] || { echo "host Vulkan ICD missing: $HOST_ICD" >&2; exit 1; }
 cp "$ROOT/build/wlroots-nodrm/libwlroots-0.18.so" "$RFS/opt/lodos-wlr/lib/libwlroots-0.18.so"
 
+# Optional in-guest crash capture. OUT is bind-mounted at /tmp/lodos-gpu.
+BT_ENV=()
+if [ "${PHOC_BT:-}" = 1 ]; then
+  "${CC:-gcc}" -shared -fPIC -O2 -Wall -Wextra -o "$OUT/t091-segvbt.so" tools/segv-bt/segvbt.c -ldl
+  rm -f "$OUT/t091-bt.txt"
+  BT_ENV+=(LD_PRELOAD=/tmp/lodos-gpu/t091-segvbt.so)
+fi
+
 # Prepare the same guest Mesa Zink and LodOS Vulkan bridge used by T073.
 [ -f "$VKH/registry/vk.xml" ] || { mkdir -p third_party/src; git clone -q --depth 1 --branch v1.4.369 https://github.com/KhronosGroup/Vulkan-Headers "$VKH"; }
 if [ ! -f "$OUT/mesa-install/lib/libEGL.so.1" ]; then
@@ -78,7 +86,7 @@ chmod 755 "$RFS/tmp/lodos-t091-foot.sh"
 # wlroots renderer also emits its GL renderer identity at WLR_ERROR severity
 # so the verification line survives phoc's GLib filtering.
 GPUENV=(WAYLAND_DISPLAY="$SOCK" G_MESSAGES_DEBUG=all WLR_DEBUG=1 WLR_BACKENDS=wayland WLR_RENDERER=gles2 WLR_NO_HARDWARE_CURSORS=1 LODOS_WLR_NODRM=1 MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 VK_DRIVER_FILES=/tmp/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$VKS" LD_LIBRARY_PATH="/opt/lodos-wlr/lib:/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
-setsid env EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env "${GPUENV[@]}" phoc -C /tmp/lodos-t091-phoc.ini -E 'foot /tmp/lodos-t091-foot.sh' >"$GLOG" 2>&1 & G_PID=$!
+setsid env EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env "${GPUENV[@]}" "${BT_ENV[@]}" phoc -C /tmp/lodos-t091-phoc.ini -E 'foot /tmp/lodos-t091-foot.sh' >"$GLOG" 2>&1 & G_PID=$!
 for _ in $(seq 1 240); do
   grep -q 'GL renderer:' "$GLOG" && grep -q 'new xdg_toplevel' "$WLOG" && break
   kill -0 "$G_PID" 2>/dev/null || { tail -60 "$GLOG"; exit 1; }
@@ -97,3 +105,6 @@ sleep "${PC_DESKTOP_WAIT:-5}"
 python3 -I tools/wlctl.py "$CTL" dump "$OUT/t091-frame.ppm"
 python3 -I scripts/ppm2png.py "$OUT/t091-frame.ppm" docs/screens/T089-phoc-gles.png
 echo 'phoc GLES screenshot: docs/screens/T089-phoc-gles.png'
+if [ "${PHOC_BT:-}" = 1 ] && [ ! -s "$OUT/t091-bt.txt" ]; then
+  printf 'NO_CRASH\n' >"$OUT/t091-bt.txt"
+fi
