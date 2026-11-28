@@ -16,7 +16,8 @@ DUMP=$RUN/T192.ppm
 GT=/tmp/lodos-t192                       # guest path
 GTH=$RFS/tmp/lodos-t192                  # same directory as seen from the host (guest /tmp = rootfs/tmp)
 ICD=/usr/share/vulkan/icd.d/lodos_freedreno_icd.json
-EXTRA_BINDS="-b $RUN:/run/host-xdg"     # host lodos-wl socket dir for every guest call
+CGROUP_HOST=$HOST/fake-cgroup           # elogind needs a cgroup2-shaped tree (guest-init.sh recipe)
+EXTRA_BINDS="-b $RUN:/run/host-xdg -b $CGROUP_HOST:/sys/fs/cgroup"  # host lodos-wl socket dir + cgroup stub
 export EXTRA_BINDS
 OUT=build/tablet-phosh-gpu
 PNG=docs/screens/T192-tablet-phosh-gpu.png
@@ -56,7 +57,7 @@ fail() { # $1 = message
 cleanup() {
   set +e
   "${ADB[@]}" shell "p=\$(cat $RUN/lodos-wl.pid 2>/dev/null); [ -n \"\$p\" ] && kill \$p 2>/dev/null; rm -f $RUN/lodos-wl.pid" >/dev/null 2>&1
-  guest 'pkill -x phosh 2>/dev/null; pkill -x phoc 2>/dev/null; pkill -x foot 2>/dev/null; pkill -f "[l]odos-t192" 2>/dev/null; sleep 1; pkill -9 -x phosh 2>/dev/null; pkill -9 -x phoc 2>/dev/null; pkill -x dbus-daemon 2>/dev/null; true' >/dev/null 2>&1
+  guest 'pkill -x phosh 2>/dev/null; pkill -x phoc 2>/dev/null; pkill -x foot 2>/dev/null; pkill -f "[l]odos-t192" 2>/dev/null; sleep 1; pkill -9 -x phosh 2>/dev/null; pkill -9 -x phoc 2>/dev/null; pkill -x elogind 2>/dev/null; pkill -x dbus-daemon 2>/dev/null; true' >/dev/null 2>&1
   [ -z "$GPID" ] || { kill "$GPID" 2>/dev/null; wait "$GPID" 2>/dev/null; }
 }
 trap cleanup EXIT INT TERM
@@ -66,10 +67,18 @@ trap cleanup EXIT INT TERM
 lodos_guest_prepare
 # Idempotent by patch sha (T191).
 bash scripts/tablet-wlroots-build.sh
-guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in phosh phoc squeekboard gnome-session-bin dbus-user-session dbus-daemon gnome-settings-daemon-common wayland-utils xkb-data fonts-dejavu-core libegl-mesa0 libgl1-mesa-dri libvulkan1 procps; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; apt-get clean; }'
+guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in phosh phoc squeekboard gnome-session-bin dbus-user-session dbus-daemon elogind libpam-elogind gnome-settings-daemon-common wayland-utils xkb-data fonts-dejavu-core libegl-mesa0 libgl1-mesa-dri libvulkan1 procps; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; apt-get clean; }'
 "${ADB[@]}" shell "mkdir -p $RFS/usr/local/lib/lodos $GTH"
 "${ADB[@]}" push build/u2a/libunix2abstract.so "$RFS/usr/local/lib/lodos/libunix2abstract.so" >/dev/null
 "${ADB[@]}" shell "chmod 755 $RFS/usr/local/lib/lodos/libunix2abstract.so"
+ESHIM=build/elogind-shim/libelogind_shim.so
+ESRC=native/elogind-shim/elogind_shim.c
+if [ ! -f "$ESHIM" ] || [ "$ESRC" -nt "$ESHIM" ]; then
+  mkdir -p build/elogind-shim
+  clang --target=aarch64-linux-gnu -O2 -Wall -fPIC -shared -nostdlib -fno-builtin -fuse-ld=lld -o "$ESHIM" "$ESRC"
+fi
+"${ADB[@]}" push "$ESHIM" "$RFS/usr/local/lib/lodos/libelogind_shim.so" >/dev/null
+"${ADB[@]}" shell "mkdir -p $CGROUP_HOST && chmod 0777 $CGROUP_HOST && : > $CGROUP_HOST/cgroup.controllers && : > $CGROUP_HOST/cgroup.procs && : > $CGROUP_HOST/cgroup.subtree_control && chmod 0666 $CGROUP_HOST/cgroup.* && chmod 755 $RFS/usr/local/lib/lodos/libelogind_shim.so"
 guest 'mkdir -p /var/lib/dbus /etc/machine-id.d; grep -qE "^[0-9a-f]{32}$" /etc/machine-id 2>/dev/null || dbus-uuidgen > /etc/machine-id; [ -e /var/lib/dbus/machine-id ] || ln -s /etc/machine-id /var/lib/dbus/machine-id; [ -e /usr/local/bin/phosh ] || ln -s /usr/libexec/phosh /usr/local/bin/phosh; true'
 
 # 2. Host: push headless lodos-wl (aarch64 Android) and start it on the abstract socket.
@@ -88,13 +97,20 @@ PID_WL=$("${ADB[@]}" shell "cat $RUN/lodos-wl.pid" | tr -d '\r')
 printf '[core]\nxwayland=false\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$W" "$H" > "$OUT/phoc.ini"
 "${ADB[@]}" push "$OUT/phoc.ini" "$GTH/phoc.ini" >/dev/null
 guest "mkdir -p $GT && sed 's|<listen>unix:tmpdir=/tmp</listen>|<listen>unix:abstract=$GT/session-bus</listen>|' /usr/share/dbus-1/session.conf > $GT/session.conf && grep -q 'unix:abstract=$GT/session-bus' $GT/session.conf && echo session-conf-ok"
+guest "mkdir -p /run/dbus /run/systemd/inhibit /var/lib/dbus && rm -f /run/dbus/pid && sed -e '/<user>messagebus<\\/user>/d' -e '/<pidfile>/d' -e 's|<listen>unix:path=/run/dbus/system_bus_socket</listen>|<listen>unix:abstract=$GT/system-bus</listen>|' /usr/share/dbus-1/system.conf > $GT/system.conf && grep -q 'unix:abstract=$GT/system-bus' $GT/system.conf && echo system-conf-ok"
 cat > "$OUT/session.sh" <<'EOF'
 #!/bin/sh
 # Guest session payload (T192): session dbus, then phoc running phosh as its shell.
 set -u
 GT=/tmp/lodos-t192
 export XDG_RUNTIME_DIR=/run/host-xdg
+export DBUS_SYSTEM_BUS_ADDRESS=unix:abstract=$GT/system-bus
 export DBUS_SESSION_BUS_ADDRESS=unix:abstract=$GT/session-bus
+dbus-daemon --config-file=$GT/system.conf --nofork --nopidfile >$GT/sysbus.log 2>&1 &
+for i in $(seq 1 100); do busctl --system list >/dev/null 2>&1 && break; sleep 0.1; done
+LD_PRELOAD=/usr/local/lib/lodos/libelogind_shim.so:/usr/local/lib/lodos/libunix2abstract.so /usr/libexec/elogind >$GT/elogind.log 2>&1 &
+for i in $(seq 1 100); do busctl --system list 2>/dev/null | grep -q org.freedesktop.login1 && break; sleep 0.1; done
+echo "T192_LOGIND $(busctl --system list 2>/dev/null | grep -c org.freedesktop.login1)"
 dbus-daemon --config-file=$GT/session.conf --fork --nopidfile >$GT/dbus.log 2>&1
 export GSETTINGS_BACKEND=memory XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh
 export WAYLAND_DISPLAY=lodos-wl
@@ -109,8 +125,9 @@ EOF
 "${ADB[@]}" shell "chmod 755 $GTH/session.sh"
 
 # 4. Start the session in the guest (no DRM, zink renderer; no pixman fallback).
+guest "pkill -x phoc 2>/dev/null; pkill -x phosh 2>/dev/null; pkill -x elogind 2>/dev/null; pkill -x dbus-daemon 2>/dev/null; sleep 1; rm -f $GT/phoc.log $GT/dbus.log $GT/sysbus.log $GT/elogind.log; true"
 T0=$(date +%s)
-guest "rm -f $GT/phoc.log $GT/dbus.log; pkill -x phoc 2>/dev/null; pkill -x phosh 2>/dev/null; cd /tmp && $GT/session.sh >$GT/phoc.log 2>&1" &
+guest "cd /tmp && $GT/session.sh >$GT/phoc.log 2>&1" &
 GPID=$!
 
 # 5. Wait for GL renderer, phosh readiness and a non-black GLES readback.
