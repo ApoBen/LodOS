@@ -2,6 +2,7 @@
 #include "fg_blend.h"
 #include "fg_flow.h"
 #include "fsr1_core.h"
+#include "pace.h"
 #include "fsr1_spv.h"
 #include <stdint.h>
 #include <stdio.h>
@@ -1675,6 +1676,7 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
                   (unsigned long long)(s->present_count * 2 - 1),
                   (unsigned long long)s->present_count);
       }
+    lodos_fg_pace();
     result = d->present(q, &p);
     d->downstream_presents += made;
     if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
