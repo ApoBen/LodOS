@@ -116,3 +116,59 @@ RENDERER zink Vulkan 1.4(Turnip Adreno (TM) 740 (MESA_TURNIP))
 EXT 1 1
 BENCH frames=600 ms=557.1 fps=1077.0 mpix_s=7940
 ```
+
+## glmark2 (T162)
+
+glmark2 22c527cb0556f3a1ac4445aaa52cc532760928d5 (upstream 2023.01-48, GPL-3.0), flavor `null-glesv2`, built in the guest with meson.
+Run: `glmark2-es2-null --off-screen -s 1280x720` (default full scene set).
+Backend: EGL surfaceless (`EGL_PLATFORM_SURFACELESS_MESA`), off-screen FBO, no display server.
+Renderer: Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES`, `MESA_LOADER_DRIVER_OVERRIDE=zink`, `GALLIUM_DRIVER=zink`, `/dev/kgsl-3d0` bound).
+
+```text
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    zink Vulkan 1.4(Turnip Adreno (TM) 740 (MESA_TURNIP))
+    GL_VERSION:     OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=24 stencil=0 samples=0
+    Surface Size:   1280x720 windowed
+=======================================================
+[build] use-vbo=false: FPS: 181 FrameTime: 5.548 ms
+[build] use-vbo=true: FPS: 238 FrameTime: 4.215 ms
+[texture] texture-filter=nearest: FPS: 222 FrameTime: 4.508 ms
+[texture] texture-filter=linear: FPS: 234 FrameTime: 4.278 ms
+[texture] texture-filter=mipmap: FPS: 236 FrameTime: 4.244 ms
+[shading] shading=gouraud: FPS: 229 FrameTime: 4.379 ms
+[shading] shading=blinn-phong-inf: FPS: 226 FrameTime: 4.428 ms
+[shading] shading=phong: FPS: 223 FrameTime: 4.492 ms
+[shading] shading=cel: FPS: 247 FrameTime: 4.056 ms
+[bump] bump-render=high-poly: FPS: 234 FrameTime: 4.283 ms
+[bump] bump-render=normals: FPS: 227 FrameTime: 4.406 ms
+[bump] bump-render=height: FPS: 225 FrameTime: 4.458 ms
+[effect2d] kernel=0,1,0;1,-4,1;0,1,0;: FPS: 229 FrameTime: 4.378 ms
+[effect2d] kernel=1,1,1,1,1;1,1,1,1,1;1,1,1,1,1;: FPS: 204 FrameTime: 4.904 ms
+[pulsar] light=false:quads=5:texture=false: FPS: 215 FrameTime: 4.666 ms
+[desktop] blur-radius=5:effect=blur:passes=1:separable=true:windows=4: FPS: 163 FrameTime: 6.143 ms
+[desktop] effect=shadow:windows=4: FPS: 210 FrameTime: 4.771 ms
+[buffer] columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=map: FPS: 154 FrameTime: 6.517 ms
+[buffer] columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=subdata: FPS: 147 FrameTime: 6.824 ms
+[buffer] columns=200:interleave=true:update-dispersion=0.9:update-fraction=0.5:update-method=map: FPS: 180 FrameTime: 5.556 ms
+[ideas] speed=duration: FPS: 73 FrameTime: 13.841 ms
+[jellyfish] <default>: FPS: 209 FrameTime: 4.797 ms
+[terrain] <default>: FPS: 52 FrameTime: 19.379 ms
+[shadow] <default>: FPS: 183 FrameTime: 5.490 ms
+[refract] <default>: FPS: 130 FrameTime: 7.714 ms
+[conditionals] fragment-steps=0:vertex-steps=0: FPS: 226 FrameTime: 4.434 ms
+[conditionals] fragment-steps=5:vertex-steps=0: FPS: 227 FrameTime: 4.415 ms
+[conditionals] fragment-steps=0:vertex-steps=5: FPS: 229 FrameTime: 4.386 ms
+[function] fragment-complexity=low:fragment-steps=5: FPS: 228 FrameTime: 4.390 ms
+[function] fragment-complexity=medium:fragment-steps=5: FPS: 230 FrameTime: 4.361 ms
+[loop] fragment-loop=false:fragment-steps=5:vertex-steps=5: FPS: 228 FrameTime: 4.387 ms
+[loop] fragment-steps=5:fragment-uniform=false:vertex-steps=5: FPS: 224 FrameTime: 4.468 ms
+[loop] fragment-steps=5:fragment-uniform=true:vertex-steps=5: FPS: 226 FrameTime: 4.428 ms
+=======================================================
+                                  glmark2 Score: 201 
+=======================================================
+```
