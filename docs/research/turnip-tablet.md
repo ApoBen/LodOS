@@ -237,71 +237,72 @@ Row-mean correlation (pixman vs zink): upright 1.000, flipped -0.053. The zink f
 
 
 
+
 ## phosh GPU (T192)
 
 Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1848x2960, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T192-tablet-phosh-gpu.png`.
 
-Status: FAILED (unlock failed (diff 0.0034977614326830828)). phoc log tail (last 60 lines):
+Status: FAILED (unlock failed (diff 0.0035976974736168853)). phoc log tail (last 60 lines):
 
 ```text
-(phosh:18526): phosh-wifiinfo-DEBUG: 20:02:33.171: Updating Wi-Fi icon
-(phosh:18526): phosh-wifiinfo-DEBUG: 20:02:33.171: Updating Wi-Fi status
-(phosh:18526): phosh-bt-info-DEBUG: 20:02:33.171: Updating bt icon to bluetooth-disabled-symbolic
-(phosh:18526): phosh-bt-info-DEBUG: 20:02:33.171: Updating bt enabled 0
-(phosh:18526): phosh-vpn-info-DEBUG: 20:02:33.172: Updating vpn icon
-(phosh:18526): phosh-vpn-info-DEBUG: 20:02:33.172: Updating vpn status: 0
-(phosh:18526): phosh-vpn-info-DEBUG: 20:02:33.172: Updating vpn status
-(phosh:18526): phosh-docked-info-DEBUG: 20:02:33.173: Updating docked status
-(phosh:18526): phosh-screen-saver-manager-DEBUG: 20:02:33.173: Screensaver marked as inactive
-(phosh:18526): phosh-screen-saver-manager-DEBUG: 20:02:33.174: Unarming lock delay timer on power mode change
+(phoc:19145): phoc-wlroots-DEBUG: 20:06:07.615: [types/wlr_layer_shell_v1.c:477] new layer_surface 0x5500fef810 (res 0x5500f3b390)
+(phoc:19145): phoc-layer-shell-DEBUG: 20:06:07.617: New layer surface 0x5500fef950: namespace phosh background layer 2 anchor 0 size 0x0 margin 0,0,0,0
+(phoc:19145): phoc-layout-transaction-DEBUG: 20:06:07.619: Starting new layout transaction
+(phoc:19145): phoc-layer-surface-DEBUG: 20:06:07.622: Layersurface 0x5500fef950: current pending serial: 0, new pending serial 10
+(phosh:19186): phosh-layer-surface-DEBUG: 20:06:07.625: Configured 'phosh background' (0x55004d88e0) (1848x2960)
+(phosh:19186): phosh-background-DEBUG: 20:06:07.627: Updating Background 0x55004d88e0
+(phosh:19186): phosh-background-DEBUG: 20:06:07.630: Scaling background 0x55004d88e0 to 1848x2960
+(phosh:19186): phosh-background-DEBUG: 20:06:07.633: No image, using 'none' desktop style
+(phosh:19186): phosh-app-grid-DEBUG: 20:06:07.636: Filter-adaptive: 1
+(phosh:19186): phosh-home-DEBUG: 20:06:07.638: Setting state to PHOSH_HOME_STATE_UNFOLDED
+(phosh:19186): phosh-home-DEBUG: 20:06:07.641: Drag Handle: 15
+(phosh:19186): phosh-keyboard-events-DEBUG: 20:06:07.645: Grabbing accelerator XF86PowerOff
+(phosh:19186): phosh-proximity-DEBUG: 20:06:07.674: Found no proximity sensor
+(phosh:19186): phosh-ambient-DEBUG: 20:06:07.677: Found no ambient sensor
+(phosh:19186): GLib-GIO-DEBUG: 20:06:07.690: mnt_monitor_get_fd failed: Operation not permitted
+(phosh:19186): phosh-mount-manager-DEBUG: 20:06:07.709: Session active: 0
+(phosh:19186): GLib-DEBUG: 20:06:07.712: unsetenv() is not thread-safe and should not be used after threads are created
+(phosh:19186): phosh-gnome-shell-manager-DEBUG: 20:06:07.712: Creating gnome shell DBus manager
+(phosh:19186): phosh-gnome-shell-manager-DEBUG: 20:06:07.714: Key repeat enabled (delay: 500, interval: 30)
+(phosh:19186): phosh-keyboard-events-DEBUG: 20:06:07.717: Grabbing accelerator <Shift>Print
+(phosh:19186): phosh-keyboard-events-DEBUG: 20:06:07.720: Grabbing accelerator <Alt>F2
+(phosh:19186): phosh-network-auth-manager-DEBUG: 20:06:07.724: Network-auth-manager initialized
+(phosh:19186): phosh-emergency-calls-manager-DEBUG: 20:06:07.729: Emergency calls disabled in settings
+phosh-emergency-calls-manager-Message: 20:06:07.731: Disabling emergency calls
+(phosh:19186): phosh-shell-DEBUG: 20:06:07.734: Primary monitor 0x5500375b20 scale is 1.000000, mode: 1848x2960, transform is 0
+phosh-main-Message: 20:06:07.736: Phosh ready after 2.08s
+(phosh:19186): phosh-calls-manager-DEBUG: 20:06:07.743: Calls manager initialized for name org.gnome.Calls at /org/gnome/Calls
+(phosh:19186): phosh-media-player-DEBUG: 20:06:07.751: mpris player name owner change: ':1.3' '' ':1.3'
+(phosh:19186): Bluetooth-DEBUG: 20:06:07.756: Adding adapters from ObjectManager
+(phosh:19186): Bluetooth-DEBUG: 20:06:07.758: Could not create UpClient: Error calling StartServiceByName for org.freedesktop.UPower: The permission of the setuid helper is not correct
+(phosh:19186): phosh-location-manager-DEBUG: 20:06:07.760: Setting accuracy level to 0
+(phosh:19186): phosh-gtk-mount-manager-DEBUG: 20:06:07.761: Mount operation handler exported
 
-(phosh:18526): phosh-background-WARNING **: 20:02:33.185: Failed to load background image: Error opening file /usr/share/backgrounds/gnome/adwaita-l.jpg: No such file or directory
-
-(phosh:18526): phosh-background-WARNING **: 20:02:33.186: Failed to load background image: Error opening file /usr/share/backgrounds/gnome/adwaita-l.jpg: No such file or directory
-(phosh:18526): phosh-background-DEBUG: 20:02:33.187: Failed to load background image: Operation was cancelled
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.189: 0x5500690910: Querying for request mode
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.189: 0x5500690910: Querying for preferred width
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.190: 0x5500690910: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.190: 0x5500690910: Computed child width = 118
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.191: 0x5500690910: Computed preferred width: minimum = 118	natural = 366
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.191: 0x5500690910: Querying preferred height for width = 366
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.192: 0x5500690910: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.192: 0x5500690910: Computed children values: width = 118	height = 40	cols = 3	rows = 2
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.192: 0x5500690910: Computed preferred height: minimum = 86	natural = 86
-(phoc:18486): phoc-layer-shell-effects-DEBUG: 20:02:33.193: Alpha Layer surface alpha for 0x5500ecc860: alpha: 0.773438
-(phoc:18486): phoc-layer-surface-DEBUG: 20:02:33.194: layer-surface ack'ed serial 11
-(phoc:18486): phoc-layout-transaction-DEBUG: 20:02:33.199: Layout transaction has 2 configures pending
-(phoc:18486): phoc-layer-shell-effects-DEBUG: 20:02:33.200: Geometry changed 0,-148 1848x2960
-(phoc:18486): phoc-layer-shell-effects-DEBUG: 20:02:33.201: New alpha layer_surface 0x5500f275f0 (res 0x5500f38c40)
-(phoc:18486): phoc-layer-shell-effects-DEBUG: 20:02:33.202: New stacked layer_surface 0x5500f39e40 (res 0x5500f39d20)
-(phosh:18526): phosh-home-DEBUG: 20:02:33.204: on_configure_event: 2928x1848, margin: -2913
-(phosh:18526): phosh-home-DEBUG: 20:02:33.204: Drag Handle: 15
-(phosh:18526): phosh-top-panel-DEBUG: 20:02:33.205: on_configure_event: 2960x1848 margin: -2928
-(phosh:18526): phosh-top-panel-DEBUG: 20:02:33.205: Drag Handle: 2778
-(phoc:18486): phoc-layer-shell-effects-DEBUG: 20:02:33.206: apply_margin: margin: 0.589223 -204.751048
-(phosh:18526): phosh-connectivity-manager-DEBUG: 20:02:33.206: Connectivity changed (0), updating icon to 'network-transmit-receive-symbolic'
-(phosh:18526): phosh-shell-DEBUG: 20:02:33.218: Primary monitor 0x5500311800 scale is 1.000000, mode: 1848x2960, transform is 0
-(phosh:18526): phosh-shell-DEBUG: 20:02:33.219: Primary monitor 0x5500311800 scale is 1.000000, mode: 1848x2960, transform is 0
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.228: 0x5500690910: Querying preferred height for width = 720
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.228: 0x5500690910: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.228: 0x5500690910: Computed children values: width = 118	height = 40	cols = 3	rows = 2
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.229: 0x5500690910: Computed preferred height: minimum = 86	natural = 86
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.229: 0x5500690910: Doing size allocation
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.229: 0x5500690910: Allocation: x = 546	y = 80	width = 720	height = 86
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.230: 0x5500690910: Before: revealer width = 0	revealer height = 0	child width = 118	child height = 40
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.230: 0x5500690910: cols = 3	rows = 2
-(phosh:18526): phosh-quick-settings-box-DEBUG: 20:02:33.230: 0x5500690910: After:  revealer width = 720	revealer height = 0	child width = 236	child height = 40
-(phosh:18526): phosh-top-panel-DEBUG: 20:02:33.231: Drag Handle: 1416
-(phosh:18526): phosh-bt-manager-DEBUG: 20:02:33.255: BT manager initialized
-(phosh:18526): phosh-mode-manager-DEBUG: 20:02:33.256: Hostname1 interface initialized
-(phosh:18526): phosh-mode-manager-DEBUG: 20:02:33.257: HW flags PHOSH_MODE_HW_POINTER
-
-(phosh:18526): phosh-torch-manager-WARNING **: 20:02:33.257: Failed to get login1 session proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
-
-(phosh:18526): phosh-screen-saver-manager-WARNING **: 20:02:33.258: Failed to get login1 manager proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
-
-(phosh:18526): phosh-suspend-manager-WARNING **: 20:02:33.259: Failed to get login1 manager proxy: Error calling StartServiceByName for org.freedesktop.login1: The permission of the setuid helper is not correct
-
-(phosh:18526): phosh-emergency-calls-manager-WARNING **: 20:02:33.265: Failed to get emergency contacts: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gnome.Calls was not provided by any .service files
-(phosh:18526): phosh-emergency-calls-manager-DEBUG: 20:02:33.266: Emergency calls disabled in settings
+(phosh:19186): phosh-session-manager-WARNING **: 20:06:07.763: Failed to register client: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name org.gnome.SessionManager was not provided by any .service files
+(phosh:19186): phosh-portal-access-manager-DEBUG: 20:06:07.765: Access portal exported
+(phosh:19186): phosh-top-panel-DEBUG: 20:06:07.774: on_configure_event: 305x250 margin: -273
+(phosh:19186): phosh-top-panel-DEBUG: 20:06:07.775: Drag Handle: -211
+(phosh:19186): phosh-media-player-DEBUG: 20:06:07.788: mpris player name owner change: 'org.gnome.Mutter.DisplayConfig' '' ':1.1'
+(phosh:19186): phosh-monitor-manager-DEBUG: 20:06:07.790: Acquired name org.gnome.Mutter.DisplayConfig
+(phosh:19186): phosh-wifimanager-DEBUG: 20:06:07.791: NM Wi-Fi enabled: 0, present: 0
+(phosh:19186): phosh-wifimanager-DEBUG: 20:06:07.793: NM Wi-Fi enabled: 0, present: 0
+(phosh:19186): phosh-wifimanager-DEBUG: 20:06:07.799: Wifi manager initialized
+(phosh:19186): phosh-wwan-manager-DEBUG: 20:06:07.800: Mobile data connection: 0
+(phosh:19186): phosh-wwan-manager-DEBUG: 20:06:07.801: WWAN data connection present: 0, uuid: (null)
+(phosh:19186): phosh-wwan-manager-DEBUG: 20:06:07.802: WWAN data connection present: 0, uuid: (null)
+(phosh:19186): phosh-wwan-manager-DEBUG: 20:06:07.803: WWan manager initialized
+(phosh:19186): phosh-wwan-mm-DEBUG: 20:06:07.805: No modem found
+(phosh:19186): phosh-media-player-DEBUG: 20:06:07.806: No player found
+(phosh:19186): phosh-vpn-manager-DEBUG: 20:06:07.808: Enabled: 0, icon: network-vpn-disabled-symbolic
+(phosh:19186): phosh-vpn-manager-DEBUG: 20:06:07.809: VPN present: 0, uuid: (null)
+(phosh:19186): phosh-vpn-manager-DEBUG: 20:06:07.810: VPN present: 0, uuid: (null)
+(phosh:19186): phosh-vpn-manager-DEBUG: 20:06:07.811: Vpn manager initialized
+(phosh:19186): phosh-media-player-DEBUG: 20:06:07.812: mpris player name owner change: 'org.gnome.ScreenSaver' '' ':1.1'
+(phosh:19186): phosh-media-player-DEBUG: 20:06:07.813: mpris player name owner change: 'org.gnome.ScreenSaver' '' ':1.1'
+(phosh:19186): phosh-location-manager-DEBUG: 20:06:07.814: org.freedesktop.GeoClue2 vanished
+(phosh:19186): phosh-screen-saver-manager-DEBUG: 20:06:07.815: Acquired name org.gnome.ScreenSaver
+phosh-network-auth-manager-Message: 20:06:07.816: Error registering network agent: registration failed
+(phosh:19186): phosh-media-player-DEBUG: 20:06:07.817: mpris player name owner change: 'org.gtk.MountOperationHandler' '' ':1.1'
+(phosh:19186): phosh-media-player-DEBUG: 20:06:07.818: mpris player name owner change: 'org.gtk.MountOperationHandler' '' ':1.1'
+(phosh:19186): phosh-gtk-mount-manager-DEBUG: 20:06:07.819: Acquired name org.gtk.MountOperationHandler
 ```
