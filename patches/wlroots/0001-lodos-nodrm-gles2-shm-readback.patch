@@ -2,14 +2,15 @@ diff --git a/backend/wayland/output.c b/backend/wayland/output.c
 index 437abb9..cba47ef 100644
 --- a/backend/wayland/output.c
 +++ b/backend/wayland/output.c
-@@ -28,7 +28,8 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
+@@ -28,7 +28,9 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
  	WLR_OUTPUT_STATE_BACKEND_OPTIONAL |
  	WLR_OUTPUT_STATE_BUFFER |
  	WLR_OUTPUT_STATE_ENABLED |
  	WLR_OUTPUT_STATE_MODE |
 -	WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED;
 +	WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED |
-+	WLR_OUTPUT_STATE_RENDER_FORMAT;
++	WLR_OUTPUT_STATE_RENDER_FORMAT |
++	WLR_OUTPUT_STATE_GAMMA_LUT;
 
  static size_t last_output_num = 0;
 
@@ -83,7 +84,7 @@ index 9177b0a..08ebc67 100644
  #include <wlr/util/transform.h>
  #include "render/gles2.h"
  #include "types/wlr_matrix.h"
-@@ -36,6 +38,33 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
+@@ -36,6 +38,43 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
  		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
  	}
  
@@ -99,6 +100,16 @@ index 9177b0a..08ebc67 100644
 +			uint8_t *pixels = malloc((size_t)width * height * 4);
 +			if (pixels != NULL) {
 +				glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
++				static unsigned long long lodos_frame = 0;
++				unsigned long long frame = ++lodos_frame;
++				if (frame <= 5 || frame % 60 == 0) {
++					unsigned long long sample_sum = 0;
++					size_t sample_bytes = (size_t)width * height * 4;
++					if (sample_bytes > 4096) sample_bytes = 4096;
++					for (size_t i = 0; i < sample_bytes; i++) sample_sum += pixels[i];
++					wlr_log(WLR_INFO, "LODOS_NODRM shm commit frame=%llu size=%dx%d sample_sum=%llu",
++						frame, width, height, sample_sum);
++				}
 +				for (int y = 0; y < height; y++) {
 +					uint8_t *dst = (uint8_t *)data + (size_t)y * stride;
 +					uint8_t *src = pixels + (size_t)(height - 1 - y) * width * 4;

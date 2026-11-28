@@ -18,7 +18,8 @@ import java.util.zip.ZipOutputStream
  * Android-specific is gathered by [BugReportCollector] and passed in as plain values.
  */
 object BugReport {
-    const val ISSUE_REPO_URL = "https://github.com/OWNER/LodOS" // placeholder, set before release
+    const val ISSUE_REPO_URL = "https://github.com/ApoBen/LodOS"
+    const val ISSUE_URL_MAX_LENGTH = 7000
     const val LOG_FILE_CAP_BYTES = 512 * 1024
     const val LOGCAT_CAP_BYTES = 1024 * 1024
     const val ISSUE_BODY_MAX_BYTES = 6000
@@ -196,7 +197,35 @@ object BugReport {
 
     fun issueUrl(title: String, body: String, repoUrl: String = ISSUE_REPO_URL): String {
         fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-        return "$repoUrl/issues/new?title=${enc(title)}&body=${enc(body)}"
+        val safeBody = Redactor.redact(redact(body))
+        var safeTitle = Redactor.redact(redact(title))
+        fun url(t: String, b: String) = "$repoUrl/issues/new?title=${enc(t)}&body=${enc(b)}"
+        var result = url(safeTitle, safeBody)
+        if (result.length <= ISSUE_URL_MAX_LENGTH) return result
+
+        val marker = "[truncated - full report attached as file]"
+        val lines = safeBody.lines()
+        var kept = lines.toMutableList()
+        var truncatedBody = ""
+        while (kept.isNotEmpty()) {
+            truncatedBody = kept.joinToString("\n").trimEnd() + "\n\n" + marker
+            result = url(safeTitle, truncatedBody)
+            if (result.length <= ISSUE_URL_MAX_LENGTH) return result
+            kept.removeAt(kept.lastIndex)
+        }
+        truncatedBody = marker
+        result = url(safeTitle, truncatedBody)
+        if (result.length <= ISSUE_URL_MAX_LENGTH) return result
+
+        // An unusually long title can consume the remaining budget; keep at least 20 chars.
+        var low = 20
+        var high = safeTitle.length
+        while (low < high) {
+            val mid = (low + high + 1) / 2
+            if (url(safeTitle.take(mid), truncatedBody).length <= ISSUE_URL_MAX_LENGTH) low = mid else high = mid - 1
+        }
+        safeTitle = safeTitle.take(low.coerceAtMost(safeTitle.length))
+        return url(safeTitle, truncatedBody)
     }
 
     fun defaultTitle(deviceInfo: Map<String, String>): String =

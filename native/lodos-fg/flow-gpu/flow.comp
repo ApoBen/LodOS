@@ -26,7 +26,10 @@ vec3 search(ivec2 pos,int radius,ivec2 pred) {
   ivec2 q=pos+pred+ivec2(x,y);
   if(q.x<0||q.y<0||q.x>p.w-8||q.y>p.h-8) continue;
   uint c=sadAt(pos,q);
-  if(c<best){second=best;best=c;bp=q;} else if(c<second) second=c;
+  /* On a flat block every candidate has identical SAD. Keep the zero
+   * displacement in that case instead of whichever edge of the search loop
+   * happened to run first. */
+  if(c<best || (c==best && dot(q-pos,q-pos)<dot(bp-pos,bp-pos))){second=best;best=c;bp=q;} else if(c<second) second=c;
  }
  float conf=0.0;
  if(best!=0xffffffffu && second!=0xffffffffu) {
@@ -37,7 +40,7 @@ vec3 search(ivec2 pos,int radius,ivec2 pred) {
 }
 vec3 searchCoarse(ivec2 pos) {
  uint best=0xffffffffu,second=0xffffffffu; ivec2 bp=pos; int w=p.w/2,h=p.h/2;
- for(int y=-8;y<=8;y++)for(int x=-8;x<=8;x++){ivec2 q=pos+ivec2(x,y);if(q.x<0||q.y<0||q.x>w-8||q.y>h-8)continue;uint c=sadCoarse(pos,q);if(c<best){second=best;best=c;bp=q;}else if(c<second)second=c;}
+ for(int y=-8;y<=8;y++)for(int x=-8;x<=8;x++){ivec2 q=pos+ivec2(x,y);if(q.x<0||q.y<0||q.x>w-8||q.y>h-8)continue;uint c=sadCoarse(pos,q);if(c<best||(c==best&&dot(q-pos,q-pos)<dot(bp-pos,bp-pos))){second=best;best=c;bp=q;}else if(c<second)second=c;}
  float conf=0.0;if(best!=0xffffffffu&&second!=0xffffffffu){float margin=float(second-best)/(64.0*255.0),fit=1.0-float(best)/(64.0*255.0);conf=clamp(margin*80.0,0.0,1.0)*clamp(fit*2.5,0.0,1.0);}return vec3(bp-pos,conf);
 }
 float subpix(ivec2 pos,ivec2 d,bool xaxis) {

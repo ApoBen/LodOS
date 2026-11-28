@@ -34,6 +34,21 @@ add_dependencies(lodos_fg fsr1_shaders)
 target_include_directories(lodos_fg PRIVATE ${VULKAN_INCLUDE_DIR} ${SHADER_OUT})
 target_include_directories(lodos_fg PRIVATE include third_party/amd-fsr1)
 target_link_libraries(lodos_fg PRIVATE lodos-fg ${VULKAN_LIBRARY})
+# Keep the standalone optical-flow shaders available to the layer build. The
+# layer consumes these embedded modules when its per-swapchain flow path is
+# enabled; the separate flow-gpu target remains the bit-exact validation path.
+set(FLOW_SHADER_OUT ${SHADER_OUT}/flow-gpu)
+file(MAKE_DIRECTORY ${FLOW_SHADER_OUT})
+foreach(shader luma pyramid flow)
+ add_custom_command(OUTPUT ${FLOW_SHADER_OUT}/${shader}_spv.h
+  COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.1 -o ${FLOW_SHADER_OUT}/${shader}.spv ${CMAKE_CURRENT_SOURCE_DIR}/flow-gpu/${shader}.comp
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/flow-gpu/embed.py ${FLOW_SHADER_OUT}/${shader}_spv.h ${FLOW_SHADER_OUT}/${shader}.spv ${shader}
+  DEPENDS flow-gpu/${shader}.comp flow-gpu/embed.py VERBATIM)
+ list(APPEND FLOW_SHADER_HEADERS ${FLOW_SHADER_OUT}/${shader}_spv.h)
+endforeach()
+add_custom_target(flow_layer_shaders DEPENDS ${FLOW_SHADER_HEADERS})
+add_dependencies(lodos_fg flow_layer_shaders)
+target_include_directories(lodos_fg PRIVATE ${FLOW_SHADER_OUT})
 set_target_properties(lodos_fg PROPERTIES OUTPUT_NAME lodos_fg)
 # layer exports vkGetInstanceProcAddr: bind own symbols locally, else they resolve to libvulkan trampolines (recursion via device_select)
 target_link_options(lodos_fg PRIVATE -Wl,-Bsymbolic)
