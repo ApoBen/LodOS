@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e; set -o pipefail
+export LC_ALL=C
 cd /mnt/SSD/LodOS
 D=docs/research/S4-wine-prebuilt.md
 [ -f $D ] || { echo "no doc"; exit 1; }
