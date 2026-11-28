@@ -416,3 +416,4 @@ P5 generalize + github + CI
 - 2026-11-28 23:16 coord: OpenRouter key saved (orch/local/openrouter.key): free tier limit 50 req/day, only ~10 :free models (nemotron 3.5 super/ultra, flint, gemma-4, ernie...). opencode catalog lacks them (Model unavailable) -> not integrated (~1 agent task/day, low value). With one-time 10 USD credit limit becomes ~1000/day.
 - 2026-11-28 23:18 coord: T171 DONE (Mali PanVK milestone). agy Claude quota exhausted after ~3 runs, resets in 165h (~05 Ara 20:18); cooldown files set. Now only router gemini works until opencode free resets (~4h) and Haiku Tue 15:00.
 - 2026-11-28 23:26 router: +gemini-4-argon,3.8-flash,3.7-flash (per-model free quota); all 429/hang now
+- 2026-11-28 23:29 9router: 8 gemini-cli oauth accts all 403 (projectId empty; Google cut Code Assist individuals for 3rd-party CLIs). Fix = per-account AI Studio API keys as gemini apikey conns
