@@ -84,7 +84,7 @@ index 9177b0a..08ebc67 100644
  #include <wlr/util/transform.h>
  #include "render/gles2.h"
  #include "types/wlr_matrix.h"
-@@ -36,6 +38,48 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
+@@ -36,6 +38,67 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
  		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
  	}
  
@@ -102,6 +102,24 @@ index 9177b0a..08ebc67 100644
 +				glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
 +				static unsigned long long lodos_frame = 0;
 +				unsigned long long frame = ++lodos_frame;
++				if (frame == 1) {
++					GLint bound = 0;
++					glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
++					wlr_log(WLR_ERROR, "LODOS_NODRM fbo status=0x%x bound=%d",
++						glCheckFramebufferStatus(GL_FRAMEBUFFER), bound);
++				}
++				const char *testclear = getenv("LODOS_NODRM_TESTCLEAR");
++				if (testclear != NULL && strcmp(testclear, "1") == 0 && frame <= 3) {
++					glBindFramebuffer(GL_FRAMEBUFFER, pass->buffer->fbo);
++					glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
++					glClear(GL_COLOR_BUFFER_BIT);
++					glFinish();
++					uint8_t probe[4] = {0};
++					glReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, probe);
++					GLenum glerr = glGetError();
++					wlr_log(WLR_ERROR, "LODOS_NODRM testclear frame=%llu rgba=%u,%u,%u,%u glerr=0x%x fbo=%u",
++						frame, probe[0], probe[1], probe[2], probe[3], glerr, pass->buffer->fbo);
++				}
 +				if (frame <= 5 || frame % 60 == 0) {
 +					size_t pixel_count = (size_t)width * height;
 +					size_t sample_count = pixel_count < 4096 ? pixel_count : 4096;
