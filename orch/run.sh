@@ -93,7 +93,7 @@ local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
   grep -qsE 'adb|TABLET_SERIAL|lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland|vulkan|zink|ICD|/dev/dri' "$R/$a" && return 1
   [ "$(field "$f" local)" = yes ] || [ "$m" = gemini-4-neon-low ] || { [ "$m" != gemini-4-carbon-high ] && codex_limited; }; }
 # 9router (local gateway, free Gemini API): key in orch/local/9router.key; touch orch/ROUTER_OFF to disable
-ROUTER_MODELS=${ROUTER_MODELS:-"gemini/gemini-4-hydrogen nvidia/moonshotai/kimi-k3.1-pro"}   # tried in order; per-model 1h cooldown on quota
+ROUTER_MODELS=${ROUTER_MODELS:-"gemini/gemini-4-hydrogen nvidia/moonshotai/kimi-k3.1-pro"}   # tried in order; per-model 10min cooldown on quota (ROUTER_COOLDOWN)
 router_pick(){ local m k; for m in $ROUTER_MODELS; do k="$S/router_limited_until.$(echo "$m" | tr '/' '_')"; { [ -f "$k" ] && [ "$(date +%s)" -lt "$(cat "$k")" ]; } || { echo "$m"; return 0; }; done; return 1; }
 router_limited(){ [ -f "$O/ROUTER_OFF" ] || [ ! -s "$O/local/9router.key" ] || ! router_pick >/dev/null; }
 codex_quota(){ grep -qiE "usage limit|rate.?limit|quota|too many requests|\b429\b|purchase more credits|try again (at|in)" "$1"; }
@@ -127,8 +127,8 @@ $prev"
     local rrc=$?
     if [ $rrc -ne 0 ] && codex_quota "$out"; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo
-      echo $(( $(date +%s) + 3600 )) > "$S/router_limited_until.$(echo "$ROUTER_MODEL" | tr '/' '_')"
-      log "router quota (rc=$rrc) -> next implementer for 3600s"; return 0
+      echo $(( $(date +%s) + ${ROUTER_COOLDOWN:-600} )) > "$S/router_limited_until.$(echo "$ROUTER_MODEL" | tr '/' '_')"
+      log "router quota (rc=$rrc) $ROUTER_MODEL -> cooldown ${ROUTER_COOLDOWN:-600}s"; return 0
     fi
     log "ROUTER $id a$att finished rc=$rrc"
   elif agy_limited && [ "$att" -lt "$((max-1))" ] && local_ok && local_eligible "$f"; then
