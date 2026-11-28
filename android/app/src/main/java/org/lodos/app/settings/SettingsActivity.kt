@@ -22,8 +22,7 @@ import org.lodos.app.R
 import org.lodos.app.device.DriverImport
 import org.lodos.app.input.KeyboardLayout
 import org.lodos.app.input.KeyboardMode
-import org.lodos.app.report.BugReportCollector
-import org.lodos.app.report.ReportFileProvider
+import org.lodos.app.bugreport.BugReportCollector
 
 class SettingsActivity : Activity() {
     private val store by lazy { LodosSettingsStore(this) }
@@ -101,7 +100,7 @@ class SettingsActivity : Activity() {
     private fun shareBugReport() {
         val ctx = applicationContext
         Thread {
-            val result = runCatching { BugReportCollector.collect(ctx) }
+            val result = runCatching { BugReportCollector.collect(ctx, "settings screen") }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 result.onSuccess { shareReportZip(it) }.onFailure {
@@ -116,16 +115,8 @@ class SettingsActivity : Activity() {
     }
 
     private fun shareReportZip(zip: File) {
-        val uri = ReportFileProvider.uriFor(this, zip)
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "application/zip"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "LodOS bug report")
-            clipData = ClipData.newRawUri(zip.name, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
         try {
-            startActivity(Intent.createChooser(send, getString(R.string.bug_report_share_title)))
+            startActivity(BugReportCollector.shareIntent(this, zip))
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, R.string.bug_report_no_app, Toast.LENGTH_LONG).show()
         }

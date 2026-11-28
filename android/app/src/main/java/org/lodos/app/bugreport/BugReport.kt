@@ -27,6 +27,8 @@ object BugReport {
     const val LOGCAT_CAP_BYTES = 1024 * 1024
     const val ISSUE_BODY_MAX_BYTES = 6000
     const val REPORT_NAME = "report.md"
+    /** Short issue-template hint shipped inside the zip (ported from T204 report/). */
+    const val README_NAME = "README.txt"
     const val ZIP_PREFIX = "bugreport-"
     /** T048 guest session logs: only the newest guest-*.log, last N lines. */
     const val GUEST_LOG_PREFIX = "guest-"
@@ -145,7 +147,30 @@ object BugReport {
         return redact(sb.toString())
     }
 
-    /** Writes `<outDir>/bugreport-<ts>.zip` with report.md + logs/. Returns the zip. */
+    /** README.txt: how to attach the zip to a GitHub issue, what to include, and the zip contents. */
+    fun buildReadme(deviceInfo: Map<String, String>, logNames: List<String>): String = buildString {
+        appendLine("LodOS bug report")
+        appendLine("===============")
+        appendLine()
+        appendLine("Attach this zip to a new issue: $ISSUE_REPO_URL/issues/new")
+        appendLine()
+        appendLine("Please include:")
+        appendLine("1. What happened (and what you expected).")
+        appendLine("2. Steps to reproduce, if known.")
+        appendLine("3. The game/app you were running and whether Lite mode was on.")
+        appendLine("4. The approximate time of the problem (UTC).")
+        appendLine()
+        appendLine("Device: ${deviceInfo["model"] ?: "unknown"} (SDK ${deviceInfo["sdk"] ?: "?"})")
+        appendLine()
+        appendLine("Contents:")
+        appendLine("- $REPORT_NAME")
+        appendLine("- $README_NAME")
+        for (name in logNames) appendLine("- logs/$name")
+        appendLine()
+        appendLine("Logs are tail-truncated and redacted (serials, e-mails, IP addresses, tokens).")
+    }.let(::redact)
+
+    /** Writes `<outDir>/bugreport-<ts>.zip` with report.md + README.txt + logs/. Returns the zip. */
     fun writeZip(input: Input, outDir: File): File {
         outDir.mkdirs()
         val logs = LinkedHashMap<String, ByteArray>()
@@ -160,10 +185,14 @@ object BugReport {
         }
         input.sessionLogs.forEach { logs[it.name] = Redactor.redact(redact(it.text)).toByteArray(StandardCharsets.UTF_8) }
         val report = Redactor.redact(buildReportMd(input, logs.keys.toList()))
+        val readme = Redactor.redact(buildReadme(input.deviceInfo, logs.keys.toList()))
         val zip = File(outDir, ZIP_PREFIX + timestamp(input.timestampMs) + ".zip")
         ZipOutputStream(FileOutputStream(zip)).use { zos ->
             zos.putNextEntry(ZipEntry(REPORT_NAME))
             zos.write(report.toByteArray(StandardCharsets.UTF_8))
+            zos.closeEntry()
+            zos.putNextEntry(ZipEntry(README_NAME))
+            zos.write(readme.toByteArray(StandardCharsets.UTF_8))
             zos.closeEntry()
             for ((name, bytes) in logs) {
                 zos.putNextEntry(ZipEntry("logs/$name"))
