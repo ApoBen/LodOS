@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T192: phosh (session shell, lockscreen first) on phoc gles2 -> Mesa zink over the glibc Turnip ICD
 # (direct KGSL, no vk-bridge), nested in a headless aarch64 lodos-wl on the tablet. Same host/guest
 # transport and renderer setup as scripts/tablet-phoc-gpu.sh (T186): patched wlroots in /opt/wlr-lodos,

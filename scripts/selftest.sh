@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Pure-PC self-test suite (no phone, tablet, GPU, or network required).
 # Prints [PASS] / [FAIL] / [SKIP] per check and final `SELFTEST pass=<n> fail=<n> skip=<n>`.
 set -uo pipefail

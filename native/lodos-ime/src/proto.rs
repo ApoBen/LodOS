@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! Wire codec for the IME bridge (docs/design/ime-bridge.md, D29).
 //!
 //! One command per line, fields separated by single spaces. Text payloads are

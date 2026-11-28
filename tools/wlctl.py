@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 """lodos-wl control socket client (T042). Run with python3 -I. Protocol: native/lodos-wl/src/ctl.rs.
 
 usage:

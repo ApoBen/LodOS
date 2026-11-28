@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 #define ICD_UNIT_TEST 1
 #include "../icd/icd.c"
 

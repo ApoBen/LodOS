@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* LodOS guest glibc Vulkan ICD v0/v1 (Loader-ICD interface v5).
  * Forwards Vulkan calls over vk-bridge (memfd SPSC rings + AF_UNIX SCM_RIGHTS) to host vkb_server.
  * Dispatchable handles wrap u64 bridge IDs in heap structs with VK_LOADER_DATA at offset 0 (R12). */

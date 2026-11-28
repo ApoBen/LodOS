@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 package org.lodos.app.lite
 
 /** Pure-JVM lite-mode decision core (T044). No Android deps here. */

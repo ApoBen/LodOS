@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Blocks commits that add personal/secret data. Patterns that are personal live in orch/local/ (not committed).
 root=$(git rev-parse --show-toplevel)
 pats=('ghp_[A-Za-z0-9]{36}' 'github_pat_[A-Za-z0-9_]{40,}' 'gho_[A-Za-z0-9]{36}' 'sk-[A-Za-z0-9_-]{32,}' 'AIza[0-9A-Za-z_-]{35}' 'xox[baprs]-[0-9A-Za-z-]{10,}' 'BEGIN [A-Z ]*PRIVATE KEY' "/home/$USER/")

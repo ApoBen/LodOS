@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Idempotent HOST-side driver: swap guest systemd-sysv -> sysvinit-core + elogind + dbus-x11 (D3),
 # configure & start system dbus + elogind (with preload shims for Android shell-uid limits),
 # verify org.freedesktop.login1, and re-run headless phoc+phosh (10s) to count login1 warnings.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 // LD_PRELOAD shim (guest glibc, aarch64) for running elogind rootless on Android:
 // 1. Android SELinux denies socket(AF_NETLINK, SOCK_RAW, NETLINK_KOBJECT_UEVENT) with EACCES.
 //    On failure, substitute an idle AF_UNIX SOCK_DGRAM fd (pollable via epoll, never readable)

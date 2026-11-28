@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! Android input constants translated to the compositor's existing evdev/control path.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

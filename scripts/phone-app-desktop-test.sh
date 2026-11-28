@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T103: start the normal GuestSessionService desktop flow as the app uid and
 # capture the resulting phosh desktop while leaving the session alive.
 set -euo pipefail

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 #include "fg_flow.h"
 #include "luma_image_spv.h"
 #include "pyramid_spv.h"

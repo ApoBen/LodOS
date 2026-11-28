@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T045: install lodos-init (musl x86_64, D3) + phosh session units into the PC guest rootfs.
 # usage: scripts/pc-guest-init.sh            (idempotent; host side, no root)
 # installs: /sbin/lodos-init, /bin/systemctl.lodos (shim, not on the default path),

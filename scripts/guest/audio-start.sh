@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Guest-side launcher; the app binds its host socket at /run/lodos/audio.sock.
 set -eu
 if [ "$(id -u)" -eq 0 ]; then

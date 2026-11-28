@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T020: build APK with jniLibs, push Debian trixie rootfs tar.gz, run ProbeActivity(probe=rootfs)
 # at app uid (untrusted_app) -> extract rootfs, apt-get update/install hello, probe /dev/dma_heap/system.
 # Env: ROOTFS=rootfs2 selects an alternate app rootfs; FRESH=1 clears it first.

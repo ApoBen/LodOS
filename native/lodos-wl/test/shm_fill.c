@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /*
  * shm_fill.c - Minimal raw-wire Wayland wl_shm + xdg_toplevel test client (T022).
  * Connects to WAYLAND_DISPLAY (absolute path or under XDG_RUNTIME_DIR),

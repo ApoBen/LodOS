@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 #ifndef LODOS_FG_BLEND_H
 #define LODOS_FG_BLEND_H
 #include "fsr1_core.h"

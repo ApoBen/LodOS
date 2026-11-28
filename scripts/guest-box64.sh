@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Idempotent HOST-side driver: install box64 + x86_64 test binaries (/opt/x64root) in Debian trixie
 # proot guest (shell uid), verify x86_64 hello & bash execution, and benchmark bash loop native vs box64.
 # usage: scripts/guest-box64.sh   (needs scripts/guest-setup.sh done)

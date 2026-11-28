@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 #define VK_NO_PROTOTYPES
 #include "fg_blend.h"
 #include "fg_flow.h"

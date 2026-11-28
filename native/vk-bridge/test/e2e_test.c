@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* T018 e2e: client process -> vkb_server (other process) -> real driver, 6 bridged cmds.
  * prints: E2E device=<name> api=<maj.min.patch> qfam=<n>, latency, negative tests, then E2E ok. */
 #define _GNU_SOURCE

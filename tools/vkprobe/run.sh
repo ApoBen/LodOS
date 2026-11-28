@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Push vkprobe to phone, run, pull JSON to docs/research/mali-g720-vk.json
 set -e
 cd "$(dirname "$0")"

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 // LD_PRELOAD shim (guest glibc, aarch64): rewrite AF_UNIX path sockets under $LODOS_U2A_PREFIX
 // (':'-separated prefixes, default /tmp/xdg) to abstract sockets "\0<path>". Workaround for R13 (shell uid can't create
 // sock_file in /data/local/tmp). Header-free so it builds with NDK clang (-target aarch64-linux-gnu).

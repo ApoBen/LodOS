@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T028: run Debian's wl_shm demo through the app-uid proot guest and capture the SurfaceView.
 set -euo pipefail
 cd "$(dirname "$0")/.."

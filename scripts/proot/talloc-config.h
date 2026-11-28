@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* Minimal libreplace config for building talloc.c statically with Android NDK (bionic, API 29+). Used by scripts/build-proot.sh. */
 #define HAVE_INTTYPES_H 1
 #define HAVE_STDINT_H 1

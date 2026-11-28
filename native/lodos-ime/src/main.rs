@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! `lodos-ime`: connects the Android IME bridge socket to zwp_input_method_v2.
 //!
 //! `--dry-run` (any build): connect to the socket, print one `ACT ...` line

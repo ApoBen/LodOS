@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build termux/proot + static talloc for arm64 Android (API 29) with the NDK.
 # Out: build/proot/arm64/libproot.so (proot exe), build/proot/arm64/libproot-loader.so (loader).
 # Runtime: PROOT_LOADER=<path>/libproot-loader.so PROOT_TMP_DIR=<writable dir> ./libproot.so ...

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! Unix-socket client for the app side of the IME bridge.
 //!
 //! Connects to `$LODOS_IME_SOCK` (default `/run/lodos/ime.sock`), sends

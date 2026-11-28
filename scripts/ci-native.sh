@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Host-only native test lane: no GPU, display, adb or gradle needed.
 # Prints one "CRATE <name> PASS|FAIL tests=<n>" line per crate, then
 # "CI-NATIVE PASS" only when every crate passed.

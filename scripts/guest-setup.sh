@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Idempotent guest (Debian/proot) setup: apt/dpkg fixes for proot on Android + base packages.
 # usage: scripts/guest-setup.sh   (needs scripts/phone-rootfs.sh done; PKGS env overrides package list)
 # libpython3-stdlib: python3-minimal lacks multiprocessing (needed for ipc smoke)

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T110: exercise the normal launcher -> desktop session path on the phone.
 set -euo pipefail
 cd "$(dirname "$0")/.."

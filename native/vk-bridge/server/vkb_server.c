@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* vk-bridge server v0/v1: listens on AF_UNIX @lodos-vk (R13: shell uid can't bind path sockets),
  * one thread per client. Client sends "VKB1" + 2 ring fds (c2s, s2c); server loops
  * ring_pop -> vkr_srv_dispatch (decode, call real driver, encode) -> ring_push.

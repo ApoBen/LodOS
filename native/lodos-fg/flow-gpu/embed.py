@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 import pathlib, struct, sys
 data = pathlib.Path(sys.argv[2]).read_bytes()
 prefix = sys.argv[3] if len(sys.argv) > 3 else 'flow'

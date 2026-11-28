@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* libvkbridge_client: connect to vk-bridge server, pass 2 memfd rings (c2s, s2c), lockstep RPC. */
 #define _GNU_SOURCE
 #include "vkbc.h"

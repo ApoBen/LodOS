@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # PC (x86_64) rootless Debian trixie guest — mirror of the phone guest for desktop-stack bring-up without phone.
 # usage:
 #   scripts/pc-guest.sh setup            fetch+extract rootfs, apply guest-setup cfg, install desktop pkgs (idempotent)

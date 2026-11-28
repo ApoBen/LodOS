@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 package org.lodos.app.storage
 
 /** Storage permission decision kept free of Android framework dependencies for JVM tests. */

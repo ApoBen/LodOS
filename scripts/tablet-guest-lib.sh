@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Shared tablet guest setup (T144/T151/T161/T162): Debian trixie arm64 proot rootfs on the
 # tablet with the glibc Turnip Vulkan ICD for Mesa zink. Source this file; the caller must
 # run with `set -euo pipefail`. Provides: ROOT, ADB, L, PROOT_DIR, RFS, TB, DOC,

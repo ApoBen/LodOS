@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Fetch minimal Debian 13 (trixie) rootfs tarball. Rootless, no qemu, no extraction.
 # usage: scripts/fetch-rootfs.sh [arm64|amd64]   (or ARCH env; default arm64)
 # Primary: images.linuxcontainers.org (debian/trixie/$ARCH/default, latest build, SHA256SUMS verified).

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build termux/proot (same commit as T006) + static talloc for the PC host (x86_64, glibc), host cc, static.
 # Loader bundled into the exe (no PROOT_LOADER needed). 32-bit loader skipped.
 # Out: build/proot/x86_64/proot   (used by scripts/pc-guest.sh)

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build a deterministic Debian trixie rootfs release archive and manifest.
 set -euo pipefail
 

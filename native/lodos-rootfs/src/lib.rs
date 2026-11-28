@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! lodos-rootfs: fast rootless rootfs tarball extractor (.tar.gz, .tar.xz, .tar.zst).
 //!
 //! Preserves directories, regular files, Unix permissions, symlinks (verbatim targets),

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 """lodos-vk-bridge codegen v0: Khronos vk.xml -> C marshal code.
 
 usage: gen.py <vk.xml> <cmds.txt> <outdir>

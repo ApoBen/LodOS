@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T156: guest-side keyboard env helpers (sourced by scripts/pc-guest-init.sh). No side effects.
 # Env from the app (docs/design/ime-bridge.md "Keyboard mode" / "Hardware keyboard layout"):
 #   LODOS_OSK=squeekboard|none (1 = legacy alias of squeekboard), LODOS_IME=0|1, XKB_DEFAULT_LAYOUT=<code>

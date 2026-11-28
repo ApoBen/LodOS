@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! Key codes and a minimal xkb keymap for the zwp_virtual_keyboard_v1 bridge
 //! (docs/design/ime-bridge.md, "Keys").
 //!

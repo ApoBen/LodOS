@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* T032 PC-host offscreen triangle client via Khronos Vulkan Loader -> libvulkan_lodos.so -> vk-bridge -> host ICD.
  * Renders a red triangle on a cleared black 256x256 RGBA8 color attachment, copies to a host-visible buffer,
  * maps + invalidates, verifies center pixel red and corner pixels black, and writes out.ppm. */

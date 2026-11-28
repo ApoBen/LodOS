@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T067: Zink Kopper Wayland EGL over LodOS ICD with no compositor DRM feedback.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)

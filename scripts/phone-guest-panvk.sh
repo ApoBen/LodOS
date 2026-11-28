@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T189 (prep for T171): run Mali PanVK (glibc aarch64 build) + Mesa zink glesprobe inside the
 # Debian arm64 proot guest on the PHONE, via /dev/mali0. No software renderer fallback (D22).
 #

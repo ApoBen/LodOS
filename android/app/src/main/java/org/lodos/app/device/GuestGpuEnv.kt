@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 package org.lodos.app.device
 
 /** GPU settings and device binds needed by glibc processes inside the guest. */

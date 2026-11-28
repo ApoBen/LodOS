@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T186: phoc on Mesa zink over the glibc Turnip ICD (direct KGSL, no vk-bridge), nested in a
 # headless aarch64 lodos-wl on the tablet. Host lodos-wl listens on abstract @lodos-lodos-wl; the
 # guest phoc/foot reach it through libunix2abstract (LODOS_U2A_PREFIX=/run/host-xdg), as T043 did.

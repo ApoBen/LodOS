@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 LodOS contributors -->
 <resources>
     <string name="app_name">LodOS</string>
     <string name="setup_step_welcome">Step 1 of 3 · Welcome</string>

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 """Build the driver index JSON for the LodOS driver repo (T208).
 
 Usage: scripts/make-driver-index.py [DIST_DIR] [--base-url URL]

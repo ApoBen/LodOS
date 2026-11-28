@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T029: PC-host e2e Vulkan compute through libvulkan_lodos.so -> vk-bridge -> host Intel ICD.
 # No phone needed. Prints: VKB host compute ok n=<N> calls=<C>
 set -euo pipefail

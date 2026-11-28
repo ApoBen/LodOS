@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! T178: on-device self-test for the AHardwareBuffer -> GL texture import (`ahb_import.rs`).
 //!
 //! Flow: allocate 64x64 RGBA8 AHB (CPU_WRITE_OFTEN | GPU_SAMPLED_IMAGE | GPU_COLOR_OUTPUT)

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T043: phosh nested on Android lodos-wl headless, rendered by pixman.
 set -euo pipefail
 cd "$(dirname "$0")/.."

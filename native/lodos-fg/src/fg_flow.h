@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 #ifndef FG_FLOW_H
 #define FG_FLOW_H
 #include <vulkan/vulkan.h>

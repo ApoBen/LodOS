@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* lodos-vk-bridge RPC wire runtime (hand-written; used by rpcgen.py output).
  * Writer: p==NULL -> sizing pass. Reader: every get is bounds-checked; first error sticks in r->err,
  * failed gets yield zeroes. Handles cross the wire as u64 ids via vkr_h_out/vkr_h_in, implemented

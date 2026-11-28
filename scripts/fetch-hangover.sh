@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Fetch the upstream Hangover 11.16 Debian 13 (trixie) arm64 prebuilt on the PC, verify its
 # sha256 against the GitHub release asset digest, unpack it into a fresh dir and write a
 # layout manifest. Nothing from the archive is executed. Idempotent.

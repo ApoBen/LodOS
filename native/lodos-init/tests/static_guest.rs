@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! R18: exercise the static musl x86_64 build (build/init/x86_64, produced by
 //! scripts/build-init.sh) as the guest would run it: fake root in a tmp dir via --root.
 use std::fs;

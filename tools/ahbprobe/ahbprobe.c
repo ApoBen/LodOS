@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 // ahbprobe: AHardwareBuffer / dmabuf / dma_heap / Vulkan AHB-import probe. Emits JSON.
 // Links -landroid (AHB API 26+); Vulkan via dlopen("libvulkan.so").
 #define VK_NO_PROTOTYPES

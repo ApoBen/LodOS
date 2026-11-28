@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T032: PC-host e2e offscreen triangle through libvulkan_lodos.so -> vk-bridge -> host Intel ICD.
 # No phone needed. Writes build/vk-bridge/host-triangle/out.ppm and prints:
 #   VKB host triangle ok center=<rgba> corner=<rgba> calls=<n>

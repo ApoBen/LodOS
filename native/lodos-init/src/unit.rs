@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;

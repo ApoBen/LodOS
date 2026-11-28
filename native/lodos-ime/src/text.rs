@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! Code point <-> byte offset helpers. The bridge protocol counts Unicode code
 //! points; zwp_input_method_v2 counts UTF-8 bytes.
 

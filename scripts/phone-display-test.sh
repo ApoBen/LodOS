@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T022: build & stage liblodos_wl.so + libshmfill.so, installDebug APK, launch DisplayActivity,
 # wait 5s, capture screenshot to /tmp/lodos-t022.png, verify centre pixel is solid green.
 set -euo pipefail

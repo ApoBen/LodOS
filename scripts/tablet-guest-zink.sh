@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Run the glesprobe GLES test in Debian arm64 proot on the tablet via Mesa zink
 # over the glibc Turnip Vulkan ICD (direct KGSL, no vk-bridge).
 set -euo pipefail

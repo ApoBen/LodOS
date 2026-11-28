@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Push ahbprobe to phone, run as shell uid, pull JSON to docs/research/ahb-dmabuf.json
 set -e
 cd "$(dirname "$0")"

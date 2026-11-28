@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 #include "fsr1_core.h"
 #include <png.h>
 #include <math.h>

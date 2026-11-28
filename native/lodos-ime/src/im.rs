@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! zwp_input_method_v2 binding (feature `wl`).
 //!
 //! App messages are applied to the compositor's input method; input method

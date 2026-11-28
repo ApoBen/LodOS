@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Guest-side installer: DXVK 2.7.1 (taken from the Hangover 11.16 tar, T195) into a Wine prefix
 # that runs under Hangover ARM64EC + FEX (x86-64 PE in system32, i386 PE in syswow64).
 #

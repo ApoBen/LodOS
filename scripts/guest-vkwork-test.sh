@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T023: Guest glibc Vulkan ICD v0 (libvulkan_lodos.so) -> vk-bridge -> bionic vkb_server.
 # Builds server and ICD, then runs guest glibc compute and offscreen triangle readback tests.
 # env: LODOS_VK_SOCK (default @lodos-vk-g), NOBUILD=1 skip apt check

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! lodos-audio: receive raw S16LE interleaved PCM over a unix stream socket and hand it to a Backend.
 //! Wire format v0: no header; rate/channels fixed by config (default 48000 Hz, 2 ch).
 use std::fs::File;

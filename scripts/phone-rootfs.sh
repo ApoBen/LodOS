@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Push proot + Debian rootfs tarball to phone, extract under proot (link2symlink) into
 # /data/local/tmp/lodos/rootfs/debian. Idempotent: skips if extracted sha matches. FORCE=1 re-extracts.
 set -euo pipefail
