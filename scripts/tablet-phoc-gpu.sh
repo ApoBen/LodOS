@@ -101,14 +101,14 @@ EOF
 # wlroots. WLR_RENDERER_ALLOW_SOFTWARE only lifts that check: the GL renderer is zink on Turnip
 # (verified from the GL renderer string below), not llvmpipe.
 T0=$(date +%s)
-guest "cd /tmp && env XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1 WLR_BACKENDS=wayland WLR_RENDERER=gles2 LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1 GALLIUM_DRIVER=zink VK_ICD_FILENAMES=$ICD EGL_PLATFORM=surfaceless phoc -C $GT/phoc.ini -E \"$GT/foot.sh\" >$GT/phoc.log 2>&1" &
+guest "cd /tmp && env XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1 WLR_BACKENDS=wayland WLR_RENDERER=gles2 LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1 GALLIUM_DRIVER=zink VK_ICD_FILENAMES=$ICD EGL_PLATFORM=surfaceless phoc -C $GT/phoc.ini -E \"foot $GT/foot.sh\" >$GT/phoc.log 2>&1" &
 GPID=$!
 
 # 5. Wait for GL renderer, the nested surface and a non-black GLES readback.
 G_T=; N_T=; X_T=
 for _ in $(seq 1 1200); do
   S=$("${ADB[@]}" shell "cat $GTH/phoc.log 2>/dev/null; echo ====; cat $RUN/lodos-wl.log 2>/dev/null" | tr -d '\r' || true)
-  P=${S%%====*}; W_LOG=${S#*====}
+  P=${S%%====*}; W_LOG=${S#*====}; LOGSNAP=$P
   if [ -z "$G_T" ] && grep -q 'GL renderer:' <<<"$P"; then G_T=$(( $(date +%s) - T0 )); fi
   if [ -z "$X_T" ] && grep -q 'new xdg_toplevel' <<<"$W_LOG"; then X_T=$(( $(date +%s) - T0 )); fi
   if grep -Eq 'LODOS_NODRM shm commit .*nonblack=[1-9][0-9]*/' <<<"$P"; then N_T=$(( $(date +%s) - T0 )); break; fi
@@ -118,7 +118,7 @@ for _ in $(seq 1 1200); do
   fi
   sleep .5
 done
-"${ADB[@]}" shell "cat $GTH/phoc.log" > "$GLOG_HOST" 2>/dev/null || true
+printf '%s\n' "${LOGSNAP:-}" > "$GLOG_HOST"
 "${ADB[@]}" shell "cat $RUN/lodos-wl.log" > "$WLOG_HOST" 2>/dev/null || true
 [ -n "$N_T" ] || fail 'no non-black GLES SHM readback within timeout'
 
@@ -151,5 +151,5 @@ awk -v s="$S" 'BEGIN{exit !(s>5)}' || fail "frame flat/black (stddev=$S)"
 cleanup; GPID=; trap - EXIT INT TERM
 LEFT=$(guest 'pgrep -x phoc; pgrep -x foot; true' 2>/dev/null | tr -d '\r' || true)
 [ -z "$LEFT" ] || echo "WARNING leftover guest processes: $LEFT"
-write_doc "Status: PASS. renderer \`$R\`; startup (wall from phoc launch): GL renderer ${G_T:-NA}s, nested toplevel ${X_T:-NA}s, first non-black GLES SHM readback ${N_T}s; frame ${W}x${H}, luminance stddev $S. Image: \`$PNG\`." ""
+write_doc "Status: PASS. renderer \`$R\`; startup (wall from phoc launch): GL renderer ${G_T:-NA}s, nested toplevel ${X_T:-NA}s, first non-black GLES SHM readback ${N_T}s; frame ${W}x${H}, luminance stddev $S. Image: \`$PNG\`. Notes: (1) libEGL's surfaceless display has no DRM device on KGSL and falls back to the swrast winsys with GALLIUM_DRIVER=zink; wlroots flags that device as software, so WLR_RENDERER_ALLOW_SOFTWARE=1 is set. The renderer is zink on Turnip (not llvmpipe); the GL renderer string is the evidence. (2) The frame is vertically flipped (same y-flip as T164); not fixed here. (3) phoc's first commits are black until foot paints (~4 s)." ""
 echo "docs/screens/T186-tablet-phoc-gpu.png written"
