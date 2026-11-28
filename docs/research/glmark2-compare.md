@@ -8,46 +8,46 @@ a) NATIVE = Mesa iris, Intel Arc A750 (DG2). b) ZINK = `MESA_LOADER_DRIVER_OVERR
 
 | run | renderer | score | source |
 |---|---|---|---|
-| PC native (iris) | Mesa Intel(R) Arc(tm) A750 Graphics (DG2) | 4734 | this run |
-| PC zink (ANV) | zink Vulkan 1.4(Intel(R) Arc(tm) A750 Graphics (DG2) (INTEL_OPEN_SOURCE_MESA)) | 3160 | this run |
+| PC native (iris) | Mesa Intel(R) Arc(tm) A750 Graphics (DG2) | 4754 | this run |
+| PC zink (ANV) | zink Vulkan 1.4(Intel(R) Arc(tm) A750 Graphics (DG2) (INTEL_OPEN_SOURCE_MESA)) | 3691 | this run |
 | tablet T162 (zink over Turnip/KGSL) | see `docs/research/turnip-tablet.md` | _pending_ | placeholder |
 
 ## Per-scene FPS
 
 | scene | PC native (iris) | PC zink (ANV) | tablet T162 |
 |---|---|---|---|
-| buffer columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=map | 1530 | 1480 | _pending_ |
-| buffer columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=subdata | 948 | 814 | _pending_ |
-| buffer columns=200:interleave=true:update-dispersion=0.9:update-fraction=0.5:update-method=map | 1912 | 1834 | _pending_ |
-| build use-vbo=false | 4782 | 3126 | _pending_ |
-| build use-vbo=true | 6124 | 4628 | _pending_ |
-| bump bump-render=height | 5896 | 4180 | _pending_ |
-| bump bump-render=high-poly | 5162 | 3593 | _pending_ |
-| bump bump-render=normals | 6060 | 4263 | _pending_ |
-| conditionals fragment-steps=0:vertex-steps=0 | 5908 | 3795 | _pending_ |
-| conditionals fragment-steps=0:vertex-steps=5 | 5854 | 3737 | _pending_ |
-| conditionals fragment-steps=5:vertex-steps=0 | 5901 | 3796 | _pending_ |
-| desktop blur-radius=5:effect=blur:passes=1:separable=true:windows=4 | 1369 | 2043 | _pending_ |
-| desktop effect=shadow:windows=4 | 3851 | 3111 | _pending_ |
-| effect2d kernel=0,1,0;1,-4,1;0,1,0; | 4792 | 2849 | _pending_ |
-| effect2d kernel=1,1,1,1,1;1,1,1,1,1;1,1,1,1,1; | 3770 | 2756 | _pending_ |
-| function fragment-complexity=low:fragment-steps=5 | 5933 | 3041 | _pending_ |
-| function fragment-complexity=medium:fragment-steps=5 | 5884 | 2809 | _pending_ |
-| ideas speed=duration | 2980 | 2159 | _pending_ |
-| jellyfish <default> | 5302 | 3845 | _pending_ |
-| loop fragment-loop=false:fragment-steps=5:vertex-steps=5 | 5890 | 2804 | _pending_ |
-| loop fragment-steps=5:fragment-uniform=false:vertex-steps=5 | 5937 | 2786 | _pending_ |
-| loop fragment-steps=5:fragment-uniform=true:vertex-steps=5 | 5901 | 2777 | _pending_ |
-| pulsar light=false:quads=5:texture=false | 5948 | 3420 | _pending_ |
-| refract <default> | 1149 | 1637 | _pending_ |
-| shading shading=blinn-phong-inf | 6160 | 3946 | _pending_ |
-| shading shading=cel | 6126 | 4018 | _pending_ |
-| shading shading=gouraud | 6184 | 3986 | _pending_ |
-| shading shading=phong | 6132 | 4002 | _pending_ |
-| shadow <default> | 4649 | 3301 | _pending_ |
-| terrain <default> | 318 | 280 | _pending_ |
-| texture texture-filter=linear | 5947 | 4450 | _pending_ |
-| texture texture-filter=mipmap | 5964 | 4566 | _pending_ |
-| texture texture-filter=nearest | 6007 | 4497 | _pending_ |
+| buffer columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=map | 1544 | 1445 | _pending_ |
+| buffer columns=200:interleave=false:update-dispersion=0.9:update-fraction=0.5:update-method=subdata | 953 | 778 | _pending_ |
+| buffer columns=200:interleave=true:update-dispersion=0.9:update-fraction=0.5:update-method=map | 1934 | 1811 | _pending_ |
+| build use-vbo=false | 4819 | 3281 | _pending_ |
+| build use-vbo=true | 6104 | 4787 | _pending_ |
+| bump bump-render=height | 6075 | 4491 | _pending_ |
+| bump bump-render=high-poly | 5193 | 4098 | _pending_ |
+| bump bump-render=normals | 6227 | 4702 | _pending_ |
+| conditionals fragment-steps=0:vertex-steps=0 | 5961 | 4482 | _pending_ |
+| conditionals fragment-steps=0:vertex-steps=5 | 5955 | 4492 | _pending_ |
+| conditionals fragment-steps=5:vertex-steps=0 | 5932 | 4484 | _pending_ |
+| desktop blur-radius=5:effect=blur:passes=1:separable=true:windows=4 | 1361 | 2019 | _pending_ |
+| desktop effect=shadow:windows=4 | 3853 | 3148 | _pending_ |
+| effect2d kernel=0,1,0;1,-4,1;0,1,0; | 4744 | 3697 | _pending_ |
+| effect2d kernel=1,1,1,1,1;1,1,1,1,1;1,1,1,1,1; | 3812 | 3200 | _pending_ |
+| function fragment-complexity=low:fragment-steps=5 | 5958 | 4500 | _pending_ |
+| function fragment-complexity=medium:fragment-steps=5 | 5942 | 4485 | _pending_ |
+| ideas speed=duration | 2967 | 2217 | _pending_ |
+| jellyfish <default> | 5258 | 3899 | _pending_ |
+| loop fragment-loop=false:fragment-steps=5:vertex-steps=5 | 5956 | 4454 | _pending_ |
+| loop fragment-steps=5:fragment-uniform=false:vertex-steps=5 | 5966 | 4493 | _pending_ |
+| loop fragment-steps=5:fragment-uniform=true:vertex-steps=5 | 5929 | 4411 | _pending_ |
+| pulsar light=false:quads=5:texture=false | 5871 | 4467 | _pending_ |
+| refract <default> | 1177 | 1676 | _pending_ |
+| shading shading=blinn-phong-inf | 6182 | 4794 | _pending_ |
+| shading shading=cel | 6145 | 4684 | _pending_ |
+| shading shading=gouraud | 6174 | 4742 | _pending_ |
+| shading shading=phong | 6161 | 4736 | _pending_ |
+| shadow <default> | 4660 | 3176 | _pending_ |
+| terrain <default> | 335 | 280 | _pending_ |
+| texture texture-filter=linear | 5955 | 4651 | _pending_ |
+| texture texture-filter=mipmap | 5946 | 4672 | _pending_ |
+| texture texture-filter=nearest | 5878 | 4592 | _pending_ |
 
 Raw logs are not kept (run output is summarised above).
