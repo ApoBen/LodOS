@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# T192: phosh (session shell, lockscreen first) on phoc gles2 -> Mesa zink over the glibc Turnip ICD
+# (direct KGSL, no vk-bridge), nested in a headless aarch64 lodos-wl on the tablet. Same host/guest
+# transport and renderer setup as scripts/tablet-phoc-gpu.sh (T186): patched wlroots in /opt/wlr-lodos,
+# abstract @lodos-lodos-wl through libunix2abstract (LODOS_U2A_PREFIX=/run/host-xdg).
+# Session: guest session dbus (abstract socket, custom config) + phoc -E /usr/libexec/phosh.
+# GSETTINGS_BACKEND=memory (R59). No software fallback (D22): a non-zink renderer fails the run.
+# Prints PHOC_GL_RENDERER=<string>, PHOSH_ALIVE=1|0 and PNG_STDDEV=<value>. Uses TABLET_SERIAL only.
+set -euo pipefail
+source "$(dirname "$0")/tablet-guest-lib.sh"
+
+W=${TABLET_PHOC_W:-1848}; H=${TABLET_PHOC_H:-2960}
+HOST=/data/local/tmp/lodos/t192          # host (Android shell uid) work dir
+RUN=$HOST/run                            # bound into the guest as /run/host-xdg
+DUMP=$RUN/T192.ppm
+GT=/tmp/lodos-t192                       # guest path
+GTH=$RFS/tmp/lodos-t192                  # same directory as seen from the host (guest /tmp = rootfs/tmp)
+ICD=/usr/share/vulkan/icd.d/lodos_freedreno_icd.json
+EXTRA_BINDS="-b $RUN:/run/host-xdg"     # host lodos-wl socket dir for every guest call
+export EXTRA_BINDS
+OUT=build/tablet-phosh-gpu
+PNG=docs/screens/T192-tablet-phosh-gpu.png
+GLOG_HOST=$OUT/phoc.log
+WLOG_HOST=$OUT/lodos-wl.log
+SECS_SETTLE=${TABLET_PHOSH_WAIT:-15}
+mkdir -p "$OUT" docs/screens
+rm -f "$GLOG_HOST" "$WLOG_HOST"
+
+[ -f build/rs/arm64/lodos-wl ] || { echo 'build/rs/arm64/lodos-wl missing: bash scripts/build-rs.sh native/lodos-wl --features headless' >&2; exit 1; }
+[ -s build/u2a/libunix2abstract.so ] || { echo 'build/u2a/libunix2abstract.so missing (T043 build step)' >&2; exit 1; }
+
+PID_WL=
+GPID=
+write_doc() { # $1 = status line, optional $2 = extra block
+  local tmp; tmp=$(mktemp)
+  awk '/^## phosh GPU \(T192\)$/{skip=1; next} /^## /{skip=0} !skip' "$DOC" > "$tmp"
+  {
+    echo
+    echo '## phosh GPU (T192)'
+    echo
+    echo 'Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `'"$ICD"'`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, '"${W}x${H}"', abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `'"$PNG"'`.'
+    echo
+    echo "$1"
+    [ -z "${2:-}" ] || { echo; echo '```text'; echo "$2"; echo '```'; }
+  } >> "$tmp"
+  mv "$tmp" "$DOC"
+}
+fail() { # $1 = message
+  local tail_log=""
+  [ -f "$GLOG_HOST" ] && tail_log=$(tail -60 "$GLOG_HOST")
+  write_doc "Status: FAILED ($1). phoc log tail (last 60 lines):" "$tail_log"
+  echo "$1" >&2
+  exit 1
+}
+
+cleanup() {
+  set +e
+  "${ADB[@]}" shell "p=\$(cat $RUN/lodos-wl.pid 2>/dev/null); [ -n \"\$p\" ] && kill \$p 2>/dev/null; rm -f $RUN/lodos-wl.pid" >/dev/null 2>&1
+  guest 'pkill -x phosh 2>/dev/null; pkill -x phoc 2>/dev/null; pkill -x foot 2>/dev/null; pkill -f "[l]odos-t192" 2>/dev/null; sleep 1; pkill -9 -x phosh 2>/dev/null; pkill -9 -x phoc 2>/dev/null; pkill -x dbus-daemon 2>/dev/null; true' >/dev/null 2>&1
+  [ -z "$GPID" ] || { kill "$GPID" 2>/dev/null; wait "$GPID" 2>/dev/null; }
+}
+trap cleanup EXIT INT TERM
+
+# 1. Guest: patched wlroots (T165), phosh stack, ICD, u2a shim, session dbus config.
+"${ADB[@]}" shell "mkdir -p $HOST/bin $RUN $RFS/run/host-xdg && chmod 700 $RUN"
+lodos_guest_prepare
+# Idempotent by patch sha (T191).
+bash scripts/tablet-wlroots-build.sh
+guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in phosh phoc squeekboard gnome-session-bin dbus-user-session dbus-daemon gnome-settings-daemon-common wayland-utils xkb-data fonts-dejavu-core libegl-mesa0 libgl1-mesa-dri libvulkan1 procps; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; apt-get clean; }'
+"${ADB[@]}" shell "mkdir -p $RFS/usr/local/lib/lodos $GTH"
+"${ADB[@]}" push build/u2a/libunix2abstract.so "$RFS/usr/local/lib/lodos/libunix2abstract.so" >/dev/null
+"${ADB[@]}" shell "chmod 755 $RFS/usr/local/lib/lodos/libunix2abstract.so"
+guest 'mkdir -p /var/lib/dbus /etc/machine-id.d; grep -qE "^[0-9a-f]{32}$" /etc/machine-id 2>/dev/null || dbus-uuidgen > /etc/machine-id; [ -e /var/lib/dbus/machine-id ] || ln -s /etc/machine-id /var/lib/dbus/machine-id; [ -e /usr/local/bin/phosh ] || ln -s /usr/libexec/phosh /usr/local/bin/phosh; true'
+
+# 2. Host: push headless lodos-wl (aarch64 Android) and start it on the abstract socket.
+"${ADB[@]}" shell "mkdir -p $HOST/bin $RUN && chmod 700 $RUN && rm -f $RUN/lodos-wl $RUN/lodos-wl.lock $DUMP $RUN/lodos-wl.log $RUN/lodos-wl.pid"
+"${ADB[@]}" push build/rs/arm64/lodos-wl "$HOST/bin/lodos-wl" >/dev/null
+"${ADB[@]}" shell "chmod 755 $HOST/bin/lodos-wl"
+"${ADB[@]}" shell "XKB_CONFIG_ROOT=$RFS/usr/share/X11/xkb LODOS_WL_NO_DMABUF=1 LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP=$DUMP nohup $HOST/bin/lodos-wl $RUN/lodos-wl >$RUN/lodos-wl.log 2>&1 </dev/null & echo \$! >$RUN/lodos-wl.pid"
+for _ in $(seq 1 100); do
+  "${ADB[@]}" shell "grep -q 'listening on abstract @lodos-lodos-wl' $RUN/lodos-wl.log 2>/dev/null" && break
+  sleep .1
+done
+"${ADB[@]}" shell "grep -q 'listening on abstract @lodos-lodos-wl' $RUN/lodos-wl.log" || { "${ADB[@]}" shell "cat $RUN/lodos-wl.log" || true; fail 'lodos-wl not listening'; }
+PID_WL=$("${ADB[@]}" shell "cat $RUN/lodos-wl.pid" | tr -d '\r')
+
+# 3. Guest: phoc config, session dbus config (abstract listen), session launcher.
+printf '[core]\nxwayland=false\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$W" "$H" > "$OUT/phoc.ini"
+"${ADB[@]}" push "$OUT/phoc.ini" "$GTH/phoc.ini" >/dev/null
+guest "mkdir -p $GT && sed 's|<listen>unix:tmpdir=/tmp</listen>|<listen>unix:abstract=$GT/session-bus</listen>|' /usr/share/dbus-1/session.conf > $GT/session.conf && grep -q 'unix:abstract=$GT/session-bus' $GT/session.conf && echo session-conf-ok"
+cat > "$OUT/session.sh" <<'EOF'
+#!/bin/sh
+# Guest session payload (T192): session dbus, then phoc running phosh as its shell.
+set -u
+GT=/tmp/lodos-t192
+export XDG_RUNTIME_DIR=/run/host-xdg
+export DBUS_SESSION_BUS_ADDRESS=unix:abstract=$GT/session-bus
+dbus-daemon --config-file=$GT/session.conf --fork --nopidfile >$GT/dbus.log 2>&1
+export GSETTINGS_BACKEND=memory XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh
+export WAYLAND_DISPLAY=lodos-wl
+export WLR_BACKENDS=wayland WLR_NO_HARDWARE_CURSORS=1 WLR_RENDERER=gles2 LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1
+export GALLIUM_DRIVER=zink VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lodos_freedreno_icd.json EGL_PLATFORM=surfaceless
+export LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so
+export LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1
+echo "T192_PHOSH_START $(date +%s)"
+exec phoc -C $GT/phoc.ini -E /usr/libexec/phosh
+EOF
+"${ADB[@]}" push "$OUT/session.sh" "$GTH/session.sh" >/dev/null
+"${ADB[@]}" shell "chmod 755 $GTH/session.sh"
+
+# 4. Start the session in the guest (no DRM, zink renderer; no pixman fallback).
+T0=$(date +%s)
+guest "rm -f $GT/phoc.log $GT/dbus.log; pkill -x phoc 2>/dev/null; pkill -x phosh 2>/dev/null; cd /tmp && $GT/session.sh >$GT/phoc.log 2>&1" &
+GPID=$!
+
+# 5. Wait for GL renderer, phosh readiness and a non-black GLES readback.
+G_T=; P_T=; N_T=
+for _ in $(seq 1 1200); do
+  S=$("${ADB[@]}" shell "cat $GTH/phoc.log 2>/dev/null" | tr -d '\r' || true)
+  if [ -z "$G_T" ] && grep -q 'GL renderer:' <<<"$S"; then G_T=$(( $(date +%s) - T0 )); fi
+  if [ -z "$P_T" ] && grep -q 'Phosh ready after' <<<"$S"; then P_T=$(( $(date +%s) - T0 )); fi
+  if [ -n "$P_T" ] && grep -Eq 'LODOS_NODRM shm commit .*nonblack=[1-9][0-9]*/' <<<"$S"; then N_T=$(( $(date +%s) - T0 )); break; fi
+  if ! kill -0 "$GPID" 2>/dev/null; then
+    printf '%s\n' "$S" > "$GLOG_HOST"
+    fail 'session exited before a phosh GLES frame'
+  fi
+  sleep .5
+done
+printf '%s\n' "$("${ADB[@]}" shell "cat $GTH/phoc.log 2>/dev/null" | tr -d '\r' || true)" > "$GLOG_HOST"
+"${ADB[@]}" shell "cat $RUN/lodos-wl.log" > "$WLOG_HOST" 2>/dev/null || true
+[ -n "$N_T" ] || fail 'phosh did not reach a non-black GLES SHM readback within timeout'
+R=$(sed -n 's/.*GL renderer: //p' "$GLOG_HOST" | tail -1)
+[ -n "$R" ] || fail 'empty GL renderer string'
+echo "PHOC_GL_RENDERER=$R"
+case "$R" in *zink*|*Zink*) ;; *) fail "renderer is not zink: $R" ;; esac
+case "$R" in *llvmpipe*|*softpipe*|*swrast*|*lavapipe*|*Lavapipe*) fail "software renderer: $R" ;; esac
+echo "startup: gl_renderer=${G_T:-NA}s phosh_ready=${P_T:-NA}s first_nonblack=${N_T}s (wall from session launch)"
+
+# 6. Let the lockscreen settle, check phosh is alive, then dump a frame from the host lodos-wl.
+sleep "$SECS_SETTLE"
+ALIVE=$(guest 'pgrep -x phosh >/dev/null && echo 1 || echo 0' 2>/dev/null | tr -d '\r' | tail -1 || true)
+PHOSH_PID=$(guest 'pgrep -x phosh | head -1' 2>/dev/null | tr -d '\r' | tail -1 || true)
+echo "PHOSH_ALIVE=${ALIVE:-0}"
+[ "${ALIVE:-0}" = 1 ] || fail 'phosh not running at dump time'
+echo "phosh pid=${PHOSH_PID:-NA}"
+"${ADB[@]}" shell "kill -USR1 $PID_WL"
+for _ in $(seq 1 150); do "${ADB[@]}" shell "test -s $DUMP" >/dev/null 2>&1 && break; sleep .2; done
+sleep 2
+"${ADB[@]}" pull "$DUMP" "$OUT/T192.ppm" >/dev/null
+python3 -I scripts/ppm2png.py "$OUT/T192.ppm" "$PNG"
+S=$(python3 -I - "$OUT/T192.ppm" <<'PY'
+import sys
+d=open(sys.argv[1],'rb').read()
+parts=d.split(b'\n',3); w,h=map(int,parts[1].split()); px=parts[3]; st=w*3
+vals=[px[y*st+x] for y in range(0,h,8) for x in range(0,st,24)]
+m=sum(vals)/len(vals); print(round((sum((v-m)**2 for v in vals)/len(vals))**0.5,2))
+PY
+)
+echo "PNG_STDDEV=$S"
+awk -v s="$S" 'BEGIN{exit !(s>8)}' || fail "frame flat/black (stddev=$S)"
+
+# 7. Stop everything started here and record the result.
+cleanup; GPID=; trap - EXIT INT TERM
+LEFT=$(guest 'pgrep -x phoc; pgrep -x phosh; pgrep -x foot; true' 2>/dev/null | tr -d '\r' || true)
+[ -z "$LEFT" ] || echo "WARNING leftover guest processes: $LEFT"
+write_doc "Status: PASS. renderer \`$R\`; startup (wall from session launch): GL renderer ${G_T:-NA}s, phosh ready ${P_T:-NA}s, first non-black GLES SHM readback ${N_T}s; phosh alive at dump; frame ${W}x${H}, luminance stddev $S. Image: \`$PNG\`. Notes: (1) same GL path as T186/T191: libEGL surfaceless has no DRM device on KGSL, swrast winsys with GALLIUM_DRIVER=zink; WLR_RENDERER_ALLOW_SOFTWARE=1 only lifts wlroots' software flag; the GL renderer string is zink on Turnip. (2) Session dbus on an abstract socket; no system bus/elogind in this session (phosh runs without logind)."
+echo "$PNG written (phosh on zink)"
