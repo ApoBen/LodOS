@@ -4,7 +4,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.BaseInputConnection
 
-class LodosInputConnection(view: View?, private val sink: (ImeMsg) -> Unit) : BaseInputConnection(view, true) {
+class LodosInputConnection(view: View, private val sink: (ImeMsg) -> Unit) : BaseInputConnection(view, true) {
     private var composing = ""
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
         val value = text?.toString() ?: ""
