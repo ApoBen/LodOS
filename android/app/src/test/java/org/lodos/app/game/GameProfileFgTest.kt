@@ -33,6 +33,12 @@ class GameProfileFgTest {
         assertFalse(env.containsKey("LODOS_FG_MODE"))
     }
 
+    @Test fun autoFpsExportsGuestVisibleTargetFile() {
+        val env = GameProfileEnv.toEnv(GameProfile("game.exe", autoFps = true))
+        assertEquals("1", env["LODOS_FPS_AUTO"])
+        assertEquals("/run/lodos/fps_target", env["LODOS_FG_FPS_FILE"])
+    }
+
     @Test fun offSuppressesAllFgOptions() {
         val env = GameProfileEnv.toEnv(GameProfile(
             "game.exe", sharpness = 0.7f, upscaleMode = "blit", frameGen = true,
