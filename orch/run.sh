@@ -123,6 +123,10 @@ OC_MODELS=${OC_MODELS:-"opencode/deepseek-v4.1-flash-free opencode/mimo-v2.6-fla
 oc_pick(){ local m k; [ -f "$O/OC_OFF" ] && return 1; command -v opencode >/dev/null || return 1
   for m in $OC_MODELS; do k="$S/oc_limited_until.$(echo "$m" | tr '/' '_')"; { [ -f "$k" ] && [ "$(date +%s)" -lt "$(cat "$k")" ]; } || { echo "$m"; return 0; }; done; return 1; }
 
+# Antigravity Claude models (separate quota from agy Gemini): escalation for hard/failing tasks. touch orch/AGYC_OFF to disable
+AGYC_SONNET=${AGYC_SONNET:-claude-sonnet-4-6}; AGYC_OPUS=${AGYC_OPUS:-claude-opus-4-6-thinking}
+agyc_ok(){ [ ! -f "$O/AGYC_OFF" ] && [ -x "$AGY" ] && ! { [ -f "$S/agyc_limited_until.$1" ] && [ "$(date +%s)" -lt "$(cat "$S/agyc_limited_until.$1")" ]; }; }
+
 review(){
   bash "$O/review.sh"; local rc=$?
   [ $rc -eq 0 ] && echo 0 > "$S/since_review"
@@ -140,7 +144,20 @@ $(tail -40 "$L/$id.accept.log")"
   prompt="You are a LodOS implementation agent. First read /mnt/SSD/LodOS/GEMINI.md (rules). Your task file: $f (attempt $att/$max). Do the task described in it. Acceptance is checked afterwards by: $acc
 $prev"
   out="$L/$id.a$att.json"
-  if agy_limited && codex_limited && haiku_ok; then
+  local AGYC=""
+  if [ "$att" -ge "$max" ] && agyc_ok "$AGYC_OPUS"; then AGYC=$AGYC_OPUS
+  elif [ "$att" -ge 3 ] && agyc_ok "$AGYC_SONNET"; then AGYC=$AGYC_SONNET; fi
+  if [ -n "$AGYC" ]; then
+    log "RUN $id a$att implementer=agy-claude ($AGYC, escalation)"
+    timeout 3h "$AGY" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "$AGYC" --output-format json \
+       --dangerously-skip-permissions --add-dir "$R" </dev/null >"$out" 2>&1
+    st=$(agy_status "$out"); log "AGYC $id a$att -> $st"
+    if [ "$st" = QUOTA ] || grep -qi 'quota reached' "$out"; then
+      setf "$f" attempts "$((att-1))"; setf "$f" status todo
+      echo $(( $(date +%s) + 21600 )) > "$S/agyc_limited_until.$AGYC"
+      log "agy-claude quota $AGYC -> off 6h"; return 0
+    fi
+  elif agy_limited && codex_limited && haiku_ok; then
     log "RUN $id a$att implementer=haiku ($(cat "$S/claude_util" 2>/dev/null))"
     ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "${HAIKU_MODEL:-haiku}" \
        --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
