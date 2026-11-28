@@ -106,6 +106,8 @@ claude_util_save(){ grep '"rate_limit_event"' "$1" | tail -1 | python3 -c 'impor
 try:
   w=json.loads(sys.stdin.read())["rate_limit_info"]["unifiedWindows"]; print(w["five_hour"]["utilization"],w["five_hour"]["resetsAt"],w["seven_day"]["utilization"],w["seven_day"]["resetsAt"])
 except Exception: sys.exit(1)' > "$S/claude_util.tmp" && mv "$S/claude_util.tmp" "$S/claude_util"; rm -f "$S/claude_util.tmp"; }
+haiku_hit(){ grep '"rate_limit_event"' "$1" | tail -1 | grep -q '"status":"rejected"' \
+  || grep '"type":"result"' "$1" | tail -1 | grep -qiE '"is_error":true.*(usage limit|limit reached|out of (extra )?usage)'; }
 haiku_ok(){ [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
   [ -f "$S/haiku_limited_until" ] && [ "$now" -lt "$(cat "$S/haiku_limited_until")" ] && return 1
   [ -s "$S/claude_util" ] && read -r u5 r5 u7 r7 < "$S/claude_util"
@@ -134,9 +136,9 @@ $prev"
     ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "${HAIKU_MODEL:-haiku}" \
        --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
     local hrc=$?; claude_util_save "$out"
-    if claude_limited "$out"; then
+    if haiku_hit "$out"; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo
-      echo $(( $(date +%s) + 3600 )) > "$S/haiku_limited_until"
+      cp "$out" "$L/$id.a$att.haikulimit.json"; echo $(( $(date +%s) + 3600 )) > "$S/haiku_limited_until"
       log "haiku claude limit (rc=$hrc) -> off 1h"; return 0
     fi
     log "HAIKU $id a$att finished rc=$hrc util=$(cat "$S/claude_util" 2>/dev/null)"
