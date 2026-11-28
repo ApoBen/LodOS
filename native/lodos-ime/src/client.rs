@@ -13,6 +13,18 @@ use std::thread;
 pub const DEFAULT_SOCK: &str = "/run/lodos/ime.sock";
 pub const PROTO_VERSION: u32 = 1;
 
+/// One `--dry-run` stdout line for a decoded app message, e.g. `ACT commit ğşıİ`.
+/// Text is printed raw (UTF-8); no Wayland is involved.
+pub fn act_line(m: &AppMsg) -> String {
+    match m {
+        AppMsg::Hello(v) => format!("ACT hello {v}"),
+        AppMsg::Commit(t) => format!("ACT commit {t}"),
+        AppMsg::Preedit(t, c) => format!("ACT preedit {t} {c}"),
+        AppMsg::Delete(b, a) => format!("ACT delete {b} {a}"),
+        AppMsg::Key(k) => format!("ACT key {k:?}"),
+    }
+}
+
 /// Socket path from `LODOS_IME_SOCK`, else the default.
 pub fn socket_path() -> PathBuf {
     std::env::var_os("LODOS_IME_SOCK")
@@ -43,7 +55,7 @@ impl Client {
                             break;
                         }
                     }
-                    Err(e) => eprintln!("lodos-ime: dropping app line: {e}"),
+                    Err(e) => eprintln!("ERR app line dropped: {e}"),
                 }
             }
         });

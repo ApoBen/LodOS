@@ -12,6 +12,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+# T156: keyboard env helpers
+source "$ROOT/scripts/lib/keyboard-env.sh"
 RFS=$ROOT/build/pc-rootfs
 [ -x "$RFS/usr/bin/phoc" ] || { echo "[pc-guest-init] guest missing phoc -> scripts/pc-guest.sh setup" >&2; exit 1; }
 
@@ -55,11 +57,12 @@ SYSBUS=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
 SESBUS=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
 GSETTINGS_BACKEND=memory
 OSK_PHOSH_PRE=
-if [ "${LODOS_OSK:-}" = 1 ]; then
+if lodos_osk_on; then
   GSETTINGS_BACKEND=dconf
   OSK_PHOSH_PRE="ExecStartPre=/usr/bin/gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
 ExecStartPre=/usr/bin/gsettings set org.gnome.desktop.input-sources sources \"[('xkb','us'),('xkb','tr')]\""
 fi
+XKB_LAYOUT=$(lodos_xkb_layout)
 DESK="$GSETTINGS_BACKEND XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh"
 
 cat >"$U/dbus.service" <<EOF
@@ -105,7 +108,7 @@ After=elogind.service lodos-sessbus.service
 Requires=elogind.service lodos-sessbus.service
 [Service]
 Type=simple
-Environment=$SYSBUS $SESBUS $DESK
+Environment=$SYSBUS $SESBUS $DESK XKB_DEFAULT_LAYOUT=$XKB_LAYOUT
 ExecStartPre=/usr/local/lib/lodos/wait-for bus system org.freedesktop.login1
 ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos/session_bus
 ExecStartPre=/bin/sh -c 'rm -f "\$XDG_RUNTIME_DIR"/wayland-0 "\$XDG_RUNTIME_DIR"/wayland-0.lock; exec /usr/local/lib/lodos/wait-for sock "\$XDG_RUNTIME_DIR/\$WAYLAND_DISPLAY"'
@@ -131,7 +134,7 @@ EOF
 for u in dbus elogind lodos-sessbus lodos-phoc lodos-phosh; do
   ln -sfn "/etc/systemd/system/$u.service" "$U/lodos-phosh.target.wants/$u.service"
 done
-if [ "${LODOS_OSK:-}" = 1 ]; then
+if lodos_osk_on && ! lodos_ime_on; then
   cat >"$U/lodos-osk.service" <<EOF
 [Unit]
 Description=Squeekboard on the lodos Phosh session
@@ -148,5 +151,23 @@ EOF
   ln -sfn /etc/systemd/system/lodos-osk.service "$U/lodos-phosh.target.wants/lodos-osk.service"
 else
   rm -f "$U/lodos-osk.service" "$U/lodos-phosh.target.wants/lodos-osk.service"
+fi
+# T156: guest IME bridge (LODOS_IME=1 and the binary is in the rootfs)
+if lodos_ime_on && [ -x "$RFS/usr/local/bin/lodos-ime" ]; then
+  cat >"$U/lodos-ime.service" <<EOF
+[Unit]
+Description=lodos IME bridge (guest client of the app ImeSocketServer)
+After=lodos-phosh.service
+[Service]
+Type=simple
+Environment=$SYSBUS $SESBUS $DESK WAYLAND_DISPLAY=wayland-0
+ExecStart=/usr/local/bin/lodos-ime
+Restart=on-failure
+[Install]
+WantedBy=lodos-phosh.target
+EOF
+  ln -sfn /etc/systemd/system/lodos-ime.service "$U/lodos-phosh.target.wants/lodos-ime.service"
+else
+  rm -f "$U/lodos-ime.service" "$U/lodos-phosh.target.wants/lodos-ime.service"
 fi
 echo "[pc-guest-init] installed lodos-init + units (target lodos-phosh.target) into $RFS" >&2
