@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LodOS — Rootless Linux Desktop for Android</title>
+  <meta name="description" content="Single-APK, rootless Debian 13 desktop on Android with a Rust/Smithay Wayland host, Phosh touch shell, Turnip (Adreno) and PanVK-kbase (Mali) GPU acceleration.">
+  <meta property="og:title" content="LodOS — Rootless Linux Desktop for Android">
+  <meta property="og:description" content="Run a real Debian 13 Wayland desktop on unrooted Android phones and tablets without Termux or VNC.">
+  <meta property="og:type" content="website">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="index.html">LodOS</a>
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#features">What Works</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#devices">Devices</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="#sponsor">Sponsor</a>
+        <a class="lang-pill" href="tr.html">Türkçe</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" style="border-top:0">
+      <div class="badge-row">
+        <span class="badge badge-warn">Pre-alpha &middot; In Active Development</span>
+        <span class="badge">GPL-3.0-or-later</span>
+        <span class="badge">Android 10+ arm64</span>
+        <span class="badge">No Root Required</span>
+      </div>
+      <h1>A real Debian Linux desktop on Android, in a single APK.</h1>
+      <p class="lead">
+        LodOS runs Debian 13 (<code>trixie</code>) inside rootless <code>proot</code> without Termux, Termux:X11, or VNC.
+        It pairs a custom Rust/Smithay Wayland server (<code>lodos-wl</code>) with the Phosh touch desktop,
+        direct Turnip/PanVK GPU acceleration, and an AAudio bridge.
+      </p>
+      <p class="lead">
+        <strong>Note:</strong> LodOS is not yet at an alpha release, and no installable end-user APK has been published yet.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/ApoBen/LodOS">View on GitHub</a>
+        <a class="btn" href="https://github.com/ApoBen/LodOS/blob/master/docs/DEVICES.md">Supported Devices</a>
+        <a class="btn" href="https://github.com/ApoBen/LodOS/blob/master/CONTRIBUTING.md">Contribute</a>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2>What Works Today</h2>
+      <div class="grid grid-3">
+        <article class="card">
+          <span class="status-tag">Verified</span>
+          <h3>Rootless Debian 13 + <code>lodos-init</code></h3>
+          <p>Runs unprivileged Debian <code>trixie</code> arm64 via <code>proot</code>, booted by a static Rust PID 1 supervisor (<code>lodos-init</code>) with <code>dbus</code> and <code>elogind</code>.</p>
+        </article>
+        <article class="card">
+          <span class="status-tag">Verified</span>
+          <h3>Custom Wayland Host + Phosh</h3>
+          <p><code>lodos-wl</code> renders nested <code>phoc</code>/<code>phosh</code> onto an Android <code>SurfaceView</code>. Verified on POCO X7 Pro, Galaxy Tab S9 Ultra, and headless Linux PC.</p>
+        </article>
+        <article class="card">
+          <span class="status-tag">Adreno GPU</span>
+          <h3>Turnip + Zink (<code>/dev/kgsl-3d0</code>)</h3>
+          <p>Guest glibc Mesa Turnip opens KGSL rootless on Galaxy Tab S9 Ultra (Adreno 740): Vulkan 1.4 compute, Zink GLES (1077 fps benchmark), and Phosh GPU render pass.</p>
+        </article>
+        <article class="card">
+          <span class="status-tag">Mali GPU</span>
+          <h3>PanVK-kbase + <code>vk-bridge</code></h3>
+          <p>Guest glibc PanVK-kbase opens <code>/dev/mali0</code> rootless on POCO X7 Pro (Mali-G720 MC7) with Vulkan 1.4 and Zink GLES; <code>vk-bridge</code> IPC acts as fallback.</p>
+        </article>
+        <article class="card">
+          <span class="status-tag">Audio &amp; Input</span>
+          <h3>AAudio Relay &amp; IME / Touch</h3>
+          <p>Guest PulseAudio streams PCM through <code>lodos-audio-relay</code> to Android AAudio. Multi-touch maps to <code>wl_touch</code>, plus <code>lodos-ime</code> and <code>squeekboard</code> OSK.</p>
+        </article>
+        <article class="card">
+          <span class="status-tag status-wip">In Progress</span>
+          <h3>Zero-Copy, Box64 / Wine &amp; <code>lodos-fg</code></h3>
+          <p>AHB GLES import works on hardware; Box64 0.3.4 runs x86_64 binaries on phone; Hangover ARM64EC Wine and the open-source <code>lodos-fg</code> FSR1/framegen layer are in active development.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="screenshots">
+      <h2>Screenshots</h2>
+      <div class="grid grid-4 shots">
+        <figure>
+          <img src="img/phone-phosh.png" alt="Phosh lockscreen on POCO X7 Pro">
+          <figcaption>Phosh on POCO X7 Pro (Mali-G720)</figcaption>
+        </figure>
+        <figure>
+          <img src="img/phosh-grid.png" alt="Phosh application grid">
+          <figcaption>Phosh app grid via touch input</figcaption>
+        </figure>
+        <figure>
+          <img src="img/gnome-calculator.png" alt="GNOME Calculator running inside Phosh">
+          <figcaption>GNOME Calculator inside nested Phosh</figcaption>
+        </figure>
+        <figure>
+          <img src="img/tablet-phosh-gpu.png" alt="Phosh GPU session on Galaxy Tab S9 Ultra">
+          <figcaption>Tab S9 Ultra Phosh on Turnip + Zink</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="devices">
+      <h2>Device Compatibility Summary</h2>
+      <p class="lead">Based only on tested builds and rules in <a href="https://github.com/ApoBen/LodOS/blob/master/docs/DEVICES.md">docs/DEVICES.md</a>. Requires <code>arm64-v8a</code> and Android 10+ (API 29+).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hardware / GPU Family</th>
+              <th>Driver Path</th>
+              <th>Status</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>POCO X7 Pro</strong> (Dimensity 8400 / Mali-G720 MC7)</td>
+              <td>PanVK-kbase (<code>/dev/mali0</code>) + Zink; fallback <code>vk-bridge</code></td>
+              <td><strong>Partial</strong></td>
+              <td>Vulkan 1.4, Zink GLES, and Phosh verified on phone; zero-copy scanout and DXVK/games pending.</td>
+            </tr>
+            <tr>
+              <td><strong>Galaxy Tab S9 Ultra</strong> (SD 8 Gen 2 / Adreno 740)</td>
+              <td>Turnip (<code>/dev/kgsl-3d0</code>) + Zink</td>
+              <td><strong>Partial</strong></td>
+              <td>Turnip Vulkan 1.4 compute, Zink GLES, AHB import, and Phosh GPU render verified; zero-copy wire-up pending.</td>
+            </tr>
+            <tr>
+              <td><strong>Adreno 6xx / 7xx / 8xx</strong> (untested models)</td>
+              <td>Turnip (<code>/dev/kgsl-3d0</code>)</td>
+              <td><strong>Likely</strong></td>
+              <td>Same KGSL userspace path; Adreno 60x/61x run in Lite mode. Run <code>scripts/collect-device-info.sh</code> to check.</td>
+            </tr>
+            <tr>
+              <td><strong>Mali Valhall / 5th-gen CSF</strong> (G610, G710, G615, G715, G620, Immortalis)</td>
+              <td>PanVK-kbase (<code>/dev/mali0</code>)</td>
+              <td><strong>Likely</strong></td>
+              <td>Targets CSF kbase kernels; opt-in at build time pending upstream kbase author notice confirmation.</td>
+            </tr>
+            <tr>
+              <td><strong>Mali Bifrost / Xclipse / PowerVR / 32-bit</strong></td>
+              <td>None (CPU fallback only)</td>
+              <td><strong>Unsupported</strong></td>
+              <td>Bifrost lacks CSF for PanVK-kbase; Xclipse and PowerVR have no integrated open-source Android driver.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <h2>Roadmap to Alpha</h2>
+      <ol class="roadmap">
+        <li><strong>Phone Alpha MVP:</strong> Zero-copy AHB display finish, stable in-app Phosh session, AAudio, Android IME + squeekboard input, optional <code>/sdcard</code> access, and published arm64 rootfs releases.</li>
+        <li><strong>Desktop &amp; App Compatibility:</strong> Driver index download/import for Mali/Adreno, Box64 Linux apps, and Hangover ARM64EC Wine/DXVK evaluation.</li>
+        <li><strong>Game Mode &amp; <code>lodos-fg</code>:</strong> Thermal-headroom FPS governor, per-game compatibility profiles, and open-source FSR1/frame-generation Vulkan layer.</li>
+        <li><strong>Tablet &amp; Broader Release:</strong> Adreno Turnip tablet GNOME profile, GitHub Releases, F-Droid, and Obtainium distribution.</li>
+      </ol>
+    </section>
+
+    <section id="docs">
+      <h2>Documentation</h2>
+      <div class="grid grid-3">
+        <article class="card">
+          <h3><a href="https://github.com/ApoBen/LodOS/blob/master/docs/ARCHITECTURE.md">Architecture</a></h3>
+          <p>How the Kotlin app, Rust Wayland host, proot guest, and GPU drivers fit together.</p>
+        </article>
+        <article class="card">
+          <h3><a href="https://github.com/ApoBen/LodOS/blob/master/docs/BUILDING.md">Build Guide &amp; FAQ</a></h3>
+          <p>Toolchains, NDK/Rust setup, pure-PC self-tests, and <a href="https://github.com/ApoBen/LodOS/blob/master/docs/FAQ.md">FAQ answers</a>.</p>
+        </article>
+        <article class="card">
+          <h3><a href="https://github.com/ApoBen/LodOS/blob/master/CONTRIBUTING.md">Contributing</a></h3>
+          <p>Code style, license audit rules, patch policy, and how to submit device test reports.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="sponsor">
+      <h2>Support &amp; Sponsor LodOS</h2>
+      <p class="lead">LodOS is developed openly under GPL-3.0-or-later. Test your device with <code>scripts/collect-device-info.sh</code>, open bug reports, or contribute code and patches.</p>
+      <div class="grid grid-2">
+        <article class="card">
+          <span class="status-tag status-wip">Coming Soon</span>
+          <h3><a href="#sponsor">GitHub Sponsors (coming soon)</a></h3>
+          <p>Direct sponsorship link will be enabled once the public alpha release milestone is ready.</p>
+        </article>
+        <article class="card">
+          <span class="status-tag status-wip">Coming Soon</span>
+          <h3><a href="#sponsor">Open Collective (coming soon)</a></h3>
+          <p>Transparent community funding for test hardware, build hosting, and driver QA — coming soon.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      LodOS &middot; Licensed under <a href="https://github.com/ApoBen/LodOS/blob/master/LICENSE">GPL-3.0-or-later</a> &middot;
+      Zero trackers, zero telemetry &middot; <a href="https://github.com/ApoBen/LodOS">github.com/ApoBen/LodOS</a>
+    </div>
+  </footer>
+</body>
+</html>
