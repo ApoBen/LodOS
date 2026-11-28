@@ -206,6 +206,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 12:48 coord: phone screen_off_timeout 60000->1800000 (user OK) for T110 keyguard; RESTORE to 60000 after phone tasks
 2026-11-28 review51: T122 ok (fg_flow move 16,0, gray 0), T124 ok (7 JVM); T097 blocked a16 (probe flag never enabled by accept, a14 claim false) -> +T125 probe run, T097 deps T125 max18; +T126 thermal fps governor (gradle) +T127 ring adaptive spin (PC); T123 running; R48
 2026-11-28 review50: T118 ok (gdpa 249->56, zink+syncfd PASS), T119 ok (mapsync ok -> R46 closed), T120 ok (GLES readback works; T097 zeros = scene render), T121 ok (6 JVM); T116 blocked 5x -> split T122 fg_flow module (PC) + T123 layer wiring; +T124 game profile editor (gradle); T097 a14 running w/ REVIEW50 hint
 2026-11-28 review49: T117 ok (4 JVM, real URL); T097 blocked a13 but diag useful: wlroots readback all zeros on zink -> todo max16 deps T119 (bridge mapped-mem sync test, suspect) + T120 (pixman control + testclear probe); T116 a5/5 + T118 running; +T121 FG profile knobs (gradle); R46 R47
