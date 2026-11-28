@@ -1064,6 +1064,9 @@ def emit_icd_inc(R, ok, cmds, in_roots, in_pnext_set, out, hdr):
         else:
             a0 = 'CMDBUF_RAW(%s)' % ps[0].name
         call_args = ', '.join(['c_', a0] + [p.name for p in ps[1:]])
+        if c == 'vkUpdateDescriptorSets':
+            ic.append('    const char *trace_ = getenv("VKB_ICD_TRACE");')
+            ic.append('    if (trace_ && *trace_ && strcmp(trace_, "0") != 0) fprintf(stderr, "VKB_ICD_TRACE UpdateDescriptorSets writes=%u copies=%u\\n", descriptorWriteCount, descriptorCopyCount);')
         if rt == 'VkResult':
             ic.append('    ICD_CALL_RES(vkbc_%s(%s));' % (c, call_args))
         elif rt == 'void':
