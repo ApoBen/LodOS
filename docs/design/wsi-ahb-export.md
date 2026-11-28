@@ -113,23 +113,24 @@ Adopt **Option C (Host-Allocated AHB + Guest `VK_EXT_external_memory_dma_buf` Im
 
 A lightweight, versioned **sideband `AF_UNIX` `SOCK_SEQPACKET` channel** (`<filesDir>/display/ahb-wsi.sock`, bound into the guest at `/run/lodos-host/ahb-wsi.sock`) OR a minimal private Wayland extension (`zwp_lodos_ahb_pool_v1`) carries allocation and present messages alongside standard Wayland (`xdg_shell` / `wl_surface`). Using a dedicated `SOCK_SEQPACKET` channel (matching `native/vk-bridge/transport/sock.h` `SCM_RIGHTS` framing) keeps `lodos-wl` free of custom `wayland-scanner` XML dependencies in Phase 1 while binding cleanly to a `wl_surface` via a 64-bit `surface_token` (or attaching a dummy/zero-copy `wl_buffer` backed by `slot_id` inside `lodos-wl`).
 
-### Message framing (little-endian fixed header + optional `SCM_RIGHTS` fd)
+### Message framing (little-endian 56-byte fixed header + optional `SCM_RIGHTS` fd)
 
 ```c
 struct lodos_ahb_msg {
-    uint32_t magic;        /* 'LAHB' = 0x4248414C */
-    uint16_t version;      /* 1 */
-    uint16_t opcode;       /* enum lodos_ahb_op */
-    uint32_t req_id;       /* echoed in reply */
-    uint32_t surface_id;   /* Wayland wl_surface object id or client token */
-    uint32_t slot_id;      /* 0..7 host-assigned buffer slot */
-    uint32_t width;        /* pixels */
-    uint32_t height;       /* pixels */
-    uint32_t stride_bytes; /* row pitch in bytes (from AHardwareBuffer_describe) */
-    uint32_t drm_fourcc;   /* DRM_FORMAT_ABGR8888 (0x34324241) or XBGR8888 */
-    uint64_t drm_modifier; /* DRM_FORMAT_MOD_LINEAR (0) initially */
-    int32_t  status;       /* 0 = OK, negative errno on error */
-    uint32_t flags;        /* bit 0: has_fd, bit 1: y_inverted */
+    uint32_t magic;        /* 'LAHB' = 0x4248414C (offset 0) */
+    uint16_t version;      /* 1 (offset 4) */
+    uint16_t opcode;       /* enum lodos_ahb_op (offset 6) */
+    uint32_t req_id;       /* echoed in reply (offset 8) */
+    uint32_t surface_id;   /* Wayland wl_surface object id or client token (offset 12) */
+    uint32_t slot_id;      /* 0..7 host-assigned buffer slot (offset 16) */
+    uint32_t width;        /* pixels (offset 20) */
+    uint32_t height;       /* pixels (offset 24) */
+    uint32_t stride_bytes; /* row pitch in bytes (from AHardwareBuffer_describe, offset 28) */
+    uint32_t drm_fourcc;   /* DRM_FORMAT_ABGR8888 (0x34324241) or XBGR8888 (offset 32) */
+    uint32_t reserved;     /* 0; explicit alignment pad before drm_modifier (offset 36) */
+    uint64_t drm_modifier; /* DRM_FORMAT_MOD_LINEAR (0) initially (offset 40) */
+    int32_t  status;       /* 0 = OK, negative errno on error (offset 48) */
+    uint32_t flags;        /* bit 0: has_fd, bit 1: y_inverted (offset 52; total = 56B) */
 };
 ```
 
