@@ -51,7 +51,7 @@ VK_DRIVER_FILES="$HOST_ICD" VK_ICD_FILENAMES="$HOST_ICD" LODOS_VK_SOCK="$VKS" "$
 for _ in $(seq 1 100); do grep -q listening "$OUT/t139-vkb.log" && break; sleep 0.05; done
 grep -q listening "$OUT/t139-vkb.log" || { cat "$OUT/t139-vkb.log"; exit 1; }
 
-EXTRA_BINDS="-b $ROOT:$ROOT -b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env LODOS_VK_SOCK="$VKS" /bin/sh -c '
+RESULT=$(EXTRA_BINDS="-b $ROOT:$ROOT -b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env LODOS_VK_SOCK="$VKS" /bin/bash -o pipefail -c '
 set -e
 cd /mnt/SSD/LodOS
 gcc -O2 -Wall -Wextra -o /tmp/lodos-gpu/glesprobe-guest tools/glesprobe/glesprobe.c -lEGL -lGLESv2
@@ -64,4 +64,31 @@ run_probe() {
 }
 run_probe | sed "s/^/BATCH /"
 run_probe VKB_NO_BATCH=1 | sed "s/^/NOBATCH /"
-'
+')
+echo "$RESULT"
+
+DOC=docs/research/T097-zink-texture.md
+if grep -q '^## Via bridge (T139)' "$DOC"; then
+  echo 'T139 section already exists in research document' >&2
+  exit 1
+fi
+{
+  BATCH_CASES=$(printf '%s\n' "$RESULT" | sed -n '/^BATCH CASE /s/^BATCH //p')
+  NOBATCH_CASES=$(printf '%s\n' "$RESULT" | sed -n '/^NOBATCH CASE /s/^NOBATCH //p')
+  BATCH_DIFF=0
+  diff -u <(printf '%s\n' "$BATCH_CASES") <(printf '%s\n' "$NOBATCH_CASES") >/dev/null || BATCH_DIFF=1
+  BLACK_UPLOAD=0
+  printf '%s\n' "$RESULT" | grep -Eq '^(BATCH|NOBATCH) CASE (rgba_linear|bgra_linear|bgra_rowlength|bgra_subimage|rgbx_shader) center=0,0,0,' && BLACK_UPLOAD=1 || true
+  printf '\n## Via bridge (T139)\n\nRaw probe output from the guest Zink client through libvulkan_lodos.so and the host Arc ICD:\n\n```text\n'
+  printf '%s\n' "$RESULT" | grep -E '^(BATCH|NOBATCH) CASE '
+  printf '```\n\n'
+  if [ "$BATCH_DIFF" = 1 ] && [ "$BLACK_UPLOAD" = 1 ]; then
+    printf 'Verdict: batch mode changes probe results, and at least one native-red upload case is black in one mode; both batching and the bridged upload path affect the failure.\n'
+  elif [ "$BATCH_DIFF" = 1 ]; then
+    printf 'Verdict: batch mode changes at least one probe result, but the native-red upload cases remain nonblack; batching changes behavior without reproducing the black-upload finding.\n'
+  elif [ "$BLACK_UPLOAD" = 1 ]; then
+    printf 'Verdict: at least one native-red upload case is black in both bridge modes, while BATCH and NOBATCH results match; the black result is in bridge upload handling, independent of batching.\n'
+  else
+    printf 'Verdict: all native-red upload cases remain nonblack through the bridge and BATCH/NOBATCH results match, so neither bridge upload handling nor command batching reproduces the native Arc black-upload finding.\n'
+  fi
+} >>"$DOC"

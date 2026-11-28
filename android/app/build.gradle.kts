@@ -70,6 +70,9 @@ android {
                 "**/liblodos_audio.so",
                 "**/liblodos_audio_relay.so"
             )
+            // The pinned Termux AAR ships a 4 KB aligned PTY JNI library. Our
+            // locally rebuilt copy is staged in jniLibs with 16 KB segments.
+            pickFirsts += "**/libtermux.so"
         }
     }
 
@@ -103,6 +106,14 @@ val stageAudioDaemon by tasks.registering(Exec::class) {
 }
 
 tasks.named("preBuild").configure { dependsOn(stageAudioDaemon) }
+
+val stageTermuxJni by tasks.registering(Exec::class) {
+    val root = rootProject.projectDir.parentFile
+    workingDir(root)
+    commandLine("bash", "scripts/build-termux-jni.sh")
+}
+
+tasks.named("preBuild").configure { dependsOn(stageTermuxJni) }
 
 // Turnip is an optional staged build artifact. Keep APK builds usable when it is absent.
 val stageTurnip by tasks.registering {
