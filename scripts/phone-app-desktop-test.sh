@@ -43,6 +43,8 @@ done
 "${ADB[@]}" logcat -c
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
   -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true
+# Let the service finish EnsureRunDir (including stale socket cleanup) first.
+sleep 1
 "${ADB[@]}" shell am start -W -n "$PKG/.DisplayActivity" --es client session >/dev/null
 
 ready=0
