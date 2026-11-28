@@ -18,12 +18,10 @@ mkdir -p "$OUT" docs/screens
 # This helper is idempotent when the private rootfs is already present.
 bash scripts/phone-app-rootfs.sh
 
-# Start the display host in the foreground, then invoke the same explicit
-# service action used by SetupActivity's Start button. The service will start
-# its own DisplayActivity with client=session as defined by DesktopLaunchPlan.
+# Invoke the same explicit service action used by SetupActivity's Start
+# button. DesktopLaunchPlan creates its run directory and starts DisplayActivity.
 "${ADB[@]}" shell am force-stop "$PKG" || true
 "${ADB[@]}" logcat -c
-"${ADB[@]}" shell am start -W -n "$PKG/.DisplayActivity" --es client session >/dev/null
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
   -a org.lodos.app.session.START --ez sdcard_granted false
 
