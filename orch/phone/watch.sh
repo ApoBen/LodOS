@@ -45,5 +45,27 @@ while true; do
       $D shell 'rm -f /data/local/tmp/lodos/work' >/dev/null 2>&1   # keeper restores brightness itself
     fi
   fi
+  # tablet (2nd device, TABLET_SERIAL): same keeper (dim during work); batt<=TABLET_LOW_BATT -> power off TABLET only, never the PC
+  [ -f /mnt/SSD/LodOS/orch/local/env ] && . /mnt/SSD/LodOS/orch/local/env
+  if [ -n "${TABLET_SERIAL:-}" ] && adb -s "$TABLET_SERIAL" get-state 2>/dev/null | grep -q device; then
+    TD="adb -s $TABLET_SERIAL"
+    tl=$($TD shell dumpsys battery 2>/dev/null | sed -n 's/^ *level: *\([0-9]*\).*/\1/p' | head -1)
+    if [ -n "$tl" ] && [ "$tl" -le "${TABLET_LOW_BATT:-10}" ]; then
+      echo "$(date '+%F %T') TABLET BATTERY ${tl}% -> tablet poweroff (PC keeps running)" >> /mnt/SSD/LodOS/orch/logs/runner.log
+      $TD shell 'rm -f /data/local/tmp/lodos/work; for p in $(pgrep -x keeper.sh); do kill $p; done' >/dev/null 2>&1
+      sleep 12
+      notify-send -u critical -a LodOS "LodOS: tablet pili %${tl}" "Tablet kapatıldı, PC çalışmaya devam ediyor." 2>/dev/null
+      bash /mnt/SSD/LodOS/orch/phone/push.sh "LodOS: tablet pili %${tl}" "Tablet kapatıldı, PC devam ediyor." &
+      $TD reboot -p >/dev/null 2>&1
+    elif systemctl --user is-active -q lodos.service; then
+      $TD shell 'mkdir -p /data/local/tmp/lodos && touch /data/local/tmp/lodos/work' >/dev/null 2>&1
+      if ! $TD shell 'p=$(cat /data/local/tmp/lodos/keeper.pid 2>/dev/null); [ -n "$p" ] && kill -0 $p 2>/dev/null' ; then
+        $TD push "$K" /data/local/tmp/lodos/keeper.sh >/dev/null 2>&1
+        $TD shell 'chmod 755 /data/local/tmp/lodos/keeper.sh; setsid nohup /data/local/tmp/lodos/keeper.sh >/dev/null 2>&1 < /dev/null &' >/dev/null 2>&1
+      fi
+    else
+      $TD shell 'rm -f /data/local/tmp/lodos/work' >/dev/null 2>&1
+    fi
+  fi
   sleep 60
 done
