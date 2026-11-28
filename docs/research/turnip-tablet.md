@@ -41,3 +41,21 @@ probe path also returned `DEVICE_OK` with `RC=0`.
 
 Run Zink over Turnip in the proot guest, then validate an actual rendered frame
 and the guest's access to the driver and its dependencies.
+
+## glibc KGSL build (T143)
+
+`scripts/build-turnip-glibc.sh` builds the same pinned Mesa `mesa-26.2.5`
+revision (`ddaf85e353442d9d7f192fdcf1823e652e3f2ee3`) used by the Android
+build. It cross compiles within `build/pc-rootfs` using Debian's
+`aarch64-linux-gnu` toolchain and arm64 development packages. The Meson
+configuration selects `-Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl`,
+disables Gallium, platforms, GLX, EGL, GBM, and LLVM, and uses release mode.
+The existing ICD entry point export patch is applied to the shared checkout.
+
+The staged output is `build/turnip-glibc/libvulkan_freedreno.so`; its ICD file
+uses `/usr/lib/aarch64-linux-gnu/lodos/libvulkan_freedreno.so` as
+`library_path`. Acceptance checks confirm an AArch64 ELF using glibc (`libc.so.6`),
+the exported `vk_icdGetInstanceProcAddr`, and the KGSL KMD string, with no
+Android-only dependencies. Record the exact output size and `DT_NEEDED` list
+here after the cross build completes. Runtime loading on the tablet is covered
+by T144.
