@@ -88,12 +88,20 @@ object BugReportCollector {
 
     fun collect(ctx: Context, setupState: String): File {
         val logsDir = File(ctx.filesDir, "logs")
-        val logFiles = logsDir.listFiles { f -> f.isFile && f.name.endsWith(".log") }?.toList().orEmpty()
+        // Each report entry is capped at 512 KiB by BugReport; keep the newest files
+        // whose capped sizes fit the 4 MiB aggregate budget.
+        var remaining = 4 * 1024 * 1024
+        val logFiles = logsDir.listFiles { f -> f.isFile && (f.name.endsWith(".log") || f.name.endsWith(".log.1")) }
+            ?.sortedByDescending { it.lastModified() }
+            ?.filter { file ->
+                val size = minOf(file.length(), BugReport.LOG_FILE_CAP_BYTES.toLong()).toInt()
+                if (size > remaining) false else { remaining -= size; true }
+            }.orEmpty()
         val outDir = File(ctx.cacheDir, "bugreports")
         outDir.listFiles()?.forEach { it.delete() } // keep only the latest report
         return BugReport.writeZip(
             BugReport.Input(deviceInfo(ctx), setupState, ownLogcat(), emptyList(), System.currentTimeMillis(),
-                GuestLogTail.collect(logFiles)),
+                GuestLogTail.collect(logFiles.filter { it.name.endsWith(".log") })),
             outDir
         )
     }

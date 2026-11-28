@@ -144,16 +144,16 @@ object BugReport {
         outDir.mkdirs()
         val logs = LinkedHashMap<String, ByteArray>()
         val logcatBytes = tail(input.logcat.toByteArray(StandardCharsets.UTF_8), LOGCAT_CAP_BYTES)
-        logs["logcat.txt"] = redact(String(logcatBytes, StandardCharsets.UTF_8)).toByteArray(StandardCharsets.UTF_8)
+        logs["logcat.txt"] = Redactor.redact(redact(String(logcatBytes, StandardCharsets.UTF_8))).toByteArray(StandardCharsets.UTF_8)
         for (f in selectLogs(input.logFiles).sortedBy { it.name }) {
             var text = String(tailFile(f, LOG_FILE_CAP_BYTES), StandardCharsets.UTF_8)
             if (isGuestLog(f)) text = tailLines(text, GUEST_LOG_TAIL_LINES)
-            val red = redact(text).toByteArray(StandardCharsets.UTF_8)
+            val red = Redactor.redact(redact(text)).toByteArray(StandardCharsets.UTF_8)
             // redaction placeholders can grow content slightly; re-apply the cap
             logs[f.name] = tail(red, LOG_FILE_CAP_BYTES)
         }
-        input.sessionLogs.forEach { logs[it.name] = it.text.toByteArray(StandardCharsets.UTF_8) }
-        val report = buildReportMd(input, logs.keys.toList())
+        input.sessionLogs.forEach { logs[it.name] = Redactor.redact(redact(it.text)).toByteArray(StandardCharsets.UTF_8) }
+        val report = Redactor.redact(buildReportMd(input, logs.keys.toList()))
         val zip = File(outDir, ZIP_PREFIX + timestamp(input.timestampMs) + ".zip")
         ZipOutputStream(FileOutputStream(zip)).use { zos ->
             zos.putNextEntry(ZipEntry(REPORT_NAME))
