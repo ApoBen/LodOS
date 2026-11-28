@@ -186,8 +186,9 @@ devdump lock
 for try in 1 2 3; do
   echo "unlock attempt $try"
   wl swipe "$(fx 0.5 "$W")" "$(fx 0.94 "$H")" "$(fx 0.5 "$W")" "$(fx 0.19 "$H")" 400; sleep 1
-  wl type "1
-"; sleep 2.5
+  # a3 run: the digit lands in the passcode field but Enter does not submit; tap the Unlock button.
+  wl type "1"; sleep 1
+  wl tap "$(fx 0.5 "$W")" "$(fx 0.598 "$H")"; sleep 2.5
   devdump unlocked
   d=$(mean_diff "$OUT/lock.ppm" "$OUT/unlocked.ppm"); echo "diff vs lockscreen: $d"
   python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) > 0.02 else 1)' "$d" && break
