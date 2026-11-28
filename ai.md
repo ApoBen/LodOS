@@ -384,3 +384,4 @@ P5 generalize + github + CI
 2026-11-28 T170 a1 (haiku runner): scripts/tablet-glmark2-diag.sh written; 6 variants running (baseline, frame-end none/finish, off-screen=8, glthread, glthread+none) -> docs/research/turnip-tablet.md `## perf diag (T170)`
 - 2026-11-28 19:00 coord: Gemini CLI personal OAuth discontinued by Google ('no longer supported for Code Assist for individuals, migrate to Antigravity') -> AI Pro coding quota only via agy (Antigravity). GEMINI_OFF set.
 - 2026-11-28 19:01 coord: agy 'Individual quota reached, resets in 148h' -> ~Cum 04 Ara 23:37 (agy_limited_until set; AGY_OFF can be removed then). NOTE: agy rejects model 'gemini-4-neon-high' now -> runner agy branch must map/omit --model before re-enabling.
+- 2026-11-28 20:42 coord: OpenCode free models implementer added after haiku (opencode run -m opencode/deepseek-v4.1-flash-free; smoke file write 3s OK; glm-5.3-flash-free failed). OC_OFF to disable.
