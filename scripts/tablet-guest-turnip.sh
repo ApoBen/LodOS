@@ -61,7 +61,7 @@ guest() {
     /bin/sh -c '$q'"
 }
 
-guest 'export DEBIAN_FRONTEND=noninteractive; apt-get update -q && apt-get install -y -q --no-install-recommends gcc libvulkan-dev libvulkan1 vulkan-tools && gcc -O2 -Wall -Wextra -I/tmp /tmp/turnipprobe.c -ldl -o /usr/local/bin/turnipprobe-glibc'
+guest 'export DEBIAN_FRONTEND=noninteractive; apt-get update -q && apt-get install -y -q --no-install-recommends gcc libc6-dev libvulkan-dev libvulkan1 vulkan-tools && gcc -O2 -Wall -Wextra -I/tmp /tmp/turnipprobe.c -ldl -o /usr/local/bin/turnipprobe-glibc'
 echo '== vulkaninfo --summary (guest glibc)'
 guest 'VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lodos_freedreno_icd.json vulkaninfo --summary'
 echo '== turnipprobe-glibc --compute (guest glibc)'
