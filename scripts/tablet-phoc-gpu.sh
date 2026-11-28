@@ -18,7 +18,10 @@ ICD=/usr/share/vulkan/icd.d/lodos_freedreno_icd.json
 EXTRA_BINDS="-b $RUN:/run/host-xdg"     # host lodos-wl socket dir for every guest call
 export EXTRA_BINDS
 OUT=build/tablet-phoc-gpu
-PNG=docs/screens/T186-tablet-phoc-gpu.png
+PNG=${OUT_PNG:-docs/screens/T186-tablet-phoc-gpu.png}
+# PHOC_RENDERER=zink (default: gles2 on zink/Turnip) | pixman (CPU renderer, same scene; T191 y-flip check)
+RENDERER=${PHOC_RENDERER:-zink}
+case "$RENDERER" in zink|pixman) ;; *) echo "PHOC_RENDERER must be zink or pixman" >&2; exit 2 ;; esac
 GLOG_HOST=$OUT/phoc.log
 WLOG_HOST=$OUT/lodos-wl.log
 mkdir -p "$OUT" docs/screens
@@ -30,6 +33,8 @@ rm -f "$GLOG_HOST" "$WLOG_HOST"
 PID_WL=
 GPID=
 write_doc() { # $1 = status line, optional $2 = extra block
+  # Only the default T186 capture owns the "## phoc GPU (T186)" section; other PNG/renderer runs (T191) do not.
+  [ "$RENDERER" = zink ] && [ "$PNG" = docs/screens/T186-tablet-phoc-gpu.png ] || return 0
   local tmp; tmp=$(mktemp)
   awk '/^## phoc GPU \(T186\)$/{skip=1; next} /^## /{skip=0} !skip' "$DOC" > "$tmp"
   {
@@ -62,7 +67,8 @@ trap cleanup EXIT INT TERM
 # 1. Guest: patched wlroots (T165), packages, ICD, u2a shim.
 "${ADB[@]}" shell "mkdir -p $HOST/bin $RUN $RFS/run/host-xdg && chmod 700 $RUN"
 lodos_guest_prepare
-guest 'test -f /opt/wlr-lodos/lib/libwlroots-0.18.so' >/dev/null 2>&1 || bash scripts/tablet-wlroots-build.sh
+# Always run: tablet-wlroots-build.sh is idempotent by patch sha and rebuilds only when the patch changed (T191).
+bash scripts/tablet-wlroots-build.sh
 guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in phoc foot xkb-data fonts-dejavu-core libegl-mesa0 libgl1-mesa-dri libvulkan1 procps; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; }'
 "${ADB[@]}" shell "mkdir -p $RFS/usr/local/lib/lodos $GTH"
 "${ADB[@]}" push build/u2a/libunix2abstract.so "$RFS/usr/local/lib/lodos/libunix2abstract.so" >/dev/null
@@ -101,7 +107,12 @@ EOF
 # wlroots. WLR_RENDERER_ALLOW_SOFTWARE only lifts that check: the GL renderer is zink on Turnip
 # (verified from the GL renderer string below), not llvmpipe.
 T0=$(date +%s)
-guest "cd /tmp && env XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1 WLR_BACKENDS=wayland WLR_RENDERER=gles2 LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1 GALLIUM_DRIVER=zink VK_ICD_FILENAMES=$ICD EGL_PLATFORM=surfaceless phoc -C $GT/phoc.ini -E \"foot $GT/foot.sh\" >$GT/phoc.log 2>&1" &
+if [ "$RENDERER" = pixman ]; then
+  RENV="WLR_RENDERER=pixman"
+else
+  RENV="WLR_RENDERER=gles2 LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1 GALLIUM_DRIVER=zink VK_ICD_FILENAMES=$ICD EGL_PLATFORM=surfaceless"
+fi
+guest "cd /tmp && env XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1 WLR_BACKENDS=wayland $RENV WLR_NO_HARDWARE_CURSORS=1 phoc -C $GT/phoc.ini -E \"foot $GT/foot.sh\" >$GT/phoc.log 2>&1" &
 GPID=$!
 
 # 5. Wait for GL renderer, the nested surface and a non-black GLES readback.
@@ -111,7 +122,8 @@ for _ in $(seq 1 1200); do
   P=${S%%====*}; W_LOG=${S#*====}; LOGSNAP=$P
   if [ -z "$G_T" ] && grep -q 'GL renderer:' <<<"$P"; then G_T=$(( $(date +%s) - T0 )); fi
   if [ -z "$X_T" ] && grep -q 'new xdg_toplevel' <<<"$W_LOG"; then X_T=$(( $(date +%s) - T0 )); fi
-  if grep -Eq 'LODOS_NODRM shm commit .*nonblack=[1-9][0-9]*/' <<<"$P"; then N_T=$(( $(date +%s) - T0 )); break; fi
+  if [ "$RENDERER" = zink ] && grep -Eq 'LODOS_NODRM shm commit .*nonblack=[1-9][0-9]*/' <<<"$P"; then N_T=$(( $(date +%s) - T0 )); break; fi
+  if [ "$RENDERER" = pixman ] && [ -n "$X_T" ]; then N_T=$(( $(date +%s) - T0 )); break; fi
   if ! kill -0 "$GPID" 2>/dev/null; then
     "${ADB[@]}" shell "cat $GTH/phoc.log" > "$GLOG_HOST" 2>/dev/null || true
     fail 'phoc exited before a GLES frame'
@@ -120,13 +132,18 @@ for _ in $(seq 1 1200); do
 done
 printf '%s\n' "${LOGSNAP:-}" > "$GLOG_HOST"
 "${ADB[@]}" shell "cat $RUN/lodos-wl.log" > "$WLOG_HOST" 2>/dev/null || true
-[ -n "$N_T" ] || fail 'no non-black GLES SHM readback within timeout'
-
-R=$(sed -n 's/.*GL renderer: //p' "$GLOG_HOST" | tail -1)
-[ -n "$R" ] || fail 'empty GL renderer string'
-echo "PHOC_GL_RENDERER=$R"
-case "$R" in *zink*|*Zink*) ;; *) fail "renderer is not zink: $R" ;; esac
-case "$R" in *llvmpipe*|*softpipe*|*swrast*|*lavapipe*|*Lavapipe*) fail "software renderer: $R" ;; esac
+if [ "$RENDERER" = pixman ]; then
+  [ -n "$X_T" ] || fail 'no nested toplevel within timeout (pixman)'
+  R=pixman
+  echo "PHOC_RENDERER=pixman"
+else
+  [ -n "$N_T" ] || fail 'no non-black GLES SHM readback within timeout'
+  R=$(sed -n 's/.*GL renderer: //p' "$GLOG_HOST" | tail -1)
+  [ -n "$R" ] || fail 'empty GL renderer string'
+  echo "PHOC_GL_RENDERER=$R"
+  case "$R" in *zink*|*Zink*) ;; *) fail "renderer is not zink: $R" ;; esac
+  case "$R" in *llvmpipe*|*softpipe*|*swrast*|*lavapipe*|*Lavapipe*) fail "software renderer: $R" ;; esac
+fi
 echo "startup: gl_renderer=${G_T:-NA}s new_toplevel=${X_T:-NA}s first_nonblack=${N_T}s (wall from phoc launch)"
 
 # 6. Let the scene settle, then dump a frame from the host lodos-wl.
