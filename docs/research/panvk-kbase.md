@@ -48,3 +48,26 @@ Tarball layout:
 
 Determinism: `tar --sort=name --owner=0 --group=0 --mtime=@0 | gzip -n`. Byte-identical on rerun.
 Source: JimVulkan/mali-panvk @ 58f2c55 (MIT). Commit read from `third_party/src/mali-panvk/.git` if present.
+
+## driver index (T208)
+
+Script: `scripts/make-driver-index.py [DIST_DIR] [--base-url URL]` (Python 3 stdlib only).
+Default `DIST_DIR` = `build/dist`; default `--base-url` = `https://github.com/ApoBen/LodOS/releases/download/drivers`.
+Output: `DIST_DIR/drivers-index.json` (overwritten each run; do not commit `build/dist`).
+
+Usage:
+```
+scripts/package-gpu-driver.sh
+scripts/make-driver-index.py            # -> build/dist/drivers-index.json
+```
+
+Format (`json.dump(sort_keys=True, indent=1)`, no timestamps, deterministic):
+```
+{"schema": 1, "drivers": [{"file", "url", "sha256", "size", "name", "lib_sha256",
+  "source_repo", "source_commit", "license", "arch"}, ...]}
+```
+- `file` = tarball basename; `url` = base-url + "/" + file; `sha256`/`size` = of the tarball.
+- Other fields copied from the tarball's `<top>/manifest.json` (read in place via tarfile).
+- Entries sorted by tarball name. Tarballs without a valid manifest are skipped with a
+  `warning:` on stderr.
+- Exit 2 if no valid tarball is found (empty dir included); 1 on other errors.
