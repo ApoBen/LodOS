@@ -163,3 +163,37 @@ Install script: `scripts/guest-hangover-dxvk.sh` gains `DXVK_ARCH=x64|arm64ec`.
 - Not verified on a guest: the choice is untested at runtime. Hangover's ARM64EC loader behaviour for these DLLs is unconfirmed.
 
 Accept: `orch/accept/T200.sh`.
+
+## vkd3d-proton (T203)
+
+Source: [HansKristian-Work/vkd3d-proton](https://github.com/HansKristian-Work/vkd3d-proton) release `v3.1`, asset `vkd3d-proton-3.1.tar.zst` (sha256 `b85ea8219b71093a3924913dd7aae6172333dc0c069983ed510816d67f02120b`, checked against the GitHub release API asset digest). Fetched by `scripts/fetch-hangover.sh` into `build/hangover/vkd3d/vkd3d-proton-3.1/` (untracked) and recorded in `build/hangover/MANIFEST.txt`. Nothing from it is executed on the PC.
+
+License: **LGPL-2.1** (upstream project license; GPL-3-compatible, reuse-first). The release is used as-is — no own build and no patch.
+
+No maintained ARM64EC build exists upstream (search: gh "vkd3d-proton arm64ec"). The upstream x86-64 PE is expected to run under Hangover FEX exactly like the DXVK x64 PE (T199); this is not verified on the tablet yet.
+
+PE machine per DLL (`python3 -I tools/pe-chpe.py <dll>`):
+
+| file | PE format | PE machine | CHPE / arm64ec |
+|---|---|---|---|
+| `x64/d3d12.dll` | PE32+ | x86-64 (0x8664) | chpe=0x0, arm64ec=no |
+| `x64/d3d12core.dll` | PE32+ | x86-64 (0x8664) | chpe=0x0, arm64ec=no |
+| `x86/d3d12.dll` | PE32 | i386 (0x014c) | chpe=0x0, arm64ec=no |
+| `x86/d3d12core.dll` | PE32 | i386 (0x014c) | chpe=0x0, arm64ec=no |
+
+```
+vkd3d-proton-3.1/x64/d3d12.dll machine=0x8664 chpe=0x0 arm64ec=no
+vkd3d-proton-3.1/x64/d3d12core.dll machine=0x8664 chpe=0x0 arm64ec=no
+vkd3d-proton-3.1/x86/d3d12.dll machine=0x014c chpe=0x0 arm64ec=no
+vkd3d-proton-3.1/x86/d3d12core.dll machine=0x014c chpe=0x0 arm64ec=no
+```
+
+Verdict: plain x86-64 / i386 PE, no ARM64EC metadata, so D3D12 goes through FEX (`libarm64ecfex.dll`) / wow64 FEX. `d3d12core.dll` is required next to `d3d12.dll` (vkd3d-proton splits the core out since 2.x).
+
+Guest install: `VKD3D=1 scripts/guest-hangover-dxvk.sh [WINEPREFIX]` (default off).
+- Copies `x64/d3d12.dll` + `x64/d3d12core.dll` -> `<prefix>/drive_c/windows/system32/` and `x86/*` -> `<prefix>/drive_c/windows/syswow64/`.
+- Sets `HKCU\Software\Wine\DllOverrides` = `native` for d3d12 and d3d12core.
+- `VKD3D_DIR` = directory holding `x64/` and `x86/` (default the PC path above); copy it to the guest first.
+- `DRY_RUN=1` prints `VKD3D_COPY <src> -> <dst>` for each planned copy and touches nothing.
+
+Accept: `orch/accept/T203.sh`.
