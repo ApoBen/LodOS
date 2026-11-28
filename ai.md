@@ -223,6 +223,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 13:40 coord: phone replugged, user keeps passcode (auto-lock 10min) and is present to unlock; T110 status user->todo max 9
 2026-11-28 review55: T136 ok (native zink all upload paths red), T137 ok (Turnip Adreno 740 device on tablet), T138 ok (6 JVM); T097 blocked a20 -> key gap: phoc zink runs via vk-bridge, T136 didn't -> +T139 guest-bridge probe, T097 deps T139 max24; T134 residuals legit (D27); mesa-turnip README what/why fixed (check-patches ok); +T140 16KB align (gradle) +T141 tablet Turnip compute; R54
 2026-11-28 review54: T130 ok (fps 30.00), T131 ok (turnip arm64 bionic, vk_icd exported; mesa-turnip patch README ok -> UPSTREAM candidate), T132 T133 T135 ok (JVM); T097 a18 still black -> todo max20 deps +T136 zink texture probe; T134 a2 running; +T137 tablet Turnip probe (tablet) +T138 CompositorIni (gradle); R53
 2026-11-28 13:25 coord: Android 16 tablet shows "16 KB uyumlu değil" dialog for debuggable org.lodos.app (all jniLibs incl. libvulkan_freedreno, libtermux LOAD not aligned) -> covered BlackActivity; dismissed w/ "Bir Daha Gösterme". Reviewer: add task 16KB ELF alignment (-Wl,-z,max-page-size=16384 for all native/ + prebuilt .so, zipalign -P 16; accept: readelf LOAD align 0x4000 for every lib in APK) — needed for Play + 16K devices
