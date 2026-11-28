@@ -205,3 +205,42 @@ Conclusion:
 - Not tested in this run: the app-side `PerformanceHintManager` / sustained-performance path (needs an app build) and the keeper-paused run (touching keeper is outside the agent rules).
 
 Recommended default: no change to `scripts/tablet-guest-zink.sh`. None of the tested env vars helps (glthread is neutral). The only gain is the `--frame-end=finish` glmark2 argument, which is a benchmark setting, not a zink default. Next step for the real fix: keep the GPU busy from the render thread (per-frame GPU work with a sync point) and request a sustained GPU clock from the LodOS app, then re-measure with the same cur_freq logging.
+
+
+## phoc GPU (T186)
+
+Tablet guest: Debian trixie arm64 proot. phoc (Debian trixie) against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (T165, `LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1848x2960, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T186-tablet-phoc-gpu.png`.
+
+Status: FAILED (phoc exited before a GLES frame). phoc log tail (last 60 lines):
+
+```text
+(phoc:14018): phoc-server-DEBUG: 16:38:32.699: Creating server
+phoc-wlroots-INFO: 16:38:32.702: [backend/backend.c:350] Loading user-specified backends due to WLR_BACKENDS: wayland
+phoc-wlroots-INFO: 16:38:32.702: [backend/wayland/backend.c:581] Creating wayland backend
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.708: [backend/wayland/backend.c:350] Remote wayland global: wl_compositor v5
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.709: [backend/wayland/backend.c:350] Remote wayland global: wl_subcompositor v1
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.712: [backend/wayland/backend.c:350] Remote wayland global: wl_shm v2
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.714: [backend/wayland/backend.c:350] Remote wayland global: xdg_wm_base v6
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.716: [backend/wayland/backend.c:350] Remote wayland global: zxdg_decoration_manager_v1 v1
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.718: [backend/wayland/backend.c:350] Remote wayland global: wl_seat v9
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.720: [backend/wayland/backend.c:350] Remote wayland global: zxdg_output_manager_v1 v3
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.722: [backend/wayland/backend.c:350] Remote wayland global: wl_output v4
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.727: [backend/wayland/seat.c:330] seat 'seat0' offering pointer
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.729: [backend/wayland/seat.c:341] seat 'seat0' offering keyboard
+(phoc:14018): phoc-wlroots-DEBUG: 16:38:32.732: [backend/wayland/seat.c:360] seat 'seat0' offering touch
+phoc-wlroots-INFO: 16:38:32.735: [util/env.c:25] Loading WLR_RENDERER option: gles2
+phoc-wlroots-INFO: 16:38:32.951: [render/egl.c:205] Supported EGL client extensions: EGL_EXT_device_base EGL_EXT_device_enumeration EGL_EXT_device_query EGL_EXT_platform_base EGL_KHR_client_get_all_proc_addresses EGL_EXT_client_extensions EGL_KHR_debug EGL_EXT_platform_device EGL_EXT_explicit_device EGL_EXT_platform_wayland EGL_KHR_platform_wayland EGL_EXT_platform_x11 EGL_KHR_platform_x11 EGL_EXT_platform_xcb EGL_MESA_platform_gbm EGL_KHR_platform_gbm EGL_MESA_platform_surfaceless
+
+(phoc:14018): phoc-wlroots-CRITICAL **: 16:38:32.953: [EGL] command: eglInitialize, error: EGL_NOT_INITIALIZED (0x3001), message: "DRI2: failed to load driver"
+
+(phoc:14018): phoc-wlroots-CRITICAL **: 16:38:33.008: [render/egl.c:319] Software rendering detected, please use the WLR_RENDERER_ALLOW_SOFTWARE environment variable to proceed
+
+(phoc:14018): phoc-wlroots-CRITICAL **: 16:38:33.024: [render/egl.c:319] Software rendering detected, please use the WLR_RENDERER_ALLOW_SOFTWARE environment variable to proceed
+
+(phoc:14018): phoc-wlroots-CRITICAL **: 16:38:33.025: [render/egl.c:536] Failed to initialize surfaceless EGL display
+
+(phoc:14018): phoc-wlroots-CRITICAL **: 16:38:33.025: [render/wlr_renderer.c:195] Failed to create surfaceless GLES2 renderer
+
+(phoc:14018): phoc-wlroots-CRITICAL **: 16:38:33.025: [render/wlr_renderer.c:283] Could not initialize renderer
+Segmentation fault
+```
