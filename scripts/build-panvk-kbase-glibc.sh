@@ -60,20 +60,51 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
         apt-get clean
     '
 
+# PanVK's CLC shaders need mesa_clc/vtn_bindgen2 built for the BUILD machine (x86_64).
+# Build them natively once (LLVM 19 + SPIRV-LLVM-Translator from the rootfs), then the
+# cross build uses them via -Dmesa-clc=system. panfrost_compile (the Panfrost NIR compiler
+# that generates libpan shaders) is built natively too, for -Dprecomp-compiler=system.
+# The cross build itself does not link LLVM.
+CLC_BUILD="$ROOT/build/panvk-kbase-clc-native"
+CLC_BIN="$CLC_BUILD/src/compiler/clc/mesa_clc"
+VTN_BIN="$CLC_BUILD/src/compiler/spirv/vtn_bindgen2"
+PANC_BIN="$CLC_BUILD/src/panfrost/clc/panfrost_compile"
+if [ ! -x "$CLC_BIN" ] || [ ! -x "$VTN_BIN" ] || [ ! -x "$PANC_BIN" ]; then
+PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
+    -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
+    /usr/bin/env ROOT="$ROOT" DEBIAN_FRONTEND=noninteractive PATH=/usr/lib/llvm-19/bin:/usr/local/bin:/usr/bin:/bin /bin/bash -ec '
+        apt-get install -y -q --no-install-recommends llvm-19-dev libclang-cpp-dev \
+          libclang-common-19-dev libclang-19-dev libllvmspirvlib-19-dev bison flex ninja-build
+        apt-get clean
+        root=$ROOT
+        src=$root/third_party/src/panvk-kbase
+        out=$root/build/panvk-kbase-clc-native
+        if [ ! -f "$out/build.ninja" ]; then
+          meson setup "$out" "$src" --buildtype=release \
+            -Dvulkan-drivers= -Dgallium-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled \
+            -Dgbm=disabled -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled \
+            -Dlmsensors=disabled -Dlibunwind=disabled -Dllvm=enabled -Dmesa-clc=enabled \
+            -Dinstall-mesa-clc=true -Dspirv-tools=enabled -Dtools=panfrost
+        fi
+        ninja -C "$out" src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/panfrost/clc/panfrost_compile
+    '
+fi
+
 # Platforms are empty (no Wayland/X11 target dev packages in this rootfs yet); PanVK
 # still builds the Vulkan ICD. Zink/GL are not built: the T171 target needs only Vulkan.
 PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
     -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
-    /usr/bin/env ROOT="$ROOT" /bin/bash -ec '
+    /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" /bin/bash -ec '
         root=$ROOT
         src=$root/third_party/src/panvk-kbase
         out=$root/build/panvk-kbase-glibc
         cross=$root/scripts/cross/aarch64-linux-gnu.ini
         export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
         export PKG_CONFIG_SYSROOT_DIR=/
+        export PATH="$CLC_DIRS:/usr/local/bin:/usr/bin:/bin"
         opts="--prefix=/usr --libdir=lib/aarch64-linux-gnu/lodos --buildtype=release
             -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=
-            -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=disabled
+            -Dmesa-clc=system -Dprecomp-compiler=system -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=disabled
             -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
             -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled"
         if [ ! -f "$out/build.ninja" ]; then
