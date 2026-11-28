@@ -391,3 +391,4 @@ P5 generalize + github + CI
 - 2026-11-28 19:01 coord: agy 'Individual quota reached, resets in 148h' -> ~Cum 04 Ara 23:37 (agy_limited_until set; AGY_OFF can be removed then). NOTE: agy rejects model 'gemini-4-neon-high' now -> runner agy branch must map/omit --model before re-enabling.
 - 2026-11-28 20:42 coord: OpenCode free models implementer added after haiku (opencode run -m opencode/deepseek-v4.1-flash-free; smoke file write 3s OK; glm-5.3-flash-free failed). OC_OFF to disable.
 - 2026-11-28 20:50 coord: agy Claude models have separate quota (agy models: claude-sonnet-4-6, claude-opus-4-6-thinking, gpt-oss-120b-medium OK; gemini quota reached). Runner: escalation tier att>=3 -> agy Sonnet 4.6, last attempt -> agy Opus 4.6 (6h cooldown on quota). AGYC_OFF disables.
+- 2026-11-28 22:23 coord: user: local model removed (qwen3-coder-30b gguf + ollama tags deleted, LOCAL_OFF). llama-coder.service kept but unused.
