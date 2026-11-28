@@ -229,14 +229,18 @@ P5 generalize + github + CI
 [x] T159 KEYBOARD(b8) liblodos_ime.so static aarch64 in APK + guest bind, 4 JVM
 [x] T160 KEYBOARD(b9) lodos-ime dry-run + sock E2E ğşıİ, 17 tests (blocked only by my accept bc bug)
 [x] T161 TABLET glesprobe bench zink/Turnip 1077fps 7940Mpix/s
-[~] T162 TABLET glmark2 zink/Turnip (user req, running)
-[ ] T163 PC glmark2 baseline native+zink (user req, pure PC)
+[x] T162 TABLET glmark2 zink/Turnip score 201 (null-glesv2 offscreen 1280x720, a1)
+[~] T163 PC glmark2 baseline native+zink (user req, pcdisplay lane)
 [ ] T164 wlroots NODRM readback y-flip fix, pixman-vs-zink row corr accept (pcdisplay)
-[ ] T165 TABLET patched wlroots aarch64 build in tablet guest -> /opt/wlr-lodos (tablet, carbon)
-[ ] T166 KEYBOARD(b10) phone IME E2E commit ğşıİ -> guest im-v2 commit (phone, carbon)
+[x] T165 TABLET wlroots 0.18.2+nodrm aarch64 built in tablet guest -> /opt/wlr-lodos, 762 exports (a1)
+[ ] T166 KEYBOARD(b10) phone IME E2E commit ğşıİ -> guest im-v2 commit (phone, carbon; deps T171 = Mali first)
+[ ] T170 TABLET glmark2 ~240fps cap diag (tablet)
+[ ] T171 PHONE Mali PanVK-kbase glibc ICD in guest (phone, carbon) = D30 PRIORITY
+[ ] T172 RESEARCH wlroots-android-bridge zero-copy + tawcroot eval (pure PC)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
+- 2026-11-28 review66: PanVK-kbase fork (zenithblue-oss/panvk-kbase-android) has no LICENSE file -> OK to bundle in APK, or ask upstream author / rebuild from Mesa main (MIT) ourselves? T171 is a local test only until you answer.
 - 2026-11-28 USER APPROVED keyboard plan (backlog, do NOT reorder current queue; order a -> b -> c): (a) squeekboard in phosh auto-shows on text-input-v3 focus (GTK apps, LibreOffice, Firefox; Chromium needs --enable-wayland-ime) -> verify on phone + Turkish layout; (b) Android IME bridge (Gboard/Samsung): DisplayActivity onCreateInputConnection + show/hide driven by guest text-input focus, commitText -> guest (unicode incl. ğşıİ via virtual-keyboard/text-input, not raw keycodes), setting to choose squeekboard vs Android keyboard; (c) physical BT/USB keyboard path exists (KeyEvent->lodos-wl wl_keyboard), verify tr xkb layout on tablet.
 - 2026-11-28 USER DIRECTIVE tablet (Tab S9 Ultra, Adreno, Turnip/KGSL): 2nd adb device (own TABLET_SERIAL in orch/local/env, never touch phone serial). Keeper on tablet too: black/dim screen during work. Tablet batt<=10% -> power off TABLET only (adb reboot -p), NOT the PC; runner keeps going. Phone is never powered off. Plan: runner 2-device resource "tablet" + tablet keeper, then Turnip GPU phosh + Hades prototype (fast showcase); Mali work continues in parallel.
 - 2026-11-27 review26: T025 (elogind Inhibit) parked as status:user — no action needed; say if you want it prioritized before P1 polish.
@@ -251,6 +255,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review66: T162 ok (glmark2 201 zink/Turnip), T165 ok (accept: aarch64 ELF, 762 exports, patch sha); T166 deps+=T171 so Mali gets phone lane first; lanes: T163 pcdisplay, T171 phone, T172 PC, T170 tablet, T164 after T163; OPEN: PanVK fork license; no new patches/
 2026-11-28 review65: T097 ok (phoc zink on Arc PASS, PNG y-flipped -> T164), T156/T159/T161 ok (accept logs), T160 blocked = my accept used bc (absent) -> awk, rerun PASS -> done; +T164 y-flip (pcdisplay) +T165 tablet wlroots aarch64 (tablet) +T166 phone IME E2E (phone); R62; no new patches/
 2026-11-28 review64: T142 ok (accept log: all required cases red BATCH+NOBATCH), T157 ok (static aarch64+x86_64 ELF), T158 ok (8+6 JVM); T097 a25 running (pcdisplay), T156 waits on pcdisplay; +T159 ime APK staging (gradle) +T160 lodos-ime dry-run sock E2E (pure PC) +T161 tablet GLES bench (tablet); no new patches/
 2026-11-28 review63: T151 ok (tablet guest zink on Turnip, textured red), T154 ok, T155 ok (guest side still tests LODOS_OSK=1 -> T156); T142 blocked by my accept bug (bgra_linear blue; spec-correct red) -> accept fixed, todo max14; +T156 guest keyboard env (pcdisplay) +T157 static lodos-ime (pure PC) +T158 kbd layout setting (gradle); no new patches/
