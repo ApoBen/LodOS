@@ -15,5 +15,6 @@ class ImeProtocolTest {
     @Test fun rejectsBadBase64() { assertBad("commit ###") }
     @Test fun rejectsInvalidUtf8() { assertBad("commit /w==") }
     @Test fun rejectsUnsupportedKeyAndNegativeCount() { assertBad("key Space"); assertBad("delete -1 0") }
+    @Test fun rejectsNegativeSurroundingCounts() { assertBad("surrounding aGk= -1 0"); assertBad("surrounding aGk= 0 -2") }
     private fun assertBad(s: String) { try { ImeProtocol.decode(s); fail("accepted $s") } catch (_: IllegalArgumentException) { } catch (_: IllegalStateException) { } }
 }

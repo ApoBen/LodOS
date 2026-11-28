@@ -27,6 +27,7 @@ import org.lodos.app.input.ImeMsg
 import org.lodos.app.input.ImeSession
 import org.lodos.app.input.ImeSocketServer
 import org.lodos.app.input.ImeVisibilityMapper
+import org.lodos.app.input.KeyboardMode
 import org.lodos.app.input.LodosInputConnection
 import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.logs.DaemonLogs
@@ -141,11 +142,12 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         stop()
     }
 
+    /** KeyboardMode.ANDROID_IME: the app runs the IME bridge. GUEST_OSK: squeekboard in the guest handles input. */
     private fun androidKeyboardEnabled(): Boolean =
-        LodosSettingsStore(this).read().keyboard == "android"
+        KeyboardMode.fromPref(LodosSettingsStore(this).read().keyboard) == KeyboardMode.ANDROID_IME
 
     private fun startImeServer() {
-        if (imeServer != null) return
+        if (imeServer != null || !androidKeyboardEnabled()) return
         val server = ImeSocketServer(
             socketFile = File(filesDir, "run/ime.sock"),
             onShow = { purpose -> runOnUiThread { showIme(purpose) } },
@@ -166,8 +168,8 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun showIme(purpose: String) {
-        val vis = ImeVisibilityMapper.map(ImeMsg.Show(purpose)) ?: return
         if (!androidKeyboardEnabled()) return
+        val vis = ImeVisibilityMapper.map(ImeMsg.Show(purpose)) ?: return
         imeInputType = vis.inputType
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
         displaySurface.requestFocus()
