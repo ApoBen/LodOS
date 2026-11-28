@@ -763,6 +763,67 @@ static VkResult fg_insert_dup(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, u
     free(real);
     return r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR ? VK_SUCCESS : r;
 }
+static VkResult capture_prev(DeviceDispatch *d, VkQueue q, ProxySwapchain *s, uint32_t appidx) {
+    if (!s->prev)
+        return VK_SUCCESS;
+    VkCommandBufferAllocateInfo ca = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+                                      .commandPool = s->pool,
+                                      .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+                                      .commandBufferCount = 1};
+    VkCommandBuffer cmd = VK_NULL_HANDLE;
+    VkResult r = d->allocate_cmd(d->device, &ca, &cmd);
+    if (r != VK_SUCCESS)
+        return r;
+    VkCommandBufferBeginInfo bi = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+                                   .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    d->begin_cmd(cmd, &bi);
+    VkImageMemoryBarrier src = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                                .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT,
+                                .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+                                .oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                                .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                                .image = s->images[appidx],
+                                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    VkImageMemoryBarrier dst = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                                .srcAccessMask = s->prev_layout == VK_IMAGE_LAYOUT_UNDEFINED ? 0 : VK_ACCESS_TRANSFER_READ_BIT,
+                                .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+                                .oldLayout = s->prev_layout,
+                                .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                                .image = s->prev,
+                                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    d->barrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &src);
+    d->barrier(cmd, s->prev_layout == VK_IMAGE_LAYOUT_UNDEFINED ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT : VK_PIPELINE_STAGE_TRANSFER_BIT,
+               VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &dst);
+    VkImageBlit blit = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                        .srcOffsets = {{0, 0, 0}, {(int32_t)s->app_extent.width, (int32_t)s->app_extent.height, 1}},
+                        .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                        .dstOffsets = {{0, 0, 0}, {(int32_t)s->real_extent.width, (int32_t)s->real_extent.height, 1}}};
+    d->blit(cmd, s->images[appidx], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->prev,
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
+    src.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    src.dstAccessMask = 0;
+    src.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    src.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    d->barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1, &src);
+    dst.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    dst.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    dst.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    dst.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    d->barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &dst);
+    d->end_cmd(cmd);
+    VkSubmitInfo sub = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &cmd};
+    r = d->submit(q, 1, &sub, VK_NULL_HANDLE);
+    if (r == VK_SUCCESS) {
+        d->wait_idle(q);
+        s->prev_layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    }
+    d->free_cmd(d->device, s->pool, 1, &cmd);
+    return r;
+}
 static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) {
     DeviceDispatch *d = NULL;
     for (DeviceDispatch *x = devices; x; x = x->next)
@@ -961,7 +1022,7 @@ static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) 
         uint64_t real_seq = framegen ? thisframe * 2 - 1 : thisframe;
         /* Modes 2/3 emit their real-frame record after the inserted frame,
          * so the sequence log follows the downstream present order. */
-        if (framegen != 2 && framegen != 3)
+        if (framegen != 2 && framegen != 3 && framegen != 4)
             fprintf(stderr, "LODOS_FG present seq=%llu kind=R src=%llu\n",
                     (unsigned long long)(framegen ? real_seq : thisframe), (unsigned long long)thisframe);
         int capture = dump_path && *dump_path && format_ok &&
@@ -1083,6 +1144,15 @@ static VkResult VKAPI_CALL layer_present(VkQueue q, const VkPresentInfoKHR *pi) 
                     VkResult mr = fg_insert_dup(d, q, s, pi->pImageIndices[j], seq, dump_path, dump_seq, "M", src);
                     if (mr != VK_SUCCESS)
                         fprintf(stderr, "LODOS_FG inserted frame failed r=%d\n", mr);
+                }
+            }
+        if (framegen == 3 || framegen == 4)
+            for (uint32_t j = 0; j < n; j++) {
+                ProxySwapchain *s = proxy_find(d, pi->pSwapchains[j]);
+                if (s) {
+                    VkResult cr = capture_prev(d, q, s, pi->pImageIndices[j]);
+                    if (cr != VK_SUCCESS)
+                        fprintf(stderr, "LODOS_FG prev capture failed r=%d\n", cr);
                 }
             }
         if (framegen == 2 || framegen == 3 || framegen == 4)
@@ -1245,6 +1315,23 @@ static VkResult VKAPI_CALL layer_create_swapchain(VkDevice dev, const VkSwapchai
     r = d->create_pool(dev, &cp, a, &s->pool);
     if (r != VK_SUCCESS)
         goto fail;
+    const char *fg_mode_env = getenv("LODOS_FG_FRAMEGEN");
+    int fg_mode = fg_mode_env ? atoi(fg_mode_env) : 0;
+    if (fg_mode == 3 || fg_mode == 4) {
+        VkImageView unused_view = VK_NULL_HANDLE;
+        VkImageUsageFlags prev_usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                                       VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
+        r = fsr_image(d, ci->imageFormat, output, prev_usage, &s->prev, &s->prev_mem, &unused_view);
+        if (r != VK_SUCCESS) {
+            prev_usage &= ~VK_IMAGE_USAGE_STORAGE_BIT;
+            r = fsr_image(d, ci->imageFormat, output, prev_usage, &s->prev, &s->prev_mem, &unused_view);
+        }
+        if (unused_view)
+            d->destroy_view(dev, unused_view, NULL);
+        if (r != VK_SUCCESS)
+            goto fail;
+        s->prev_layout = VK_IMAGE_LAYOUT_UNDEFINED;
+    }
     for (uint32_t i = 0; i < s->count; i++) {
         VkImageCreateInfo im = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
                                 .imageType = VK_IMAGE_TYPE_2D,
@@ -1326,6 +1413,10 @@ static VkResult VKAPI_CALL layer_create_swapchain(VkDevice dev, const VkSwapchai
     }
     return VK_SUCCESS;
 fail:
+    if (s->prev)
+        d->destroy_image(dev, s->prev, a);
+    if (s->prev_mem)
+        d->free_memory(dev, s->prev_mem, a);
     if (s->fsr_ready)
         lodos_fsr1_destroy(&s->fsr);
     if (s->src_view)
@@ -1389,6 +1480,10 @@ static void VKAPI_CALL layer_destroy_swapchain(VkDevice dev, VkSwapchainKHR h, c
             d->wait_idle(d->queue);
         if (s->fsr_ready)
             lodos_fsr1_destroy(&s->fsr);
+        if (s->prev)
+            d->destroy_image(dev, s->prev, a);
+        if (s->prev_mem)
+            d->free_memory(dev, s->prev_mem, a);
         for (uint32_t i = 0; i < s->count; i++) {
             if (s->done[i])
                 d->destroy_semaphore(dev, s->done[i], a);
