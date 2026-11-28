@@ -15,7 +15,7 @@ data class GameProfile(
 ) {
     init {
         require(fgPreset in setOf(FG_OFF, FG_QUALITY, FG_BALANCED, FG_PERFORMANCE)) { "Unknown frame generation preset: $fgPreset" }
-        require(sharpness == null || (sharpness.isFinite() && sharpness in 0.0f..1.0f)) { "Sharpness must be between 0.0 and 1.0" }
+        require(sharpness == null || (sharpness.isFinite() && sharpness in 0.0f..2.0f)) { "Sharpness must be between 0.0 and 2.0" }
         require(upscaleMode in setOf(UPSCALE_FSR, UPSCALE_BLIT)) { "Unknown upscale mode: $upscaleMode" }
     }
 
