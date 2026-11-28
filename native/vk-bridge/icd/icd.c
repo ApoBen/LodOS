@@ -60,7 +60,9 @@ struct icd_device {
     icd_cmdbuf *cmdbufs;
 };
 
-typedef struct {
+typedef struct icd_desc_template {
+    uint64_t handle;
+    struct icd_desc_template *next;
     VkDescriptorUpdateTemplateType type;
     VkPipelineBindPoint bind_point;
     VkPipelineLayout layout;
@@ -68,6 +70,9 @@ typedef struct {
     uint32_t entry_count;
     VkDescriptorUpdateTemplateEntry entries[];
 } icd_desc_template;
+
+static icd_desc_template *g_desc_templates;
+static uint64_t g_next_desc_template = UINT64_C(0x10000);
 
 _Static_assert(offsetof(icd_instance, loader_data) == 0, "VK_LOADER_DATA must be at offset 0");
 _Static_assert(offsetof(icd_pdev, loader_data) == 0, "VK_LOADER_DATA must be at offset 0");
@@ -992,7 +997,12 @@ static VKAPI_ATTR VkResult VKAPI_CALL icd_vkCreateDescriptorUpdateTemplate(
     t->entry_count = n;
     if (n && pCreateInfo->pDescriptorUpdateEntries)
         memcpy(t->entries, pCreateInfo->pDescriptorUpdateEntries, (size_t)n * sizeof(t->entries[0]));
-    *pDescriptorUpdateTemplate = (VkDescriptorUpdateTemplate)(uintptr_t)t;
+    pthread_mutex_lock(&g_mu);
+    t->handle = g_next_desc_template++;
+    t->next = g_desc_templates;
+    g_desc_templates = t;
+    pthread_mutex_unlock(&g_mu);
+    *pDescriptorUpdateTemplate = (VkDescriptorUpdateTemplate)t->handle;
     return VK_SUCCESS;
 }
 
@@ -1000,7 +1010,21 @@ static VKAPI_ATTR void VKAPI_CALL icd_vkDestroyDescriptorUpdateTemplate(
     VkDevice device, VkDescriptorUpdateTemplate descriptorUpdateTemplate,
     const VkAllocationCallbacks *pAllocator) {
     (void)device; (void)pAllocator;
-    free((void *)(uintptr_t)descriptorUpdateTemplate);
+    pthread_mutex_lock(&g_mu);
+    icd_desc_template **link = &g_desc_templates;
+    while (*link && (*link)->handle != (uint64_t)descriptorUpdateTemplate) link = &(*link)->next;
+    icd_desc_template *t = *link;
+    if (t) *link = t->next;
+    pthread_mutex_unlock(&g_mu);
+    free(t);
+}
+
+static icd_desc_template *icd_find_desc_template(VkDescriptorUpdateTemplate handle) {
+    pthread_mutex_lock(&g_mu);
+    icd_desc_template *t = g_desc_templates;
+    while (t && t->handle != (uint64_t)handle) t = t->next;
+    pthread_mutex_unlock(&g_mu);
+    return t;
 }
 
 static void icd_apply_desc_template(
@@ -1124,14 +1148,14 @@ cleanup:
 static VKAPI_ATTR void VKAPI_CALL icd_vkUpdateDescriptorSetWithTemplate(
     VkDevice device, VkDescriptorUpdateTemplate descriptorUpdateTemplate,
     VkDescriptorSet descriptorSet, const void *pData) {
-    const icd_desc_template *t = (const icd_desc_template *)(uintptr_t)descriptorUpdateTemplate;
+    const icd_desc_template *t = icd_find_desc_template(descriptorUpdateTemplate);
     icd_apply_desc_template(device, VK_NULL_HANDLE, t, descriptorSet, VK_NULL_HANDLE, 0, pData);
 }
 
 static VKAPI_ATTR void VKAPI_CALL icd_vkCmdPushDescriptorSetWithTemplate(
     VkCommandBuffer commandBuffer, VkDescriptorUpdateTemplate descriptorUpdateTemplate,
     VkPipelineLayout layout, uint32_t set, const void *pData) {
-    const icd_desc_template *t = (const icd_desc_template *)(uintptr_t)descriptorUpdateTemplate;
+    const icd_desc_template *t = icd_find_desc_template(descriptorUpdateTemplate);
     icd_apply_desc_template(VK_NULL_HANDLE, commandBuffer, t, VK_NULL_HANDLE,
                             layout ? layout : (t ? t->layout : VK_NULL_HANDLE), set, pData);
 }
