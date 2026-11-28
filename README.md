@@ -80,6 +80,8 @@ Android uygulaması (Kotlin)
 
 ## Derleme
 
+Ayrıntılı derleme kılavuzu: [docs/BUILDING.md](docs/BUILDING.md).
+
 Ortamı yükleyin:
 
 ```bash
@@ -160,7 +162,7 @@ scripts/phone-desktop.sh
 
 ## Katkı
 
-Hata bildirimi ve önerilerinizi Issues bölümüne yazabilirsiniz. Kullandığımız açık kaynak projelerde bulduğumuz düzeltmeler `patches/` altında belgelenir ve uygun olanlar ilgili projeye geri gönderilir (`UPSTREAM.md`).
+Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına bakın. Hata bildirimi ve önerilerinizi Issues bölümüne yazabilirsiniz. Kullandığımız açık kaynak projelerde bulduğumuz düzeltmeler `patches/` altında belgelenir ve uygun olanlar ilgili projeye geri gönderilir (`UPSTREAM.md`).
 
 ## Lisans
 
