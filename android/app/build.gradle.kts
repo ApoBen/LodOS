@@ -68,7 +68,8 @@ android {
                 "**/liblodos_wl_bin.so",
                 "**/libshmfill.so",
                 "**/liblodos_audio.so",
-                "**/liblodos_audio_relay.so"
+                "**/liblodos_audio_relay.so",
+                "**/liblodos_ime.so"
             )
             // The pinned Termux AAR ships a 4 KB aligned PTY JNI library. Our
             // locally rebuilt copy is staged in jniLibs with 16 KB segments.
@@ -106,6 +107,23 @@ val stageAudioDaemon by tasks.registering(Exec::class) {
 }
 
 tasks.named("preBuild").configure { dependsOn(stageAudioDaemon) }
+
+// T159: static musl aarch64 lodos-ime; guest client bound at /usr/local/bin/lodos-ime when LODOS_IME=1.
+val stageImeClient by tasks.registering(Exec::class) {
+    val root = rootProject.projectDir.parentFile
+    workingDir(root)
+    commandLine("bash", "scripts/build-lodos-ime.sh", "aarch64")
+    doLast {
+        val source = root.resolve("build/lodos-ime/aarch64/lodos-ime")
+        check(source.isFile) { "lodos-ime build did not produce $source" }
+        val destination = project.file("src/main/jniLibs/arm64-v8a/liblodos_ime.so")
+        destination.parentFile.mkdirs()
+        source.copyTo(destination, overwrite = true)
+        destination.setExecutable(true, false)
+    }
+}
+
+tasks.named("preBuild").configure { dependsOn(stageImeClient) }
 
 val stageTermuxJni by tasks.registering(Exec::class) {
     val root = rootProject.projectDir.parentFile

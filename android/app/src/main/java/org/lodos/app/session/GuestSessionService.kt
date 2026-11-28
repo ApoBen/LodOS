@@ -160,6 +160,8 @@ class GuestSessionService : Service() {
             tmpDir = tmp.absolutePath,
             audioSocket = audioSocket.absolutePath,
             deviceEnv = deviceEnv,
+            extraBinds = imeBinds(applicationInfo.nativeLibraryDir, deviceEnv),
+            extraEnvOverride = imeGuestEnv(deviceEnv),
         )
     }
 

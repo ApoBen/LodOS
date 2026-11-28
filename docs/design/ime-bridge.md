@@ -40,6 +40,7 @@ Env passed to the guest (`KeyboardMode.guestEnv`, merged by `SettingsEnv.toEnv`,
 
 * `LODOS_OSK=squeekboard` (GUEST_OSK) or `LODOS_OSK=none` (ANDROID_IME). Guest must honour this: `squeekboard` => start squeekboard and phosh OSK; `none` => do not.
 * `LODOS_IME=0` (GUEST_OSK) or `LODOS_IME=1` (ANDROID_IME). `1` => guest `lodos-ime` bridge connects to the app socket; `0` => it does not.
+  Guest side: `scripts/lib/keyboard-env.sh` (`lodos_osk_on`, `lodos_ime_on`, `lodos_xkb_layout`), used by `scripts/pc-guest-init.sh`.
 
 ## Build
 
@@ -53,3 +54,10 @@ Setting: `LodosSettings.keyboardLayout` (SharedPreferences `lodos_settings`, key
 * Explicit value: used as-is; unknown stored values fall back to the locale default.
 
 Env passed to the guest (`KeyboardLayout.guestEnv`, merged by `SettingsEnv.toEnv`, forwarded by `GuestSessionService`): `XKB_DEFAULT_LAYOUT=<code>`. The guest compositor applies it as the xkb default layout for physical BT/USB keyboards (guest side: T156). Turkish is the Q layout (`tr`, no variant).
+
+## APK staging
+
+* Lib: `android/app/src/main/jniLibs/arm64-v8a/liblodos_ime.so` = static musl aarch64 `lodos-ime` (`build/lodos-ime/aarch64/lodos-ime`), staged by Gradle `stageImeClient` (preBuild) and `scripts/stage-jnilibs.sh`. Kept uncompressed/with symbols like `liblodos_audio_relay.so`, so Android extracts it executable into `nativeLibraryDir`.
+* Guest binary: `/usr/local/bin/lodos-ime`, bound from `<nativeLibraryDir>/liblodos_ime.so` (`session/ImeBinds.kt` `imeBinds`) only when `LODOS_IME=1`.
+* Socket: app `<filesDir>/run/ime.sock` is the guest `/run/lodos/ime.sock` (runDir is bound to `/run/lodos`). `imeGuestEnv` sets `LODOS_IME_SOCK=/run/lodos/ime.sock` only when `LODOS_IME=1`.
+* Wired in `GuestSessionService.buildPlan` via `DesktopLaunchPlan.create(extraBinds, extraEnvOverride)`.

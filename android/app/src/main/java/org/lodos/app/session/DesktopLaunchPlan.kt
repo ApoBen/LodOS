@@ -32,6 +32,8 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             tmpDir: String = "$filesDir/cache/proot-tmp",
             audioSocket: String? = null,
             deviceEnv: Map<String, String> = emptyMap(),
+            extraBinds: List<Pair<String, String>> = emptyList(),
+            extraEnvOverride: Map<String, String> = emptyMap(),
         ): DesktopLaunchPlan {
             val runDir = File(filesDir, "run")
             val displayDir = File(filesDir, DISPLAY_DIR_NAME)
@@ -57,12 +59,12 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 extraBinds = listOfNotNull(
                     (audioSocket?.let { it to GuestLaunch.GUEST_AUDIO_SOCKET }),
                     (File(displayDir, SOCKET_NAME).absolutePath to "$GUEST_DISPLAY_DIR/$SOCKET_NAME"),
-                ),
+                ) + extraBinds,
                 extraEnv = mapOf(
                     "WLR_BACKENDS" to "wayland",
                     "WLR_RENDERER" to "pixman",
                     "WLR_NO_HARDWARE_CURSORS" to "1",
-                ),
+                ) + extraEnvOverride,
                 waylandDisplay = "$GUEST_DISPLAY_DIR/$SOCKET_NAME",
                 lodosInit = true,
                 lodosInitArgs = listOf(

@@ -136,7 +136,7 @@ GENV=()
 [ "$MODE" = phosh-home ] && GENV=(LODOS_PHOSH_NOAUTH=1)
 if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ] || [ "$MODE" = osk ]; then
   if [ "$MODE" = osk ]; then
-    LODOS_OSK=1 bash scripts/pc-guest-init.sh
+    LODOS_OSK=squeekboard bash scripts/pc-guest-init.sh
   else
     bash scripts/pc-guest-init.sh
   fi
