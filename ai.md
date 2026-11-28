@@ -236,13 +236,17 @@ P5 generalize + github + CI
 [ ] T166 KEYBOARD(b10) phone IME E2E (phone, carbon; deps T171)
 [~] T170 TABLET glmark2 ~240fps cap diag (tablet)
 [ ] T171 PHONE Mali PanVK-kbase glibc ICD runtime in guest (phone, carbon; deps T177) = D30 PRIORITY
-[ ] T173 AHB import module in host compositor (tawc gl_import.rs port), ndk build + host tests (carbon)
-[ ] T174 RESEARCH labwc-android ASurfaceTransaction path (pure PC)
-[ ] T176 tawcroot spike on PC vs proot (pure PC)
-[ ] T177 PanVK-kbase glibc aarch64 cross build on PC (pure PC, carbon) -> unblocks T171 build half
+[x] T173 ahb_import.rs (tawc port, feature ahb-import) 6 host tests + ndk -P29 build; unreachable from exports -> runtime T178
+[x] T174 labwc-android zero-copy doc (GPL-2.0-only -> clean-room default; 4 follow-ups)
+[x] T176 tawcroot spike: true200 ~260ms vs proot ~480ms, getcwd gap -> T179; verdict spike-on-phone, keep proot
+[~] T177 PanVK-kbase glibc aarch64 cross build on PC (a1: CLC needs LLVM, kbase src license) -> T180 answers CLC flags
+[ ] T178 TABLET AHB import runtime self-test red px (tablet, carbon; after T170)
+[ ] T179 tawcroot getcwd patch patches/tawc + UPSTREAM candidate (pure PC)
+[ ] T180 RESEARCH Mali AHB zero-copy + panvk CLC cross flags (pure PC, carbon)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
+- 2026-11-28 review68: labwc-android (zero-copy ref) is GPL-2.0-only -> default = clean-room reimplement in LodOS (MIT); say if you prefer asking upstream to relicense.
 - 2026-11-28 review66: PanVK-kbase fork (zenithblue-oss/panvk-kbase-android) has no LICENSE file -> OK to bundle in APK, or ask upstream author / rebuild from Mesa main (MIT) ourselves? T171 is a local test only until you answer.
 - 2026-11-28 USER APPROVED keyboard plan (backlog, do NOT reorder current queue; order a -> b -> c): (a) squeekboard in phosh auto-shows on text-input-v3 focus (GTK apps, LibreOffice, Firefox; Chromium needs --enable-wayland-ime) -> verify on phone + Turkish layout; (b) Android IME bridge (Gboard/Samsung): DisplayActivity onCreateInputConnection + show/hide driven by guest text-input focus, commitText -> guest (unicode incl. ğşıİ via virtual-keyboard/text-input, not raw keycodes), setting to choose squeekboard vs Android keyboard; (c) physical BT/USB keyboard path exists (KeyEvent->lodos-wl wl_keyboard), verify tr xkb layout on tablet.
 - 2026-11-28 USER DIRECTIVE tablet (Tab S9 Ultra, Adreno, Turnip/KGSL): 2nd adb device (own TABLET_SERIAL in orch/local/env, never touch phone serial). Keeper on tablet too: black/dim screen during work. Tablet batt<=10% -> power off TABLET only (adb reboot -p), NOT the PC; runner keeps going. Phone is never powered off. Plan: runner 2-device resource "tablet" + tablet keeper, then Turnip GPU phosh + Hades prototype (fast showcase); Mali work continues in parallel.
@@ -258,6 +262,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review68: T173 ok (6 tests, ndk build; accept passed a2), T174 ok (doc file:line refs), T176 ok (timings; accept weak on getcwd -> T179); T177 a2 running (CLC/LLVM + kbase license blockers), T170 running; +T178 tablet AHB runtime +T179 tawc getcwd patch +T180 Mali AHB/CLC research; OPEN GPL labwc; no new patches/ yet (T179 adds patches/tawc)
 2026-11-28 review67: T163 ok (accept native 4754/zink 3691), T164 ok (corr 1.000), T172 ok (doc w/ file refs; zero-copy code in labwc-android unread); phone off adb (tablet only) -> T171 build half split to T177 (PC cross, theonuverse/panvk-kbase-termux MIT), T171 deps T177; +T173 AHB import (tawc) +T174 labwc research +T176 tawcroot PC spike; no new patches/ (wlroots README/UPSTREAM row already present)
 2026-11-28 review66: T162 ok (glmark2 201 zink/Turnip), T165 ok (accept: aarch64 ELF, 762 exports, patch sha); T166 deps+=T171 so Mali gets phone lane first; lanes: T163 pcdisplay, T171 phone, T172 PC, T170 tablet, T164 after T163; OPEN: PanVK fork license; no new patches/
 2026-11-28 review65: T097 ok (phoc zink on Arc PASS, PNG y-flipped -> T164), T156/T159/T161 ok (accept logs), T160 blocked = my accept used bc (absent) -> awk, rerun PASS -> done; +T164 y-flip (pcdisplay) +T165 tablet wlroots aarch64 (tablet) +T166 phone IME E2E (phone); R62; no new patches/
