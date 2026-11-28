@@ -5,10 +5,10 @@ import android.os.Build
 import android.os.PowerManager
 
 /** Thin adapter around Android's thermal APIs. Sampling is caller driven. */
-class AndroidThermalSource(context: Context) {
+class AndroidThermalSource(context: Context) : ThermalHeadroomSource {
     private val powerManager = context.applicationContext.getSystemService(Context.POWER_SERVICE) as PowerManager
 
-    fun sample(): Float = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    override fun sample(): Float = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         powerManager.getThermalHeadroom(10)
     } else {
         Float.NaN

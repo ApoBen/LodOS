@@ -24,6 +24,9 @@ import org.lodos.app.lite.LiteMode
 import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.settings.SettingsEnv
 import org.lodos.app.storage.StorageAccess
+import org.lodos.app.game.AndroidThermalSource
+import org.lodos.app.game.FpsAutoController
+import org.lodos.app.game.ThermalFpsGovernor
 
 /**
  * Foreground service owning the guest (T048): proot -> /sbin/lodos-init (PID1) with lite env.
@@ -78,6 +81,7 @@ class GuestSessionService : Service() {
     private val listener: (SessionState) -> Unit = { s -> onState(s) }
     @Volatile private var debugAudioTest = false
     @Volatile private var audioTestProcess: GuestProcess? = null
+    @Volatile private var fpsAutoController: FpsAutoController? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -96,6 +100,8 @@ class GuestSessionService : Service() {
                 audioTestProcess?.waitFor(2_000)
                 audioTestProcess = null
                 controller.stop()
+                fpsAutoController?.stop()
+                fpsAutoController = null
                 audioBridge.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -119,7 +125,7 @@ class GuestSessionService : Service() {
 
     override fun onDestroy() {
         controller.removeListener(listener)
-        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); audioBridge.stop() }
+        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); fpsAutoController?.stop(); audioBridge.stop() }
         worker.shutdown()
         super.onDestroy()
     }
@@ -156,6 +162,8 @@ class GuestSessionService : Service() {
         displayHostStarted: Boolean = false,
     ) {
         try {
+            fpsAutoController?.stop()
+            fpsAutoController = null
             val plan = buildPlan(sdcardGranted)
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
             val planText = plan.steps.joinToString("\n") { step ->
@@ -198,7 +206,17 @@ class GuestSessionService : Service() {
                     }
                     audioBridge.start()
                 }
-                is DesktopLaunchPlan.Step.StartGuest -> controller.start(step.spec)
+                is DesktopLaunchPlan.Step.StartGuest -> {
+                    if (org.lodos.app.guest.GuestLaunch.guestEnv(step.spec)["LODOS_FPS_AUTO"] == "1") {
+                        fpsAutoController?.stop()
+                        fpsAutoController = FpsAutoController(
+                            AndroidThermalSource(this),
+                            ThermalFpsGovernor(maxFps = 120),
+                            File(filesDir, "run/fps_target"),
+                        ).also { it.start() }
+                    }
+                    controller.start(step.spec)
+                }
             }
         } catch (t: Throwable) {
             Log.e(TAG, "start failed", t)
@@ -285,6 +303,8 @@ class GuestSessionService : Service() {
     private fun onState(s: SessionState) {
         Log.i(TAG, "state=$s pid=${Process.myPid()}")
         if (s is SessionState.Stopped || s is SessionState.Failed) {
+            fpsAutoController?.stop()
+            fpsAutoController = null
             audioBridge.stop()
             return
         }
