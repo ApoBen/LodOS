@@ -13,4 +13,4 @@ Pinned commit: `cda69b696d65a53d5d5e75dfed059a3803e0d700`.
 
 ## T120 probe
 
-The pixman control run completed and wrote `docs/screens/T120-pixman.png`. Its GLES run did not reach the readback path: the renderer-autocreate hunk was ignored because a prior unified-diff hunk count included an extra context line. Both hunk counts are corrected, and fresh application against the pinned source includes the `wlr_egl_create_surfaceless()` branch. Rerun T120 to capture the test-clear result with the rebuilt library.
+The runner's pixman control produced a nonblack desktop. The GLES control logged a complete FBO (`0x8cd5`), successful red `glReadPixels` probes (`255,0,0,255`, `glerr=0`), and normal scene commits with `nonblack=4006/4096` by frame 4. This confirms GLES readback and rules out the bridge mapped-memory hypothesis for the black capture. Early frames were legitimately blank during output setup; `scripts/pc-phoc-gles.sh` now waits until wlroots logs a nonblack SHM commit before taking its screenshot. The runner must rerun T089 to verify the final PNG.
