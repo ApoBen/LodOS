@@ -7,6 +7,7 @@ data class LodosSettings(
     val fgPreset: String = FG_OFF,
     val fgSharpness: Float = 0.2f,
     val uiMode: String = UI_AUTO,
+    val keyboard: String = KEYBOARD_ANDROID,
 ) {
     companion object {
         const val LITE_AUTO = "auto"
@@ -17,6 +18,8 @@ data class LodosSettings(
         const val FG_BALANCED = "balanced"
         const val FG_PERFORMANCE = "performance"
         const val UI_AUTO = "auto"
+        const val KEYBOARD_ANDROID = "android"
+        const val KEYBOARD_SQUEEKBOARD = "squeekboard"
     }
 }
 
@@ -29,6 +32,7 @@ class LodosSettingsStore(context: Context) {
         fgPreset = prefs.getString(KEY_PRESET, LodosSettings.FG_OFF) ?: LodosSettings.FG_OFF,
         fgSharpness = prefs.getFloat(KEY_SHARPNESS, 0.2f).coerceIn(0f, 1f),
         uiMode = prefs.getString(KEY_UI, LodosSettings.UI_AUTO) ?: LodosSettings.UI_AUTO,
+        keyboard = prefs.getString(KEY_KEYBOARD, LodosSettings.KEYBOARD_ANDROID) ?: LodosSettings.KEYBOARD_ANDROID,
     )
 
     fun write(settings: LodosSettings) {
@@ -37,6 +41,7 @@ class LodosSettingsStore(context: Context) {
             .putString(KEY_PRESET, settings.fgPreset)
             .putFloat(KEY_SHARPNESS, settings.fgSharpness.coerceIn(0f, 1f))
             .putString(KEY_UI, settings.uiMode)
+            .putString(KEY_KEYBOARD, settings.keyboard)
             .apply()
     }
 
@@ -45,6 +50,7 @@ class LodosSettingsStore(context: Context) {
         const val KEY_PRESET = "fg_preset"
         const val KEY_SHARPNESS = "fg_sharpness"
         const val KEY_UI = "ui_mode"
+        const val KEY_KEYBOARD = "keyboard"
     }
 }
 
