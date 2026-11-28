@@ -6,6 +6,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
 wl() { python3 -I tools/wlctl.py "$CTL" "$@"; }
 guest() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env \
   XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland DISPLAY= \
+  XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh \
+  DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus \
   GSETTINGS_BACKEND=dconf "$@"; }
 gwlr() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env WAYLAND_DISPLAY=wayland-0 wlrctl "$@" 2>/dev/null; }
@@ -27,6 +29,8 @@ guest gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled 
 guest gsettings set org.gnome.desktop.input-sources sources "[('xkb','us'),('xkb','tr')]"
 setsid bash scripts/pc-guest.sh run /usr/bin/env XDG_RUNTIME_DIR=/run/host-xdg \
   WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland DISPLAY= \
+  XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh \
+  DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
   squeekboard >"$OUT/squeekboard.log" 2>&1 &
 OSK_PID=$!
