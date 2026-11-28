@@ -1,5 +1,6 @@
 package org.lodos.app.settings
 
+import org.lodos.app.input.KeyboardLayout
 import org.lodos.app.input.KeyboardMode
 import org.lodos.app.lite.LiteMode
 import org.lodos.app.lite.LiteProfile
@@ -15,9 +16,16 @@ object SettingsEnv {
         else -> LiteMode.profileFor(liteTier)
     }
 
-    fun toEnv(settings: LodosSettings, liteTier: Tier, deviceFacts: DeviceFacts? = null): Map<String, String> = buildMap {
+    /** [localeLanguage] (e.g. "tr") picks the hardware keyboard layout when the setting is "auto". */
+    fun toEnv(
+        settings: LodosSettings,
+        liteTier: Tier,
+        deviceFacts: DeviceFacts? = null,
+        localeLanguage: String? = null,
+    ): Map<String, String> = buildMap {
         putAll(LiteMode.toGuestEnv(liteProfile(settings, liteTier)))
         putAll(KeyboardMode.guestEnv(KeyboardMode.fromPref(settings.keyboard)))
+        putAll(KeyboardLayout.guestEnv(KeyboardLayout.fromPref(settings.keyboardLayout, localeLanguage)))
         deviceFacts?.let { facts ->
             val profile = DeviceClass.classify(facts, settings.uiMode)
             put("LODOS_UI", profile.ui)
