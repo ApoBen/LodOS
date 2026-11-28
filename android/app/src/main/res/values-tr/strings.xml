@@ -2,6 +2,30 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 LodOS contributors -->
 <resources>
+    <string name="app_name">LodOS</string>
+    <string name="setup_step_welcome">Adım 1 / 3 · Hoş Geldiniz</string>
+    <string name="setup_step_rootfs">Adım 2 / 3 · Linux Kök Dosya Sistemi</string>
+    <string name="setup_step_start">Adım 3 / 3 · Hazır</string>
+    <string name="setup_welcome_title">LodOS\'a Hoş Geldiniz</string>
+    <string name="setup_welcome_body">Android üzerinde GPU hızlandırma ve Wayland ekran desteğiyle tam, root gerektirmeyen bir Debian Linux masaüstü çalıştırın.</string>
+    <string name="setup_rootfs_title">Linux Kök Dosya Sistemini Hazırla</string>
+    <string name="setup_rootfs_body">Debian ARM64 kök dosya sistemini uygulama depolama alanına indirin, doğrulayın ve çıkarın.</string>
+    <string name="setup_start_title">Başlatmaya Hazır</string>
+    <string name="setup_start_body">Linux ortamınız hazır. LodOS\'a girmek için Wayland ekran oturumunu başlatın.</string>
+    <string name="setup_status_missing">Durum: Kurulu değil</string>
+    <string name="setup_status_downloading">Durum: İndiriliyor (%%%1$d)</string>
+    <string name="setup_status_extracting">Durum: Çıkarılıyor (%%%1$d)</string>
+    <string name="setup_status_ready">Durum: Hazır (%%100)</string>
+    <string name="setup_status_error">Durum: Hata</string>
+    <string name="setup_status_space_error">Linux kurulumu için yeterli depolama alanı yok. Uygulama önbelleğinde ve depolamasında yer açıp yeniden deneyin.</string>
+    <string name="setup_btn_back">Geri</string>
+    <string name="setup_btn_continue">Devam Et</string>
+    <string name="setup_btn_install">Kök Sistemi Kur</string>
+    <string name="setup_btn_installing">Kuruluyor…</string>
+    <string name="setup_btn_retry">Yeniden Dene</string>
+    <string name="setup_btn_start">LodOS\'u Başlat</string>
+    <string name="setup_btn_native_info">Yerel Bilgi</string>
+    <string name="setup_btn_report">Sorun bildir</string>
     <string name="onboarding_title">LodOS çalışır durumda kalsın</string>
     <string name="onboarding_intro">Android, arka plandaki Linux işlemlerini veya LodOS oturumunu durdurabilir. Daha güvenilir bir oturum için bu cihaz ayarlarını gözden geçirin.</string>
     <string name="onboarding_all_clear">Ek bir arka plan kısıtlaması algılanmadı.</string>
@@ -17,4 +41,24 @@
     <string name="onboarding_advanced_tip">İleri düzey isteğe bağlı ADB ipucu: adb shell settings put global settings_enable_monitor_phantom_procs 0. Bu, cihaz genelinde bir geliştirici ayarını değiştirir; yalnızca sonuçlarını biliyorsanız kullanın.</string>
     <string name="onboarding_done">Bitti</string>
     <string name="onboarding_open_guide">Arka plan güvenilirliği rehberi</string>
+    <string name="gpu_import_button">GPU sürücüsünü içe aktar (PanVK)</string>
+    <string name="gpu_import_intro">PanVK sürücüsü paket içinde yerleşik değildir. Kullanma hakkına sahip olduğunuz bir AArch64 libvulkan_panfrost.so kitaplığını ve ICD json dosyasını seçin.</string>
+    <string name="gpu_remove_button">GPU sürücüsünü kaldır</string>
+    <string name="gpu_status_installed">GPU sürücüsü durumu: kurulu: %1$s</string>
+    <string name="gpu_status_missing">GPU sürücüsü durumu: kurulu değil</string>
+    <string name="gpu_pick_lib">Adım 1 / 2: kitaplığı seçin (libvulkan_panfrost.so)</string>
+    <string name="gpu_pick_icd">Adım 2 / 2: ICD json dosyasını seçin (panfrost_icd.aarch64.json)</string>
+    <string name="gpu_cancelled">İçe aktarma iptal edildi.</string>
+    <string name="gpu_read_error">Seçilen dosya okunamadı.</string>
+    <string name="gpu_lib_rejected">Kitaplık reddedildi: %1$s</string>
+    <string name="gpu_icd_rejected">ICD json reddedildi: %1$s</string>
+    <string name="gpu_icd_too_large">ICD json dosyası çok büyük (en fazla 256 KB).</string>
+    <string name="gpu_restart_library">Kitaplık seçimi kayboldu. İçe aktarmayı yeniden başlatın.</string>
+    <string name="gpu_install_ok">Sürücü kuruldu. Kullanmak için konuk oturumunu yeniden başlatın.</string>
+    <string name="gpu_install_failed">Kurulum başarısız: %1$s</string>
+    <string name="gpu_removed">Sürücü kaldırıldı.</string>
+    <string name="bug_report_button">Hata raporu / Bug report</string>
+    <string name="bug_report_share_title">Hata raporunu paylaş</string>
+    <string name="bug_report_failed">Hata raporu oluşturulamadı: %1$s</string>
+    <string name="bug_report_no_app">Hata raporunu paylaşabilecek uygulama bulunamadı.</string>
 </resources>
