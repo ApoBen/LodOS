@@ -178,7 +178,9 @@ class GuestSessionService : Service() {
                         setWritable(true, false)
                         setExecutable(true, false)
                     }
-                    File(step.directory, DesktopLaunchPlan.SOCKET_NAME).delete()
+                    // The visible DisplayActivity creates its Wayland socket while the
+                    // service starts. Keep that socket when the activity owns the host.
+                    if (!displayHostStarted) File(step.directory, DesktopLaunchPlan.SOCKET_NAME).delete()
                     File(filesDir, "rootfs/tmp/lodos-desk").mkdirs()
                 }
                 is DesktopLaunchPlan.Step.StartDisplayActivity -> {

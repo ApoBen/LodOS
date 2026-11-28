@@ -30,6 +30,7 @@ import org.lodos.app.session.GuestSessionService
 class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     private var clientStarted = false
+    private var sessionStartRequested = false
     @Volatile
     private var clientProc: Process? = null
 
@@ -46,12 +47,6 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         surfaceView.setOnTouchListener { view, event -> onTouchEvent(view.width, view.height, event) }
         setContentView(surfaceView)
 
-        if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT &&
-            savedInstanceState == null && intent?.getBooleanExtra("start_session", true) == true
-        ) {
-            GuestSessionService.startForDisplay(this)
-        }
-
         window.insetsController?.let {
             it.hide(WindowInsets.Type.systemBars())
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -63,6 +58,13 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         val sockPath = File(runDir, "wayland-0").absolutePath
         Log.i(TAG, "surfaceCreated -> native start($sockPath)")
         start(sockPath, holder.surface)
+
+        if (!sessionStartRequested && intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT &&
+            intent?.getBooleanExtra("start_session", true) == true
+        ) {
+            sessionStartRequested = true
+            GuestSessionService.startForDisplay(this)
+        }
 
         val clientMode = intent?.getStringExtra("client")
         val autoClient = intent?.getBooleanExtra("autoclient", true) ?: true
