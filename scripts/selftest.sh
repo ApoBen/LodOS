@@ -217,6 +217,17 @@ else
     record_skip "frame-stats" "tools/frame-stats.py absent"
 fi
 
+# 7c. Documentation link checker (pure Python stdlib)
+if [ -f tools/test_check_doc_links.py ] && [ -f tools/check-doc-links.py ]; then
+    check_doc_links() {
+        python3 -I tools/test_check_doc_links.py &&
+            python3 -I tools/check-doc-links.py .
+    }
+    run_check "check-doc-links" check_doc_links
+else
+    record_skip "check-doc-links" "tools/check-doc-links.py absent"
+fi
+
 # 8. Cross-language Rust <-> C AHB-WSI E2E test (needs cargo + cc)
 if command -v cargo >/dev/null 2>&1 && command -v cc >/dev/null 2>&1; then
     run_check "ahb-e2e" bash scripts/ahb-e2e-test.sh
