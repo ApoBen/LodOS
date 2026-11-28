@@ -1,0 +1,36 @@
+# T171: PanVK on Mali (/dev/mali0) in the phone glibc guest
+
+Status: GPU works via PanVK + zink in the proot Debian arm64 guest. Acceptance script
+`orch/accept/T171.sh` still exits 1 on its vulkaninfo check (see "Acceptance").
+
+## Setup
+- Driver build: `build/panvk-jim-glibc` (T184, MIT JimVulkan, G720/CSF). Chosen by
+  `scripts/phone-guest-panvk.sh` because it exists (jim first, per review70).
+  `build/panvk-kbase-glibc` (T181, zenithblue kbase) was not run.
+- Guest: proot Debian trixie arm64, `/dev/mali0` bound (`-b /dev/mali0`).
+- ICD: `VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json`, no other ICD.
+- GL: `MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink EGL_PLATFORM=surfaceless`.
+- Phone: POCO X7 Pro (Mali-G720 / Immortalis class), not rooted.
+
+## Results (run 2026-11-28, phone)
+- `/dev/mali0` open from guest: `MALI0_OPEN_OK` (no SELinux denial).
+- `vulkaninfo --summary`: GPU0 `deviceName = PanVK-G720 MC7`, `driverName = panvk`,
+  `driverID = DRIVER_ID_MESA_PANVK`, `vendorID = 0x13b5` (ARM), `deviceID = 0xc8700010`,
+  `PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU`, Mesa 27.0.0-devel (git-58f2c55854).
+- glesprobe: `RENDERER zink Vulkan 1.4(PanVK-G720 MC7 (MESA_PANVK))`.
+  All 7 CASE lines `glerr=0x0000`, centre pixels as expected.
+- `BENCH frames=600 ms=505.5 fps=1187.0 mpix_s=8751` (run 1);
+  `BENCH frames=600 ms=609.1 fps=985.0 mpix_s=7262` (run 2). Numbers vary between runs.
+- Warning printed by PanVK: "not a conformant Vulkan implementation, testing use only."
+
+## Acceptance
+`orch/accept/T171.sh` greps `deviceName *= *.*(mali|immortalis)`. The real name is
+`PanVK-G720 MC7`, which contains neither `mali` nor `immortalis`, so the check fails
+even though the device is the G720. Not fixed here: orch/*.sh is not runner-editable.
+Decision for coordinator: relax the grep to `panvk|g720` (or accept `PanVK-G720`).
+
+## Notes
+- No software fallback was used; llvmpipe/lavapipe/softpipe/swiftshader absent.
+- No upstream code was modified in this task; no new patch files.
+- Vulkan driver is MIT (JimVulkan/Mesa); the kbase fork license is still an open question
+  for the kbase build only.
