@@ -53,7 +53,14 @@ chmod 755 "$L/wait-for" "$L/sysbus-prep"
 
 SYSBUS=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
 SESBUS=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
-DESK="GSETTINGS_BACKEND=memory XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh"
+GSETTINGS_BACKEND=memory
+OSK_PHOSH_PRE=
+if [ "${LODOS_OSK:-}" = 1 ]; then
+  GSETTINGS_BACKEND=dconf
+  OSK_PHOSH_PRE="ExecStartPre=/usr/bin/gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
+ExecStartPre=/usr/bin/gsettings set org.gnome.desktop.input-sources sources \"[('xkb','us'),('xkb','tr')]\""
+fi
+DESK="$GSETTINGS_BACKEND XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh"
 
 cat >"$U/dbus.service" <<EOF
 # lodos-init (T045) override of the stock unit: no socket activation, no messagebus user
@@ -115,6 +122,7 @@ Requires=lodos-phoc.service
 Type=simple
 Environment=$SYSBUS $SESBUS $DESK WAYLAND_DISPLAY=wayland-0
 ExecStartPre=/bin/sh -c 'exec /usr/local/lib/lodos/wait-for sock "\$XDG_RUNTIME_DIR/wayland-0"'
+$OSK_PHOSH_PRE
 ExecStart=/usr/libexec/phosh
 [Install]
 WantedBy=lodos-phosh.target
@@ -123,4 +131,22 @@ EOF
 for u in dbus elogind lodos-sessbus lodos-phoc lodos-phosh; do
   ln -sfn "/etc/systemd/system/$u.service" "$U/lodos-phosh.target.wants/$u.service"
 done
+if [ "${LODOS_OSK:-}" = 1 ]; then
+  cat >"$U/lodos-osk.service" <<EOF
+[Unit]
+Description=Squeekboard on the lodos Phosh session
+After=lodos-phosh.service
+Requires=lodos-phosh.service
+[Service]
+Type=simple
+Environment=$SYSBUS $SESBUS $DESK WAYLAND_DISPLAY=wayland-0
+ExecStartPre=/bin/sh -c 'exec /usr/local/lib/lodos/wait-for sock "\$XDG_RUNTIME_DIR/wayland-0"'
+ExecStart=/usr/bin/squeekboard
+[Install]
+WantedBy=lodos-phosh.target
+EOF
+  ln -sfn /etc/systemd/system/lodos-osk.service "$U/lodos-phosh.target.wants/lodos-osk.service"
+else
+  rm -f "$U/lodos-osk.service" "$U/lodos-phosh.target.wants/lodos-osk.service"
+fi
 echo "[pc-guest-init] installed lodos-init + units (target lodos-phosh.target) into $RFS" >&2

@@ -4,18 +4,7 @@ set -euo pipefail
 CTL=$1; W=$2; H=$3; OUT=$4; RUN=$5
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
 wl() { python3 -I tools/wlctl.py "$CTL" "$@"; }
-guest() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env \
-  XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=/run/host-xdg/wayland-0 GDK_BACKEND=wayland DISPLAY= \
-  XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh \
-  DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
-  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus \
-  GSETTINGS_BACKEND=dconf "$@"; }
 gwlr() { XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env WAYLAND_DISPLAY=wayland-0 wlrctl "$@" 2>/dev/null; }
-cleanup_osk() {
-  [ -n "${EDITOR_PID:-}" ] && { kill -TERM -- -"$EDITOR_PID" 2>/dev/null || true; wait "$EDITOR_PID" 2>/dev/null || true; }
-  [ -n "${OSK_PID:-}" ] && { kill -TERM -- -"$OSK_PID" 2>/dev/null || true; wait "$OSK_PID" 2>/dev/null || true; }
-}
-EDITOR_PID=; OSK_PID=; trap cleanup_osk EXIT
 
 # Unlock via the same keypad sequence used by the apps mode.
 wl swipe "$((W / 2))" "$((H * 94 / 100))" "$((W / 2))" "$((H * 19 / 100))" 400
@@ -25,46 +14,28 @@ sleep 0.3
 wl tap "$((W / 2))" "$((H * 682 / 1000))"
 sleep 3
 
-guest gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
-guest gsettings set org.gnome.desktop.input-sources sources "[('xkb','us'),('xkb','tr')]"
-for _ in $(seq 50); do [ -S "$RUN/wayland-0" ] && break; sleep 0.1; done
-[ -S "$RUN/wayland-0" ] || { echo "phoc wayland-0 socket missing at $RUN/wayland-0" >&2; exit 1; }
-setsid bash scripts/pc-guest.sh run /usr/bin/env XDG_RUNTIME_DIR=/run/host-xdg \
-  WAYLAND_DISPLAY=/run/host-xdg/wayland-0 GDK_BACKEND=wayland DISPLAY= \
-  XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh \
-  DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket \
-  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
-  squeekboard >"$OUT/squeekboard.log" 2>&1 &
-OSK_PID=$!
+# lodos-osk.service starts squeekboard inside the same proot session as phosh.
 sleep 2
-SPID=$(python3 -I - "$OSK_PID" <<'PY'
-import os,sys
-root=int(sys.argv[1]); todo=[root]; seen=set()
-while todo:
- p=todo.pop()
- if p in seen: continue
- seen.add(p)
- try:
-  comm=open(f'/proc/{p}/comm').read().strip()
-  if comm.startswith('squeekboard'): print(p); break
-  todo += [int(x) for x in os.listdir('/proc') if x.isdigit() and open(f'/proc/{x}/stat').read().rfind(')')>=0 and int(open(f'/proc/{x}/stat').read().split(') ',1)[1].split()[1])==p]
- except (OSError,ValueError,IndexError): pass
-PY
-)
-[ -n "$SPID" ] || { cat "$OUT/squeekboard.log" >&2; echo "squeekboard process missing" >&2; exit 1; }
+SPID=$(pgrep -x squeekboard | head -1 || true)
+[ -n "$SPID" ] || {
+  echo "squeekboard process missing; init log:" >&2
+  cat "$RUN/../lodos-desk/init.log" >&2 2>/dev/null || true
+  cat "$OUT/guest.log" >&2
+  exit 1
+}
 echo "OSK squeekboard pid=$SPID"
 wl dump "$OUT/T147-before.ppm"
 
-setsid bash scripts/pc-guest.sh run /usr/bin/env XDG_RUNTIME_DIR=/run/host-xdg \
-  WAYLAND_DISPLAY=/run/host-xdg/wayland-0 GDK_BACKEND=wayland DISPLAY= \
-  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
-  gnome-text-editor >"$OUT/editor.log" 2>&1 &
-EDITOR_PID=$!
+# Launch through Phosh's app grid, as in the T050 app smoke path.
+wl tap "$((W / 2))" "$((H * 154 / 1000))"; sleep 1
+wl tap "$((W / 2))" "$((H * 45 / 1000))"; sleep 0.5
+wl type "text editor"; sleep 1
+wl tap "$((W * 7 / 100))" "$((H * 91 / 1000))"
 for _ in $(seq 50); do
   gwlr toplevel list | grep -qi 'texteditor' && break
-  kill -0 "$EDITOR_PID" 2>/dev/null || { cat "$OUT/editor.log" >&2; exit 1; }
   sleep 0.1
 done
+gwlr toplevel list | grep -qi 'texteditor' || { echo "gnome-text-editor did not map" >&2; exit 1; }
 sleep 1
 wl tap "$((W / 2))" "$((H / 2))"
 sleep 3
@@ -83,7 +54,9 @@ PY
 }
 D=$(bottom_diff "$OUT/T147-before.ppm" "$OUT/T147-after.ppm")
 echo "OSK diff_bottom=$D"
-guest gsettings set org.gnome.desktop.input-sources current 1
+XDG_RUNTIME_DIR=$RUN bash scripts/pc-guest.sh run /usr/bin/env \
+  DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus GSETTINGS_BACKEND=dconf \
+  gsettings set org.gnome.desktop.input-sources current 1
 sleep 2
 wl dump "$OUT/T147-tr.ppm"
 python3 -I scripts/ppm2png.py "$OUT/T147-tr.ppm" docs/screens/T147-osk-tr.png
@@ -92,5 +65,3 @@ python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1])>0.02 else 1)' "$TD" 
 
 gwlr toplevel close app_id:org.gnome.TextEditor || true
 sleep 1
-cleanup_osk
-EDITOR_PID=; OSK_PID=; trap - EXIT

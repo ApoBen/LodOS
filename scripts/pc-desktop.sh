@@ -135,10 +135,10 @@ printf '[core]\nxwayland=%s\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$XWAYLAND"
 GENV=()
 [ "$MODE" = phosh-home ] && GENV=(LODOS_PHOSH_NOAUTH=1)
 if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ] || [ "$MODE" = osk ]; then
-  bash scripts/pc-guest-init.sh
   if [ "$MODE" = osk ]; then
-    # dconf must be shared by Phosh and the text editor in this run.
-    sed -i 's/GSETTINGS_BACKEND=memory/GSETTINGS_BACKEND=dconf/' "$RFS/etc/systemd/system/lodos-phosh.service"
+    LODOS_OSK=1 bash scripts/pc-guest-init.sh
+  else
+    bash scripts/pc-guest-init.sh
   fi
   # lockscreen auth always succeeds (guest-only dev setting, same as T042 LODOS_PHOSH_NOAUTH)
   printf 'auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n' >"$RFS/etc/pam.d/phosh"
