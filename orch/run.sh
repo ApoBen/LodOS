@@ -84,8 +84,10 @@ GROK_COOLDOWN=${GROK_COOLDOWN:-18000}
 GROK=$HOME/.local/bin/grok
 grok_limited(){ [ -f "$O/GROK_OFF" ] || [ ! -x "$GROK" ] || { [ -f "$S/grok_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/grok_limited_until")" ]; }; }
 # local implementer (ollama via codex --oss): only cheap, non-GPU/non-device tasks; never the last attempt. touch orch/LOCAL_OFF to disable
-LOCAL_MODEL=${LOCAL_MODEL:-qwen3-coder-lodos:latest}
-local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && ollama list 2>/dev/null | grep -q "^$LOCAL_MODEL"; }
+# backend: llama.cpp server (user unit llama-coder.service, port 8089, MoE experts partly on CPU; ~1.4x ollama), started on demand, stopped after
+LOCAL_MODEL=${LOCAL_MODEL:-qwen3-coder-lodos}
+local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && [ -f "$HOME/models/qwen3-coder-30b.gguf" ] && [ -x "$HOME/development/llama.cpp/build/bin/llama-server" ]; }
+local_up(){ ollama stop qwen3-coder-lodos:latest >/dev/null 2>&1; systemctl --user start llama-coder; local i; for i in $(seq 90); do curl -s -m 2 127.0.0.1:8089/health | grep -q ok && return 0; sleep 2; done; return 1; }
 local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] || [ "$(field "$f" needs_tablet)" = yes ] && return 1
   grep -qsE 'adb|TABLET_SERIAL|lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland|vulkan|zink|ICD|/dev/dri' "$R/$a" && return 1
@@ -113,10 +115,12 @@ $prev"
   out="$L/$id.a$att.json"
   if agy_limited && [ "$att" -lt "$((max-1))" ] && local_ok && local_eligible "$f"; then
     log "RUN $id a$att implementer=local ($LOCAL_MODEL)"
-    timeout 2h "$CODEX" exec --oss --local-provider ollama -m "$LOCAL_MODEL" -s workspace-write --skip-git-repo-check -C "$R" \
+    local_up || log "LOCAL llama-coder failed to start"
+    timeout 2h "$CODEX" exec -c model_provider=llamacpp -m "$LOCAL_MODEL" -s workspace-write --skip-git-repo-check -C "$R" \
        -c "sandbox_workspace_write.writable_roots=[\"$HOME/.cargo\",\"$HOME/.gradle\",\"$HOME/.cache\",\"/tmp\"]" \
        "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" </dev/null >"$out" 2>&1
-    log "LOCAL $id a$att finished rc=$?"
+    local lrc=$?; systemctl --user stop llama-coder
+    log "LOCAL $id a$att finished rc=$lrc"
   elif agy_limited && ! codex_limited; then
     log "RUN $id a$att implementer=codex (agy off/cooldown)"
     timeout 3h "$CODEX" exec -s workspace-write --skip-git-repo-check -C "$R" \
