@@ -115,9 +115,9 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
         ninja -C "$out"
     '
 
-LIB=$(find "$BUILD" -type f -name libvulkan_panfrost.so -print -quit)
+LIB=$(find "$BUILD/src" -type f -name libvulkan_panfrost.so -print -quit)
 [ -n "$LIB" ] && [ -s "$LIB" ] || { echo "PanVK library not produced under $BUILD" >&2; exit 1; }
-cp -f "$LIB" "$BUILD/libvulkan_panfrost.so"
+[ "$LIB" -ef "$BUILD/libvulkan_panfrost.so" ] || cp -f "$LIB" "$BUILD/libvulkan_panfrost.so"
 cat > "$BUILD/panfrost_icd.aarch64.json" <<'JSON'
 {
   "file_format_version": "1.0.0",

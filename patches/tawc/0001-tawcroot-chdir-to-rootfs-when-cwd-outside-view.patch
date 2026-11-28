@@ -1,0 +1,34 @@
+From a49a4075228f4801dadc1eee584aed33fe8ea4ce Mon Sep 17 00:00:00 2001
+From: LodOS <lodos@localhost>
+Date: Sat, 28 Nov 2026 00:00:00 +0000
+Subject: [PATCH] tawcroot: move launcher cwd into guest root when outside the rootfs
+
+The launcher inherits the host cwd. If it is outside the rootfs view
+(for example, launched from /), guest getcwd() returns ENOENT and every
+login shell prints 'getcwd() failed'. Chdir to the rootfs before the
+guest starts in that case. A cwd that already maps into the view is kept.
+---
+diff --git a/tawcroot/src/main.c b/tawcroot/src/main.c
+index 8b27b52..a2ae6e1 100644
+--- a/tawcroot/src/main.c
++++ b/tawcroot/src/main.c
+@@ -487,6 +487,19 @@ __attribute__((noreturn)) static void prod_main(int argc, char **argv)
+ 
+ 	prod_rootfs_init(rootfs, bind_specs, n_binds);
+ 
++	/* The guest inherits the host cwd. When that cwd is outside the
++	 * rootfs view (e.g. the launcher ran from "/"), the guest's
++	 * getcwd() returns ENOENT and shells print "getcwd() failed".
++	 * Move the kernel cwd to the guest root in that case; a cwd that
++	 * already maps into the view is kept. Runs before the seccomp
++	 * filter is installed, so the raw chdir is not trapped. */
++	{
++		char guest_cwd[4096];
++		if (tawcroot_cwd_to_guest_abs(guest_cwd, sizeof guest_cwd) < 0)
++			(void)TAWC_RAW(TAWC_SYS_chdir,
++				       (long)tawcroot_rootfs_host_path, 0, 0, 0, 0, 0);
++	}
++
+ 	/* Phase 2e: stash the guest exe path so /proc/self/exe synthesis
+ 	 * returns it instead of the kernel's libtawcroot view. Set BEFORE
+ 	 * the loader jumps; the readlinkat handler reads it from the SIGSYS
