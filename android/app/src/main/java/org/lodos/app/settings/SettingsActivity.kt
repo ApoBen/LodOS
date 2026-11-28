@@ -9,6 +9,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import org.lodos.app.input.KeyboardLayout
 import org.lodos.app.input.KeyboardMode
 
 class SettingsActivity : Activity() {
@@ -34,6 +35,10 @@ class SettingsActivity : Activity() {
         // KeyboardMode.values() order: GUEST_OSK (squeekboard), ANDROID_IME (android). Stored value = KeyboardMode.pref.
         val keyboardChoices = KeyboardMode.values().map { it.pref }
         val keyboard = addSpinner(layout, "Keyboard (squeekboard = guest OSK, android = Android IME)", keyboardChoices, KeyboardMode.fromPref(current.keyboard).pref)
+        // Hardware keyboard layout: first entry "auto" = locale-derived; values are KeyboardLayout.pref.
+        val layoutValues = listOf(KeyboardLayout.AUTO_PREF) + KeyboardLayout.values().map { it.pref }
+        val layoutLabels = listOf("Auto (from device language)") + KeyboardLayout.values().map { it.displayName }
+        val layoutSpinner = addSpinner(layout, "Hardware keyboard layout", layoutLabels, layoutValues.indexOf(current.keyboardLayout).coerceAtLeast(0))
         val sharpnessLabel = TextView(this).apply { text = "Upscale sharpness: ${current.fgSharpness}" }
         layout.addView(sharpnessLabel)
         val sharpness = SeekBar(this).apply {
@@ -42,11 +47,18 @@ class SettingsActivity : Activity() {
         }
         layout.addView(sharpness, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         fun save() {
-            store.write(LodosSettings(lite.selectedItem.toString(), preset.selectedItem.toString(), sharpness.progress / 100f, keyboard = keyboard.selectedItem.toString()))
+            store.write(LodosSettings(
+                lite.selectedItem.toString(),
+                preset.selectedItem.toString(),
+                sharpness.progress / 100f,
+                keyboard = keyboard.selectedItem.toString(),
+                keyboardLayout = layoutValues[layoutSpinner.selectedItemPosition.coerceIn(0, layoutValues.size - 1)],
+            ))
         }
         lite.onItemSelected = { save() }
         preset.onItemSelected = { save() }
         keyboard.onItemSelected = { save() }
+        layoutSpinner.onItemSelected = { save() }
         sharpness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                 sharpnessLabel.text = "Upscale sharpness: ${value / 100f}"
@@ -58,11 +70,14 @@ class SettingsActivity : Activity() {
         setContentView(layout)
     }
 
-    private fun addSpinner(parent: LinearLayout, label: String, choices: List<String>, selected: String): Spinner {
+    private fun addSpinner(parent: LinearLayout, label: String, choices: List<String>, selected: String): Spinner =
+        addSpinner(parent, label, choices, choices.indexOf(selected).takeIf { it >= 0 } ?: 0)
+
+    private fun addSpinner(parent: LinearLayout, label: String, labels: List<String>, selectedIndex: Int): Spinner {
         parent.addView(TextView(this).apply { text = label })
         val spinner = Spinner(this)
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, choices)
-        spinner.setSelection(choices.indexOf(selected).takeIf { it >= 0 } ?: 0)
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        spinner.setSelection(selectedIndex.coerceIn(0, labels.size - 1))
         parent.addView(spinner)
         return spinner
     }

@@ -40,3 +40,7 @@ Env passed to the guest (`KeyboardMode.guestEnv`, merged by `SettingsEnv.toEnv`,
 
 * `LODOS_OSK=squeekboard` (GUEST_OSK) or `LODOS_OSK=none` (ANDROID_IME). Guest must honour this: `squeekboard` => start squeekboard and phosh OSK; `none` => do not.
 * `LODOS_IME=0` (GUEST_OSK) or `LODOS_IME=1` (ANDROID_IME). `1` => guest `lodos-ime` bridge connects to the app socket; `0` => it does not.
+
+## Build
+
+`scripts/build-lodos-ime.sh <x86_64|aarch64>` builds static musl `lodos-ime` (`--features wl`, pure-Rust wayland-client backend; no `client_system`/`dlopen`) into `build/lodos-ime/<arch>/lodos-ime`. `--version` prints `lodos-ime <ver>` and exits 0 without connecting.
