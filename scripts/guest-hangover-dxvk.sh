@@ -9,6 +9,10 @@
 #               exists, else x64). x64 = FEX-translated; arm64ec = native ARM64EC (CHPE, T200).
 #   WINE        wine binary used for `reg add` (default: wine)
 #   DRY_RUN=1   print every cp / reg command, touch nothing
+#   VKD3D=1     also install vkd3d-proton (D3D12): x64/d3d12*.dll -> system32,
+#               x86/d3d12*.dll -> syswow64, overrides native. Default 0 (off).
+#   VKD3D_DIR   source dir holding x64/ and x86/ (default: <repo>/build/hangover/vkd3d/vkd3d-proton-3.1)
+#               DRY_RUN prints `VKD3D_COPY <src> -> <dst>` for each planned copy.
 #
 # DLL arch map (verified on the PC copy with `file`):
 #   x64/  = PE32+ x86-64  -> $WINEPREFIX/drive_c/windows/system32
@@ -72,5 +76,33 @@ done
 for d in "${OVERRIDES[@]}"; do
   run "$WINE" reg add 'HKCU\Software\Wine\DllOverrides' /v "$d" /d native /f
 done
+
+# vkd3d-proton (T203, optional): D3D12. Upstream x64/x86 PE reused as-is (LGPL-2.1).
+#   x64/d3d12.dll + x64/d3d12core.dll -> system32 (x86-64, run through FEX)
+#   x86/d3d12.dll + x86/d3d12core.dll -> syswow64 (i386, run through wow64 FEX)
+VKD3D="${VKD3D:-0}"
+VKD3D_DIR="${VKD3D_DIR:-$SELF_DIR/../build/hangover/vkd3d/vkd3d-proton-3.1}"
+VKD3D_DLLS=(d3d12 d3d12core)
+
+if [ "$VKD3D" = 1 ]; then
+  [ -d "$VKD3D_DIR/x64" ] && [ -d "$VKD3D_DIR/x86" ] || {
+    echo "VKD3D_DIR=$VKD3D_DIR has no x64/ and x86/ dirs" >&2; exit 1; }
+  echo "# VKD3D_DIR=$VKD3D_DIR VKD3D=1"
+  for d in "${VKD3D_DLLS[@]}"; do
+    for pair in "x64:$SYS64" "x86:$SYS32"; do
+      src_arch="${pair%%:*}"; dst="${pair#*:}"
+      src="$VKD3D_DIR/$src_arch/$d.dll"
+      [ -f "$src" ] || { echo "missing $src" >&2; exit 1; }
+      if [ "$DRY_RUN" = 1 ]; then
+        printf 'VKD3D_COPY %s -> %s\n' "$src" "$dst/$d.dll"
+      else
+        cp -f "$src" "$dst/$d.dll"
+      fi
+    done
+  done
+  for d in "${VKD3D_DLLS[@]}"; do
+    run "$WINE" reg add 'HKCU\Software\Wine\DllOverrides' /v "$d" /d native /f
+  done
+fi
 
 echo "# done"
