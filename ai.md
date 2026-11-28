@@ -234,6 +234,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 16:00 coord: Groq backup BLOCKED: 9router /v1/responses returns empty output for groq models; codex 0.170 rejects wire_api=chat (broke config -> removed). Plan: direct Groq provider in codex (responses API, key orch/local/groq.key by user). codex login status = Not logged in (user to codexdegis). Self-wakeup scheduled 16:47 (session-only cron).
 2026-11-28 16:00 coord: ROUTER smoke VERIFIED: codex via 9router gemini/gemini-4-hydrogen fixed bug + test ok in 145s (needs </dev/null; runner has it).
 2026-11-28 15:55 coord: user connected Groq in 9router: groq/openai/gpt-oss-120b OK via /v1/chat/completions, /v1/responses returned no text (unverified for codex). NEXT: make 9router combo (gemini-4-hydrogen -> groq gpt-oss-120b) and set ROUTER_MODEL to it; verify codex router smoke (bg test was running at session end). Kilo Code: advised skip (OAuth-proxy risk like Kiro).
 2026-11-28 15:45 coord: ROUTER implementer: codex -c model_provider=ninerouter (~/.codex/config.toml, env NINEROUTER_API_KEY from orch/local/9router.key) model gemini/gemini-4-hydrogen (only working free one: gemini pro/argon 429, gc 403, oc needs wreq-js = browser-impersonation lib, NOT installed). Order: agy -> codex -> router (all tasks) -> local (simple) -> wait. Quota -> router_limited_until 1h. touch orch/ROUTER_OFF to disable.
