@@ -5,7 +5,7 @@ source orch/env.sh
 rm -f docs/screens/T089-*.png
 # rebuild patched wlroots if patch/build script newer than lib (T097: stale lib kept old assert)
 L=build/wlroots-nodrm/libwlroots-0.18.so
-if [ ! -s $L ] || [ patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch -nt $L ] || [ scripts/pc-build-wlroots-nodrm-guest.sh -nt $L ]; then timeout 60m bash scripts/pc-build-wlroots-nodrm-guest.sh >/tmp/T089.wlr.log 2>&1 || { tail -30 /tmp/T089.wlr.log; exit 1; }; fi
+if [ ! -s $L ] || [ $(ls patches/wlroots/0001-lodos-nodrm-gles2-*.patch) -nt $L ] || [ scripts/pc-build-wlroots-nodrm-guest.sh -nt $L ]; then timeout 60m bash scripts/pc-build-wlroots-nodrm-guest.sh >/tmp/T089.wlr.log 2>&1 || { tail -30 /tmp/T089.wlr.log; exit 1; }; fi
 timeout 40m bash scripts/pc-phoc-gles.sh >/tmp/T089.log 2>&1 || { tail -40 /tmp/T089.log; exit 1; }
 r=$(grep -Eo 'PHOC_RENDERER=.*' /tmp/T089.log | tail -1); echo "$r"
 echo "$r" | grep -qi 'zink' || { echo "phoc not on zink"; exit 1; }
