@@ -111,6 +111,21 @@ else
   esac
 fi
 grep -q 'new xdg_toplevel' "$WLOG" || { tail -40 "$WLOG"; echo 'phoc produced no nested surface' >&2; exit 1; }
+if [ "$PHOC_RENDERER" != pixman ]; then
+  # Modeset can produce several valid but blank frames before phoc paints the
+  # first scene. Do not capture the nested framebuffer until wlroots has read
+  # back actual GLES pixels into an SHM commit.
+  READY=0
+  for _ in $(seq 1 "${PC_RENDER_WAIT:-100}"); do
+    if grep -Eq 'LODOS_NODRM shm commit .*nonblack=[1-9][0-9]*/' "$GLOG"; then
+      READY=1
+      break
+    fi
+    kill -0 "$G_PID" 2>/dev/null || { tail -60 "$GLOG"; exit 1; }
+    sleep 0.1
+  done
+  [ "$READY" = 1 ] || { tail -60 "$GLOG"; echo 'GLES SHM readback stayed black' >&2; exit 1; }
+fi
 sleep "${PC_DESKTOP_WAIT:-5}"
 python3 -I tools/wlctl.py "$CTL" dump "$OUT/t091-frame.ppm"
 python3 -I scripts/ppm2png.py "$OUT/t091-frame.ppm" "$SCREENSHOT"
