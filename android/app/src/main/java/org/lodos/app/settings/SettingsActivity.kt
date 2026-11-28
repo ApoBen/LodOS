@@ -204,6 +204,7 @@ class SettingsActivity : Activity() {
                         ?: throw IOException("library unreadable")
                 }
                 panvk.writeAtomic(panvk.icdFile) { out -> out.write(icdJson.toByteArray(Charsets.UTF_8)) }
+                panvk.markSource(org.lodos.app.device.BundledDriverInstaller.SOURCE_USER)
                 getString(R.string.gpu_install_ok)
             } catch (e: IOException) {
                 getString(R.string.gpu_install_failed, e.message ?: "I/O error")

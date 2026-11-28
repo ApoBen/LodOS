@@ -3,6 +3,7 @@ package org.lodos.app.settings
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
+import org.lodos.app.device.BundledDriverInstaller
 import org.lodos.app.device.GuestGpuEnv
 
 /**
@@ -32,9 +33,15 @@ class PanvkDriverFiles(filesDir: File) {
         }
     }
 
+    /** Records who owns the files in [dir] (T190: `source=user` keeps a bundled install from overwriting them). */
+    fun markSource(source: String) {
+        writeAtomic(File(dir, BundledDriverInstaller.MARKER)) { it.write("source=$source\n".toByteArray(Charsets.UTF_8)) }
+    }
+
     fun remove() {
         libFile.delete()
         icdFile.delete()
+        File(dir, BundledDriverInstaller.MARKER).delete()
         File(dir, libFile.name + ".tmp").delete()
         File(dir, icdFile.name + ".tmp").delete()
     }
