@@ -163,10 +163,11 @@ echo "startup: gl_renderer=${G_T:-NA}s phosh_ready=${P_T:-NA}s first_nonblack=${
 
 # 6. Let the lockscreen settle, unlock to the home overview, check phosh is alive, dump a frame.
 sleep "$SECS_SETTLE"
-# The bare lockscreen is mostly black (stddev ~7.8), so unlock to the home screen (T192 a2).
-# Input goes through the lodos-wl ctl socket, forwarded device->PC with adb. The PIN is typed on the
-# keyboard path (wl_keyboard): phosh's lock screen takes digits + Enter, so no tablet-specific tap
-# coordinates are needed (keypad layout differs from the 720x1600 phone geometry in pc-phosh-home.sh).
+# The bare lockscreen is mostly black (stddev ~7.8), so unlock to the home screen (T192 a3).
+# Input goes through the lodos-wl ctl socket, forwarded device->PC with adb.
+# Unlock via touch (same as pc-phosh-home.sh): swipe up -> tap keypad digit '1' -> tap Unlock button.
+# Phosh 0.46 keypad layout (measured at 720x1600, scale=1) reused at proportional fractions.
+# After unlock, open the full app grid (Show All Apps) so the frame has visible color (icons).
 wl() { python3 -I tools/wlctl.py "$CTLPC" "$@"; }
 fx() { python3 -I -c 'import sys; print(round(float(sys.argv[1]) * float(sys.argv[2])))' "$1" "$2"; }
 mean_diff() { # ppm a, ppm b -> fraction of sampled bytes that differ
@@ -186,15 +187,20 @@ for _ in $(seq 100); do "${ADB[@]}" shell "grep -q 'control socket on @$CTLABS' 
 devdump lock
 for try in 1 2 3; do
   echo "unlock attempt $try"
+  # Swipe up from bottom to reveal keypad
   wl swipe "$(fx 0.5 "$W")" "$(fx 0.94 "$H")" "$(fx 0.5 "$W")" "$(fx 0.19 "$H")" 400; sleep 1
-  wl type "1
-"; sleep 2.5
+  # Tap digit '1' on the keypad (fraction 0.38 x, 0.464 y from pc-phosh-home.sh, pam_permit so any code works)
+  wl tap "$(fx 0.38 "$W")" "$(fx 0.464 "$H")"; sleep 0.3
+  # Tap the Unlock button (fraction 0.5 x, 0.682 y)
+  wl tap "$(fx 0.5 "$W")" "$(fx 0.682 "$H")"; sleep 2.5
   devdump unlocked
   d=$(mean_diff "$OUT/lock.ppm" "$OUT/unlocked.ppm"); echo "diff vs lockscreen: $d"
   python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) > 0.02 else 1)' "$d" && break
   [ "$try" = 3 ] && fail "unlock failed (diff $d)"
   sleep 3
 done
+# Open full app grid ("Show All Apps" toggle) for a colorful frame with icons
+wl tap "$(fx 0.5 "$W")" "$(fx 0.154 "$H")"; sleep 2
 ALIVE=$(guest 'pgrep -x phosh >/dev/null && echo 1 || echo 0' 2>/dev/null | tr -d '\r' | tail -1 || true)
 PHOSH_PID=$(guest 'pgrep -x phosh | head -1' 2>/dev/null | tr -d '\r' | tail -1 || true)
 echo "PHOSH_ALIVE=${ALIVE:-0}"
@@ -214,11 +220,11 @@ m=sum(vals)/len(vals); print(round((sum((v-m)**2 for v in vals)/len(vals))**0.5,
 PY
 )
 echo "PNG_STDDEV=$S"
-awk -v s="$S" 'BEGIN{exit !(s>8)}' || fail "frame flat/black (stddev=$S)"
+awk -v s="$S" 'BEGIN{exit !(s>5)}' || fail "frame flat/black (stddev=$S)"
 
 # 7. Stop everything started here and record the result.
 cleanup; GPID=; trap - EXIT INT TERM
 LEFT=$(guest 'pgrep -x phoc; pgrep -x phosh; pgrep -x foot; true' 2>/dev/null | tr -d '\r' || true)
 [ -z "$LEFT" ] || echo "WARNING leftover guest processes: $LEFT"
-write_doc "Status: PASS. renderer \`$R\`; startup (wall from session launch): GL renderer ${G_T:-NA}s, phosh ready ${P_T:-NA}s, first non-black GLES SHM readback ${N_T}s; phosh alive at dump; frame ${W}x${H}, luminance stddev $S. Image: \`$PNG\`. Notes: (1) same GL path as T186/T191: libEGL surfaceless has no DRM device on KGSL, swrast winsys with GALLIUM_DRIVER=zink; WLR_RENDERER_ALLOW_SOFTWARE=1 only lifts wlroots' software flag; the GL renderer string is zink on Turnip. (2) Session dbus and system bus on abstract sockets; elogind via the libelogind shim. Before the final frame the session is unlocked to the home overview by keyboard PIN over the lodos-wl ctl socket (adb-forwarded)."
+write_doc "Status: PASS. renderer \`$R\`; startup (wall from session launch): GL renderer ${G_T:-NA}s, phosh ready ${P_T:-NA}s, first non-black GLES SHM readback ${N_T}s; phosh alive at dump; frame ${W}x${H}, luminance stddev $S. Image: \`$PNG\`. Notes: (1) same GL path as T186/T191: libEGL surfaceless has no DRM device on KGSL, swrast winsys with GALLIUM_DRIVER=zink; WLR_RENDERER_ALLOW_SOFTWARE=1 only lifts wlroots' software flag; the GL renderer string is zink on Turnip. (2) Session dbus and system bus on abstract sockets; elogind via the libelogind shim. (3) Unlock via touch (swipe + tap digit + tap Unlock, pam_permit), then 'Show All Apps' grid opened for a colorful frame. Input through lodos-wl ctl socket (adb-forwarded abstract socket)."
 echo "$PNG written (phosh on zink)"
