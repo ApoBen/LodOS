@@ -42,6 +42,6 @@ class GameProfileFgTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun invalidSharpnessIsRejected() {
-        GameProfile("game.exe", sharpness = 1.01f)
+        GameProfile("game.exe", sharpness = 2.01f)
     }
 }

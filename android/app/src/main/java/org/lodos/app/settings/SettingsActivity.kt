@@ -4,6 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -20,6 +21,10 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, padding, padding, padding)
         }
+        layout.addView(Button(this).apply {
+            text = "Game profiles"
+            setOnClickListener { startActivity(android.content.Intent(this@SettingsActivity, org.lodos.app.game.GameProfilesActivity::class.java)) }
+        })
         val current = store.read()
         val liteChoices = listOf("auto", "on", "off")
         val presetChoices = listOf("off", "quality", "balanced", "performance")
