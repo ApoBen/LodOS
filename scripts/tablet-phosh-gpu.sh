@@ -28,10 +28,16 @@ mkdir -p "$OUT" docs/screens
 rm -f "$GLOG_HOST" "$WLOG_HOST"
 
 [ -f build/rs/arm64/lodos-wl ] || { echo 'build/rs/arm64/lodos-wl missing: bash scripts/build-rs.sh native/lodos-wl --features headless' >&2; exit 1; }
+# T192 a2: rebuild the headless host when its sources are newer (R40); the ctl abstract name needs it.
+if [ -n "$(find native/lodos-wl/src -name '*.rs' -newer build/rs/arm64/lodos-wl -print -quit)" ]; then
+  bash scripts/build-rs.sh native/lodos-wl --features headless
+fi
 [ -s build/u2a/libunix2abstract.so ] || { echo 'build/u2a/libunix2abstract.so missing (T043 build step)' >&2; exit 1; }
 
 PID_WL=
 GPID=
+CTLPC=$PWD/$OUT/ctl.sock                 # PC unix socket, adb-forwarded to the device lodos-wl ctl (T192 a2)
+CTLABS=lodos-t192-ctl                    # abstract name of the lodos-wl ctl socket (filesystem bind is denied to shell)
 write_doc() { # $1 = status line, optional $2 = extra block
   local tmp; tmp=$(mktemp)
   awk '/^## phosh GPU \(T192\)$/{skip=1; next} /^## /{skip=0} !skip' "$DOC" > "$tmp"
@@ -58,6 +64,8 @@ cleanup() {
   set +e
   "${ADB[@]}" shell "p=\$(cat $RUN/lodos-wl.pid 2>/dev/null); [ -n \"\$p\" ] && kill \$p 2>/dev/null; rm -f $RUN/lodos-wl.pid" >/dev/null 2>&1
   guest 'pkill -x phosh 2>/dev/null; pkill -x phoc 2>/dev/null; pkill -x foot 2>/dev/null; pkill -f "[l]odos-t192" 2>/dev/null; sleep 1; pkill -9 -x phosh 2>/dev/null; pkill -9 -x phoc 2>/dev/null; pkill -x elogind 2>/dev/null; pkill -x dbus-daemon 2>/dev/null; true' >/dev/null 2>&1
+  "${ADB[@]}" forward --remove "localfilesystem:$CTLPC" >/dev/null 2>&1
+  rm -f "$CTLPC"
   [ -z "$GPID" ] || { kill "$GPID" 2>/dev/null; wait "$GPID" 2>/dev/null; }
 }
 trap cleanup EXIT INT TERM
@@ -85,7 +93,7 @@ guest 'mkdir -p /var/lib/dbus /etc/machine-id.d; grep -qE "^[0-9a-f]{32}$" /etc/
 "${ADB[@]}" shell "mkdir -p $HOST/bin $RUN && chmod 700 $RUN && rm -f $RUN/lodos-wl $RUN/lodos-wl.lock $DUMP $RUN/lodos-wl.log $RUN/lodos-wl.pid"
 "${ADB[@]}" push build/rs/arm64/lodos-wl "$HOST/bin/lodos-wl" >/dev/null
 "${ADB[@]}" shell "chmod 755 $HOST/bin/lodos-wl"
-"${ADB[@]}" shell "XKB_CONFIG_ROOT=$RFS/usr/share/X11/xkb LODOS_WL_NO_DMABUF=1 LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP=$DUMP nohup $HOST/bin/lodos-wl $RUN/lodos-wl >$RUN/lodos-wl.log 2>&1 </dev/null & echo \$! >$RUN/lodos-wl.pid"
+"${ADB[@]}" shell "XKB_CONFIG_ROOT=$RFS/usr/share/X11/xkb LODOS_WL_NO_DMABUF=1 LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP=$DUMP LODOS_WL_CTL=@$CTLABS nohup $HOST/bin/lodos-wl $RUN/lodos-wl >$RUN/lodos-wl.log 2>&1 </dev/null & echo \$! >$RUN/lodos-wl.pid"
 for _ in $(seq 1 100); do
   "${ADB[@]}" shell "grep -q 'listening on abstract @lodos-lodos-wl' $RUN/lodos-wl.log 2>/dev/null" && break
   sleep .1
@@ -153,8 +161,39 @@ case "$R" in *zink*|*Zink*) ;; *) fail "renderer is not zink: $R" ;; esac
 case "$R" in *llvmpipe*|*softpipe*|*swrast*|*lavapipe*|*Lavapipe*) fail "software renderer: $R" ;; esac
 echo "startup: gl_renderer=${G_T:-NA}s phosh_ready=${P_T:-NA}s first_nonblack=${N_T}s (wall from session launch)"
 
-# 6. Let the lockscreen settle, check phosh is alive, then dump a frame from the host lodos-wl.
+# 6. Let the lockscreen settle, unlock to the home overview, check phosh is alive, dump a frame.
 sleep "$SECS_SETTLE"
+# The bare lockscreen is mostly black (stddev ~7.8), so unlock to the home screen (T192 a2).
+# Input goes through the lodos-wl ctl socket, forwarded device->PC with adb. The PIN is typed on the
+# keyboard path (wl_keyboard): phosh's lock screen takes digits + Enter, so no tablet-specific tap
+# coordinates are needed (keypad layout differs from the 720x1600 phone geometry in pc-phosh-home.sh).
+wl() { python3 -I tools/wlctl.py "$CTLPC" "$@"; }
+fx() { python3 -I -c 'import sys; print(round(float(sys.argv[1]) * float(sys.argv[2])))' "$1" "$2"; }
+mean_diff() { # ppm a, ppm b -> fraction of sampled bytes that differ
+  python3 -I - "$1" "$2" <<'PY'
+import sys
+a, b = (open(p, 'rb').read().split(b'\n', 3)[3] for p in sys.argv[1:3])
+n = min(len(a), len(b)); st = max(1, n // 50000)
+print(sum(a[i] != b[i] for i in range(0, n, st)) / len(range(0, n, st)))
+PY
+}
+devdump() { # $1 = name -> $OUT/$1.ppm via the device ctl (device path, then adb pull)
+  wl dump "$RUN/$1.ppm" >/dev/null && "${ADB[@]}" pull "$RUN/$1.ppm" "$OUT/$1.ppm" >/dev/null
+}
+rm -f "$CTLPC"
+"${ADB[@]}" forward "localfilesystem:$CTLPC" "localabstract:$CTLABS" >/dev/null || fail 'adb forward of lodos-wl ctl failed'
+devdump lock
+for try in 1 2 3; do
+  echo "unlock attempt $try"
+  wl swipe "$(fx 0.5 "$W")" "$(fx 0.94 "$H")" "$(fx 0.5 "$W")" "$(fx 0.19 "$H")" 400; sleep 1
+  wl type "1
+"; sleep 2.5
+  devdump unlocked
+  d=$(mean_diff "$OUT/lock.ppm" "$OUT/unlocked.ppm"); echo "diff vs lockscreen: $d"
+  python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) > 0.02 else 1)' "$d" && break
+  [ "$try" = 3 ] && fail "unlock failed (diff $d)"
+  sleep 3
+done
 ALIVE=$(guest 'pgrep -x phosh >/dev/null && echo 1 || echo 0' 2>/dev/null | tr -d '\r' | tail -1 || true)
 PHOSH_PID=$(guest 'pgrep -x phosh | head -1' 2>/dev/null | tr -d '\r' | tail -1 || true)
 echo "PHOSH_ALIVE=${ALIVE:-0}"
@@ -180,5 +219,5 @@ awk -v s="$S" 'BEGIN{exit !(s>8)}' || fail "frame flat/black (stddev=$S)"
 cleanup; GPID=; trap - EXIT INT TERM
 LEFT=$(guest 'pgrep -x phoc; pgrep -x phosh; pgrep -x foot; true' 2>/dev/null | tr -d '\r' || true)
 [ -z "$LEFT" ] || echo "WARNING leftover guest processes: $LEFT"
-write_doc "Status: PASS. renderer \`$R\`; startup (wall from session launch): GL renderer ${G_T:-NA}s, phosh ready ${P_T:-NA}s, first non-black GLES SHM readback ${N_T}s; phosh alive at dump; frame ${W}x${H}, luminance stddev $S. Image: \`$PNG\`. Notes: (1) same GL path as T186/T191: libEGL surfaceless has no DRM device on KGSL, swrast winsys with GALLIUM_DRIVER=zink; WLR_RENDERER_ALLOW_SOFTWARE=1 only lifts wlroots' software flag; the GL renderer string is zink on Turnip. (2) Session dbus on an abstract socket; no system bus/elogind in this session (phosh runs without logind)."
+write_doc "Status: PASS. renderer \`$R\`; startup (wall from session launch): GL renderer ${G_T:-NA}s, phosh ready ${P_T:-NA}s, first non-black GLES SHM readback ${N_T}s; phosh alive at dump; frame ${W}x${H}, luminance stddev $S. Image: \`$PNG\`. Notes: (1) same GL path as T186/T191: libEGL surfaceless has no DRM device on KGSL, swrast winsys with GALLIUM_DRIVER=zink; WLR_RENDERER_ALLOW_SOFTWARE=1 only lifts wlroots' software flag; the GL renderer string is zink on Turnip. (2) Session dbus and system bus on abstract sockets; elogind via the libelogind shim. Before the final frame the session is unlocked to the home overview by keyboard PIN over the lodos-wl ctl socket (adb-forwarded)."
 echo "$PNG written (phosh on zink)"
