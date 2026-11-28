@@ -92,6 +92,7 @@ static vkbc *icd_conn_locked(void) {
     return g_conn;
 }
 
+#ifndef ICD_UNIT_TEST
 __attribute__((destructor)) static void icd_fini(void) {
     pthread_mutex_lock(&g_mu);
     if (g_conn) {
@@ -100,6 +101,7 @@ __attribute__((destructor)) static void icd_fini(void) {
     }
     pthread_mutex_unlock(&g_mu);
 }
+#endif
 
 static void log_missing(const char *where, const char *name) {
     static pthread_mutex_t log_mu = PTHREAD_MUTEX_INITIALIZER;
