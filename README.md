@@ -110,6 +110,11 @@ scripts/stage-jnilibs.sh
 cd android && ./gradlew assembleDebug
 ```
 
+## Tests
+
+- Host native testleri: `bash scripts/ci-native.sh` (cargo, GPU/ekran/adb/gradle gerektirmez; çıktı `CRATE <ad> PASS|FAIL` satırları).
+- JVM birim testleri: `cd android && ./gradlew testDebugUnitTest`. CI: `.github/workflows/ci.yml`.
+
 ## Telefon olmadan PC'de deneme
 
 PC'de root gerektirmeyen bir Debian misafiri kurun:
