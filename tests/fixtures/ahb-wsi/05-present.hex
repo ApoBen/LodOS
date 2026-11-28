@@ -1,0 +1,5 @@
+# PRESENT req_id=3 surface_id=42 slot_id=2 width=720 height=1600 stride_bytes=2880 drm_fourcc=0x34324241 drm_modifier=0x0 status=0 flags=0x3
+4c 41 48 42 01 00 04 00 03 00 00 00 2a 00 00 00
+02 00 00 00 d0 02 00 00 40 06 00 00 40 0b 00 00
+41 42 32 34 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 03 00 00 00
