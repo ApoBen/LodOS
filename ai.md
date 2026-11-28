@@ -159,7 +159,7 @@ P5 generalize + github + CI
 [x] T094 P1 phone input E2E: touch+key LODOS_INPUT_RX on phone (codex)
 [x] T095 bvw README what/why/test/upstreamable (codex)
 [x] T096 patched wlroots full ABI (drm,libinput,xwayland), 327 phoc wlr_* imports exported (codex)
-[ ] T097 phoc via zink: a8 PHOC_RENDERER=zink on Arc OK, PNG black = phoc SIGSEGV after first toplevel -> todo max11 dep T111 (pcdisplay)
+[~] T097 phoc via zink: a9 desc-template int-handle fix (from T111 bt), a10 accept on Arc pending, max11 (pcdisplay)
 [x] T098 FG 4a-1: D copy present AFTER R, gray R32 D32 R40 (codex)
 [x] T099 FG 4a-2b FRAMEGEN=3 blend: gray R32 M36 R40 midpoint PASS (a9, cur sampled view fix) (codex)
 [x] T100 lite rootfs 76.5MB vs 138.7MB (0.552), deterministic; blocked only by my accept SIGPIPE bug (fixed) (codex)
@@ -172,13 +172,16 @@ P5 generalize + github + CI
 [x] T107 scripts/check-patches.sh linter + GEMINI.md rule, existing patches pass (codex)
 [x] T108 P1 parseSpec Result + SetupActivity retry error UI, 5 JVM (codex)
 [x] T109 LODOS_FG_STATS GPU timestamps: Arc fsr ~0.29ms insert ~0.05ms (codex)
-[ ] T110 P1 phone launcher icon -> LaunchRouter -> phosh, no debug harness, swipe changes screen (carbon, phone+gradle+pcdisplay; a1 cut by quota)
-[ ] T111 PC phoc SIGSEGV backtrace (PHOC_BT=1, LD_PRELOAD segv handler) for T097 (carbon, pcdisplay)
-[ ] T112 lodos-fg PH_PATTERN=move + blend ghost baseline (neon, pure PC) -> next FRAMEGEN=5 flow-warp
-[ ] T113 P1 child process logs -> filesDir/logs rotated (DaemonLogs), 4 JVM (neon, gradle)
+[ ] T110 P1 launcher->phosh: a1 hit secure Android keyguard (passcode) -> needs phone unlocked (OPEN), phone away
+[x] T111 phoc segv bt: fault in icd_apply_desc_template (mesa zink stack) -> T097 a9 fix
+[ ] T112 FG move scene: blocked a4 (R dumps all-black, M has square) -> review47 carbon max7, layer.c R/dump path allowed (pure PC)
+[ ] T114 P1 bug report .log.1 + Redactor (emails/sdcard/serial/ip), >=5 JVM (neon, gradle)
+[ ] T115 vk-bridge desc-template registry ASan/threads unit test (neon, pure PC)
+[x] T113 DaemonLogs rotated filesDir/logs, 4 JVM ok
 (live status: task files frontmatter)
 
 ## OPEN (need user)
+- 2026-11-28 review47: T110 swipe accept hits Android passcode keyguard. When phone is replugged, keep it unlocked (or set screen-lock timeout long) during phone tasks? Agents have no credentials.
 - 2026-11-27 review26: T025 (elogind Inhibit) parked as status:user — no action needed; say if you want it prioritized before P1 polish.
 - 2026-11-27 GitHub: PUBLIC repo https://github.com/ApoBen/LodOS (remote origin, branch master). Before making it public: DONE 2026-11-27: noreply author, serial -> $ANDROID_SERIAL, personal notes removed, LICENSE + README, pre-commit privacy hook.
 - 2026-11-28 USER: Grok OFF (orch/GROK_OFF) - may bill credits; do not re-enable without user OK.
@@ -191,6 +194,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review47: T111 ok (bt -> icd desc-template NULL), T113 ok (4 JVM); T112 blocked: R frames dump black w/ move scene (M fine) -> carbon, layer.c dump path allowed, max7; T097 a10 awaiting Arc accept; T110 keyguard -> OPEN; +T114 bug-report redact (gradle) +T115 desc-template ASan test (PC)
 2026-11-28 11:36 coord: user switched codex account (old one limited to 12-01); runner running T110+T112 on codex; phone away ~1h; NO_SHUTDOWN kept
 2026-11-28 review46: T099 ok (blend M=36 midpoint), T108 ok (5 JVM), T109 ok (fsr 0.29ms/insert 0.05ms Arc); T097 a8 zink renderer on Arc but phoc SIGSEGV -> T111 backtrace diag, T097 dep T111 max11; +T112 FG moving scene (PC) T113 daemon logs (gradle); all free quotas hit 03:33 -> poweroff, restarted 11:28; R44
 2026-11-28 11:30 coord: codex 30d quota 100% (reset 12-28), agy OFF, grok OFF -> no implementer; T110 a1 reached phosh lockscreen via launcher (docs/screens/T110-launcher-phosh.png) but accept not run; T097 blocked a8; orch/NO_SHUTDOWN set during interactive session
