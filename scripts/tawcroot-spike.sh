@@ -29,6 +29,15 @@ if [ "$(git -C "$SRC" rev-parse HEAD)" != "$TAWC_COMMIT" ]; then
   git -C "$SRC" -c advice.detachedHead=false checkout -q "$TAWC_COMMIT"
 fi
 
+# 1b. LodOS patches on top of the pin (patches/tawc/*.patch, T179). Idempotent: a patch whose
+# reverse applies is already in the tree and is skipped.
+for p in "$ROOT"/patches/tawc/*.patch; do
+  [ -e "$p" ] || continue
+  if git -C "$SRC" apply --check --reverse "$p" 2>/dev/null; then continue; fi
+  log "applying $(basename "$p")"
+  git -C "$SRC" apply "$p" || { log "patch failed: $p"; exit 1; }
+done
+
 # 2. build tawcroot (host x86_64, static, freestanding). Build cmd: make -C tawcroot tawcroot (CC=cc)
 if [ ! -x "$TAWCROOT" ]; then
   log "building tawcroot: make -C third_party/src/tawc/tawcroot tawcroot"
