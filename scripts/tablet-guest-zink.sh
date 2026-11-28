@@ -86,3 +86,24 @@ awk '/^## Guest zink GLES \(T151\)$/{skip=1; next} /^## /{skip=0} !skip' "$DOC" 
 } >> "$tmp"
 mv "$tmp" "$DOC"
 echo "wrote $DOC section"
+
+# T161 GLES fill-rate/draw bench (opt-in: BENCH=1). Same env as the CASE run.
+if [ "${BENCH:-0}" = 1 ]; then
+  BO=$(guest 'cd /tmp && VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lodos_freedreno_icd.json MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink EGL_PLATFORM=surfaceless /tmp/glesprobe --bench 600' 2>&1)
+  BO=${BO//$TABLET_SERIAL/<serial>}
+  echo "$BO"
+  tmp=$(mktemp)
+  awk '/^## GLES bench \(T161\)$/{skip=1; next} /^## /{skip=0} !skip' "$DOC" > "$tmp"
+  {
+    echo
+    echo '## GLES bench (T161)'
+    echo
+    echo 'glesprobe `--bench 600`: 1280x720 RGBA8 FBO, 8 blended fullscreen textured quads/frame, glFinish every 60 frames.'
+    echo
+    echo '```text'
+    echo "$BO"
+    echo '```'
+  } >> "$tmp"
+  mv "$tmp" "$DOC"
+  echo "wrote $DOC bench section"
+fi
