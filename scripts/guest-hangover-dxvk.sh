@@ -5,13 +5,16 @@
 # usage: guest-hangover-dxvk.sh [WINEPREFIX]
 #   WINEPREFIX  default: $HOME/.wine
 #   DXVK_DIR    source dir holding x64/ and x32/ (default: <repo>/build/hangover/dxvk/dxvk-v2.7.1 on PC)
+#   DXVK_ARCH   x64|arm64ec: which dir feeds system32 (default: arm64ec if $DXVK_DIR/arm64ec
+#               exists, else x64). x64 = FEX-translated; arm64ec = native ARM64EC (CHPE, T200).
 #   WINE        wine binary used for `reg add` (default: wine)
 #   DRY_RUN=1   print every cp / reg command, touch nothing
 #
 # DLL arch map (verified on the PC copy with `file`):
 #   x64/  = PE32+ x86-64  -> $WINEPREFIX/drive_c/windows/system32
 #   x32/  = PE32  i386    -> $WINEPREFIX/drive_c/windows/syswow64
-#   arm64ec/ = PE32+ machine x86-64 (0x8664, same as x64/); NOT used here.
+#   arm64ec/ = PE32+ machine x86-64 (0x8664, same as x64/) + CHPE metadata (arm64ec=yes
+#              per tools/pe-chpe.py, T200); used for system32 when DXVK_ARCH=arm64ec.
 #   aarch64/ = PE32+ ARM64 (pure native arm64); NOT used here (no native ARM64 Windows side).
 #
 # Guest path: the tar is extracted on the PC only. To run in the guest, copy the
@@ -27,6 +30,14 @@ DRY_RUN="${DRY_RUN:-0}"
 DLLS=(d3d8 d3d9 d3d10core d3d11 dxgi)
 OVERRIDES=(d3d8 d3d9 d3d10core d3d11 dxgi)
 
+if [ -z "${DXVK_ARCH:-}" ]; then
+  if [ -d "$DXVK_DIR/arm64ec" ]; then DXVK_ARCH=arm64ec; else DXVK_ARCH=x64; fi
+fi
+case "$DXVK_ARCH" in
+  x64|arm64ec) ;;
+  *) echo "DXVK_ARCH must be x64 or arm64ec (got '$DXVK_ARCH')" >&2; exit 1 ;;
+esac
+
 SYS64="$WINEPREFIX/drive_c/windows/system32"
 SYS32="$WINEPREFIX/drive_c/windows/syswow64"
 
@@ -38,19 +49,19 @@ run() {
   fi
 }
 
-[ -d "$DXVK_DIR/x64" ] && [ -d "$DXVK_DIR/x32" ] || {
-  echo "DXVK_DIR=$DXVK_DIR has no x64/ and x32/ dirs" >&2; exit 1; }
+[ -d "$DXVK_DIR/$DXVK_ARCH" ] && [ -d "$DXVK_DIR/x32" ] || {
+  echo "DXVK_DIR=$DXVK_DIR has no $DXVK_ARCH/ and x32/ dirs" >&2; exit 1; }
 
 if [ "$DRY_RUN" != 1 ]; then
   [ -d "$SYS64" ] && [ -d "$SYS32" ] || {
     echo "not a Wine prefix (missing $SYS64 or $SYS32); run wineboot first" >&2; exit 1; }
 fi
 
-echo "# DXVK_DIR=$DXVK_DIR"
+echo "# DXVK_DIR=$DXVK_DIR DXVK_ARCH=$DXVK_ARCH"
 echo "# WINEPREFIX=$WINEPREFIX DRY_RUN=$DRY_RUN"
 
 for d in "${DLLS[@]}"; do
-  for pair in "x64:$SYS64" "x32:$SYS32"; do
+  for pair in "$DXVK_ARCH:$SYS64" "x32:$SYS32"; do
     src_arch="${pair%%:*}"; dst="${pair#*:}"
     src="$DXVK_DIR/$src_arch/$d.dll"
     [ -f "$src" ] || { echo "missing $src" >&2; exit 1; }
