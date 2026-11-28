@@ -355,9 +355,12 @@ diff --git a/render/gles2/texture.c b/render/gles2/texture.c
 index f9ad4cc..13ad83c 100644
 --- a/render/gles2/texture.c
 +++ b/render/gles2/texture.c
-@@ -344,8 +344,46 @@ static struct wlr_texture *gles2_texture_from_pixels(
+@@ -344,8 +344,49 @@ static struct wlr_texture *gles2_texture_from_pixels(
  	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
  	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++	/* A level-0 SHM upload has no mipmaps; avoid the incomplete default sampler. */
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
  	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, stride / drm_fmt->bytes_per_block);
 -	glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0,
 -		fmt->gl_format, fmt->gl_type, data);
