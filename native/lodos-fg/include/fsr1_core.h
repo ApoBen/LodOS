@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 #ifndef LODOS_FSR1_CORE_H
 #define LODOS_FSR1_CORE_H
 #include <vulkan/vulkan.h>

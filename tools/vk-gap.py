@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 """vk-gap (T206): report Vulkan extensions/features a translation layer needs vs a device.
 
 Requirement files (data/vk-requirements/*.json) are extracted from upstream source

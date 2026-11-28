@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Phone guest session payload. Host lodos-wl is exposed via /run/host-xdg.
 set -eu
 R=/tmp/lodos-phone-desk

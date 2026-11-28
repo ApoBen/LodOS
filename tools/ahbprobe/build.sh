@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build ahbprobe for aarch64 Android (API 29) with NDK clang.
 set -e
 cd "$(dirname "$0")"

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T017: build APK with jniLibs (proot, loader, lodos-wl), install, run ProbeActivity at app uid, dump LODOS_PROBE log.
 # exit 2 + NEEDS_USER_INSTALL if HyperOS blocks adb install (R7).
 set -euo pipefail

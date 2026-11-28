@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build static (musl) lodos-init + systemctl shim for the glibc proot guest (R18).
 # Usage: scripts/build-init.sh <x86_64|aarch64>   Out: build/init/<arch>/{lodos-init,systemctl}
 # Toolchain: rustup musl targets (self-contained crt/libc.a) linked by rust-lld; no sudo,

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* T041: external semaphore/fence fd round-trip through libvulkan_lodos.so -> vkb_server -> host ICD.
  * Semaphore A (exportable, SYNC_FD or OPAQUE_FD) is signaled by an empty submit, exported to an fd
  * (passed host->guest via SCM_RIGHTS), imported into semaphore B (fd passed guest->host), then a

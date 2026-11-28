@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T042 gesture driver, called by `pc-desktop.sh phosh-home` once phosh is up. args: ctl W H outdir
 # All input goes through the lodos-wl control socket (tools/wlctl.py) -> wl_touch/wl_keyboard -> phoc -> phosh.
 # Coordinates are fractions of W/H (phosh 0.46 layout, scale 1, measured at 720x1600).

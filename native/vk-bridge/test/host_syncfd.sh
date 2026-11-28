@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T041: PC-host external semaphore/fence fd round-trip through libvulkan_lodos.so -> vk-bridge -> host Intel ICD.
 # No phone needed. Prints: VKB syncfd ok sem=<type> fence=<type|skip> calls=<C>
 set -euo pipefail

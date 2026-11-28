@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* vk-bridge v0 host roundtrip test: fill -> encode -> decode -> deep-compare, per cmd. */
 #include <stdio.h>
 #include <stdlib.h>

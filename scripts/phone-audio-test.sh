@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T087: exercise the installed app's managed guest audio path on a connected phone.
 set -euo pipefail
 cd "$(dirname "$0")/.."

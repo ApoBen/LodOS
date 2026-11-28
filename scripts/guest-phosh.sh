@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Idempotent: install phosh stack in Debian guest (proot on phone) + smoke-probe binaries.
 # usage: scripts/guest-phosh.sh   (needs scripts/guest-setup.sh done)
 # elogind Conflicts: systemd (trixie; dbus-user-session needs systemd) -> tried via apt -s, dropped if unsolvable.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* T119: verify mapped shadow readback after every supported completion primitive. */
 #include <stdint.h>
 #include <stdio.h>

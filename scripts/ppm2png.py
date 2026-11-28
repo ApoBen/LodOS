@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 """ppm2png.py in.ppm out.png — binary P6 (maxval 255) to RGB PNG, stdlib only."""
 import sys, zlib, struct
 

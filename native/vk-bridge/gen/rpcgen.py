@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 """lodos-vk-bridge RPC codegen (called from gen.py). Emits a request/reply layer on top of vkb_wire.h.
 
 files: vkb_rpc.h          ids, client API protos (vkbc_<cmd>), server fn table + dispatch

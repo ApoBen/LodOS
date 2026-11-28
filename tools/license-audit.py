@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 """Audit file classifications, SPDX headers, and GPL-3.0 compatibility of third-party/patched components."""
 
 from __future__ import annotations
@@ -11,9 +13,15 @@ import sys
 
 OWN_SOURCE_EXTS = {
     ".c", ".cc", ".cmake", ".comp", ".cpp", ".h", ".hpp",
-    ".java", ".kt", ".kts", ".map", ".pa", ".py", ".rs", ".sh",
+    ".java", ".js", ".kt", ".kts", ".map", ".pa", ".py", ".rs", ".sh",
+    ".toml", ".xml", ".yaml", ".yml",
 }
 OWN_SOURCE_NAMES = {"CMakeLists.txt", "gradlew", "pre-commit"}
+GENERATED_PREFIXES = ("CMakeFiles/",)
+EXEMPT_EXTS = {
+    ".bat", ".gitignore", ".in", ".ini", ".jar", ".json", ".lock",
+    ".md", ".png", ".properties", ".txt",
+}
 SPDX_RE = re.compile(
     r"SPDX-License-Identifier:\s*([A-Za-z0-9_.+\-()]+(?:\s+(?:OR|AND|WITH)\s+[A-Za-z0-9_.+\-()]+)*)",
     re.I,
@@ -87,7 +95,11 @@ def is_gitignored(root: Path, rel_path: str) -> bool:
 
 
 def is_own_source(rel: str) -> bool:
+    if any(rel.startswith(pref) for pref in GENERATED_PREFIXES):
+        return False
     p = Path(rel)
+    if p.suffix in EXEMPT_EXTS:
+        return False
     return p.suffix in OWN_SOURCE_EXTS or p.name in OWN_SOURCE_NAMES
 
 

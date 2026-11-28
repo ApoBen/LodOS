@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T094: send Android touch/key input through the guest Wayland seat and capture client events.
 set -euo pipefail
 cd "$(dirname "$0")/.."

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build leegao/bionic-vulkan-wrapper (Mesa "wrapper" vk driver) for Android arm64 (NDK r30, API 29).
 # Output: build/vk-layer/arm64/libvulkan_lodos_mali.so  (wraps /system/lib64/libvulkan.so, BCn via compute)
 set -euo pipefail

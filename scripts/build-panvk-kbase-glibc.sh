@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Cross build glibc PanVK (libvulkan_panfrost.so) for the Debian guest on a PC.
 # Same flow as scripts/build-turnip-glibc.sh: pinned upstream Mesa source,
 # optional LodOS patch series, meson cross build inside the PC trixie rootfs.

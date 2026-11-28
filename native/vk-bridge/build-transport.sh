@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T015: build vk-bridge transport test for host (gcc) + android arm64 (NDK clang), run both.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

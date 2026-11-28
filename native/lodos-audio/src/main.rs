@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 use lodos_audio::{Backend, Server, WavBackend};
 use std::path::PathBuf;
 

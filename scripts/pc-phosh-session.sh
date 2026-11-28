@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Guest-side (PC x86_64 trixie, proot -0) phosh session payload, run by scripts/pc-desktop.sh phosh.
 # D3 sysvinit-less bring-up (T021 learnings, PC variant: path AF_UNIX sockets work, netlink ok -> no LD_PRELOAD shims):
 #   system dbus (stock system.conf minus <user>/pidfile) -> elogind -> dbus-run-session phoc -E phosh.

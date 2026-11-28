@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 """Report whether a PE file carries ARM64EC/CHPE metadata.
 
 usage: python3 -I tools/pe-chpe.py FILE.dll

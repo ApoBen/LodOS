@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 // vkprobe: dump Vulkan device capabilities as JSON. dlopen("libvulkan.so"), no layers.
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan.h>

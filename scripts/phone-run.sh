@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Run a shell command inside the Debian guest on phone via proot (adb shell, shell uid).
 # usage: scripts/phone-run.sh '<cmd>'   env EXTRA_BINDS='-b host:guest ...' adds proot binds
 set -euo pipefail

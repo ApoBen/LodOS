@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T023: Guest glibc Vulkan ICD v0 (libvulkan_lodos.so) -> vk-bridge -> bionic vkb_server.
 # Builds vkb_server with NDK r30 (cmds_icd.txt), builds libvulkan_lodos.so inside Debian proot with
 # guest gcc, installs /usr/share/vulkan/icd.d/lodos_icd.json, runs vulkaninfo --summary.

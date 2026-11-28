@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T176: tawcroot (wmww/tawc, rootless seccomp+SIGSYS chroot, no ptrace) vs proot (D4) on PC x86_64.
 # Read-only use of build/pc-rootfs (never written to: no mkdir/bind targets created in it).
 # Output lines (parsed by orch/accept/T176.sh):

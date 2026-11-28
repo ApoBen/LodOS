@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! Runtime control socket (headless only, T042): `LODOS_WL_CTL=<path>` -> AF_UNIX stream listener.
 //! `LODOS_WL_CTL=@<name>` binds an abstract socket instead (Android: the shell uid may not bind
 //! filesystem AF_UNIX paths under /data/local/tmp, T192 a2); reach it with `adb forward ... localabstract:<name>`.

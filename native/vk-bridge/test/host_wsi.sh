@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T047: PC-host guest-side WSI. vkcube --wsi wayland -> libvulkan_lodos.so (VK_KHR_wayland_surface + swapchain
 # implemented in the ICD: bridged image -> readback -> wl_shm) -> vkb_server -> host Intel ICD,
 # presented on lodos-wl headless; PPM dumped after N commits -> docs/screens/T047-wsi.png.

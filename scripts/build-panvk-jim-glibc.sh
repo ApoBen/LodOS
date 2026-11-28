@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Cross build glibc PanVK (libvulkan_panfrost.so) for the Debian guest on a PC, from the
 # JimVulkan/mali-panvk tree directly (T184). That tree is a full Mesa 27.0.0-devel tree whose
 # kbase backend (src/panfrost/lib/kmod/kbase_kmod.c, SPDX MIT) is always compiled in: no

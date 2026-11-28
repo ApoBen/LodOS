@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* libvkbridge_client: plain C API over the vk-bridge transport (not an ICD yet).
  * vkbc_<vkCmd>(c, ...) for each bridged cmd: see generated vkb_rpc.h. */
 #ifndef VKBC_H

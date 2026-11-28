@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T035: PC-host Mesa Zink (surfaceless EGL + GLES2) over libvulkan_lodos.so -> vkb_server -> host Intel ICD.
 # No phone needed. Verifies eglinfo -B -p surfaceless + 256x256 red triangle readback, prints:
 #   VKB zink triangle ok renderer=<str> center=0x.. corner=0x..

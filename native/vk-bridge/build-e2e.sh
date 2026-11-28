@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T018: vk-bridge e2e v0. gen.py (rpc) -> NDK r30 aarch64 build (server: dynamic PIE, dlopens system
 # libvulkan.so; client: static) -> adb push -> start server bg, run client, kill server, print outputs.
 # HOST=1: also build+run on host against host libvulkan first.

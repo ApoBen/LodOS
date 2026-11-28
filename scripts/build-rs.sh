@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build a Rust crate for arm64 Android (API 29) via cargo-ndk.
 # Usage: scripts/build-rs.sh <crate-dir> [cargo args...]   Out: build/rs/arm64/<bin(s) + lib*.so>
 set -euo pipefail

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Package the PanVK GPU driver as a versioned tarball + manifest (T205).
 # Usage: scripts/package-gpu-driver.sh [SRC_DIR]
 #   SRC_DIR: directory containing libvulkan_panfrost.so and panfrost_icd.aarch64.json

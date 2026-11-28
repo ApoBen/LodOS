@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T056: test whether the pinned Android bionic wrapper ICD can load in the glibc guest.
 set -uo pipefail
 cd "$(dirname "$0")/.."

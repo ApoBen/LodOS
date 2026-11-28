@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T163: glmark2 baseline on the PC host GPU (Intel Arc A750, DG2) for comparison with the tablet (T162).
 # Two runs, same settings as T162 (-s 1280x720 --off-screen, default scene set):
 #   a) NATIVE: Mesa iris (Intel Arc A750) over GLX on the host X server (DISPLAY=:0)

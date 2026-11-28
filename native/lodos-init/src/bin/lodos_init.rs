@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;

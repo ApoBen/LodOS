@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 package org.lodos.app.setup
 
 /** Pure storage and byte-progress calculations for rootfs installation. */

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! JNI bindings for `org.lodos.app.setup.NativeRootfs`.
 
 use std::ffi::{CStr, CString};

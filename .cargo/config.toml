@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 [target.aarch64-linux-android]
 rustflags = [
   "-C", "link-arg=-Wl,-z,max-page-size=16384",

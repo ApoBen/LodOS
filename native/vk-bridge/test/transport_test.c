@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* transport_test: fork server/client over socketpair; rings (memfd) passed via SCM_RIGHTS.
  * 1) 100k msgs random size 1..64KiB (seed fixed) c2s, server replies checksum s2c.
  * 2) FDPASS: client sends memfd, server writes pattern, client verifies.

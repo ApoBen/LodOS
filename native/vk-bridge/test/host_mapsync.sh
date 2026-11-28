@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T119: mapped host-visible memory readback across Vulkan wait modes.
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1

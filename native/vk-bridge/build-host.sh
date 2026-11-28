@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # host-only build+test of vk-bridge codegen: gen.py -> build/vk-bridge/gen, gcc, run roundtrip.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)

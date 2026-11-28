@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* vk-bridge transport: control socket msgs with up to SOCK_MAX_FDS fds (SCM_RIGHTS). */
 #ifndef VKB_SOCK_H
 #define VKB_SOCK_H

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T019: R1 proof. vk-bridge client built with guest glibc gcc INSIDE proot/Debian talks to the
 # bionic vkb_server (T018, shell uid, outside proot) over abstract @lodos-vk + memfd SCM_RIGHTS.
 # Steps: host gen.py + NDK server build -> push sources into guest -> guest gcc build -> run.

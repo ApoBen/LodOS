@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Cross build glibc Turnip for the Debian guest; KGSL is opened by the guest
 # process directly on Adreno devices.
 set -euo pipefail

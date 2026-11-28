@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 use lodos_audio::*;
 use std::io::Write;
 use std::os::unix::net::UnixStream;

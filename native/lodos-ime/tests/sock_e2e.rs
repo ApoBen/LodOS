@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! End-to-end: run the built `lodos-ime --dry-run` against a fake app socket.
 //! No Wayland compositor needed; runs in default and `--features wl` builds.
 

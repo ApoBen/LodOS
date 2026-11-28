@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! CLI wrapper for lodos-wl (Android spike / PC headless Wayland host).
 use std::path::PathBuf;
 

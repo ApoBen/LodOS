@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T087 app-uid guest: existing audio-start launcher -> relay -> app-owned AAudio.
 set -euo pipefail
 "/tmp/T087-audio-start.sh" >/tmp/T087-pulse.log 2>&1 &

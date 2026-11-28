@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* T035: PC-host surfaceless EGL + OpenGL ES 2.0 offscreen triangle over Mesa Zink -> libvulkan_lodos.so -> vkb_server.
  * Renders a red triangle on a cleared black 256x256 RGBA8 FBO, reads back pixels via glReadPixels,
  * verifies center red + corners black, optionally writes out.ppm, and prints:

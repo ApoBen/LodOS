@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T162: glmark2 score on the tablet guest via Mesa zink -> glibc Turnip -> KGSL.
 # glmark2 is built in the guest from pinned upstream source with the null-glesv2 flavor:
 # EGL surfaceless platform + --off-screen FBO. No display server or window-system WSI is

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T051: PC-host zink GL on wayland. eglgears_wayland (EGL wayland, MESA_LOADER_DRIVER_OVERRIDE=zink -> kopper)
 # -> libvulkan_lodos.so (T047 ICD WSI: wl_shm) -> vkb_server -> host Intel ICD, presented on lodos-wl headless;
 # PPM dumped after N commits -> docs/screens/T051-zink-wsi.png. No phone needed.

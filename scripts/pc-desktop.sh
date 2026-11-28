@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # PC desktop bring-up: lodos-wl headless (host) -> phoc nested (guest, wlroots wayland backend, pixman) -> foot.
 # usage: scripts/pc-desktop.sh [foot|phosh|phosh-home|init-phosh|apps|xwayland|osk]
 #   foot  (default): phoc -E foot running a colour demo -> docs/screens/T037-phoc-foot.png

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* vk-bridge transport: SPSC variable-length message ring in shared memory (memfd).
  * Layout: [ring_hdr (4 KiB)] [data: cap bytes, cap power of two].
  * Msg: u32 len at 8-aligned pos, payload, padded to 8. len==RING_WRAP => skip to start.

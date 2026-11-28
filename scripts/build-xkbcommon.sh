@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build static libxkbcommon for Android arm64 (needed by smithay wl_seat -> xkbcommon crate).
 # Out: build/xkbcommon/arm64/lib/libxkbcommon.a
 set -euo pipefail

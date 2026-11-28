@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T013: run lodos-wl (headless smithay Wayland server) on phone as shell uid; guest wayland-info connects
 # via socket dir bind-mounted into proot (/data/local/tmp/lodos/run -> /run/lodos).
 # usage: scripts/phone-wl-test.sh   (builds if needed)

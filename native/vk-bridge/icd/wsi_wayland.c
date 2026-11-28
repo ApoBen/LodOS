@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* T047 guest-side WSI v0 (Vortek-style): VK_KHR_surface + VK_KHR_wayland_surface + VK_KHR_swapchain
  * implemented inside the guest ICD; the vk-bridge/host never sees WSI objects.
  *  - VkSurfaceKHR  = guest VkIcdSurfaceWayland (wl_display + app wl_surface).

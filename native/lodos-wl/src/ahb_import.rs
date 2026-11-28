@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! AHardwareBuffer -> GLES texture import (zero-copy display step 1, T173).
 //!
 //! Port of tawc `compositor/src/gl_import.rs`

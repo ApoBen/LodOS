@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T165: build patched wlroots 0.18.2 (LODOS no-DRM GLES/SHM readback patch) natively for aarch64
 # inside the tablet guest (Debian trixie arm64 proot). Same upstream commit, meson options and
 # full ABI (drm, libinput, xwayland, gles2+vulkan) as the PC build (scripts/pc-build-wlroots-nodrm-guest.sh,

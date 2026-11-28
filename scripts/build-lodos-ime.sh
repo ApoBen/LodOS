@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # Build static (musl) lodos-ime (feature wl, pure-Rust wayland-client backend) for the glibc proot guest.
 # Usage: scripts/build-lodos-ime.sh <x86_64|aarch64>   Out: build/lodos-ime/<arch>/lodos-ime
 # Toolchain mirrors scripts/build-init.sh: rustup musl target, rust-lld, crt-static, relocation-model=static.

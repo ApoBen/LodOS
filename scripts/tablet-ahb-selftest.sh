@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 # T178: AHardwareBuffer -> GL texture import self-test on the tablet (Adreno, Android EGL).
 # Builds native/lodos-wl bin `ahb-selftest` (feature ahb-import) for arm64, pushes it to
 # /data/local/tmp/lodos/ and runs it as the adb shell user. Prints the binary's output;

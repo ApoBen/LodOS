@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 /* LodOS T010: smoke test for libvulkan_lodos_mali.so (bionic-vulkan-wrapper ICD).
  * dlopen wrapper -> vk_icdGetInstanceProcAddr -> instance/phys dev; print deviceName,
  * textureCompressionBC; upload one 4x4 BC1 block, copy decoded image back, verify. */

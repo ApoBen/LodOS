@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 LodOS contributors -->
 <resources>
     <string name="onboarding_title">LodOS çalışır durumda kalsın</string>
     <string name="onboarding_intro">Android, arka plandaki Linux işlemlerini veya LodOS oturumunu durdurabilir. Daha güvenilir bir oturum için bu cihaz ayarlarını gözden geçirin.</string>

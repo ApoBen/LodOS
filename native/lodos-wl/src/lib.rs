@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
 //! lodos-wl: minimal Wayland host server (S2: Android SurfaceView + PC headless backend).
 //!
 //! Globals advertised:
