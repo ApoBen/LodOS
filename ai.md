@@ -206,7 +206,7 @@ P5 generalize + github + CI
 [x] T139 guest glesprobe via bridge: all textured cases 0,0,0,0, rgbx_shader 0,0,0,255 -> draw ok, texture data lost in bridge (BATCH=NOBATCH) (codex)
 [x] T140 16KB align: 14 libs bad=0 (termux JNI rebuilt from pinned src) (codex)
 [x] T141 TABLET Turnip compute sum=1048576 7.2ms (codex)
-[ ] T142 doc+regress only: fix landed in T150 (neon, REVIEW62)
+[ ] T142 doc+regress only; a12 blocked = reviewer accept bug (bgra expected blue, correct=red) -> accept fixed, todo max14 (REVIEW63)
 [x] T143 Turnip glibc aarch64 KGSL build/turnip-glibc + icd json (codex)
 [x] T144 TABLET guest proot glibc Turnip compute sum=1048576 11.7ms (codex)
 [x] T145 GuestGpuEnv glibc Turnip ICD + kgsl bind, 5 JVM (codex)
@@ -214,14 +214,17 @@ P5 generalize + github + CI
 [x] T146 VKB_TRACE server trace on Arc: 8 CmdCopyBufferToImage, no host_image_copy, 0 UpdateDescriptorSets (no SRCSUM) (codex)
 [x] T147 KEYBOARD(a) squeekboard auto-OSK on PC phosh: GDK_BACKEND=wayland unit, TR layout via globe key, diff_bottom 0.85 (a6 haiku)
 [x] T148 KEYBOARD(b) IME app side: pure LodosInputEditor, 18 JVM (a3 haiku); UTF-16 vs codepoint delete -> T152
-[ ] T151 TABLET guest GLES via zink on glibc Turnip, glesprobe textured red (tablet lane, carbon)
+[x] T151 TABLET guest GLES zink on glibc Turnip: RENDERER zink Turnip Adreno 740, all textured cases red (a1 haiku)
 [x] T150 ROOT CAUSE R55: ICD UpdateDescriptorSetWithTemplate param order (set,template) -> textured cases red via bridge BATCH+NOBATCH (a2 haiku; accept regex was reviewer bug, closed by reviewer)
 [x] T149 P5 CI base: scripts/ci-native.sh host cargo tests + .github/workflows/ci.yml (pure PC lane)
 [x] T152 KEYBOARD(b2) app ImeSession + ime.sock LocalServerSocket + show/hide + UTF-16 delete fix (gradle lane)
 [x] T153 KEYBOARD(b3) guest native/lodos-ime crate: codec + vectors + socket client + input-method-v2 (feature wl) (pure PC lane)
 [ ] T097 phoc zink on Arc retry after R55 fix (max28, REVIEW62)
-[ ] T154 KEYBOARD(b4) lodos-ime Key -> virtual keyboard + keymap (pure PC)
-[ ] T155 KEYBOARD(b5) keyboard mode setting squeekboard|Android IME (gradle)
+[x] T154 KEYBOARD(b4) lodos-ime Key -> zwp_virtual_keyboard + memfd keymap, 15 tests (live delivery untested)
+[x] T155 KEYBOARD(b5) KeyboardMode setting -> LODOS_OSK=squeekboard|none LODOS_IME=0|1, km=6 proto=9 session=8
+[ ] T156 KEYBOARD(b6) guest scripts/lib/keyboard-env.sh honours new LODOS_OSK/LODOS_IME/XKB_DEFAULT_LAYOUT + lodos-ime.service (pcdisplay)
+[ ] T157 KEYBOARD(b7) static musl lodos-ime x86_64+aarch64 feature wl (pure PC)
+[ ] T158 KEYBOARD(c1) hardware keyboard layout setting -> XKB_DEFAULT_LAYOUT (gradle)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -239,6 +242,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 review63: T151 ok (tablet guest zink on Turnip, textured red), T154 ok, T155 ok (guest side still tests LODOS_OSK=1 -> T156); T142 blocked by my accept bug (bgra_linear blue; spec-correct red) -> accept fixed, todo max14; +T156 guest keyboard env (pcdisplay) +T157 static lodos-ime (pure PC) +T158 kbd layout setting (gradle); no new patches/
 2026-11-28 review62: T149/T152/T153 ok (accept logs verified); T150 closed done by reviewer: ICD UpdateDescriptorSetWithTemplate param-order bug fixed -> bridge textures red (R55 closed); T142 -> doc/regress only; T097 max28 retry; +T154 lodos-ime keys (pure PC) +T155 keyboard mode setting (gradle); no new patches/
 2026-11-28 review61: T147 ok (TR squeekboard PNG verified), T148 ok (18 JVM, pure editor); +T152 app IME transport (gradle) +T153 guest lodos-ime crate (pure PC); queue T149 doing, T150/T151/T152/T153 todo, T142 deps T150; no new patches/
 2026-11-28 16:20 coord: NIM key now in 9router; codex via 9router OK with nvidia/moonshotai/kimi-k3.1-pro (smoke pass), groq gpt-oss-120b FAIL (empty output). run.sh ROUTER_MODELS fallback chain: gemini-4-hydrogen -> kimi-k3.1-pro (per-model 1h cooldown). xai/openrouter also connected (untested). Copilot not connected (advise against: OAuth proxy ToS risk). Reload queued after current task.
