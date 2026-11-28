@@ -30,6 +30,7 @@ class SettingsActivity : Activity() {
         val presetChoices = listOf("off", "quality", "balanced", "performance")
         val lite = addSpinner(layout, "Lite mode", liteChoices, current.liteMode)
         val preset = addSpinner(layout, "Graphics upscale preset", presetChoices, current.fgPreset)
+        val keyboard = addSpinner(layout, "Keyboard", listOf(LodosSettings.KEYBOARD_ANDROID, LodosSettings.KEYBOARD_SQUEEKBOARD), current.keyboard)
         val sharpnessLabel = TextView(this).apply { text = "Upscale sharpness: ${current.fgSharpness}" }
         layout.addView(sharpnessLabel)
         val sharpness = SeekBar(this).apply {
@@ -38,10 +39,11 @@ class SettingsActivity : Activity() {
         }
         layout.addView(sharpness, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         fun save() {
-            store.write(LodosSettings(lite.selectedItem.toString(), preset.selectedItem.toString(), sharpness.progress / 100f))
+            store.write(LodosSettings(lite.selectedItem.toString(), preset.selectedItem.toString(), sharpness.progress / 100f, keyboard = keyboard.selectedItem.toString()))
         }
         lite.onItemSelected = { save() }
         preset.onItemSelected = { save() }
+        keyboard.onItemSelected = { save() }
         sharpness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                 sharpnessLabel.text = "Upscale sharpness: ${value / 100f}"

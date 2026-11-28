@@ -12,6 +12,8 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.MotionEvent
 import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.lodos.app.guest.GuestLaunch
@@ -19,6 +21,9 @@ import org.lodos.app.guest.GuestPaths
 import org.lodos.app.guest.GuestSpec
 import org.lodos.app.input.TouchMapper
 import org.lodos.app.input.TouchPointer
+import org.lodos.app.input.ImeMsg
+import org.lodos.app.input.LodosInputConnection
+import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.logs.DaemonLogs
 import org.lodos.app.session.DesktopLaunchPlan
 import org.lodos.app.session.GuestSessionService
@@ -43,7 +48,15 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val surfaceView = SurfaceView(this)
+        val surfaceView = object : SurfaceView(this) {
+            override fun onCheckIsTextEditor() = LodosSettingsStore(this@DisplayActivity).read().keyboard == "android"
+            override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
+                if (!onCheckIsTextEditor()) return null
+                outAttrs.inputType = android.text.InputType.TYPE_CLASS_TEXT
+                outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+                return LodosInputConnection(this) { msg: ImeMsg -> Log.d(TAG, "IME message: $msg") }
+            }
+        }.apply { isFocusableInTouchMode = true }
         surfaceView.holder.addCallback(this)
         surfaceView.setOnTouchListener { view, event -> onTouchEvent(view.width, view.height, event) }
         setContentView(surfaceView)
