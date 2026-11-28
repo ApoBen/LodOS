@@ -1067,6 +1067,17 @@ def emit_icd_inc(R, ok, cmds, in_roots, in_pnext_set, out, hdr):
         if c == 'vkUpdateDescriptorSets':
             ic.append('    const char *trace_ = getenv("VKB_ICD_TRACE");')
             ic.append('    if (trace_ && *trace_ && strcmp(trace_, "0") != 0) fprintf(stderr, "VKB_ICD_TRACE UpdateDescriptorSets writes=%u copies=%u\\n", descriptorWriteCount, descriptorCopyCount);')
+        if c in ('vkCmdPushDescriptorSet', 'vkCmdPushDescriptorSetKHR'):
+            ic += [
+                '    if (icd_trace_enabled()) {',
+                '        fprintf(stderr, "VKB_ICD_TRACE %s writes=%%u\\n", descriptorWriteCount);' % c,
+                '        for (uint32_t trace_i_ = 0; pDescriptorWrites && trace_i_ < descriptorWriteCount; trace_i_++) {',
+                '            const VkWriteDescriptorSet *trace_w_ = &pDescriptorWrites[trace_i_];',
+                '            fprintf(stderr, "VKB_ICD_TRACE push_write i=%u type=%u count=%u binding=%u\\n", trace_i_, (unsigned)trace_w_->descriptorType, trace_w_->descriptorCount, trace_w_->dstBinding);',
+                '            if (trace_w_->pImageInfo && trace_w_->descriptorCount) fprintf(stderr, "VKB_ICD_TRACE push_image sampler=%llu view=%llu layout=%u\\n", (unsigned long long)trace_w_->pImageInfo[0].sampler, (unsigned long long)trace_w_->pImageInfo[0].imageView, (unsigned)trace_w_->pImageInfo[0].imageLayout);',
+                '        }',
+                '    }',
+            ]
         if rt == 'VkResult':
             ic.append('    ICD_CALL_RES(vkbc_%s(%s));' % (c, call_args))
         elif rt == 'void':
