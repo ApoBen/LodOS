@@ -1,9 +1,8 @@
 diff --git a/backend/wayland/output.c b/backend/wayland/output.c
-index 437abb9..cba47ef 100644
+index 66e0e89..0e60bf0 100644
 --- a/backend/wayland/output.c
 +++ b/backend/wayland/output.c
-@@ -28,8 +28,10 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
- 	WLR_OUTPUT_STATE_BACKEND_OPTIONAL |
+@@ -31,7 +31,9 @@ static const uint32_t SUPPORTED_OUTPUT_STATE =
  	WLR_OUTPUT_STATE_BUFFER |
  	WLR_OUTPUT_STATE_ENABLED |
  	WLR_OUTPUT_STATE_MODE |
@@ -11,9 +10,9 @@ index 437abb9..cba47ef 100644
 +	WLR_OUTPUT_STATE_ADAPTIVE_SYNC_ENABLED |
 +	WLR_OUTPUT_STATE_RENDER_FORMAT |
 +	WLR_OUTPUT_STATE_GAMMA_LUT;
-
+ 
  static size_t last_output_num = 0;
-
+ 
 diff --git a/include/render/egl.h b/include/render/egl.h
 index 0765cce..855bbbf 100644
 --- a/include/render/egl.h
@@ -72,7 +71,7 @@ index 19868ca..4e4316f 100644
  	struct wlr_egl *egl = egl_create();
  	if (egl == NULL) {
 diff --git a/render/gles2/pass.c b/render/gles2/pass.c
-index 9177b0a..08ebc67 100644
+index 9177b0a..26e455a 100644
 --- a/render/gles2/pass.c
 +++ b/render/gles2/pass.c
 @@ -3,6 +3,8 @@
@@ -151,8 +150,35 @@ index 9177b0a..08ebc67 100644
  	glFlush();
  	glBindFramebuffer(GL_FRAMEBUFFER, 0);
  
+@@ -168,6 +230,15 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+ 	wlr_render_texture_options_get_src_box(options, &src_fbox);
+ 	wlr_render_texture_options_get_dst_box(options, &dst_box);
+ 	float alpha = wlr_render_texture_options_get_alpha(options);
++	static unsigned int lodos_texture_draws = 0;
++	unsigned int lodos_draw = ++lodos_texture_draws;
++	const char *lodos_probe_env = getenv("LODOS_NODRM_SCENE_PROBE");
++	bool lodos_probe = lodos_probe_env != NULL && strcmp(lodos_probe_env, "1") == 0;
++	if (lodos_probe && lodos_draw <= 20) {
++		wlr_log(WLR_ERROR, "LODOS_NODRM texture draw=%u tex=%u size=%ux%u dst=%d,%d %dx%d alpha=%.3f has_alpha=%d",
++			lodos_draw, texture->tex, options->texture->width, options->texture->height,
++			dst_box.x, dst_box.y, dst_box.width, dst_box.height, alpha, texture->has_alpha);
++	}
+ 
+ 	src_fbox.x /= options->texture->width;
+ 	src_fbox.y /= options->texture->height;
+@@ -200,6 +271,10 @@ static void render_pass_add_texture(struct wlr_render_pass *wlr_pass,
+ 	set_tex_matrix(shader->tex_proj, options->transform, &src_fbox);
+ 
+ 	render(&dst_box, options->clip, shader->pos_attrib);
++	if (lodos_probe && lodos_draw <= 20) {
++		GLenum err = glGetError();
++		wlr_log(WLR_ERROR, "LODOS_NODRM texture draw complete=%u glerr=0x%x", lodos_draw, err);
++	}
+ 
+ 	glBindTexture(texture->target, 0);
+ 	pop_gles2_debug(renderer);
 diff --git a/render/gles2/renderer.c b/render/gles2/renderer.c
-index 4694b2a..d4d44c1 100644
+index 4694b2a..1a3df57 100644
 --- a/render/gles2/renderer.c
 +++ b/render/gles2/renderer.c
 @@ -11,6 +11,7 @@
@@ -260,7 +286,10 @@ index 4694b2a..d4d44c1 100644
  	renderer->wlr_renderer.features.output_color_transform = false;
  
  	wl_list_init(&renderer->buffers);
-@@ -541,7 +580,9 @@ struct wlr_renderer *wlr_gles2_renderer_create(struct wlr_egl *egl) {
+@@ -538,10 +577,12 @@ struct wlr_renderer *wlr_gles2_renderer_create(struct wlr_egl *egl) {
+ 	wlr_log(WLR_INFO, "Creating GLES2 renderer");
+ 	wlr_log(WLR_INFO, "Using %s", glGetString(GL_VERSION));
+ 	wlr_log(WLR_INFO, "GL vendor: %s", glGetString(GL_VENDOR));
 -	wlr_log(WLR_INFO, "GL renderer: %s", glGetString(GL_RENDERER));
 +	wlr_log(WLR_ERROR, "GL renderer: %s", glGetString(GL_RENDERER));
  	wlr_log(WLR_INFO, "Supported GLES2 extensions: %s", exts_str);
@@ -272,8 +301,32 @@ index 4694b2a..d4d44c1 100644
  		wlr_log(WLR_ERROR, "EGL_EXT_image_dma_buf_import not supported");
  		free(renderer);
  		return NULL;
+diff --git a/render/gles2/texture.c b/render/gles2/texture.c
+index f9ad4cc..c7b92f6 100644
+--- a/render/gles2/texture.c
++++ b/render/gles2/texture.c
+@@ -344,6 +344,19 @@ static struct wlr_texture *gles2_texture_from_pixels(
+ 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+ 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+ 	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, stride / drm_fmt->bytes_per_block);
++	const char *lodos_probe_env = getenv("LODOS_NODRM_SCENE_PROBE");
++	if (lodos_probe_env != NULL && strcmp(lodos_probe_env, "1") == 0) {
++		static unsigned int lodos_uploads = 0;
++		unsigned int upload = ++lodos_uploads;
++		if (upload <= 20) {
++			const uint8_t *bytes = data;
++			unsigned long long sum = 0;
++			size_t count = (size_t)stride * height < 256 ? (size_t)stride * height : 256;
++			for (size_t i = 0; i < count; i++) sum += bytes[i];
++			wlr_log(WLR_ERROR, "LODOS_NODRM texture upload=%u fmt=0x%x size=%ux%u stride=%u first_bytes_sum=%llu",
++				upload, drm_format, width, height, stride, sum);
++		}
++	}
+ 	glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0,
+ 		fmt->gl_format, fmt->gl_type, data);
+ 	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, 0);
 diff --git a/render/wlr_renderer.c b/render/wlr_renderer.c
-index 6a28908..2b0211f 100644
+index 6a28908..4ebfd89 100644
 --- a/render/wlr_renderer.c
 +++ b/render/wlr_renderer.c
 @@ -16,8 +16,8 @@
@@ -286,7 +339,7 @@ index 6a28908..2b0211f 100644
  #endif
  
  #if WLR_HAS_VULKAN_RENDERER
-@@ -82,8 +82,11 @@ bool wlr_renderer_init_wl_display(struct wlr_renderer *r,
+@@ -82,7 +82,10 @@ bool wlr_renderer_init_wl_display(struct wlr_renderer *r,
  		return false;
  	}
  
@@ -298,8 +351,7 @@ index 6a28908..2b0211f 100644
  			wlr_renderer_get_drm_fd(r) >= 0 &&
  			wlr_linux_dmabuf_v1_create_with_renderer(wl_display, 4, r) == NULL) {
  		return false;
-
-@@ -225,7 +225,15 @@ static struct wlr_renderer *renderer_autocreate(struct wlr_backend *backend, int drm_fd) {
+@@ -225,7 +228,15 @@ static struct wlr_renderer *renderer_autocreate(struct wlr_backend *backend, int
  	bool own_drm_fd = false;
  
  	if ((is_auto && WLR_HAS_GLES2_RENDERER) || strcmp(renderer_name, "gles2") == 0) {
@@ -317,10 +369,12 @@ index 6a28908..2b0211f 100644
  		} else {
  #if WLR_HAS_GLES2_RENDERER
 diff --git a/types/wlr_linux_dmabuf_v1.c b/types/wlr_linux_dmabuf_v1.c
-index 7a00000..7a00001 100644
+index bfd9763..6d96aaa 100644
 --- a/types/wlr_linux_dmabuf_v1.c
 +++ b/types/wlr_linux_dmabuf_v1.c
-@@ -992,4 +992,9 @@ struct wlr_linux_dmabuf_v1 *wlr_linux_dmabuf_v1_create_with_renderer(struct wl_display *display,
+@@ -991,6 +991,11 @@ error_linux_dmabuf:
+ 
+ struct wlr_linux_dmabuf_v1 *wlr_linux_dmabuf_v1_create_with_renderer(struct wl_display *display,
  		uint32_t version, struct wlr_renderer *renderer) {
 +	/* SHM-only no-DRM compositors have no valid DMA-BUF feedback table. */
 +	const char *nodrm = getenv("LODOS_WLR_NODRM");
@@ -330,4 +384,3 @@ index 7a00000..7a00001 100644
  	const struct wlr_linux_dmabuf_feedback_v1_init_options options = {
  		.main_renderer = renderer,
  	};
-

@@ -87,7 +87,7 @@ chmod 755 "$RFS/tmp/lodos-t091-foot.sh"
 # Keep phoc's wlroots and GLib debug output in the captured log. The patched
 # wlroots renderer also emits its GL renderer identity at WLR_ERROR severity
 # so the verification line survives phoc's GLib filtering.
-GPUENV=(WAYLAND_DISPLAY="$SOCK" G_MESSAGES_DEBUG=all WLR_DEBUG=1 WLR_BACKENDS=wayland WLR_RENDERER="$PHOC_RENDERER" WLR_NO_HARDWARE_CURSORS=1 LODOS_WLR_NODRM=1 LODOS_NODRM_TESTCLEAR="${LODOS_NODRM_TESTCLEAR:-0}" MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 VK_DRIVER_FILES=/tmp/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$VKS" LD_LIBRARY_PATH="/opt/lodos-wlr/lib:/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
+GPUENV=(WAYLAND_DISPLAY="$SOCK" G_MESSAGES_DEBUG=all WLR_DEBUG=1 WLR_BACKENDS=wayland WLR_RENDERER="$PHOC_RENDERER" WLR_NO_HARDWARE_CURSORS=1 LODOS_WLR_NODRM=1 LODOS_NODRM_TESTCLEAR="${LODOS_NODRM_TESTCLEAR:-0}" LODOS_NODRM_SCENE_PROBE="${LODOS_NODRM_SCENE_PROBE:-0}" MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 VK_DRIVER_FILES=/tmp/lodos_icd.json VK_ICD_FILENAMES=/tmp/lodos_icd.json LODOS_VK_SOCK="$VKS" LD_LIBRARY_PATH="/opt/lodos-wlr/lib:/tmp/lodos-gpu/mesa-install/lib:/usr/lib/x86_64-linux-gnu" LIBGL_DRIVERS_PATH=/tmp/lodos-gpu/mesa-install/lib/dri EGL_PLATFORM=wayland)
 setsid env EXTRA_BINDS="-b $OUT:/tmp/lodos-gpu" bash scripts/pc-guest.sh run /usr/bin/env "${GPUENV[@]}" "${BT_ENV[@]}" phoc -C /tmp/lodos-t091-phoc.ini -E 'foot /tmp/lodos-t091-foot.sh' >"$GLOG" 2>&1 & G_PID=$!
 for _ in $(seq 1 240); do
   if [ "$PHOC_RENDERER" = pixman ]; then

@@ -39,13 +39,18 @@ target_link_libraries(lodos_fg PRIVATE lodos-fg ${VULKAN_LIBRARY})
 # enabled; the separate flow-gpu target remains the bit-exact validation path.
 set(FLOW_SHADER_OUT ${SHADER_OUT}/flow-gpu)
 file(MAKE_DIRECTORY ${FLOW_SHADER_OUT})
-foreach(shader luma pyramid flow)
+foreach(shader luma_image pyramid flow)
  add_custom_command(OUTPUT ${FLOW_SHADER_OUT}/${shader}_spv.h
   COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.1 -o ${FLOW_SHADER_OUT}/${shader}.spv ${CMAKE_CURRENT_SOURCE_DIR}/flow-gpu/${shader}.comp
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/flow-gpu/embed.py ${FLOW_SHADER_OUT}/${shader}_spv.h ${FLOW_SHADER_OUT}/${shader}.spv ${shader}
   DEPENDS flow-gpu/${shader}.comp flow-gpu/embed.py VERBATIM)
  list(APPEND FLOW_SHADER_HEADERS ${FLOW_SHADER_OUT}/${shader}_spv.h)
 endforeach()
+list(APPEND FLOW_SHADER_HEADERS ${FLOW_SHADER_OUT}/luma_spv.h)
+add_custom_command(OUTPUT ${FLOW_SHADER_OUT}/luma_spv.h
+ COMMAND ${GLSLANG_VALIDATOR} -V --target-env vulkan1.1 -o ${FLOW_SHADER_OUT}/luma.spv ${CMAKE_CURRENT_SOURCE_DIR}/flow-gpu/luma.comp
+ COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/flow-gpu/embed.py ${FLOW_SHADER_OUT}/luma_spv.h ${FLOW_SHADER_OUT}/luma.spv luma
+ DEPENDS flow-gpu/luma.comp flow-gpu/embed.py VERBATIM)
 add_custom_target(flow_layer_shaders DEPENDS ${FLOW_SHADER_HEADERS})
 add_dependencies(lodos_fg flow_layer_shaders)
 target_include_directories(lodos_fg PRIVATE ${FLOW_SHADER_OUT})

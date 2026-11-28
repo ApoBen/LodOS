@@ -1,0 +1,6 @@
+#version 450
+layout(local_size_x=8, local_size_y=8) in;
+layout(set=0,binding=0) uniform sampler2D src;
+layout(set=0,binding=1,std430) writeonly buffer LUMA { uint y[]; };
+layout(push_constant) uniform P { int w; int h; int cols; int rows; } p;
+void main(){uint x=gl_GlobalInvocationID.x,y0=gl_GlobalInvocationID.y;if(x>=uint(p.w)||y0>=uint(p.h))return;vec3 c=texelFetch(src,ivec2(x,y0),0).rgb;uvec3 q=uvec3(round(clamp(c,0.0,1.0)*255.0));y[y0*uint(p.w)+x]=(77u*q.r+150u*q.g+29u*q.b+128u)>>8;}

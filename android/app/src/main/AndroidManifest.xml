@@ -30,6 +30,7 @@
         <activity
             android:name=".settings.SettingsActivity"
             android:exported="false" />
+        <activity android:name=".game.GameProfilesActivity" android:exported="false" />
         <activity
             android:name=".BlackActivity"
             android:exported="true"
