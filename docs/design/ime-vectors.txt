@@ -1,0 +1,33 @@
+commit xJ/Fn8SxxLA=	app:Commit("ğşıİ")
+preedit bmk= 2	app:Preedit("ni", 2)
+preedit xJ/Fn8Sx 0	app:Preedit("ğşı", 0)
+delete 2 0	app:Delete(2, 0)
+delete 0 1	app:Delete(0, 1)
+key Enter	app:Key(Enter)
+key BackSpace	app:Key(BackSpace)
+key Tab	app:Key(Tab)
+key Left	app:Key(Left)
+key Right	app:Key(Right)
+key Escape	app:Key(Escape)
+hello 1	app:Hello(1)
+show normal	guest:Show(Normal)
+show digits	guest:Show(Digits)
+show email	guest:Show(Email)
+show url	guest:Show(Url)
+show password	guest:Show(Password)
+hide	guest:Hide
+surrounding xJ/Fn8SxxLA= 3 1	guest:Surrounding("ğşıİ", 3, 1)
+hello 1	guest:Hello(1)
+commit //4=	ERR
+commit !!!	ERR
+preedit bmk= -1	ERR
+delete -1 0	ERR
+delete 1	ERR
+key Space	ERR
+show bogus	ERR
+show Normal	ERR
+frobnicate 1	ERR
+surrounding bmk= 1	ERR
+hello x	ERR
+hide now	ERR
+commit	ERR
