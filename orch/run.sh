@@ -100,6 +100,18 @@ codex_quota(){ grep -qiE "usage limit|rate.?limit|quota|too many requests|\b429\
 claude_limited(){ grep -qiE 'usage limit|limit reached|rate.?limit|out of (extra )?usage|resets? (at|in)' "$1" \
   && grep -qE '"is_error": *true' "$1"; }
 
+# Claude Haiku via subscription (user 2026-11-28): only while 5h utilization < HAIKU_5H_CAP and 7d < HAIKU_7D_CAP; touch orch/HAIKU_OFF to disable
+CLAUDE=$HOME/.local/bin/claude
+claude_util_save(){ grep '"rate_limit_event"' "$1" | tail -1 | python3 -c 'import sys,json
+try:
+  w=json.loads(sys.stdin.read())["rate_limit_info"]["unifiedWindows"]; print(w["five_hour"]["utilization"],w["five_hour"]["resetsAt"],w["seven_day"]["utilization"],w["seven_day"]["resetsAt"])
+except Exception: sys.exit(1)' > "$S/claude_util.tmp" && mv "$S/claude_util.tmp" "$S/claude_util"; rm -f "$S/claude_util.tmp"; }
+haiku_ok(){ [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
+  [ -f "$S/haiku_limited_until" ] && [ "$now" -lt "$(cat "$S/haiku_limited_until")" ] && return 1
+  [ -s "$S/claude_util" ] && read -r u5 r5 u7 r7 < "$S/claude_util"
+  [ "$now" -ge "${r5%.*}" ] && u5=0; [ "$now" -ge "${r7%.*}" ] && u7=0
+  awk -v a="$u5" -v b="$u7" -v c="${HAIKU_5H_CAP:-0.50}" -v d="${HAIKU_7D_CAP:-0.85}" 'BEGIN{exit !(a<c && b<d)}'; }
+
 review(){
   bash "$O/review.sh"; local rc=$?
   [ $rc -eq 0 ] && echo 0 > "$S/since_review"
@@ -117,7 +129,18 @@ $(tail -40 "$L/$id.accept.log")"
   prompt="You are a LodOS implementation agent. First read /mnt/SSD/LodOS/GEMINI.md (rules). Your task file: $f (attempt $att/$max). Do the task described in it. Acceptance is checked afterwards by: $acc
 $prev"
   out="$L/$id.a$att.json"
-  if agy_limited && codex_limited && ! router_limited; then
+  if agy_limited && codex_limited && haiku_ok; then
+    log "RUN $id a$att implementer=haiku ($(cat "$S/claude_util" 2>/dev/null))"
+    ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "${HAIKU_MODEL:-haiku}" \
+       --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
+    local hrc=$?; claude_util_save "$out"
+    if claude_limited "$out"; then
+      setf "$f" attempts "$((att-1))"; setf "$f" status todo
+      echo $(( $(date +%s) + 3600 )) > "$S/haiku_limited_until"
+      log "haiku claude limit (rc=$hrc) -> off 1h"; return 0
+    fi
+    log "HAIKU $id a$att finished rc=$hrc util=$(cat "$S/claude_util" 2>/dev/null)"
+  elif agy_limited && codex_limited && ! router_limited; then
     local ROUTER_MODEL; ROUTER_MODEL=$(router_pick)
     log "RUN $id a$att implementer=router ($ROUTER_MODEL)"
     NINEROUTER_API_KEY=$(cat "$O/local/9router.key") timeout 3h "$CODEX" exec -c model_provider=ninerouter -m "$ROUTER_MODEL" -s workspace-write --skip-git-repo-check -C "$R" \
