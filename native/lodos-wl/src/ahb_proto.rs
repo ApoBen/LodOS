@@ -782,4 +782,123 @@ mod tests {
         drop(a);
         assert!(matches!(recv_msg(b.as_fd()), Err(ProtoError::Eof)));
     }
+
+    fn fixtures_dir() -> std::path::PathBuf {
+        if let Some(dir) = option_env!("CARGO_MANIFEST_DIR") {
+            let p = std::path::PathBuf::from(dir).join("../../tests/fixtures/ahb-wsi");
+            if p.is_dir() {
+                return p;
+            }
+        }
+        let cwd_rel = std::path::PathBuf::from("tests/fixtures/ahb-wsi");
+        if cwd_rel.is_dir() {
+            return cwd_rel;
+        }
+        std::path::PathBuf::from("../../tests/fixtures/ahb-wsi")
+    }
+
+    fn parse_u32_radix(s: &str) -> u32 {
+        if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+            u32::from_str_radix(hex, 16).expect("valid hex u32")
+        } else {
+            s.parse::<u32>().expect("valid dec u32")
+        }
+    }
+
+    fn parse_u64_radix(s: &str) -> u64 {
+        if let Some(hex) = s.strip_prefix("0x").or_else(|| s.strip_prefix("0X")) {
+            u64::from_str_radix(hex, 16).expect("valid hex u64")
+        } else {
+            s.parse::<u64>().expect("valid dec u64")
+        }
+    }
+
+    fn parse_hex_fixture(content: &str) -> (String, Vec<u8>) {
+        let mut lines = content.lines();
+        let header = lines.next().expect("fixture header line").trim().to_string();
+        let mut bytes = Vec::new();
+        for line in lines {
+            for tok in line.split_whitespace() {
+                bytes.push(u8::from_str_radix(tok, 16).expect("valid hex byte"));
+            }
+        }
+        (header, bytes)
+    }
+
+    fn parse_msg_header(header: &str) -> AhbMsg {
+        let rest = header.strip_prefix('#').expect("header #").trim();
+        let mut parts = rest.split_whitespace();
+        let op = match parts.next().expect("opcode token") {
+            "HELLO" => Opcode::Hello,
+            "ALLOC_SLOT" => Opcode::AllocSlot,
+            "ALLOC_REPLY" => Opcode::AllocReply,
+            "PRESENT" => Opcode::Present,
+            "RELEASE" => Opcode::Release,
+            "FREE_SLOT" => Opcode::FreeSlot,
+            other => panic!("unexpected op token: {other}"),
+        };
+        let mut msg = AhbMsg::new(op, 0);
+        for kv in parts {
+            let (k, v) = kv.split_once('=').expect("key=value pair");
+            match k {
+                "req_id" => msg.req_id = parse_u32_radix(v),
+                "surface_id" => msg.surface_id = parse_u32_radix(v),
+                "slot_id" => msg.slot_id = parse_u32_radix(v),
+                "width" => msg.width = parse_u32_radix(v),
+                "height" => msg.height = parse_u32_radix(v),
+                "stride_bytes" => msg.stride_bytes = parse_u32_radix(v),
+                "drm_fourcc" => msg.drm_fourcc = parse_u32_radix(v),
+                "drm_modifier" => msg.drm_modifier = parse_u64_radix(v),
+                "status" => msg.status = v.parse::<i32>().expect("status i32"),
+                "flags" => msg.flags = parse_u32_radix(v),
+                other => panic!("unexpected field: {other}"),
+            }
+        }
+        msg
+    }
+
+    #[test]
+    fn golden_valid_vectors_match_byte_for_byte() {
+        let dir = fixtures_dir();
+        let mut count = 0usize;
+        let mut entries: Vec<_> = std::fs::read_dir(&dir)
+            .expect("read ahb-wsi fixture dir")
+            .map(|e| e.expect("dir entry").path())
+            .filter(|p| {
+                p.extension().and_then(|s| s.to_str()) == Some("hex")
+                    && !p.file_name().and_then(|s| s.to_str()).unwrap_or("").starts_with("invalid-")
+            })
+            .collect();
+        entries.sort();
+        assert!(entries.len() >= 6, "expected >= 6 valid vectors, got {}", entries.len());
+        for path in entries {
+            let content = std::fs::read_to_string(&path).expect("read fixture");
+            let (header, bytes) = parse_hex_fixture(&content);
+            let msg = parse_msg_header(&header);
+            assert_eq!(msg.to_bytes().as_slice(), bytes.as_slice(), "encode mismatch in {path:?}");
+            assert_eq!(AhbMsg::decode(&bytes).expect("decode"), msg, "decode mismatch in {path:?}");
+            count += 1;
+        }
+        assert!(count >= 6);
+    }
+
+    #[test]
+    fn golden_invalid_vectors_rejected() {
+        let dir = fixtures_dir();
+        let mut entries: Vec<_> = std::fs::read_dir(&dir)
+            .expect("read ahb-wsi fixture dir")
+            .map(|e| e.expect("dir entry").path())
+            .filter(|p| {
+                p.extension().and_then(|s| s.to_str()) == Some("hex")
+                    && p.file_name().and_then(|s| s.to_str()).unwrap_or("").starts_with("invalid-")
+            })
+            .collect();
+        entries.sort();
+        assert!(entries.len() >= 3, "expected >= 3 invalid vectors, got {}", entries.len());
+        for path in entries {
+            let content = std::fs::read_to_string(&path).expect("read invalid fixture");
+            let (_header, bytes) = parse_hex_fixture(&content);
+            assert!(AhbMsg::decode(&bytes).is_err(), "expected Err for {path:?}");
+        }
+    }
 }

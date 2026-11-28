@@ -1,0 +1,5 @@
+# ALLOC_REPLY req_id=9 surface_id=42 slot_id=0 width=0 height=0 stride_bytes=0 drm_fourcc=0x0 drm_modifier=0x0 status=-12 flags=0x0
+4c 41 48 42 01 00 03 00 09 00 00 00 2a 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+f4 ff ff ff 00 00 00 00

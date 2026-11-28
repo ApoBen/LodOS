@@ -1,0 +1,5 @@
+# ALLOC_SLOT req_id=2 surface_id=42 slot_id=0 width=1080 height=2400 stride_bytes=0 drm_fourcc=0x34324258 drm_modifier=0x0 status=0 flags=0x0
+4c 41 48 42 01 00 02 00 02 00 00 00 2a 00 00 00
+00 00 00 00 38 04 00 00 60 09 00 00 00 00 00 00
+58 42 32 34 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00

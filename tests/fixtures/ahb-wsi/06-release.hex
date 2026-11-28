@@ -1,0 +1,5 @@
+# RELEASE req_id=4 surface_id=42 slot_id=2 width=0 height=0 stride_bytes=0 drm_fourcc=0x0 drm_modifier=0x0 status=-16 flags=0x1
+4c 41 48 42 01 00 05 00 04 00 00 00 2a 00 00 00
+02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+f0 ff ff ff 01 00 00 00
