@@ -88,7 +88,7 @@ index 9177b0a..26e455a 100644
  
 +static unsigned int lodos_texture_draws = 0;
 +
-@@ -36,6 +42,74 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
+@@ -36,6 +42,76 @@ static bool render_pass_submit(struct wlr_render_pass *wlr_pass) {
  		clock_gettime(CLOCK_MONOTONIC, &timer->cpu_end);
  	}
  
@@ -132,7 +132,9 @@ index 9177b0a..26e455a 100644
 +					wlr_log(WLR_ERROR, "LODOS_NODRM testclear frame=%llu rgba=%u,%u,%u,%u glerr=0x%x fbo=%u",
 +						frame, probe[0], probe[1], probe[2], probe[3], glerr, pass->buffer->fbo);
 +				}
-+				if (frame <= 5 || frame % 60 == 0) {
++				const char *scene_probe = getenv("LODOS_NODRM_SCENE_PROBE");
++				bool probe_scene = scene_probe != NULL && strcmp(scene_probe, "1") == 0;
++				if ((probe_scene && frame <= 30) || (!probe_scene && (frame <= 5 || frame % 60 == 0))) {
 +					size_t pixel_count = (size_t)width * height;
 +					size_t sample_count = pixel_count < 4096 ? pixel_count : 4096;
 +					unsigned long long rgb_sum = 0, nonblack = 0;
@@ -170,10 +172,10 @@ index 9177b0a..26e455a 100644
 +	unsigned int lodos_draw = ++lodos_texture_draws;
 +	const char *lodos_probe_env = getenv("LODOS_NODRM_SCENE_PROBE");
 +	bool lodos_probe = lodos_probe_env != NULL && strcmp(lodos_probe_env, "1") == 0;
-+	if (lodos_probe && lodos_draw <= 20) {
-+		wlr_log(WLR_ERROR, "LODOS_NODRM texture draw=%u tex=%u size=%ux%u dst=%d,%d %dx%d alpha=%.3f has_alpha=%d",
++	if (lodos_probe) {
++		wlr_log(WLR_ERROR, "LODOS_NODRM texture draw=%u tex=%u size=%ux%u dst=%d,%d %dx%d alpha=%.3f has_alpha=%d blend=%d",
 +			lodos_draw, texture->tex, options->texture->width, options->texture->height,
-+			dst_box.x, dst_box.y, dst_box.width, dst_box.height, alpha, texture->has_alpha);
++			dst_box.x, dst_box.y, dst_box.width, dst_box.height, alpha, texture->has_alpha, glIsEnabled(GL_BLEND));
 +	}
  
  	src_fbox.x /= options->texture->width;
@@ -182,7 +184,7 @@ index 9177b0a..26e455a 100644
  	set_tex_matrix(shader->tex_proj, options->transform, &src_fbox);
  
  	render(&dst_box, options->clip, shader->pos_attrib);
-+	if (lodos_probe && lodos_draw <= 20) {
++	if (lodos_probe) {
 +		GLenum err = glGetError();
 +		GLint vp[4] = {0};
 +		glGetIntegerv(GL_VIEWPORT, vp);
@@ -323,7 +325,7 @@ diff --git a/render/gles2/texture.c b/render/gles2/texture.c
 index f9ad4cc..c7b92f6 100644
 --- a/render/gles2/texture.c
 +++ b/render/gles2/texture.c
-@@ -344,6 +344,19 @@ static struct wlr_texture *gles2_texture_from_pixels(
+@@ -344,6 +344,22 @@ static struct wlr_texture *gles2_texture_from_pixels(
  	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
  	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
  	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, stride / drm_fmt->bytes_per_block);
@@ -331,16 +333,19 @@ index f9ad4cc..c7b92f6 100644
 +	if (lodos_probe_env != NULL && strcmp(lodos_probe_env, "1") == 0) {
 +		static unsigned int lodos_uploads = 0;
 +		unsigned int upload = ++lodos_uploads;
-+		if (upload <= 20) {
-+			const uint8_t *bytes = data;
-+			unsigned long long sum = 0;
-+			size_t count = (size_t)stride * height < 256 ? (size_t)stride * height : 256;
-+			for (size_t i = 0; i < count; i++) sum += bytes[i];
-+			wlr_log(WLR_ERROR, "LODOS_NODRM texture upload=%u fmt=0x%x size=%ux%u stride=%u first_bytes_sum=%llu",
-+				upload, drm_format, width, height, stride, sum);
-+		}
-+	}
++		const uint8_t *bytes = data;
++		unsigned long long sum = 0;
++		size_t count = (size_t)stride * height;
++		for (size_t i = 0; i < count; i++) sum += bytes[i];
++		glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0,
++			fmt->gl_format, fmt->gl_type, data);
++		GLenum upload_err = glGetError();
++		wlr_log(WLR_ERROR, "LODOS_NODRM texture upload=%u fmt=0x%x size=%ux%u stride=%u data_bytes=%zu data_sum=%llu glerr=0x%x",
++			upload, drm_format, width, height, stride, count, sum, upload_err);
++	} else {
  	glTexImage2D(GL_TEXTURE_2D, 0, internal_format, width, height, 0,
++		fmt->gl_format, fmt->gl_type, data);
++	}
  		fmt->gl_format, fmt->gl_type, data);
  	glPixelStorei(GL_UNPACK_ROW_LENGTH_EXT, 0);
 diff --git a/render/wlr_renderer.c b/render/wlr_renderer.c

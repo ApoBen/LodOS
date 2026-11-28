@@ -12,6 +12,7 @@ data class GameProfile(
     val sharpness: Float? = null,
     val upscaleMode: String = UPSCALE_FSR,
     val frameGen: Boolean = false,
+    val autoFps: Boolean = false,
 ) {
     init {
         require(fgPreset in setOf(FG_OFF, FG_QUALITY, FG_BALANCED, FG_PERFORMANCE)) { "Unknown frame generation preset: $fgPreset" }
@@ -28,6 +29,7 @@ data class GameProfile(
         put("sharpness", sharpness ?: JSONObject.NULL)
         put("upscaleMode", upscaleMode)
         put("frameGen", frameGen)
+        put("autoFps", autoFps)
     }
 
     companion object {
@@ -47,6 +49,7 @@ data class GameProfile(
             sharpness = if (json.isNull("sharpness")) null else json.getDouble("sharpness").toFloat(),
             upscaleMode = json.optString("upscaleMode", UPSCALE_FSR),
             frameGen = json.optBoolean("frameGen", false),
+            autoFps = json.optBoolean("autoFps", false),
         )
 
         val DEFAULT = GameProfile(id = "*")

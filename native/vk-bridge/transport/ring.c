@@ -15,15 +15,22 @@
 #ifndef SPIN_ITERS
 #define SPIN_ITERS 20000 /* ~tens of us; phone futex wake ~100us. power tradeoff, tune later */
 #endif
+#ifndef RING_ADAPTIVE
+#define RING_ADAPTIVE 1
+#endif
+#define SPIN_MIN 64u
+#define SPIN_MAX ((uint32_t)SPIN_ITERS)
 
 struct ring_hdr {
     uint32_t magic, cap;
     _Alignas(64) _Atomic uint64_t head;      /* producer write pos (monotonic) */
     _Atomic uint32_t data_seq;               /* futex: bumped on push */
     _Atomic uint32_t data_waiters;
+    _Atomic uint32_t data_spin_budget;
     _Alignas(64) _Atomic uint64_t tail;      /* consumer read pos (monotonic) */
     _Atomic uint32_t space_seq;              /* futex: bumped on pop */
     _Atomic uint32_t space_waiters;
+    _Atomic uint32_t space_spin_budget;
 };
 _Static_assert(sizeof(struct ring_hdr) <= RING_HDR_SIZE, "hdr too big");
 
@@ -63,6 +70,8 @@ int ring_create(ring *r, uint32_t cap) {
     if (rc) { close(fd); return rc; }
     memset(r->h, 0, sizeof(*r->h));
     r->h->cap = cap;
+    atomic_store(&r->h->data_spin_budget, SPIN_MAX);
+    atomic_store(&r->h->space_spin_budget, SPIN_MAX);
     atomic_store(&r->h->head, 0);
     atomic_store(&r->h->tail, 0);
     __atomic_store_n(&r->h->magic, RING_MAGIC, __ATOMIC_RELEASE);
@@ -97,11 +106,30 @@ static inline uint32_t msg_total(uint32_t len) { return (4 + len + 7) & ~7u; }
 
 /* wait until *cond_pos changes from 'seen' (or predicate true), using seq futex */
 static void wait_on(_Atomic uint32_t *seq, _Atomic uint32_t *waiters,
-                    _Atomic uint64_t *pos, uint64_t seen) {
-    for (int i = 0; i < SPIN_ITERS; i++) {
-        if (atomic_load_explicit(pos, memory_order_acquire) != seen) return;
+                    _Atomic uint64_t *pos, uint64_t seen,
+                    _Atomic uint32_t *budget) {
+#if RING_ADAPTIVE
+    uint32_t spin_iters = atomic_load_explicit(budget, memory_order_relaxed);
+#else
+    uint32_t spin_iters = SPIN_ITERS;
+    (void)budget;
+#endif
+    for (uint32_t i = 0; i < spin_iters; i++) {
+        if (atomic_load_explicit(pos, memory_order_acquire) != seen) {
+#if RING_ADAPTIVE
+            uint32_t next = spin_iters >= SPIN_MAX / 2 ? SPIN_MAX : spin_iters * 2;
+            if (next < SPIN_MIN) next = SPIN_MIN;
+            atomic_store_explicit(budget, next, memory_order_relaxed);
+#endif
+            return;
+        }
         cpu_relax();
     }
+#if RING_ADAPTIVE
+    uint32_t next = spin_iters > SPIN_MAX / 2 ? SPIN_MAX : spin_iters * 2;
+    if (next < SPIN_MIN) next = SPIN_MIN;
+    atomic_store_explicit(budget, next, memory_order_relaxed);
+#endif
     for (;;) {
         uint32_t s = atomic_load(seq);
         atomic_store(waiters, 1);
@@ -110,6 +138,11 @@ static void wait_on(_Atomic uint32_t *seq, _Atomic uint32_t *waiters,
         if (atomic_load(pos) != seen) break;
     }
     atomic_store(waiters, 0);
+#if RING_ADAPTIVE
+    uint32_t reduced = spin_iters / 2;
+    if (reduced < SPIN_MIN) reduced = SPIN_MIN;
+    atomic_store_explicit(budget, reduced, memory_order_relaxed);
+#endif
 }
 
 static void notify(_Atomic uint32_t *seq, _Atomic uint32_t *waiters) {
@@ -128,7 +161,7 @@ int ring_push(ring *r, const void *msg, uint32_t len) {
     for (;;) {
         uint64_t tail = atomic_load_explicit(&h->tail, memory_order_acquire);
         if (r->cap - (head - tail) >= need) break;
-        wait_on(&h->space_seq, &h->space_waiters, &h->tail, tail);
+        wait_on(&h->space_seq, &h->space_waiters, &h->tail, tail, &h->space_spin_budget);
     }
     if (total > to_end) {
         uint32_t w = RING_WRAP;
@@ -150,7 +183,7 @@ static int64_t pop_impl(ring *r, void *buf, uint32_t buflen, int block) {
         uint64_t head = atomic_load_explicit(&h->head, memory_order_acquire);
         if (head != tail) break;
         if (!block) return -EAGAIN;
-        wait_on(&h->data_seq, &h->data_waiters, &h->head, head);
+        wait_on(&h->data_seq, &h->data_waiters, &h->head, head, &h->data_spin_budget);
     }
     uint32_t idx = (uint32_t)tail & (r->cap - 1);
     uint32_t len;
