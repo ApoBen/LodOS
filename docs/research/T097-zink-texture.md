@@ -30,3 +30,24 @@ PASS
 ```
 
 Conclusion: Zink correctly samples all tested wlroots-style upload formats. This points to wlroots GL state/draw sequencing, not BGRA upload. The no-DRM draw path now reapplies linear min/mag filters after the requested filter mode, ensuring that override is the effective sampling state. The Arc T089 run must confirm whether this fixes the draw.
+
+## Via bridge (T139)
+
+Raw probe output from the guest Zink client through libvulkan_lodos.so and the host Arc ICD:
+
+```text
+BATCH CASE rgba_linear center=0,0,0,0 glerr=0x0000
+BATCH CASE rgba_mipdefault center=0,0,0,0 glerr=0x0000
+BATCH CASE bgra_linear center=0,0,0,0 glerr=0x0000
+BATCH CASE bgra_rowlength center=0,0,0,0 glerr=0x0000
+BATCH CASE bgra_subimage center=0,0,0,0 glerr=0x0000
+BATCH CASE rgbx_shader center=0,0,0,255 glerr=0x0000
+NOBATCH CASE rgba_linear center=0,0,0,0 glerr=0x0000
+NOBATCH CASE rgba_mipdefault center=0,0,0,0 glerr=0x0000
+NOBATCH CASE bgra_linear center=0,0,0,0 glerr=0x0000
+NOBATCH CASE bgra_rowlength center=0,0,0,0 glerr=0x0000
+NOBATCH CASE bgra_subimage center=0,0,0,0 glerr=0x0000
+NOBATCH CASE rgbx_shader center=0,0,0,255 glerr=0x0000
+```
+
+Verdict: at least one native-red upload case is black in both bridge modes, while BATCH and NOBATCH results match; the black result is in bridge upload handling, independent of batching.
