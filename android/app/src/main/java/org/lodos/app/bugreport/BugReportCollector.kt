@@ -100,7 +100,7 @@ object BugReportCollector {
         val outDir = File(ctx.cacheDir, "bugreports")
         outDir.listFiles()?.forEach { it.delete() } // keep only the latest report
         return BugReport.writeZip(
-            BugReport.Input(deviceInfo(ctx), setupState, ownLogcat(), emptyList(), System.currentTimeMillis(),
+            BugReport.Input(deviceInfo(ctx), Redactor.redact(setupState), Redactor.redact(ownLogcat()), emptyList(), System.currentTimeMillis(),
                 GuestLogTail.collect(logFiles.filter { it.name.endsWith(".log") })),
             outDir
         )

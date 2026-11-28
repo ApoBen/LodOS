@@ -109,9 +109,11 @@ object BugReport {
 
     fun isGuestLog(f: File) = f.name.startsWith(GUEST_LOG_PREFIX) && f.name.endsWith(".log")
 
+    private fun isReportLog(f: File) = f.name.endsWith(".log") || f.name.endsWith(".log.1")
+
     /** All non-guest *.log files + only the newest guest-*.log (names sort by timestamp). */
     fun selectLogs(files: List<File>): List<File> {
-        val logs = files.filter { it.isFile && it.name.endsWith(".log") }
+        val logs = files.filter { it.isFile && isReportLog(it) }
         val newestGuest = logs.filter { isGuestLog(it) }.maxByOrNull { it.name }
         return logs.filter { !isGuestLog(it) } + listOfNotNull(newestGuest)
     }

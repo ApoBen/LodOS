@@ -1294,9 +1294,12 @@ static VkResult VKAPI_CALL layer_present(VkQueue q,
           .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
       d->barrier(cmd[made], VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                  VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &db);
+      VkImageBlit fsr_blit = bl;
+      fsr_blit.srcOffsets[1].x = (int32_t)s->real_extent.width;
+      fsr_blit.srcOffsets[1].y = (int32_t)s->real_extent.height;
       d->blit(cmd[made], s->dst[appidx], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-              real[realidx], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bl,
-              VK_FILTER_NEAREST);
+              real[realidx], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+              &fsr_blit, VK_FILTER_NEAREST);
       VkImageMemoryBarrier sb = {
           .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
           .srcAccessMask = VK_ACCESS_SHADER_READ_BIT,
