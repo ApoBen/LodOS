@@ -30,7 +30,7 @@ static GLuint shader(GLenum type, const char *src) {
 
 static void init_program(void) {
     const char *vs = "attribute vec2 pos; attribute vec2 uv; varying vec2 v_uv; void main(){v_uv=uv;gl_Position=vec4(pos,0.0,1.0);}";
-    const char *fs = "precision mediump float; uniform sampler2D tex; uniform float rgbx; varying vec2 v_uv; void main(){vec4 c=texture2D(tex,v_uv);gl_FragColor=rgbx>0.5?vec4(c.rgb,1.0):c;}";
+    const char *fs = "precision mediump float; uniform sampler2D tex; uniform float rgbx; varying vec2 v_uv; void main(){if(rgbx < -0.5){gl_FragColor=vec4(1.0,0.0,0.0,1.0);return;}vec4 c=texture2D(tex,v_uv);gl_FragColor=rgbx>0.5?vec4(c.rgb,1.0):c;}";
     GLuint v = shader(GL_VERTEX_SHADER, vs), f = shader(GL_FRAGMENT_SHADER, fs);
     program = glCreateProgram(); glAttachShader(program,v); glAttachShader(program,f);
     glBindAttribLocation(program,0,"pos"); glBindAttribLocation(program,1,"uv"); glLinkProgram(program);
@@ -67,7 +67,7 @@ static void run_case(const char *name, int kind) {
 
     glViewport(0,0,64,64);
     glClearColor(0,0,0,1); glClear(GL_COLOR_BUFFER_BIT);
-    glUseProgram(program); glUniform1i(sampler_loc,0); glUniform1f(rgbx_loc,kind==5?1.0f:0.0f);
+    glUseProgram(program); glUniform1i(sampler_loc,0); glUniform1f(rgbx_loc,kind==5?1.0f:(kind==6?-1.0f:0.0f));
     glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D,tex);
     const GLfloat data[]={-1,-1,0,0, 1,-1,1,0, -1,1,0,1, 1,1,1,1};
     glVertexAttribPointer(0,2,GL_FLOAT,GL_FALSE,4*sizeof(GLfloat),data); glEnableVertexAttribArray(0);
@@ -99,5 +99,6 @@ int main(void) {
     init_program();
     run_case("rgba_linear",0); run_case("rgba_mipdefault",1); run_case("bgra_linear",2);
     run_case("bgra_rowlength",3); run_case("bgra_subimage",4); run_case("rgbx_shader",5);
+    run_case("solid_shader",6);
     return 0;
 }
