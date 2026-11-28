@@ -33,7 +33,7 @@ add_library(lodos_fg SHARED src/layer.c)
 add_dependencies(lodos_fg fsr1_shaders)
 target_include_directories(lodos_fg PRIVATE ${VULKAN_INCLUDE_DIR} ${SHADER_OUT})
 target_include_directories(lodos_fg PRIVATE include third_party/amd-fsr1)
-target_link_libraries(lodos_fg PRIVATE lodos-fg ${VULKAN_LIBRARY})
+target_link_libraries(lodos_fg PRIVATE lodos-fg fg_flow ${VULKAN_LIBRARY})
 # Keep the standalone optical-flow shaders available to the layer build. The
 # layer consumes these embedded modules when its per-swapchain flow path is
 # enabled; the separate flow-gpu target remains the bit-exact validation path.
