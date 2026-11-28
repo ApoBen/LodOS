@@ -1136,7 +1136,21 @@ static void icd_apply_desc_template(
     }
 
     if (nwr > 0) {
-        if (icd_trace_enabled()) fprintf(stderr, "VKB_ICD_TRACE expanded_template writes=%u\n", nwr);
+        if (icd_trace_enabled()) {
+            /* T150: push writes use the same field names as the generated vkCmdPushDescriptorSet trace;
+             * zink texture writes take the update path (templates[type+1] on normal sets), so they log as update_*. */
+            const char *kind = cmdbuf ? "push" : "update";
+            fprintf(stderr, "VKB_ICD_TRACE expanded_template writes=%u cmdbuf=%d\n", nwr, cmdbuf != VK_NULL_HANDLE);
+            for (uint32_t k = 0; k < nwr; k++) {
+                fprintf(stderr, "VKB_ICD_TRACE %s_write i=%u type=%u count=%u binding=%u\n", kind, k,
+                        (unsigned)wr[k].descriptorType, wr[k].descriptorCount, wr[k].dstBinding);
+                if (wr[k].pImageInfo && wr[k].descriptorCount)
+                    fprintf(stderr, "VKB_ICD_TRACE %s_image sampler=%llu view=%llu layout=%u\n", kind,
+                            (unsigned long long)(uint64_t)wr[k].pImageInfo[0].sampler,
+                            (unsigned long long)(uint64_t)wr[k].pImageInfo[0].imageView,
+                            (unsigned)wr[k].pImageInfo[0].imageLayout);
+            }
+        }
         pthread_mutex_lock(&g_mu);
         vkbc *c = icd_conn_locked();
         if (c) {
@@ -1156,10 +1170,13 @@ cleanup:
     if (iubs != stack_iub) free(iubs);
 }
 
+/* T150: spec order is (device, descriptorSet, descriptorUpdateTemplate, pData). zink calls it that way;
+ * the old (template, set) order looked up the set handle as a template and dropped every update. */
 static VKAPI_ATTR void VKAPI_CALL icd_vkUpdateDescriptorSetWithTemplate(
-    VkDevice device, VkDescriptorUpdateTemplate descriptorUpdateTemplate,
-    VkDescriptorSet descriptorSet, const void *pData) {
-    if (icd_trace_enabled()) fprintf(stderr, "VKB_ICD_TRACE UpdateDescriptorSetWithTemplate handle=%llu\n", (unsigned long long)descriptorUpdateTemplate);
+    VkDevice device, VkDescriptorSet descriptorSet,
+    VkDescriptorUpdateTemplate descriptorUpdateTemplate, const void *pData) {
+    if (icd_trace_enabled()) fprintf(stderr, "VKB_ICD_TRACE UpdateDescriptorSetWithTemplate set=%llu handle=%llu\n",
+                                     (unsigned long long)descriptorSet, (unsigned long long)descriptorUpdateTemplate);
     const icd_desc_template *t = icd_find_desc_template(descriptorUpdateTemplate);
     icd_apply_desc_template(device, VK_NULL_HANDLE, t, descriptorSet, VK_NULL_HANDLE, 0, pData);
 }
