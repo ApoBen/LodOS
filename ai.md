@@ -398,3 +398,4 @@ P5 generalize + github + CI
 - 2026-11-28 20:42 coord: OpenCode free models implementer added after haiku (opencode run -m opencode/deepseek-v4.1-flash-free; smoke file write 3s OK; glm-5.3-flash-free failed). OC_OFF to disable.
 - 2026-11-28 20:50 coord: agy Claude models have separate quota (agy models: claude-sonnet-4-6, claude-opus-4-6-thinking, gpt-oss-120b-medium OK; gemini quota reached). Runner: escalation tier att>=3 -> agy Sonnet 4.6, last attempt -> agy Opus 4.6 (6h cooldown on quota). AGYC_OFF disables.
 - 2026-11-28 22:23 coord: user: local model removed (qwen3-coder-30b gguf + ollama tags deleted, LOCAL_OFF). llama-coder.service kept but unused.
+- 2026-11-28 22:57 coord: MILESTONE T171 a1: PanVK-kbase glibc in phone guest opens /dev/mali0 rootless, vulkaninfo PanVK-G720 MC7, zink renderer on PanVK, glesprobe all cases OK, BENCH fps 985-1228 (tablet Turnip 1077). Only accept grep failed (fixed: panvk|g7x0).

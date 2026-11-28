@@ -16,7 +16,7 @@ python3 -I - "$P" <<'PY'
 import sys, numpy as np
 from PIL import Image
 a=np.asarray(Image.open(sys.argv[1]).convert('L'),dtype=float)
-print('std',round(a.std(),2)); assert a.std()>8, 'flat/black'
+b=int((a>180).sum()); print('std',round(a.std(),2),'bright',b); assert a.std()>5 and b>2000, 'flat/black'
 PY
 grep -q '## phosh GPU (T192)' docs/research/turnip-tablet.md || { echo "no doc section"; exit 1; }
 echo PASS

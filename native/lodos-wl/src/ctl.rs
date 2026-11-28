@@ -1,4 +1,6 @@
 //! Runtime control socket (headless only, T042): `LODOS_WL_CTL=<path>` -> AF_UNIX stream listener.
+//! `LODOS_WL_CTL=@<name>` binds an abstract socket instead (Android: the shell uid may not bind
+//! filesystem AF_UNIX paths under /data/local/tmp, T192 a2); reach it with `adb forward ... localabstract:<name>`.
 //!
 //! Line protocol (one command per `\n`-terminated line, ASCII, space separated; reply per line
 //! `ok\n` or `err <reason>\n`, sent after the command was applied inside the event loop):
@@ -20,7 +22,7 @@
 
 use std::{
     io::{Read, Write},
-    os::unix::net::{UnixListener, UnixStream},
+    os::unix::net::{SocketAddr, UnixListener, UnixStream},
     path::{Path, PathBuf},
 };
 
@@ -89,8 +91,25 @@ pub enum CtlCmd {
 
 /// Binds `path` and registers the listener + per-connection line readers on the event loop.
 pub(crate) fn insert_ctl_listener(handle: &LoopHandle<'static, App>, path: &Path) -> Result<(), String> {
-    let _ = std::fs::remove_file(path);
-    let listener = UnixListener::bind(path).map_err(|e| format!("ctl bind {}: {e}", path.display()))?;
+    let listener = match path.to_str().and_then(|p| p.strip_prefix('@')) {
+        Some(name) => {
+            #[cfg(target_os = "android")]
+            {
+                use std::os::android::net::SocketAddrExt;
+                SocketAddr::from_abstract_name(name.as_bytes())
+                    .and_then(|a| UnixListener::bind_addr(&a))
+                    .map_err(|e| format!("ctl bind @{name}: {e}"))?
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                return Err(format!("ctl bind @{name}: abstract names need android"));
+            }
+        }
+        None => {
+            let _ = std::fs::remove_file(path);
+            UnixListener::bind(path).map_err(|e| format!("ctl bind {}: {e}", path.display()))?
+        }
+    };
     listener.set_nonblocking(true).map_err(|e| format!("ctl nonblock: {e}"))?;
     log_msg(&format!("lodos-wl: control socket on {}", path.display()));
     let h = handle.clone();
