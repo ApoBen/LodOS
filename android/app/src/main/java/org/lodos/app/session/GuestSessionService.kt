@@ -37,6 +37,7 @@ class GuestSessionService : Service() {
         const val NOTIF_ID = 0x10D0
         private const val EXTRA_SDCARD_GRANTED = "sdcard_granted"
         private const val EXTRA_DEBUG_AUDIO = "debug_audio_test"
+        private const val EXTRA_DEBUG_EXTERNAL_DISPLAY = "debug_external_display"
         private const val TAG = "LodOS.Session"
 
         fun start(ctx: Context, sdcardGranted: Boolean = false) {
@@ -93,9 +94,14 @@ class GuestSessionService : Service() {
             }
             else -> {
                 debugAudioTest = intent?.getBooleanExtra(EXTRA_DEBUG_AUDIO, false) == true
+                val debugExternalDisplay = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+                    intent?.getBooleanExtra(EXTRA_DEBUG_EXTERNAL_DISPLAY, false) == true
                 goForeground(controller.state)
                 worker.execute {
-                    if (debugAudioTest) runAudioTest() else runDesktop(intent?.getBooleanExtra(EXTRA_SDCARD_GRANTED, false) == true)
+                    if (debugAudioTest) runAudioTest() else runDesktop(
+                        intent?.getBooleanExtra(EXTRA_SDCARD_GRANTED, false) == true,
+                        debugExternalDisplay,
+                    )
                 }
             }
         }
@@ -135,7 +141,7 @@ class GuestSessionService : Service() {
         )
     }
 
-    private fun runDesktop(sdcardGranted: Boolean) {
+    private fun runDesktop(sdcardGranted: Boolean, debugExternalDisplay: Boolean = false) {
         try {
             val plan = buildPlan(sdcardGranted)
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
@@ -157,9 +163,11 @@ class GuestSessionService : Service() {
                     File(filesDir, "rootfs/tmp/lodos-desk").mkdirs()
                 }
                 is DesktopLaunchPlan.Step.StartDisplayActivity -> {
-                    startActivity(Intent(this, DisplayActivity::class.java)
-                        .putExtra("client", step.client)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    if (!debugExternalDisplay) {
+                        startActivity(Intent(this, DisplayActivity::class.java)
+                            .putExtra("client", step.client)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
                 }
                 is DesktopLaunchPlan.Step.WaitForSocket -> {
                     if (!DesktopLaunchPlan.awaitSocket(step.socket, step.timeoutMs)) {

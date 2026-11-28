@@ -29,6 +29,8 @@ class ProbeActivity : Activity() {
             val tarball = intent?.getStringExtra("tarball") ?: DEFAULT_TARBALL
             val rootfsName = intent?.getStringExtra("rootfs") ?: "rootfs"
             Thread({ runRootfsProbe(tarball, rootfsName) }, "lodos-rfs-probe").start()
+        } else if (mode == "desktop-packages" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Thread({ installDesktopPackages() }, "lodos-desktop-packages").start()
         } else {
             Thread({ runProbe() }, "lodos-probe").start()
         }
@@ -203,6 +205,42 @@ class ProbeActivity : Activity() {
             log("RFS EXC ${t.javaClass.simpleName}: ${t.message}")
         } finally {
             log("RFS_DONE total=${System.currentTimeMillis() - tAll}ms")
+        }
+    }
+
+    /** Debug harness provisioning for the phone's first app-uid phosh run. */
+    private fun installDesktopPackages() {
+        try {
+            val rootfs = File(filesDir, "rootfs")
+            check(File(rootfs, "etc/debian_version").isFile) { "rootfs missing; run rootfs probe first" }
+            val result = runGuest(
+                applicationInfo.nativeLibraryDir,
+                File(cacheDir, "proot-tmp").apply { mkdirs() },
+                File(filesDir, "shm").apply { mkdirs() },
+                rootfs,
+                "desktop-packages",
+                """
+                    set -e
+                    mkdir -p /etc/apt/apt.conf.d
+                    printf '%s\n' 'APT::Sandbox::User "root";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
+                    export DEBIAN_FRONTEND=noninteractive
+                    apt-get update -q
+                    apt-get install -y -q --allow-remove-essential --no-install-recommends \
+                      phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
+                      libglib2.0-bin gnome-settings-daemon-common librsvg2-common xkb-data \
+                      systemd- systemd-sysv- dbus-user-session- libpam-systemd-
+                    for p in phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
+                             libglib2.0-bin gnome-settings-daemon-common librsvg2-common xkb-data; do
+                      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
+                    done
+                    if [ -n "${'$'}{missing:-}" ]; then apt-get update -q; apt-get install -y -q --no-install-recommends ${'$'}missing; apt-get clean; fi
+                """.trimIndent(),
+                900,
+            )
+            if (result.rc == 0) log("DESKTOP_PACKAGES_DONE")
+            else log("DESKTOP_PACKAGES_FAILED rc=${result.rc} ${tail(result.err, 400)}")
+        } catch (t: Throwable) {
+            log("DESKTOP_PACKAGES_FAILED ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
