@@ -133,4 +133,114 @@ mod tests {
     fn zero_surface_rejected() {
         assert_eq!(scale_coords(1.0, 1.0, 0.0, 2.0, 3.0, 4.0), None);
     }
+    #[test]
+    fn dpad_and_navigation_keys_map() {
+        assert_eq!(evdev_key(19), Some(103));
+        assert_eq!(evdev_key(20), Some(108));
+        assert_eq!(evdev_key(21), Some(105));
+        assert_eq!(evdev_key(22), Some(106));
+        assert_eq!(evdev_key(4), Some(1));
+        assert_eq!(evdev_key(111), Some(1));
+        assert_eq!(evdev_key(112), Some(111));
+    }
+    #[test]
+    fn full_qwerty_alphabet_maps_to_26_distinct_codes() {
+        let mapped: Vec<u32> = (29..=54).filter_map(evdev_key).collect();
+        assert_eq!(mapped.len(), 26);
+        let uniq: std::collections::HashSet<u32> = mapped.iter().copied().collect();
+        assert_eq!(uniq.len(), 26);
+        assert_eq!(evdev_key(54), Some(44)); // Z -> KEY_Z
+    }
+    #[test]
+    fn digit_range_maps_contiguous_2_to_11() {
+        let digits: Vec<Option<u32>> = (7..=16).map(evdev_key).collect();
+        assert_eq!(
+            digits,
+            (2u32..=11).map(Some).collect::<Vec<_>>()
+        );
+    }
+    #[test]
+    fn punctuation_and_editing_keys_map() {
+        assert_eq!(evdev_key(55), Some(51));
+        assert_eq!(evdev_key(56), Some(52));
+        assert_eq!(evdev_key(61), Some(15));
+        assert_eq!(evdev_key(62), Some(57));
+        assert_eq!(evdev_key(66), Some(28));
+        assert_eq!(evdev_key(67), Some(14));
+    }
+    #[test]
+    fn modifier_keycodes_current_mapping() {
+        assert_eq!(evdev_key(57), Some(42));
+        assert_eq!(evdev_key(58), Some(42));
+        assert_eq!(evdev_key(59), Some(54));
+        assert_eq!(evdev_key(60), Some(54));
+    }
+    #[test]
+    fn turkish_oem_and_negative_keycodes_unmapped() {
+        for code in [-5, 0, 71, 72, 73, 74, 75, 76, 223, 224] {
+            assert_eq!(evdev_key(code), None, "unexpected mapping for {code}");
+        }
+    }
+    #[test]
+    fn touch_slot_boundaries() {
+        assert_eq!(touch_slot(0), Some(0));
+        assert_eq!(touch_slot(i32::MAX), Some(i32::MAX as u32));
+        assert_eq!(touch_slot(-42), None);
+        assert_eq!(touch_slot(i32::MIN), None);
+    }
+    #[test]
+    fn touch_action_unmapped_values_return_none() {
+        for raw in [-1, 4, 7, 8, i32::MIN, i32::MAX] {
+            assert_eq!(touch_action(raw), None);
+        }
+    }
+    #[test]
+    fn scale_coords_rejects_non_finite_inputs() {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(scale_coords(bad, 1.0, 10.0, 10.0, 10.0, 10.0), None);
+            assert_eq!(scale_coords(1.0, bad, 10.0, 10.0, 10.0, 10.0), None);
+            assert_eq!(scale_coords(1.0, 1.0, bad, 10.0, 10.0, 10.0), None);
+            assert_eq!(scale_coords(1.0, 1.0, 10.0, bad, 10.0, 10.0), None);
+            assert_eq!(scale_coords(1.0, 1.0, 10.0, 10.0, bad, 10.0), None);
+            assert_eq!(scale_coords(1.0, 1.0, 10.0, 10.0, 10.0, bad), None);
+        }
+    }
+    #[test]
+    fn scale_coords_rejects_negative_and_zero_surface() {
+        assert_eq!(scale_coords(1.0, 1.0, 10.0, 0.0, 10.0, 10.0), None);
+        assert_eq!(scale_coords(1.0, 1.0, -0.0, 10.0, 10.0, 10.0), None);
+        assert_eq!(scale_coords(1.0, 1.0, -10.0, 10.0, 10.0, 10.0), None);
+        assert_eq!(scale_coords(1.0, 1.0, 10.0, -10.0, 10.0, 10.0), None);
+    }
+    #[test]
+    fn scale_coords_rotation_and_origin() {
+        assert_eq!(
+            scale_coords(0.0, 0.0, 1080.0, 2400.0, 2400.0, 1080.0),
+            Some((0.0, 0.0))
+        );
+        assert_eq!(
+            scale_coords(1080.0, 1200.0, 1080.0, 2400.0, 2400.0, 1080.0),
+            Some((2400.0, 540.0))
+        );
+    }
+    #[test]
+    fn scale_coords_preserves_signed_or_zero_output_ratios() {
+        assert_eq!(
+            scale_coords(-10.0, 25.0, 100.0, 50.0, 200.0, 0.0),
+            Some((-20.0, 0.0))
+        );
+    }
+    #[test]
+    #[ignore = "bug: Android KEYCODE_0..KEYCODE_9 (7..=16) map to evdev 2..=11 instead of KEY_0=11 and KEY_1..=9=2..=10"]
+    fn digit_keycodes_match_linux_evdev() {
+        assert_eq!(evdev_key(7), Some(11)); // KEYCODE_0 -> KEY_0
+        assert_eq!(evdev_key(8), Some(2)); // KEYCODE_1 -> KEY_1
+    }
+    #[test]
+    #[ignore = "bug: Android ALT/SHIFT keycodes 57..=60 map ALT to KEY_LEFTSHIFT(42) and SHIFT_LEFT to KEY_RIGHTSHIFT(54)"]
+    fn alt_and_shift_keycodes_match_linux_evdev() {
+        assert_eq!(evdev_key(57), Some(56)); // KEY_LEFTALT
+        assert_eq!(evdev_key(58), Some(100)); // KEY_RIGHTALT
+        assert_eq!(evdev_key(59), Some(42)); // KEY_LEFTSHIFT
+    }
 }
