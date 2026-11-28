@@ -224,16 +224,22 @@ class ProbeActivity : Activity() {
                     mkdir -p /etc/apt/apt.conf.d
                     printf '%s\n' 'APT::Sandbox::User "root";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
                     export DEBIAN_FRONTEND=noninteractive
-                    apt-get update -q
-                    apt-get install -y -q --allow-remove-essential --no-install-recommends \
-                      phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
-                      libglib2.0-bin gnome-settings-daemon-common librsvg2-common xkb-data \
-                      systemd- systemd-sysv- dbus-user-session- libpam-systemd-
+                    missing=""
                     for p in phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
                              libglib2.0-bin gnome-settings-daemon-common librsvg2-common xkb-data; do
                       dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
                     done
-                    if [ -n "${'$'}{missing:-}" ]; then apt-get update -q; apt-get install -y -q --no-install-recommends ${'$'}missing; apt-get clean; fi
+                    for p in systemd systemd-sysv dbus-user-session libpam-systemd; do
+                      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' && missing="${'$'}{missing:-} swap"
+                    done
+                    if [ -n "${'$'}missing" ]; then
+                      apt-get update -q
+                      apt-get install -y -q --allow-remove-essential --no-install-recommends \
+                        phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
+                        libglib2.0-bin gnome-settings-daemon-common librsvg2-common xkb-data \
+                        systemd- systemd-sysv- dbus-user-session- libpam-systemd-
+                      apt-get clean
+                    fi
                 """.trimIndent(),
                 900,
             )

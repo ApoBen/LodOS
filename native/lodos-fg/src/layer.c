@@ -954,6 +954,12 @@ static VkResult capture_prev(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
                              uint32_t appidx) {
   if (!s->prev)
     return VK_SUCCESS;
+  const int capture_fsr = s->use_fsr && s->fsr_ready;
+  VkImage capture_image = capture_fsr ? s->dst[appidx] : s->images[appidx];
+  VkImageLayout capture_layout = capture_fsr
+                                    ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+                                    : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  VkExtent2D capture_extent = capture_fsr ? s->real_extent : s->app_extent;
   VkCommandBufferAllocateInfo ca = {
       .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
       .commandPool = s->pool,
@@ -969,13 +975,14 @@ static VkResult capture_prev(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
   d->begin_cmd(cmd, &bi);
   VkImageMemoryBarrier src = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-      .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT,
+      .srcAccessMask = capture_fsr ? VK_ACCESS_TRANSFER_READ_BIT
+                                   : VK_ACCESS_MEMORY_WRITE_BIT,
       .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
-      .oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+      .oldLayout = capture_layout,
       .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
       .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
       .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-      .image = s->images[appidx],
+      .image = capture_image,
       .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
   VkImageMemoryBarrier dst = {
       .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
@@ -998,18 +1005,18 @@ static VkResult capture_prev(DeviceDispatch *d, VkQueue q, ProxySwapchain *s,
              VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &dst);
   VkImageBlit blit = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                       .srcOffsets = {{0, 0, 0},
-                                     {(int32_t)s->app_extent.width,
-                                      (int32_t)s->app_extent.height, 1}},
+                                     {(int32_t)capture_extent.width,
+                                      (int32_t)capture_extent.height, 1}},
                       .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                       .dstOffsets = {{0, 0, 0},
                                      {(int32_t)s->real_extent.width,
                                       (int32_t)s->real_extent.height, 1}}};
-  d->blit(cmd, s->images[appidx], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->prev,
+  d->blit(cmd, capture_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, s->prev,
           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
   src.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
   src.dstAccessMask = 0;
   src.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-  src.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  src.newLayout = capture_layout;
   d->barrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
              VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1,
              &src);
