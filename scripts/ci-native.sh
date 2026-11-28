@@ -18,6 +18,7 @@ crates=(
     "lodos-audio:"
     "lodos-audio-relay:"
     "lodos-wl:--features headless"
+    "lodos-ime:"
 )
 
 for spec in "${crates[@]}"; do

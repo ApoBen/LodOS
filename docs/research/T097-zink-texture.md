@@ -67,3 +67,14 @@ Review of the T146 histogram shows no `vkUpdateDescriptorSets` calls, despite de
 Added `VKB_ICD_TRACE=1` diagnostics for template creation, update calls, registry hits/misses, and expanded write counts. Added a CPU unit regression covering registration and retention of a `VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER` entry. `bash native/vk-bridge/test/desc_template_test.sh` passes. Arc acceptance output after this fix is pending runner execution; no post-fix BATCH/NOBATCH result is claimed here.
 
 Correction after code generation inspection: the generated device proc table already maps the core and KHR descriptor-update-template names to the same ICD wrappers, so the explicit KHR alias entries are not evidence of the root cause. T146 also records `vkCmdPushDescriptorSet` calls; absence of ordinary `vkUpdateDescriptorSets` alone cannot explain the sampled zeros. Added ICD trace output for push-descriptor write type/count/binding and the first image-info handles so an Arc trace can show whether zink submits texture descriptors and what the bridge receives. The actual descriptor path fault remains unproven until that trace is captured.
+
+## T150 push trace
+
+Goal: prove whether push-descriptor image/sampler handles survive guest->host.
+
+- ICD (guest, `VKB_ICD_TRACE=1`): `push_write i= type= count= binding=` and `push_image sampler= view= layout=` for each `vkCmdPushDescriptorSet(KHR)` write, printed to stderr. Values are the guest-side handle IDs as sent on the wire.
+- Server (host, `VKB_TRACE=<file>`): one `PUSHW` line per write, printed from generated `srv_vkCmdPushDescriptorSet[KHR]` right before the real driver call (`vkr_srv_trace_push`, `server/vkb_server.c`). Covers both the batched (`VKB_CMD_STREAM`) and unbatched paths, since both go through `vkr_srv_dispatch`. Handles are host handles after `vkr_h_in`; `sampler=0x0` means unset or no image info.
+- Fields: `i`=write index, `type`=VkDescriptorType, `count`=descriptorCount, `binding`=dstBinding, `sampler`/`view`=pImageInfo[0] host handles, `layout`=pImageInfo[0].imageLayout (VkImageLayout enum, decimal), `layout_obj`=host VkPipelineLayout.
+- Nested-handle check: `vkrr_VkDescriptorImageInfo` already unwraps sampler and imageView via `vkr_h_in` in the generated decoder (`gen/rpcgen.py`), so no fix was needed. Confirmed by reading the generated code; runtime not yet verified on Arc.
+- Compare ICD `push_image sampler=N view=M` with server `PUSHW ... sampler=0x.. view=0x..` for the same write. ICD values are wire IDs and server values are host handles, so they should not be equal; a zero or missing server handle where the ICD had a nonzero ID is the failure signature.
+- Run: `scripts/pc-glesprobe-guest.sh` with `VKB_TRACE=<file> VKB_ICD_TRACE=1` (needs the Arc host GPU).
