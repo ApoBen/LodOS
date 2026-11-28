@@ -212,7 +212,8 @@ index 4694b2a..d4d44c1 100644
  
  	wl_list_init(&renderer->buffers);
 @@ -541,7 +580,9 @@ struct wlr_renderer *wlr_gles2_renderer_create(struct wlr_egl *egl) {
- 	wlr_log(WLR_INFO, "GL renderer: %s", glGetString(GL_RENDERER));
+-	wlr_log(WLR_INFO, "GL renderer: %s", glGetString(GL_RENDERER));
++	wlr_log(WLR_ERROR, "GL renderer: %s", glGetString(GL_RENDERER));
  	wlr_log(WLR_INFO, "Supported GLES2 extensions: %s", exts_str);
  
 -	if (!renderer->egl->exts.EXT_image_dma_buf_import) {
