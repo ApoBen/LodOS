@@ -204,4 +204,142 @@ mod tests {
         let p22 = hdr.len() + (2 * 8 + 2) * 3;
         assert_eq!(&ppm[p22..p22 + 3], &[0, 255, 0]);
     }
+
+    #[test]
+    fn new_initializes_opaque_black_and_bounds() {
+        let fb = Framebuffer::new(3, 2);
+        assert_eq!(fb.width(), 3);
+        assert_eq!(fb.height(), 2);
+        assert_eq!(fb.frame_count(), 0);
+        assert_eq!(fb.pixels().len(), 3 * 2 * 4);
+        assert_eq!(fb.pixel(2, 1), Some([0, 0, 0, 255]));
+        assert_eq!(fb.pixel(3, 0), None);
+        assert_eq!(fb.pixel(0, 2), None);
+    }
+
+    #[test]
+    fn new_zero_dimensions_and_ppm_header() {
+        let fb = Framebuffer::new(0, 0);
+        assert_eq!(fb.pixels(), &[] as &[u8]);
+        assert_eq!(fb.pixel(0, 0), None);
+        assert_eq!(fb.encode_ppm(), b"P6\n0 0\n255\n");
+
+        let empty_h = Framebuffer::new(4, 0);
+        assert_eq!(empty_h.pixels().len(), 0);
+        assert_eq!(empty_h.encode_ppm(), b"P6\n4 0\n255\n");
+    }
+
+    #[test]
+    fn inc_frame_count_monotone() {
+        let mut fb = Framebuffer::new(1, 1);
+        assert_eq!(fb.inc_frame_count(), 1);
+        assert_eq!(fb.inc_frame_count(), 2);
+        assert_eq!(fb.frame_count(), 2);
+    }
+
+    #[test]
+    fn clear_fills_every_pixel() {
+        let mut fb = Framebuffer::new(2, 3);
+        fb.clear([12, 34, 56, 78]);
+        for y in 0..3 {
+            for x in 0..2 {
+                assert_eq!(fb.pixel(x, y), Some([12, 34, 56, 78]));
+            }
+        }
+    }
+
+    #[test]
+    fn blit_zero_dimensions_is_noop() {
+        let mut fb = Framebuffer::new(2, 2);
+        fb.clear([9, 9, 9, 255]);
+        fb.blit(0, 0, 0, 2, &[], true);
+        fb.blit(0, 0, 2, 0, &[], true);
+        assert_eq!(fb.pixel(0, 0), Some([9, 9, 9, 255]));
+
+        let mut zero_fb = Framebuffer::new(0, 0);
+        zero_fb.blit(0, 0, 1, 1, &[1, 2, 3, 255], true);
+        assert_eq!(zero_fb.pixels().len(), 0);
+    }
+
+    #[test]
+    fn blit_short_source_slice_is_ignored() {
+        let mut fb = Framebuffer::new(2, 2);
+        fb.blit(0, 0, 2, 2, &[255, 0, 0, 255, 0, 255, 0, 255], true);
+        assert_eq!(fb.pixel(0, 0), Some([0, 0, 0, 255]));
+    }
+
+    #[test]
+    fn blit_clips_negative_top_left_origin() {
+        let mut fb = Framebuffer::new(4, 4);
+        // 3x3 source where each pixel encodes (sx, sy, 99, 255)
+        let mut src = Vec::with_capacity(3 * 3 * 4);
+        for sy in 0..3u8 {
+            for sx in 0..3u8 {
+                src.extend_from_slice(&[sx, sy, 99, 255]);
+            }
+        }
+        fb.blit(-1, -2, 3, 3, &src, true);
+        // src(1,2) lands at fb(0,0); src(2,2) lands at fb(1,0); row 1 untouched
+        assert_eq!(fb.pixel(0, 0), Some([1, 2, 99, 255]));
+        assert_eq!(fb.pixel(1, 0), Some([2, 2, 99, 255]));
+        assert_eq!(fb.pixel(2, 0), Some([0, 0, 0, 255]));
+        assert_eq!(fb.pixel(0, 1), Some([0, 0, 0, 255]));
+    }
+
+    #[test]
+    fn blit_clips_right_bottom_and_offscreen() {
+        let mut fb = Framebuffer::new(4, 4);
+        let red = [200u8, 10, 20, 255].repeat(4); // 2x2
+        fb.blit(-5, 0, 2, 2, &red, true);
+        fb.blit(4, 0, 2, 2, &red, true);
+        fb.blit(0, 4, 2, 2, &red, true);
+        assert_eq!(fb.pixel(0, 0), Some([0, 0, 0, 255]));
+
+        fb.blit(3, 3, 2, 2, &red, true);
+        assert_eq!(fb.pixel(3, 3), Some([200, 10, 20, 255]));
+        assert_eq!(fb.pixel(2, 3), Some([0, 0, 0, 255]));
+    }
+
+    #[test]
+    fn blit_alpha_zero_leaves_dest_and_255_overwrites() {
+        let mut fb = Framebuffer::new(2, 1);
+        fb.clear([10, 20, 30, 255]);
+        let src = [
+            99, 88, 77, 0, // sa == 0: should preserve dst
+            50, 60, 70, 255, // sa == 255: overwrite
+        ];
+        fb.blit(0, 0, 2, 1, &src, false);
+        assert_eq!(fb.pixel(0, 0), Some([10, 20, 30, 255]));
+        assert_eq!(fb.pixel(1, 0), Some([50, 60, 70, 255]));
+    }
+
+    #[test]
+    fn blit_premultiplied_alpha_blends_and_clamps() {
+        let mut fb = Framebuffer::new(2, 1);
+        fb.clear([200, 100, 50, 255]);
+        let src = [
+            100, 50, 20, 128, // normal blend
+            250, 250, 250, 128, // saturates at 255
+        ];
+        fb.blit(0, 0, 2, 1, &src, false);
+        let inv = 255u16 - 128;
+        let exp_r = (100 + (200 * inv + 127) / 255) as u8;
+        let exp_g = (50 + (100 * inv + 127) / 255) as u8;
+        let exp_b = (20 + (50 * inv + 127) / 255) as u8;
+        assert_eq!(fb.pixel(0, 0), Some([exp_r, exp_g, exp_b, 255]));
+        assert_eq!(fb.pixel(1, 0), Some([255, 255, 255, 255]));
+    }
+
+    #[test]
+    fn write_ppm_creates_parent_and_removes_tmp() {
+        let mut fb = Framebuffer::new(2, 2);
+        fb.clear([1, 2, 3, 255]);
+        let base = std::env::temp_dir().join(format!("lodos_fb_test_{}", std::process::id()));
+        let nested = base.join("sub/frame.ppm");
+        fb.write_ppm(&nested).expect("write_ppm should succeed");
+        let on_disk = std::fs::read(&nested).expect("read written ppm");
+        assert_eq!(on_disk, fb.encode_ppm());
+        assert!(!nested.with_extension("ppm.tmp").exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

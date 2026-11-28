@@ -212,4 +212,121 @@ mod tests {
             assert!(parse_ctl_line(bad).is_err(), "should reject: {bad}");
         }
     }
+
+    #[test]
+    fn ctl_ignores_whitespace_and_comments() {
+        for empty in ["", "   ", "\t\r\n", "# leading", "   # indented comment\n"] {
+            assert!(matches!(parse_ctl_line(empty), Ok(None)), "expected None for {empty:?}");
+        }
+    }
+
+    #[test]
+    fn ctl_parses_tabs_and_crlf() {
+        assert!(matches!(
+            parse_ctl_line("\ttouch\t down   2   10.5\t 20.25\r\n"),
+            Ok(Some(CtlCmd::Msg(ControlMsg::TouchDown { slot: 2, x, y })))
+                if (x - 10.5).abs() < 1e-9 && (y - 20.25).abs() < 1e-9
+        ));
+    }
+
+    #[test]
+    fn ctl_dump_preserves_spaces_and_unicode() {
+        assert!(matches!(
+            parse_ctl_line("  dump   /tmp/ğüşıöç screen shot.ppm  \n"),
+            Ok(Some(CtlCmd::Msg(ControlMsg::DumpPpm(p))))
+                if p == Path::new("/tmp/ğüşıöç screen shot.ppm")
+        ));
+        assert!(parse_ctl_line("dump   \t ").is_err());
+    }
+
+    #[test]
+    fn ctl_accepts_negative_float_coords() {
+        assert!(matches!(
+            parse_ctl_line("touch motion 0 -12.5 0.0"),
+            Ok(Some(CtlCmd::Msg(ControlMsg::TouchMotion { slot: 0, x, y })))
+                if x == -12.5 && y == 0.0
+        ));
+        assert!(matches!(
+            parse_ctl_line("ptr move -1.0 -2.5"),
+            Ok(Some(CtlCmd::Msg(ControlMsg::PointerMotion { x, y })))
+                if x == -1.0 && y == -2.5
+        ));
+    }
+
+    #[test]
+    fn ctl_touch_up_arity_and_ignored_xy() {
+        assert!(matches!(
+            parse_ctl_line("touch up 3 foo bar"),
+            Ok(Some(CtlCmd::Msg(ControlMsg::TouchUp { slot: 3 })))
+        ));
+        assert!(parse_ctl_line("touch up 3 10").is_err());
+        assert!(parse_ctl_line("touch up 3 10 20 30").is_err());
+        assert!(parse_ctl_line("touch cancel extra").is_err());
+    }
+
+    #[test]
+    fn ctl_rejects_unknown_subcommands() {
+        for bad in ["touch hover 0 1 2", "ptr", "ptr click 272", "touch\n"] {
+            assert!(parse_ctl_line(bad).is_err(), "expected err for {bad:?}");
+        }
+    }
+
+    #[test]
+    fn ctl_state_requires_exact_zero_or_one() {
+        assert!(matches!(
+            parse_ctl_line("btn 272 0"),
+            Ok(Some(CtlCmd::Msg(ControlMsg::PointerButton { button: 272, pressed: false })))
+        ));
+        assert!(matches!(
+            parse_ctl_line("key 30 1"),
+            Ok(Some(CtlCmd::Msg(ControlMsg::Key { evdev_code: 30, pressed: true })))
+        ));
+        for bad in ["btn 272 true", "btn 272 01", "key 30 -1", "key 30 false"] {
+            assert!(parse_ctl_line(bad).is_err(), "expected err for {bad}");
+        }
+    }
+
+    #[test]
+    fn ctl_uint_boundaries() {
+        assert!(matches!(
+            parse_ctl_line("btn 4294967295 1"),
+            Ok(Some(CtlCmd::Msg(ControlMsg::PointerButton { button: u32::MAX, pressed: true })))
+        ));
+        for bad in ["btn 4294967296 1", "btn -1 1", "key 4294967296 0", "touch up -1"] {
+            assert!(parse_ctl_line(bad).is_err(), "expected err for {bad}");
+        }
+    }
+
+    #[test]
+    fn ctl_rejects_non_finite_floats() {
+        for bad in [
+            "touch down 0 inf 1",
+            "touch down 0 1 -inf",
+            "touch motion 0 NaN 1",
+            "ptr move Infinity 0",
+        ] {
+            assert!(parse_ctl_line(bad).is_err(), "expected err for {bad}");
+        }
+    }
+
+    #[test]
+    fn ctl_ping_and_toplevels_reject_extra_tokens() {
+        assert!(matches!(parse_ctl_line("  ping  \n"), Ok(Some(CtlCmd::Nop))));
+        assert!(parse_ctl_line("ping 1").is_err());
+        assert!(parse_ctl_line("ping # inline comment").is_err());
+        assert!(parse_ctl_line("toplevels extra").is_err());
+    }
+
+    #[test]
+    fn ctl_rejects_extra_args_on_fixed_arity_commands() {
+        for bad in [
+            "touch down 0 1 2 3",
+            "touch motion 0 1 2 3",
+            "ptr move 1 2 3",
+            "btn 272 1 0",
+            "key 28 1 0",
+        ] {
+            assert!(parse_ctl_line(bad).is_err(), "expected err for {bad}");
+        }
+    }
 }
