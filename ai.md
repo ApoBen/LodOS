@@ -201,7 +201,7 @@ P5 generalize + github + CI
 (live status: task files frontmatter)
 
 ## OPEN (need user)
-- 2026-11-28 review53: T110 status:user — phone passcode overlay shows over DisplayActivity even when dumpsys says keyguard hidden. Q: can you set screen lock to None (or Swipe) during phone tasks, then flip T110 to todo? Also tablet resource/keeper in run.sh = interactive coordinator work (not done headless).
+- 2026-11-28 review53: T110 status:user — phone passcode overlay shows over DisplayActivity even when dumpsys says keyguard hidden. Q: can you set screen lock to None (or Swipe) during phone tasks, then flip T110 to todo? Tablet resource/keeper DONE 13:25 (see LOG).
 - 2026-11-28 USER DIRECTIVE tablet (Tab S9 Ultra, Adreno, Turnip/KGSL): 2nd adb device (own TABLET_SERIAL in orch/local/env, never touch phone serial). Keeper on tablet too: black/dim screen during work. Tablet batt<=10% -> power off TABLET only (adb reboot -p), NOT the PC; runner keeps going. Phone is never powered off. Plan: runner 2-device resource "tablet" + tablet keeper, then Turnip GPU phosh + Hades prototype (fast showcase); Mali work continues in parallel.
 - 2026-11-28 review47/52: T110 needs phone UNLOCKED; timeout restored 60000 at 13:15 (phone leaving). T110 waits for user to set screen lock None.
 - 2026-11-27 review26: T025 (elogind Inhibit) parked as status:user — no action needed; say if you want it prioritized before P1 polish.
@@ -216,6 +216,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-11-28 13:25 coord: TABLET online: SM-X910 Tab S9 Ultra, SM8550/Adreno 740, Android 16 (sdk36), 4K pages, 11GB RAM, 1848x2960, /dev/kgsl-3d0 crw-rw-rw- (Turnip OK), screen lock ON (needs None for UI accepts), drains slowly on PC USB. run.sh: TABLET_SERIAL (orch/local/env + systemd.env), resource "tablet" (task field needs_tablet: yes or accept uses $TABLET_SERIAL -> use adb -s $TABLET_SERIAL), skip if tablet absent. watch.sh: tablet keeper (dim) + batt<=10% -> adb reboot -p tablet only. Reviewer: tablet tasks may now be queued (T131 turnip build -> tablet vkcube/zink via Turnip).
 2026-11-28 review53: T128 ok (textured draw black, upload/raster ok -> T097 a17 tex filter, a18 last), T129 ok; T130 reopened (fps 19 vs cap30, accept tightened); T110 6/6 passcode overlay -> user; +T131 turnip build (PC) T132 DeviceClass (gradle) T133 profile fps cap (gradle) T134 GDPA<=20 (PC) T135 turnip in APK; R51 R52
 2026-11-28 13:15 coord: phone push via Termux verified (user got notification); termux sshd :8022 + key lodos_termux OK
 2026-11-28 13:10 coord: codex quota -> phone push (orch/phone/push.sh: termux-notification via tailscale ssh :8022, adb fallback) + hold_shutdown_until 3h (SWITCH_WAIT) in maybe_shutdown; orch/codex-switch.sh (device-auth) for Termux alias codexdegis; runner reload queued after next task end
