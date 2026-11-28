@@ -103,3 +103,9 @@ The README (`tawcroot/README.md`) and `notes/proot.md` ~L86 say proot is 5-10x s
 - Does the labwc fork use `ASurfaceTransaction` with fences? (unknown, not in repo)
 - Mali gralloc handle format for `AHardwareBuffer_createFromHandle` (tawc `wlegl.rs` avoids it on purpose).
 - Does tawcroot's SIGSYS filter cover syscalls used by Mesa/PanVK in the guest?
+
+## AHB import runtime (T178)
+
+Device: SM-X910 tablet (Adreno, Android 16/API 36), adb shell user, no root. Binary `native/lodos-wl` bin `ahb-selftest` (feature `ahb-import`), run via `scripts/tablet-ahb-selftest.sh`.
+Path: AHB 64x64 RGBA8 (CPU_WRITE_OFTEN|GPU_SAMPLED_IMAGE|GPU_COLOR_OUTPUT), CPU fill red, `import_ahb` (EGLImage -> GL_TEXTURE_EXTERNAL_OES), sampled into a 2D FBO via a fullscreen-triangle GLES3 program, `glReadPixels` center.
+Result: `AHB_IMPORT_OK px=255,0,0,255` (T178 attempt 1). No app context needed: default EGL display + 1x1 pbuffer GLES3 worked from a plain shell binary.

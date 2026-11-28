@@ -19,10 +19,7 @@ BIN="$CRATE/target/aarch64-linux-android/release/ahb-selftest"
 "${ADB[@]}" shell "mkdir -p /data/local/tmp/lodos" >/dev/null
 "${ADB[@]}" push "$BIN" "$REMOTE" >/dev/null
 "${ADB[@]}" shell "chmod 755 $REMOTE"
-set +e
-O=$("${ADB[@]}" shell "$REMOTE" 2>&1 | tr -d '\r')
-rc_line=$?
-set -e
+O=$("${ADB[@]}" shell "$REMOTE" 2>&1 | tr -d '\r') || true
 O=${O//$TABLET_SERIAL/<serial>}
 echo "$O"
 grep -q '^AHB_IMPORT_OK ' <<<"$O" || { echo "ahb-selftest: no AHB_IMPORT_OK" >&2; exit 1; }
