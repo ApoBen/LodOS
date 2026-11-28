@@ -1,4 +1,5 @@
 import java.io.File
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -169,6 +170,15 @@ val stagePanvkAssets by tasks.registering(Sync::class) {
         from(src) {
             include("libvulkan_panfrost.so", "*icd*.json")
             into("panvk")
+        }
+        // T193: manifest.txt lets the installer skip copying the 22 MB lib on every start.
+        doLast {
+            val dir = panvkAssetsOut.get().asFile.resolve("panvk")
+            val lib = dir.resolve("libvulkan_panfrost.so")
+            val icd = dir.listFiles { f -> f.isFile && f.name.contains("icd") && f.name.endsWith(".json") }!!.single()
+            val sha = MessageDigest.getInstance("SHA-256").digest(lib.readBytes())
+                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+            dir.resolve("manifest.txt").writeText("lib=${lib.length()} sha256=$sha\nicd=${icd.length()}\n")
         }
     }
 }

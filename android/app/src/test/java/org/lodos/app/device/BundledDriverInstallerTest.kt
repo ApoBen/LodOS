@@ -2,6 +2,7 @@ package org.lodos.app.device
 
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.security.MessageDigest
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -120,6 +121,59 @@ class BundledDriverInstallerTest {
     @Test fun incompleteBundleIsRejected() {
         val out = installer(mapOf(icdAsset to icdJson.toByteArray()), target()).install()
         assertTrue(out is BundledDriverInstaller.Outcome.Rejected)
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun withManifest(lib: ByteArray, icd: String = icdJson) =
+        bundle(lib = lib, icd = icd) + (BundledDriverInstaller.MANIFEST to
+            "lib=${lib.size} sha256=${sha256Hex(lib)}\nicd=${icd.toByteArray().size}\n".toByteArray())
+
+    private fun installerCounting(assets: Map<String, ByteArray>, target: File, opened: MutableList<String>) =
+        BundledDriverInstaller(
+            assetNames = assets.keys.toList(),
+            openAsset = { name -> opened += name; ByteArrayInputStream(assets.getValue(name)) },
+            targetDir = target,
+        )
+
+    @Test fun manifestFastPathSkipsLibAssetOpen() {
+        val t = target()
+        val lib = elf(200)
+        installer(withManifest(lib), t).install()
+        val opened = mutableListOf<String>()
+        val out = installerCounting(withManifest(lib), t, opened).install()
+        assertEquals(BundledDriverInstaller.Outcome.Unchanged, out)
+        assertFalse(opened.contains(GuestGpuEnv.PANVK_LIB))
+        assertTrue(File(t, BundledDriverInstaller.MARKER).readText().contains("sha256=${sha256Hex(lib)}"))
+    }
+
+    @Test fun manifestShaChangeReinstallsSameSize() {
+        val t = target()
+        installer(withManifest(elf(200)), t).install()
+        val newLib = elf(200).also { it[100] = 1 }
+        val out = installer(withManifest(newLib), t).install()
+        assertEquals(BundledDriverInstaller.Outcome.Installed((newLib.size + icdJsonRewrittenSize()).toLong(), replaced = true), out)
+        assertArrayEquals(newLib, File(t, GuestGpuEnv.PANVK_LIB).readBytes())
+    }
+
+    @Test fun manifestMismatchingLibIsRejectedOnFreshTarget() {
+        val t = target()
+        val lied = bundle(lib = elf(300)) + (BundledDriverInstaller.MANIFEST to
+            "lib=200 sha256=${sha256Hex(elf(200))}\nicd=1\n".toByteArray())
+        val out = installer(lied, t).install()
+        assertTrue(out is BundledDriverInstaller.Outcome.Rejected)
+        assertFalse(File(t, GuestGpuEnv.PANVK_LIB).exists())
+        assertFalse(File(t, BundledDriverInstaller.MARKER).exists())
+    }
+
+    @Test fun noManifestUsesLegacyPathOpensLib() {
+        val t = target()
+        installer(bundle(lib = elf(200)), t).install()
+        val opened = mutableListOf<String>()
+        val out = installerCounting(bundle(lib = elf(200)), t, opened).install()
+        assertEquals(BundledDriverInstaller.Outcome.Unchanged, out)
+        assertTrue(opened.contains(GuestGpuEnv.PANVK_LIB))
     }
 
     /** Size of the ICD json after DriverImport rewrites library_path to the guest path. */

@@ -3,6 +3,8 @@ package org.lodos.app.device
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
 
 /**
  * Installs the opt-in PanVK driver bundled under `assets/panvk/` into `<filesDir>/gpu/panvk/`
@@ -15,6 +17,12 @@ import java.io.InputStream
  * Install: the library is copied to a temp name and its ELF header is checked with
  * [DriverImport.validateLib]; the ICD json is checked and rewritten with [DriverImport.validateIcd].
  * Only after both pass are the files renamed into place, so a rejected bundle leaves the target as it was.
+ *
+ * Fast path (T193): when the bundle has `manifest.txt` (generated at build time by gradle,
+ * `-Plodos.panvkDir`), it carries `lib=<bytes> sha256=<hex>` and `icd=<bytes>`. If the marker's
+ * `sha256` and the installed file sizes match the manifest, the library asset is not opened at all.
+ * Without a manifest the legacy size-based check applies. A copied library whose sha or size
+ * differs from the manifest is rejected.
  */
 class BundledDriverInstaller(
     private val assetNames: List<String>,
@@ -26,7 +34,7 @@ class BundledDriverInstaller(
         object NoBundle : Outcome()
         /** The user owns the driver in [targetDir]. Nothing was touched. */
         object UserDriver : Outcome()
-        /** Bundled driver already installed with the same sizes. Nothing was touched. */
+        /** Bundled driver already installed with the same sizes (and sha when a manifest exists). Nothing was touched. */
         object Unchanged : Outcome()
         /** Bundled driver written. [replaced] is true when an earlier bundled copy was overwritten. */
         data class Installed(val bytes: Long, val replaced: Boolean) : Outcome()
@@ -37,9 +45,14 @@ class BundledDriverInstaller(
     companion object {
         const val ASSET_DIR = "panvk"
         const val MARKER = ".source"
+        const val MANIFEST = "manifest.txt"
         const val SOURCE_USER = "user"
         const val SOURCE_BUNDLED = "bundled"
+        private const val KEY_SHA = "sha256"
     }
+
+    /** Parsed `manifest.txt`: expected library size and sha256 (hex, lowercase). */
+    private data class Manifest(val libBytes: Long, val libSha256: String)
 
     private val libFile = File(targetDir, GuestGpuEnv.PANVK_LIB)
     private val icdFile = File(targetDir, GuestGpuEnv.PANVK_ICD_JSON)
@@ -64,13 +77,26 @@ class BundledDriverInstaller(
             is DriverImport.Result.Ok -> r.value.toByteArray(Charsets.UTF_8)
         }
 
+        val manifest = readManifest()
+        if (manifest != null && isCurrentByManifest(manifest, icdBytes.size.toLong())) {
+            return Outcome.Unchanged
+        }
+
         targetDir.mkdirs()
         val libTmp = File(targetDir, libFile.name + ".tmp")
         val icdTmp = File(targetDir, icdFile.name + ".tmp")
         val markerTmp = File(targetDir, "$MARKER.tmp")
         try {
-            val libSize = openAsset(libAsset).use { input -> libTmp.outputStream().use { input.copyTo(it) } }
-            if (isCurrent(libSize, icdBytes.size.toLong())) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val libSize = openAsset(libAsset).use { input ->
+                libTmp.outputStream().use { DigestInputStream(input, digest).copyTo(it) }
+            }
+            val libSha = hex(digest.digest())
+            if (manifest != null) {
+                if (manifest.libBytes != libSize || manifest.libSha256 != libSha) {
+                    return Outcome.Rejected("bundled library does not match manifest")
+                }
+            } else if (isCurrentLegacy(libSize, icdBytes.size.toLong())) {
                 return Outcome.Unchanged
             }
             when (val r = DriverImport.validateLib(readHeader(libTmp))) {
@@ -78,7 +104,7 @@ class BundledDriverInstaller(
                 is DriverImport.Result.Ok -> Unit
             }
             icdTmp.writeBytes(icdBytes)
-            markerTmp.writeText("source=$SOURCE_BUNDLED\nlib=$libSize\nicd=${icdBytes.size}\n")
+            markerTmp.writeText("source=$SOURCE_BUNDLED\nlib=$libSize\nicd=${icdBytes.size}\n$KEY_SHA=$libSha\n")
 
             val replaced = libFile.exists() || icdFile.exists()
             rename(libTmp, libFile)
@@ -94,21 +120,45 @@ class BundledDriverInstaller(
         }
     }
 
-    private fun ownedByUser(): Boolean = when (readSource()) {
+    private fun ownedByUser(): Boolean = when (readMarker("source")) {
         SOURCE_USER -> true
         SOURCE_BUNDLED -> false
         else -> libFile.exists() || icdFile.exists()
     }
 
-    /** True when the installed bundled files already have these sizes (no re-copy needed). */
-    private fun isCurrent(libSize: Long, icdSize: Long): Boolean =
-        readSource() == SOURCE_BUNDLED && libFile.isFile && icdFile.isFile &&
+    /** Parses `manifest.txt`; returns null when absent or malformed (legacy path then applies). */
+    private fun readManifest(): Manifest? {
+        if (MANIFEST !in assetNames) return null
+        val text = try {
+            openAsset(MANIFEST).use { String(it.readBytes(), Charsets.UTF_8) }
+        } catch (e: IOException) {
+            return null
+        }
+        val kv = text.split(Regex("\\s+")).filter { it.contains('=') }
+            .associate { it.substringBefore('=') to it.substringAfter('=') }
+        val lib = kv["lib"]?.toLongOrNull() ?: return null
+        val sha = kv[KEY_SHA]?.takeIf { it.matches(Regex("[0-9a-f]{64}")) } ?: return null
+        return Manifest(lib, sha)
+    }
+
+    /** Fast path: installed bundled files match the manifest. The lib asset is never opened. */
+    private fun isCurrentByManifest(m: Manifest, icdSize: Long): Boolean =
+        readMarker("source") == SOURCE_BUNDLED && libFile.isFile && icdFile.isFile &&
+            libFile.length() == m.libBytes && icdFile.length() == icdSize &&
+            readMarker(KEY_SHA) == m.libSha256
+
+    /** Legacy check (no manifest): installed bundled files already have these sizes. */
+    private fun isCurrentLegacy(libSize: Long, icdSize: Long): Boolean =
+        readMarker("source") == SOURCE_BUNDLED && libFile.isFile && icdFile.isFile &&
             libFile.length() == libSize && icdFile.length() == icdSize
 
-    private fun readSource(): String? {
+    private fun readMarker(key: String): String? {
         if (!markerFile.isFile) return null
-        return markerFile.readLines().firstOrNull { it.startsWith("source=") }?.removePrefix("source=")?.trim()
+        return markerFile.readLines().firstOrNull { it.startsWith("$key=") }?.removePrefix("$key=")?.trim()
     }
+
+    private fun hex(bytes: ByteArray): String =
+        bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     private fun readHeader(file: File): ByteArray {
         val want = DriverImport.LIB_HEADER_BYTES
