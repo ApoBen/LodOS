@@ -11,6 +11,7 @@ data class LodosSettings(
     val uiMode: String = UI_AUTO,
     val keyboard: String = KEYBOARD_ANDROID,
     val keyboardLayout: String = org.lodos.app.input.KeyboardLayout.AUTO_PREF,
+    val lodosImeEnabled: Boolean = false,
 ) {
     companion object {
         const val LITE_AUTO = "auto"
@@ -38,6 +39,7 @@ class LodosSettingsStore(context: Context) {
         keyboard = prefs.getString(KEY_KEYBOARD, LodosSettings.KEYBOARD_ANDROID) ?: LodosSettings.KEYBOARD_ANDROID,
         keyboardLayout = prefs.getString(KEY_KEYBOARD_LAYOUT, org.lodos.app.input.KeyboardLayout.AUTO_PREF)
             ?: org.lodos.app.input.KeyboardLayout.AUTO_PREF,
+        lodosImeEnabled = prefs.getBoolean(KEY_IME, false),
     )
 
     fun write(settings: LodosSettings) {
