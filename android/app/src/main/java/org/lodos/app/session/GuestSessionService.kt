@@ -338,7 +338,7 @@ rm -f /tmp/.X11-unix/X7
 # no login1 under proot (elogind cannot read the Android cgroup2 mount; setuid dbus helper cannot activate it):
 # gnome-shell falls back to its dummy login manager when there is no systemd runtime dir
 rm -rf /run/systemd
-WAYLAND_DISPLAY=wayland-0 Xwayland :7 -fullscreen -noreset >/tmp/lodos-gs-xwayland.log 2>&1 &
+WAYLAND_DISPLAY=wayland-0 Xwayland :7 -geometry 406x904 -noreset >/tmp/lodos-gs-xwayland.log 2>&1 &
 for n in $(seq 100); do [ -S /tmp/.X11-unix/X7 ] && break; sleep 0.1; done
 exec env -u WAYLAND_DISPLAY DISPLAY=:7 gnome-shell --nested --wayland --no-x11 --wayland-display=gs-0 >/tmp/lodos-gnome-shell.log 2>&1
 """
