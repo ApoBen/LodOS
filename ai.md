@@ -447,3 +447,4 @@ P5 generalize + github + CI
 - 2026-11-29 03:52 coord: reload fixed (zai T166, orfree T196 running). PC kapanıyor; 10:00 açılışta: rm orch/ROUTER_OFF (timer reboot'ta kaybolur), runner+lanes kontrol.
 - 2026-11-29 11:40 review: T209+T242 done/ok (code swept into T209 commit, R67). no adb devices -> phone/tablet tasks idle; +T243(gradle) T244(pcdisplay) T245(pure PC) AHB-WSI chain. rm ROUTER_OFF (past 10:00).
 - 2026-11-29 11:45 coord: T209/T215/T242 done (deepseek a1); T213 accept PASS (selftest 19/0) -> done; ROUTER_OFF removed; deepseek limited again 4h; zai T166 a2, orfree T243.
+- 2026-11-29 12:00 coord: phone app crash fixed (registerReceiver RECEIVER_EXPORTED on API33+, from T166 wip); APK rebuilt+installed; Phosh app grid OK on phone. Build env: ANDROID_HOME=~/development/android (android/local.properties missing).
