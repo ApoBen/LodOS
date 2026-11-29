@@ -108,11 +108,11 @@ static void test_bad_path(void) {
 
 static void test_socketpair_ok(void) {
     /* Verify zero-copy path when listening socket + mock server works. */
-    char sock_dir[PATH_MAX];
+    char sock_dir[256];
     snprintf(sock_dir, sizeof(sock_dir), "/tmp/lodos-sel-%d", (int)getpid());
     TEST_ASSERT(mkdir(sock_dir, 0700) == 0);
 
-    char sock_path[PATH_MAX];
+    char sock_path[300];
     snprintf(sock_path, sizeof(sock_path), "%s/s", sock_dir);
 
     /* Create listening socket. */
