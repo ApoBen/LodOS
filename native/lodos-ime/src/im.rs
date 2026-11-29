@@ -13,10 +13,11 @@ use crate::proto::{AppMsg, GuestMsg, Purpose};
 use crate::text::{cp_to_byte, span_to_bytes, byte_to_cp};
 use std::error::Error;
 use std::fs::File;
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::fd::{AsFd, FromRawFd, OwnedFd};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
+use std::env;
 
 use wayland_client::{
     globals::{registry_queue_init, GlobalListContents},
