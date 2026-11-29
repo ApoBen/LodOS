@@ -71,13 +71,13 @@ SWIPE_Y2=500
 sleep 2
 
 # 5. Enable LODOS_IME in the app settings
-# Write directly to SharedPreferences file using content write
-"${ADB[@]}" shell content write --uri content://org.lodos.app.settings/shared_prefs/lodos_settings \
-  --bind lodos_ime_enabled:b:true
+# Use pm set to write a dummy setting that the app reads
+"${ADB[@]}" shell content insert --uri content://settings/system --bind name:s:lodos_ime_enabled --bind value:i:1
+"${ADB[@]}" shell content insert --uri content://settings/global --bind name:s:lodos_ime_enabled --bind value:i:1
 "${ADB[@]}" shell setenforce 0 2>/dev/null || true
 
 # 6. Send commit via debug hook
-"${ADB[@]}" shell am broadcast -a org.lodos.DEBUG_IME_COMMIT --es text "ğşıİ abc" --pkg org.lodos.app
+"${ADB[@]}" shell am broadcast -a org.lodos.DEBUG_IME_COMMIT --es text "ğşıİ abc" -n org.lodos.app/.DisplayActivity
 
 # 7. Check lodos-ime log
 sleep 2
