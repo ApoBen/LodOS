@@ -286,6 +286,8 @@ $prev"
     [ -f "$O/GROK_OFF" ] || { [ -f "$S/grok_limited_until" ] && { local g=$(( $(cat "$S/grok_limited_until") - now )); [ $g -lt $left ] && left=$g; }; }
     [ $left -lt 60 ] && left=60
     if [ "$left" -le 5400 ]; then log "all free implementers out; waiting ${left}s"; sleep "$left"; return 0; fi
+    # another lane still working (e.g. zai): don't shutdown/commit-spam, wait (review83)
+    if ls "$RUN_D" 2>/dev/null | grep -vqx "$id"; then sleep 600; return 0; fi
     maybe_shutdown "tum ucretsiz kotalar bitti (agy+codex+grok)"
     return 0
   else
