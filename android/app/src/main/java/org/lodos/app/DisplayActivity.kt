@@ -40,6 +40,18 @@ import org.lodos.app.session.DesktopLaunchPlan
 import org.lodos.app.session.GuestSessionService
 
 /**
+ * T166: debug-only hook for committing text via broadcast.
+ */
+private inner class DebugImeCommitReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context?, intent: Intent?) {
+        if (intent?.action != "org.lodos.DEBUG_IME_COMMIT") return
+        val text = intent.getStringExtra("text") ?: return
+        Log.i(TAG, "DEBUG_IME_COMMIT: text=$text")
+        imeSession?.send(ImeMsg.Commit(text))
+    }
+}
+
+/**
  * T022 (S2 v0): Fullscreen Wayland SurfaceView host.
  * Starts liblodos_wl.so JNI Wayland server on <filesDir>/run/wayland-0 with the SurfaceView's Surface,
  * and spawns the staged wl_shm green test client (libshmfill.so) unless `-e autoclient false` is given.
