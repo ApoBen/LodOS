@@ -148,6 +148,7 @@ class GuestSessionService : Service() {
         val lite = SettingsEnv.liteProfile(settings, tier)
         val deviceEnv = SettingsEnv.toEnv(settings, tier, AndroidDeviceFacts.read(this), java.util.Locale.getDefault().language)
             .filterKeys { it == "LODOS_UI" || it == "LODOS_GPU_DRIVER" || it == "LODOS_OSK" || it == "LODOS_IME" || it == "XKB_DEFAULT_LAYOUT" }
+            .toMutableMap()
             .apply { put("LODOS_IME", if (imeOn()) "1" else "0") }
         if (deviceEnv["LODOS_GPU_DRIVER"] == "turnip") {
             org.lodos.app.device.TurnipIcd.write(filesDir, applicationInfo.nativeLibraryDir)
