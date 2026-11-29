@@ -15,6 +15,7 @@ use std::error::Error;
 use std::fs::File;
 use std::io::{self, Write};
 use std::os::fd::{AsFd, FromRawFd, OwnedFd};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 use std::env;
@@ -35,6 +36,16 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 };
 
 const POLL_MS: i32 = 50;
+
+fn log_to_file(text: &str) {
+    if let Ok(path) = env::var("LODOS_IME_LOG") {
+        if let Ok(mut f) = File::create(&path) {
+            let _ = f.write_all(text.as_bytes());
+            let _ = f.write_all(b"\n");
+            let _ = f.flush();
+        }
+    }
+}
 
 #[derive(Default)]
 struct State {
@@ -162,8 +173,14 @@ impl Dispatch<ZwpInputMethodV2, ()> for State {
     ) {
         use zwp_input_method_v2::Event;
         match event {
-            Event::Activate => state.pend_active = Some(true),
-            Event::Deactivate => state.pend_active = Some(false),
+            Event::Activate => {
+                state.pend_active = Some(true);
+                log_to_file("activate");
+            }
+            Event::Deactivate => {
+                state.pend_active = Some(false);
+                log_to_file("deactivate");
+            }
             Event::ContentType { purpose, .. } => state.pend_purpose = Some(purpose_of(purpose)),
             Event::SurroundingText { text, cursor, anchor } => {
                 state.pend_surrounding = Some((text, cursor, anchor))
@@ -203,8 +220,9 @@ fn apply(st: &State, im: &ZwpInputMethodV2, msg: AppMsg, t0: Instant) {
     match msg {
         AppMsg::Hello(_) => {}
         AppMsg::Commit(t) => {
-            im.commit_string(t);
+            im.commit_string(t.clone());
             im.commit(st.serial);
+            log_to_file(&format!("im commit_string {} serial={}", t, st.serial));
         }
         AppMsg::Preedit(t, cp) => {
             let b = cp_to_byte(&t, cp) as i32;
@@ -278,6 +296,9 @@ pub fn run(client: &Client, rx: Receiver<AppMsg>) -> Result<(), Box<dyn Error>> 
             match rx.try_recv() {
                 Ok(msg) => {
                     if let Some(im) = st.im.clone() {
+                        if let AppMsg::Commit(ref t) = msg {
+                            log_to_file(&format!("recv commit {}", t));
+                        }
                         apply(&st, &im, msg, t0);
                     }
                 }

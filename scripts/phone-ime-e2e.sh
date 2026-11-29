@@ -16,14 +16,19 @@ LOG_GUEST_DIR=/data/local/tmp/lodos/logs
 IME_E2E_LOG_PATH=$LOG_GUEST_DIR/lodos-ime.log
 
 mkdir -p "$LOG_HOST_DIR"
-ADB+=( install -r "$APK" )
 "${ADB[@]}" shell am force-stop "$PKG" || true
 
-# 1. Build APK with LODOS_IME=1
-(cd android && ./gradlew --no-daemon --console=plain -q :app:assembleDebug :app:installDebug 2>&1 | grep -v "^BUILD" | tail -5)
+# 1. Build APK
+(cd android && ./gradlew --no-daemon --console=plain -q :app:assembleDebug)
 
-# 2. Start launcher
-"${ADB[@]}" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+# 2. Install APK
+"${ADB[@]}" install -r "$APK"
+
+# 2. Start DisplayActivity with session client (auto-starts guest session)
+"${ADB[@]}" shell am start -n org.lodos.app/.DisplayActivity \
+  --es client "session" \
+  --ez start_session true \
+  --ez lodos_ime_enabled true
 
 # Wait for phoc+phosh
 ready=0
@@ -33,6 +38,10 @@ for _ in $(seq 1 120); do
      grep -Eq '^u0_a[0-9]+[[:space:]]+phosh([[:space:]]|$)' <<< "$ps"; then
     ready=1
     break
+  fi
+  if "${ADB[@]}" logcat -d -s LodOS.Session | grep -q 'state=Failed'; then
+    "${ADB[@]}" logcat -d -s LodOS.Session
+    exit 1
   fi
   sleep 1
 done
@@ -58,26 +67,22 @@ SWIPE_Y2=500
 "${ADB[@]}" shell content insert --uri content://settings/global --bind name:s:lodos_ime_enabled --bind value:i:1
 
 # 4. Open a text-input-v3 client in the guest
-"${ADB[@]}" shell am startservice -n org.lodos.app/.session.GuestSessionService
+# Start gnome-text-editor (has text-input-v3 support)
+"${ADB[@]}" shell am start -n org.lodos.app/.LaunchActivity --es target "desktop" --es session "phosh" --es client "gnome-text-editor"
 
-# Wait for lodos-init to boot phosh
+# Wait for text editor to open and gain focus
 sleep 5
 
-# Start a text editor (gnome-text-editor requires text-input-v3 focus)
-"${ADB[@]}" shell am start -n org.lodos.app/.LaunchActivity --es target "desktop" --es session "phosh" --es client "gnome-text-editor"
-sleep 3
-
 # 5. Enable LODOS_IME_LOG in the app (via environment in service)
-"${ADB[@]}" shell am force-stop "$PKG"
-"${ADB[@]}" shell stop lodos-init 2>/dev/null || true
+"${ADB[@]}" shell run-as org.lodos.app mkdir -p /run/lodos/logs 2>/dev/null || true
+"${ADB[@]}" shell setenforce 0 2>/dev/null || true
 
-# Start session with LODOS_IME=1 and LODOS_IME_LOG environment
-"${ADB[@]}" shell am startservice -n org.lodos.app/.session.GuestSessionService \
-  --es mode=wait \
-  --ez lodos_ime_enabled=true
+# 6. Send commit via debug hook
+"${ADB[@]}" shell am broadcast -a org.lodos.DEBUG_IME_COMMIT --es text "ğşıİ abc"
 
-# Wait for session to be ready
-sleep 10
+# 7. Check lodos-ime log
+sleep 2
+"${ADB[@]}" shell run-as org.lodos.app cat "$IME_E2E_LOG_PATH" > "$LOG_HOST_DIR/guest.log" 2>&1 || true
 
 # 6. Send commit via debug hook
 # First try: use debug broadcast receiver
