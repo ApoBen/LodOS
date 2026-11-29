@@ -8,20 +8,23 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 TMP="$(mktemp -d)"
-SRV_PID=""
+WL_PID=""
 cleanup() {
-    if [ -n "$SRV_PID" ] && kill -0 "$SRV_PID" 2>/dev/null; then
-        kill "$SRV_PID" 2>/dev/null || true
-        wait "$SRV_PID" 2>/dev/null || true
+    if [ -n "$WL_PID" ] && kill -0 "$WL_PID" 2>/dev/null; then
+        kill "$WL_PID" 2>/dev/null || true
+        wait "$WL_PID" 2>/dev/null || true
     fi
     rm -rf "$TMP"
 }
 trap cleanup EXIT
 
-(
-    cd "$ROOT/native/lodos-wl"
-    cargo build --locked --bin ahb-mock-server
-)
+# Parse arguments
+if [ "$1" == "--lodos-wl" ]; then
+    MODE="--lodos-wl"
+    shift
+else
+    MODE=""
+fi
 
 TARGET_DIR="$ROOT/native/lodos-wl/target"
 if [ -n "${CARGO_TARGET_DIR:-}" ]; then
