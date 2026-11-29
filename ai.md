@@ -439,3 +439,4 @@ P5 generalize + github + CI
 - 2026-11-29 03:10 workpack8: 12/12 PASS (accept fixes: T232 awk, T241 headless+serial; flaky ahb_pool fd test -> T242 runner). Work-PC agy total ~30 tasks tonight, +13.5k lines (docs, license/SPDX, CI, site, zero-copy proto/pool/server/client + e2e). alpha est ~78%
 - 2026-11-29 03:29 claudex (sasdsamatt123/claudex, MIT, vetted: only provider endpoints, keys 0600 in ~/.claudex/profiles). zai glm-4.7-flash works (slow ~80s/simple tool turn) -> runner branch after opencode, 1 lane. minimax: model access error (no plan?), openrouter qwen3-coder:free gone -> unused
 - 2026-11-29 03:31 +orfree lane: openrouter/free works (tool call ok, fast); limit ~50 req/day free -> ~1 task/day
+- 2026-11-29 03:52 coord: reload fixed (zai T166, orfree T196 running). PC kapanıyor; 10:00 açılışta: rm orch/ROUTER_OFF (timer reboot'ta kaybolur), runner+lanes kontrol.
