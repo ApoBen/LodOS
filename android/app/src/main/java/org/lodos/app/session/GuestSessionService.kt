@@ -337,6 +337,7 @@ gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' || true
 rm -f /tmp/.X11-unix/X7
 # login1 is needed by gnome-shell; the setuid dbus helper cannot activate it under proot -> start elogind ourselves
 if ! busctl --system list --acquired 2>/dev/null | grep -q '^org.freedesktop.login1 '; then
+  mkdir -p /sys/fs/cgroup /run/systemd /run/user/0 2>/dev/null
   env LD_PRELOAD=/usr/local/lib/lodos/libelogind_shim.so /usr/libexec/elogind >/tmp/lodos-elogind.log 2>&1 &
   for n in $(seq 100); do busctl --system list --acquired 2>/dev/null | grep -q '^org.freedesktop.login1 ' && break; sleep 0.1; done
 fi
