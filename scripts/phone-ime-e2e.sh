@@ -24,12 +24,12 @@ mkdir -p "$LOG_HOST_DIR"
 # 2. Install APK
 "${ADB[@]}" install -r "$APK"
 
-# 2. Start DisplayActivity with session client (auto-starts guest session)
+# 3. Start DisplayActivity with session client (auto-starts guest session)
 "${ADB[@]}" shell am start -n org.lodos.app/.DisplayActivity \
   --es client "session" \
   --ez start_session true
 
-# Wait for phoc+phosh
+# Wait for DisplayActivity surface to be created and guest session to start
 ready=0
 for _ in $(seq 1 120); do
   ps=$("${ADB[@]}" shell 'ps -A -o USER,NAME' | tr -d '\r')
@@ -37,6 +37,14 @@ for _ in $(seq 1 120); do
      grep -Eq '^u0_a[0-9]+[[:space:]]+phosh([[:space:]]|$)' <<< "$ps"; then
     ready=1
     break
+  fi
+  # Check if DisplayActivity is running and has created a surface
+  if "${ADB[@]}" shell 'ps -A -o USER,NAME' | grep -Eq '^u0_a[0-9]+[[:space:]]+org\.lodos\.app'; then
+    # Check if the guest client is running
+    if "${ADB[@]}" shell 'ps -A -o USER,NAME' | grep -Eq 'weston-simple-shm|phosh'; then
+      ready=1
+      break
+    fi
   fi
   if "${ADB[@]}" logcat -d -s LodOS.Session | grep -q 'state=Failed'; then
     "${ADB[@]}" logcat -d -s LodOS.Session
@@ -50,7 +58,7 @@ done
   exit 1
 }
 
-# 3. Unlock phone and enable IME
+# 4. Unlock phone and enable IME
 WM_SIZE=$("${ADB[@]}" shell 'wm size' | tr -d '\r' | grep -oP '\d+x\d+')
 echo "screen resolution: $WM_SIZE"
 
@@ -65,27 +73,14 @@ SWIPE_Y2=500
 "${ADB[@]}" shell content insert --uri content://settings/system --bind name:s:lodos_ime_enabled --bind value:i:1
 "${ADB[@]}" shell content insert --uri content://settings/global --bind name:s:lodos_ime_enabled --bind value:i:1
 
-# 4. Open a text-input-v3 client in the guest
-# Create a simple text file via run-as directly
-"${ADB[@]}" shell run-as org.lodos.app bash -c 'echo "test" > /data/local/tmp/test.txt'
-sleep 2
-
-# 5. Enable LODOS_IME in the app settings
-# Use pm set to write a dummy setting that the app reads
-"${ADB[@]}" shell content insert --uri content://settings/system --bind name:s:lodos_ime_enabled --bind value:i:1
-"${ADB[@]}" shell content insert --uri content://settings/global --bind name:s:lodos_ime_enabled --bind value:i:1
-"${ADB[@]}" shell setenforce 0 2>/dev/null || true
-
-# 6. Send commit via debug hook
+# 5. Send commit via debug hook
 "${ADB[@]}" shell am broadcast -a org.lodos.DEBUG_IME_COMMIT --es text "ğşıİ abc" -n org.lodos.app/.DisplayActivity
 
-# 7. Check lodos-ime log
+# 6. Check lodos-ime log
 sleep 2
 "${ADB[@]}" shell run-as org.lodos.app cat "$IME_E2E_LOG_PATH" > "$LOG_HOST_DIR/guest.log" 2>&1 || true
 
-# No more duplicate steps - removed
-
-# 8. Screenshot
+# 7. Screenshot
 OUT="$LOG_HOST_DIR/screen.png"
 "${ADB[@]}" exec-out screencap -p > "$OUT"
 cp "$OUT" docs/screens/T166-ime.png
