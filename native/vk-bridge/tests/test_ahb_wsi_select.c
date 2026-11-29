@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 LodOS contributors
 /* C11 unit tests for ahb_wsi_select (step T245). */
+#ifndef _GNU_SOURCE
 #define _GNU_SOURCE
+#endif
 #include "../icd/ahb_wsi_select.h"
 
 #include <pthread.h>
