@@ -173,9 +173,10 @@ mod tests {
     #[test]
     fn listener_accepts_one_session() {
         let sock_path = std::env::temp_dir().join(format!("ahb-listener-test-{}", std::process::id()));
+        std::env::set_var("LODOS_AHB_WSI_SOCK", &sock_path);
         let _guard = DropGuard(&sock_path);
 
-        let mut handle = run_listener()
+        let handle = run_listener()
             .expect("listener should start")
             .expect("listener should be running");
 
@@ -198,7 +199,7 @@ mod tests {
 
         // Send AllocSlot for 3 slots
         for i in 0..3 {
-            let mut alloc = AhbMsg::new(Opcode::AllocSlot, 10 + i);
+            let alloc = AhbMsg::new(Opcode::AllocSlot, 10 + i);
             alloc.surface_id = 7;
             alloc.width = 16;
             alloc.height = 16;
