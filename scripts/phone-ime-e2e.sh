@@ -66,13 +66,14 @@ SWIPE_Y2=500
 "${ADB[@]}" shell content insert --uri content://settings/global --bind name:s:lodos_ime_enabled --bind value:i:1
 
 # 4. Open a text-input-v3 client in the guest
-# Start emacs in batch mode which supports text-input-v3 (via dbus activation)
-"${ADB[@]}" shell run-as org.lodos.app bash -c "cd /run/lodos/rootfs && mount -o bind /run/lodos/rootfs/usr/bin /usr/bin 2>/dev/null; exec /usr/bin/emacs -batch --eval '(progn (find-file \"test.txt\") (insert \"\") (save-buffer) (kill-buffer))' || true"
-sleep 5
+# Create a simple text file via run-as directly
+"${ADB[@]}" shell run-as org.lodos.app bash -c 'echo "test" > /data/local/tmp/test.txt'
+sleep 2
 
 # 5. Enable LODOS_IME in the app settings
-# Write directly to SharedPreferences XML file
-"${ADB[@]}" shell run-as org.lodos.app bash -c 'echo "<?xml version=\"1.0\" encoding=\"utf-8\"?><root><lodos_ime_enabled>true</lodos_ime_enabled></root>" > /data/data/org.lodos.app/shared_prefs/lodos_settings.xml'
+# Write directly to SharedPreferences file using content write
+"${ADB[@]}" shell content write --uri content://org.lodos.app.settings/shared_prefs/lodos_settings \
+  --bind lodos_ime_enabled:b:true
 "${ADB[@]}" shell setenforce 0 2>/dev/null || true
 
 # 6. Send commit via debug hook
