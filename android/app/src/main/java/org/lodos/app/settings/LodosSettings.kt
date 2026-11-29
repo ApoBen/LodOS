@@ -50,6 +50,7 @@ class LodosSettingsStore(context: Context) {
             .putString(KEY_UI, settings.uiMode)
             .putString(KEY_KEYBOARD, settings.keyboard)
             .putString(KEY_KEYBOARD_LAYOUT, settings.keyboardLayout)
+            .putBoolean(KEY_IME, settings.lodosImeEnabled)
             .apply()
     }
 
@@ -60,6 +61,7 @@ class LodosSettingsStore(context: Context) {
         const val KEY_UI = "ui_mode"
         const val KEY_KEYBOARD = "keyboard"
         const val KEY_KEYBOARD_LAYOUT = "keyboard_layout"
+        const val KEY_IME = "lodos_ime_enabled"
     }
 }
 
