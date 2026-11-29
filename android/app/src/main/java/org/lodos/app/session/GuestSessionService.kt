@@ -276,7 +276,10 @@ class GuestSessionService : Service() {
             val profile = org.lodos.app.device.DeviceClass.classify(AndroidDeviceFacts.read(this))
             File(rootfs, "tmp/lodos-desk-phoc.ini").apply {
                 parentFile?.mkdirs()
-                writeText(CompositorIni.render(w, h, dm.densityDpi, profile))
+                writeText(CompositorIni.render(w, h, dm.densityDpi, profile).let { ini ->
+                    // T248: gnome-shell mode runs Xwayland at physical size; mutter scales the UI itself
+                    if (File(filesDir, "session-mode").takeIf { it.isFile }?.readText()?.trim() == "gnome-shell") ini.replace(Regex("scale=\\d+"), "scale=1") else ini
+                })
             }
         }.onFailure { Log.w(TAG, "phoc.ini regen failed", it) }
         // T246: GNOME-like home: favorites limited to apps present in the guest
@@ -338,9 +341,9 @@ rm -f /tmp/.X11-unix/X7
 # no login1 under proot (elogind cannot read the Android cgroup2 mount; setuid dbus helper cannot activate it):
 # gnome-shell falls back to its dummy login manager when there is no systemd runtime dir
 rm -rf /run/systemd
-WAYLAND_DISPLAY=wayland-0 Xwayland :7 -geometry 406x904 -noreset >/tmp/lodos-gs-xwayland.log 2>&1 &
+WAYLAND_DISPLAY=wayland-0 Xwayland :7 -geometry 1220x2712 -noreset >/tmp/lodos-gs-xwayland.log 2>&1 &
 for n in $(seq 100); do [ -S /tmp/.X11-unix/X7 ] && break; sleep 0.1; done
-exec env -u WAYLAND_DISPLAY DISPLAY=:7 gnome-shell --nested --wayland --no-x11 --wayland-display=gs-0 >/tmp/lodos-gnome-shell.log 2>&1
+exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-shell --nested --wayland --no-x11 --wayland-display=gs-0 >/tmp/lodos-gnome-shell.log 2>&1
 """
 
     private fun runAudioTest() {
