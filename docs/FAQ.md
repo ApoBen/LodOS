@@ -1,6 +1,6 @@
 # Frequently Asked Questions (FAQ)
 
-> [Türkçe SSS (FAQ.tr.md)](FAQ.tr.md) | [Supported Devices](DEVICES.md)
+> [Türkçe SSS (FAQ.tr.md)](FAQ.tr.md) | [Troubleshooting (TROUBLESHOOTING.md)](TROUBLESHOOTING.md) | [Supported Devices](DEVICES.md)
 
 All answers below reflect the current state of the LodOS codebase and verified test notes in this repository.
 
