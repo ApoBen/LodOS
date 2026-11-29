@@ -131,7 +131,7 @@ write_doc() {
     echo
     echo '## phosh GPU (T202)'
     echo
-    echo 'Phone guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in /opt/wlr-lodos (LODOS_WLR_NODRM=1, WLR_RENDERER=gles2), Mesa zink over the glibc PanVK ICD (VK_ICD_FILENAMES = /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json), /dev/mali0 bound. No software fallback (D22). Frame via grim or manual screenshot, renderer check. Image: '"$PNG"'.; echo
+    echo 'Phone guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc -E session shell, phoc gles2 against the patched wlroots 0.18.2 in /opt/wlr-lodos (LODOS_WLR_NODRM=1, WLR_RENDERER=gles2), Mesa zink over the glibc PanVK ICD (VK_ICD_FILENAMES = /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json), /dev/mali0 bound. No software fallback (D22). Frame via grim or manual screenshot, renderer check. Image: '"$PNG"'.; echo
     echo "$1"
   } >> "$tmp"
   mv "$tmp" "$DOC"
