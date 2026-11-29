@@ -200,7 +200,7 @@ $prev"
     for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex" "$HOME/.claude" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
     ( cd "$R" && timeout 3h $BW "$O/claudex-run.sh" claude_zai -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
        --model "${ZAI_MODEL:-glm-4.7-flash}" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
-    local zrc=$?; rm -f "$S/zai_busy" "$S/orf_busy"
+    local zrc=$?; rm -f "$S/zai_busy"
     if grep '"type":"result"' "$out" | tail -1 | grep -qiE '"is_error":true.*(429|rate.?limit|quota|insufficient|balance|exceeded)'; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo
       echo $(( $(date +%s) + 3600 )) > "$S/zai_limited_until"; log "zai quota (rc=$zrc) -> cooldown 1h"; return 0
