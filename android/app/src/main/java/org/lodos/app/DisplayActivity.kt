@@ -76,17 +76,6 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        // Register debug IME commit receiver (only in DEBUG builds)
-        if (BuildConfig.DEBUG) {
-            val filter = IntentFilter("org.lodos.DEBUG_IME_COMMIT")
-            // API 33+ requires an explicit export flag; exported so `adb shell am broadcast` reaches it (debug only)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(debugImeCommitReceiver, filter, Context.RECEIVER_EXPORTED)
-            } else {
-                registerReceiver(debugImeCommitReceiver, filter)
-            }
-        }
-
         val surfaceView = object : SurfaceView(this) {
             override fun onCheckIsTextEditor() = androidKeyboardEnabled()
             override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
@@ -108,6 +97,17 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         window.insetsController?.let {
             it.hide(WindowInsets.Type.systemBars())
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        // Register debug IME commit receiver (only in DEBUG builds) after surface is set
+        if (BuildConfig.DEBUG) {
+            val filter = IntentFilter("org.lodos.DEBUG_IME_COMMIT")
+            // API 33+ requires an explicit export flag; exported so `adb shell am broadcast` reaches it (debug only)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(debugImeCommitReceiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(debugImeCommitReceiver, filter)
+            }
         }
     }
 
