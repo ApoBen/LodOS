@@ -9,7 +9,7 @@ use std::{
     ffi::CString,
     io::{self, Write},
     os::unix::{
-        io::{AsFd, BorrowedFd, FromRawFd, OwnedFd},
+        io::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd},
         net::UnixStream,
     },
     path::{Path, PathBuf},
