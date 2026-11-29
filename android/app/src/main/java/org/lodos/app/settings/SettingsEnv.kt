@@ -33,6 +33,7 @@ object SettingsEnv {
             put("LODOS_UI", profile.ui)
             put("LODOS_GPU_DRIVER", profile.gpuDriver)
         }
+        put("LODOS_IME", if (settings.lodosImeEnabled) "1" else "0")
         when (settings.fgPreset) {
             LodosSettings.FG_QUALITY, LodosSettings.FG_BALANCED, LodosSettings.FG_PERFORMANCE -> {
                 put("LODOS_FG", "1")
