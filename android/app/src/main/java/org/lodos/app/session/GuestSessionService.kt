@@ -297,6 +297,8 @@ gsettings set org.gnome.desktop.session idle-delay 0
 gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg'
 gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
 # D-Bus-activated apps (Nautilus, Console...) inherit the bus env, not ours -> export display/TZ/LANG
+# libadwaita reads dark mode from the settings portal (absent here); force it via its env knob
+export ADW_DEBUG_COLOR_SCHEME=prefer-dark
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
