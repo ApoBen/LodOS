@@ -154,6 +154,10 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onDestroy() {
         super.onDestroy()
+        // Unregister debug IME commit receiver
+        if (BuildConfig.DEBUG) {
+            unregisterReceiver(DebugImeCommitReceiver)
+        }
         stopImeServer()
         clientProc?.let { p ->
             p.destroy()
