@@ -157,7 +157,7 @@ mod tests {
     use super::*;
     use crate::ahb_proto::{recv_msg, send_msg, AhbMsg, Opcode};
     use std::{
-        io::{Read, Seek, SeekFrom},
+        io::Write,
         os::unix::io::FromRawFd,
         thread,
         time::Duration,
