@@ -264,6 +264,21 @@ class GuestSessionService : Service() {
 <path d="m0 1770 300-470 260 420 300-540 220 420v800H0Z" fill="#172d40"/>
 <path d="M0 2020q270-160 540 0t540 0v380H0Z" fill="#101f30"/>
 </svg>""")
+        // T246: regenerate phoc output config every start (was stale from first provisioning:
+        // wrong mode + scale=1 -> tiny UI). Scale from Android density, see CompositorIni.
+        runCatching {
+            val dm = android.util.DisplayMetrics()
+            val dmgr = getSystemService(android.hardware.display.DisplayManager::class.java)
+            @Suppress("DEPRECATION")
+            dmgr.getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(dm)
+            val w = minOf(dm.widthPixels, dm.heightPixels)
+            val h = maxOf(dm.widthPixels, dm.heightPixels)
+            val profile = org.lodos.app.device.DeviceClass.classify(AndroidDeviceFacts.read(this))
+            File(rootfs, "tmp/lodos-desk-phoc.ini").apply {
+                parentFile?.mkdirs()
+                writeText(CompositorIni.render(w, h, dm.densityDpi, profile))
+            }
+        }.onFailure { Log.w(TAG, "phoc.ini regen failed", it) }
         // T246: GNOME-like home: favorites limited to apps present in the guest
         val wanted = listOf(
             "org.gnome.Nautilus", "firefox-esr", "org.gnome.Epiphany", "org.gnome.Console",
@@ -281,6 +296,8 @@ gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
 gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg'
 gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
+# D-Bus-activated apps (Nautilus, Console...) inherit the bus env, not ours -> export display/TZ/LANG
+dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
