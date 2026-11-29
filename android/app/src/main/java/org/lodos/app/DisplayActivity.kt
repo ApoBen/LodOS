@@ -40,18 +40,6 @@ import org.lodos.app.session.DesktopLaunchPlan
 import org.lodos.app.session.GuestSessionService
 
 /**
- * T166: debug-only hook for committing text via broadcast.
- */
-private inner class DebugImeCommitReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context?, intent: Intent?) {
-        if (intent?.action != "org.lodos.DEBUG_IME_COMMIT") return
-        val text = intent.getStringExtra("text") ?: return
-        Log.i(TAG, "DEBUG_IME_COMMIT: text=$text")
-        imeSession?.send(ImeMsg.Commit(text))
-    }
-}
-
-/**
  * T022 (S2 v0): Fullscreen Wayland SurfaceView host.
  * Starts liblodos_wl.so JNI Wayland server on <filesDir>/run/wayland-0 with the SurfaceView's Surface,
  * and spawns the staged wl_shm green test client (libshmfill.so) unless `-e autoclient false` is given.
@@ -59,6 +47,15 @@ private inner class DebugImeCommitReceiver : BroadcastReceiver() {
 class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     private var clientStarted = false
+    /** T166: debug-only hook for committing text via broadcast. */
+    private val debugImeCommitReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != "org.lodos.DEBUG_IME_COMMIT") return
+            val text = intent.getStringExtra("text") ?: return
+            Log.i(TAG, "DEBUG_IME_COMMIT: text=$text")
+            imeSession?.send(ImeMsg.Commit(text))
+        }
+    }
     private lateinit var displaySurface: SurfaceView
     @Volatile private var imeSession: ImeSession? = null
     @Volatile private var imeInputType = android.text.InputType.TYPE_CLASS_TEXT
@@ -78,7 +75,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         // Register debug IME commit receiver (only in DEBUG builds)
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter("org.lodos.DEBUG_IME_COMMIT")
-            registerReceiver(DebugImeCommitReceiver(), filter)
+            registerReceiver(debugImeCommitReceiver, filter)
         }
 
         val surfaceView = object : SurfaceView(this) {
@@ -156,7 +153,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         super.onDestroy()
         // Unregister debug IME commit receiver
         if (BuildConfig.DEBUG) {
-            unregisterReceiver(DebugImeCommitReceiver)
+            unregisterReceiver(debugImeCommitReceiver)
         }
         stopImeServer()
         clientProc?.let { p ->
