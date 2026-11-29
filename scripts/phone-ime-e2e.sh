@@ -67,10 +67,8 @@ SWIPE_Y2=500
 "${ADB[@]}" shell content insert --uri content://settings/global --bind name:s:lodos_ime_enabled --bind value:i:1
 
 # 4. Open a text-input-v3 client in the guest
-# Start gnome-text-editor (has text-input-v3 support)
-"${ADB[@]}" shell am start -n org.lodos.app/.LaunchActivity --es target "desktop" --es session "phosh" --es client "gnome-text-editor"
-
-# Wait for text editor to open and gain focus
+# Start gnome-terminal with text input support
+"${ADB[@]}" shell run-as org.lodos.app bash -c "cd /run/lodos/rootfs && mount -o bind /run/lodos/rootfs/usr/bin /usr/bin 2>/dev/null; /usr/bin/gnome-terminal &" || true
 sleep 5
 
 # 5. Enable LODOS_IME_LOG in the app (via environment in service)
