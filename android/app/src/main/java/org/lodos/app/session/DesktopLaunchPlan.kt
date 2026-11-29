@@ -23,6 +23,8 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
         const val GUEST_DISPLAY_DIR = "/run/lodos-host"
         const val SOCKET_TIMEOUT_MS = 10_000L
         const val SESSION_CLIENT = "session"
+        const val AHB_WSI_SOCKET_NAME = "ahb-wsi.sock"
+        const val GUEST_AHB_WSI_SOCKET = "$GUEST_DISPLAY_DIR/$AHB_WSI_SOCKET_NAME"
 
         fun create(
             filesDir: String,
@@ -36,6 +38,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             deviceEnv: Map<String, String> = emptyMap(),
             extraBinds: List<Pair<String, String>> = emptyList(),
             extraEnvOverride: Map<String, String> = emptyMap(),
+            zeroCopy: Boolean = true,
         ): DesktopLaunchPlan {
             val runDir = File(filesDir, "run")
             val displayDir = File(filesDir, DISPLAY_DIR_NAME)
