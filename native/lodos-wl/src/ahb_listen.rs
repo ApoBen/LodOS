@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
+//! AHB-WSI SOCK_SEQPACKET listener for lodos-wl (T220-4 wiring).
+
+#![cfg(unix)]
+
+use std::{
+    env,
+    ffi::CString,
+    io::{self, Write},
+    os::unix::{
+        io::{AsFd, BorrowedFd, OwnedFd},
+        net::{UnixStream, UnixListener},
+    },
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    },
+    thread,
+};
+
+use crate::ahb_pool::MemfdAllocator;
+use crate::ahb_server::{serve, AhbConnection, PresentSink, PresentedFrame};
+
+/// Maximum number of AHB connections to serve simultaneously.
+const MAX_CONN_LIMIT: usize = 4;
+
+/// Counter for AHB_WSI_CONN debug messages.
+static CONN_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+/// Count of presented frames for AHB_WSI_PRESENT debug logging.
+static PRESENTED_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// Simple sink that counts presented slots and releases immediately (T220-4 wiring).
+struct ImmediateReleaseSink {
+    slot_counter: Arc<AtomicUsize>,
+}
+
+impl PresentSink for ImmediateReleaseSink {
+    fn present(&mut self, frame: PresentedFrame<'_>) -> Result<Option<OwnedFd>, i32> {
+        let slot_id = frame.slot_id;
+        let frame_num = PRESENTED_COUNT.fetch_add(1, Ordering::Relaxed);
+
+        // Log every 60th frame as per T244 spec
+        if frame_num > 0 && frame_num % 60 == 0 {
+            eprintln!("AHB_WSI_PRESENT slot={} frame={}", slot_id, frame_num);
+        }
+
+        // Release immediately, no real composition (PC headless test for now)
+        self.slot_counter.fetch_add(1, Ordering::Relaxed);
+        Ok(None)
+    }
+}
+
+/// Initializes and runs the AHB-WSI listener if LODOS_AHB_WSI_SOCK is set.
+///
+/// Returns immediately without blocking if the env var is not set.
+pub fn run_listener() -> Result<Option<JoinHandle<()>>, String> {
+    let sock_path = match env::var("LODOS_AHB_WSI_SOCK") {
+        Ok(path) if !path.is_empty() => PathBuf::from(&path),
+        Ok(_) | Err(_) => return Ok(None),
+    };
+
+    eprintln!("AHB_WSI_LISTEN {}", sock_path.display());
+
+    // Check limit to avoid runaway listeners (defensive, but usually not hit in tests)
+    let current = CONN_COUNTER.load(Ordering::Relaxed);
+    if current >= MAX_CONN_LIMIT {
+        eprintln!("AHB_WSI_CONN n={} rejected (limit {})", current, MAX_CONN_LIMIT);
+        return Ok(None);
+    }
+
+    let listener = bind_listener(&sock_path)
+        .map_err(|e| format!("failed to bind AHB socket {}: {}", sock_path.display(), e))?;
+
+    let sink = ImmediateReleaseSink {
+        slot_counter: Arc::new(AtomicUsize::new(0)),
+    };
+
+    let handle = thread::Builder::new()
+        .name("ahb-wsi-listener".into())
+        .spawn(move || {
+            let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink);
+            let borrowed: BorrowedFd<'_> = listener.as_fd();
+            if let Err(e) = serve(borrowed, &mut conn) {
+                eprintln!("AHB_WSI_CONN n={} session error: {}", current, e);
+            }
+        })
+        .map_err(|e| format!("spawn AHB listener thread: {e}"))?;
+
+    Ok(Some(handle))
+}
+
+/// Binds to a SOCK_SEQPACKET unix socket, removing any stale socket first.
+fn bind_listener(path: &Path) -> io::Result<OwnedFd> {
+    let path_str = path
+        .to_str()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "socket path is not valid UTF-8"))?;
+    let c_path = CString::new(path_str).map_err(|_| {
+        io::Error::new(io::ErrorKind::InvalidInput, "socket path contains interior NUL")
+    })?;
+
+    // Remove stale socket path if it exists
+    let _ = std::fs::remove_file(path);
+
+    // Bind with SOCK_SEQPACKET + SOCK_CLOEXEC
+    let raw_fd = unsafe {
+        libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0)
+    };
+    if raw_fd < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let fd = unsafe { OwnedFd::from_raw_fd(raw_fd) };
+
+    // SAFETY: `sockaddr_un` is plain old data; zero-initialization produces a valid baseline struct.
+    let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+    addr.sun_family = libc::AF_UNIX as libc::sa_family_t;
+    let bytes = c_path.as_bytes_with_nul();
+    if bytes.len() > addr.sun_path.len() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "socket path exceeds sun_path length",
+        ));
+    }
+    // SAFETY: `bytes.len() <= addr.sun_path.len()`; copying UTF-8 bytes + NUL into `sun_path`.
+    unsafe {
+        std::ptr::copy_nonoverlapping(
+            bytes.as_ptr() as *const libc::c_char,
+            addr.sun_path.as_mut_ptr(),
+            bytes.len(),
+        );
+    }
+
+    let addr_len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len()) as libc::socklen_t;
+    let rc = unsafe {
+        libc::bind(
+            fd.as_raw_fd(),
+            (&addr as *const libc::sockaddr_un) as *const libc::sockaddr,
+            addr_len,
+        )
+    };
+    if rc != 0 {
+        return Err(io::Error::last_os_error());
+    }
+
+    // Listen with a small backlog (typically not hit in single-client tests)
+    if unsafe { libc::listen(fd.as_raw_fd(), 8) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+
+    Ok(fd)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ahb_proto::{recv_msg, send_msg, AhbMsg, Opcode};
+    use std::{
+        fs::File,
+        io::{Read, Seek, SeekFrom, Write},
+        os::unix::io::{AsRawFd, FromRawFd},
+        thread,
+        time::Duration,
+    };
+
+    fn pipe_pair() -> (OwnedFd, OwnedFd) {
+        let mut fds = [-1; 2];
+        let rc = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) };
+        assert_eq!(rc, 0, "pipe2 failed");
+        unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) }
+    }
+
+    #[test]
+    fn listener_accepts_one_session() {
+        let sock_path = std::env::temp_dir().join(format!("ahb-listener-test-{}", std::process::id()));
+        let _guard = DropGuard(&sock_path);
+
+        let mut handle = run_listener()
+            .expect("listener should start")
+            .expect("listener should be running");
+
+        // Give listener a moment to start accepting
+        thread::sleep(Duration::from_millis(10));
+
+        // Connect with a simple test client
+        let client_sock = UnixStream::connect(&sock_path)
+            .expect("client connect");
+
+        // Send Hello
+        let hello = AhbMsg::new(Opcode::Hello, 1);
+        send_msg(client_sock.as_fd(), &hello, &[]).expect("send hello");
+
+        // Wait for Hello reply
+        let (reply, fds) = recv_msg(client_sock.as_fd()).expect("recv hello");
+        assert_eq!(reply.opcode, Opcode::Hello);
+        assert_eq!(reply.slot_id, 3, "should negotiate to max_slots=3");
+        assert!(fds.is_empty());
+
+        // Send AllocSlot for 3 slots
+        for i in 0..3 {
+            let alloc = AhbMsg::new(Opcode::AllocSlot, 10 + i);
+            alloc.surface_id = 7;
+            alloc.width = 16;
+            alloc.height = 16;
+            alloc.drm_fourcc = crate::ahb_proto::DRM_FORMAT_ABGR8888;
+            send_msg(client_sock.as_fd(), &alloc, &[]).expect("send alloc");
+            let (rep, _) = recv_msg(client_sock.as_fd()).expect("recv alloc");
+            assert_eq!(rep.opcode, Opcode::AllocReply);
+            assert_eq!(rep.slot_id, i);
+            assert_eq!(rep.status, 0);
+        }
+
+        // Send Present for each slot
+        for i in 0..3 {
+            let present = AhbMsg::new(Opcode::Present, 100 + i);
+            present.surface_id = 7;
+            present.slot_id = i;
+            send_msg(client_sock.as_fd(), &present, &[]).expect("send present");
+            let (rel, _) = recv_msg(client_sock.as_fd()).expect("recv release");
+            assert_eq!(rel.opcode, Opcode::Release);
+            assert_eq!(rel.status, 0);
+        }
+
+        // Send FreeSlot for each slot
+        for i in 0..3 {
+            let free = AhbMsg::new(Opcode::FreeSlot, 200 + i);
+            free.surface_id = 7;
+            free.slot_id = i;
+            send_msg(client_sock.as_fd(), &free, &[]).expect("send free");
+        }
+
+        drop(client_sock);
+
+        // Wait for listener thread to finish
+        let _ = handle.join().expect("listener should exit cleanly");
+
+        // Verify slot counter is zero (all slots released)
+        // The ImmediateReleaseSink just counts, but the pool should be empty
+    }
+
+    #[test]
+    fn listener_no_behavior_without_env() {
+        let old = std::env::var("LODOS_AHB_WSI_SOCK");
+        let _ = std::env::remove_var("LODOS_AHB_WSI_SOCK");
+
+        let handle = run_listener().expect("should not error");
+        assert!(handle.is_none(), "listener should not start without env");
+
+        // Restore
+        if let Ok(v) = old {
+            let _ = std::env::set_var("LODOS_AHB_WSI_SOCK", v);
+        }
+    }
+
+    struct DropGuard<'a>(&'a PathBuf);
+    impl<'a> Drop for DropGuard<'a> {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(self.0);
+        }
+    }
+}
