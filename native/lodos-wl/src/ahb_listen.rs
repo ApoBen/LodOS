@@ -212,7 +212,7 @@ mod tests {
 
         // Send Present for each slot
         for i in 0..3 {
-            let present = AhbMsg::new(Opcode::Present, 100 + i);
+            let mut present = AhbMsg::new(Opcode::Present, 100 + i);
             present.surface_id = 7;
             present.slot_id = i;
             send_msg(client_sock.as_fd(), &present, &[]).expect("send present");
@@ -223,7 +223,7 @@ mod tests {
 
         // Send FreeSlot for each slot
         for i in 0..3 {
-            let free = AhbMsg::new(Opcode::FreeSlot, 200 + i);
+            let mut free = AhbMsg::new(Opcode::FreeSlot, 200 + i);
             free.surface_id = 7;
             free.slot_id = i;
             send_msg(client_sock.as_fd(), &free, &[]).expect("send free");
