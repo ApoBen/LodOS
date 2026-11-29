@@ -18,6 +18,9 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
+import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import java.io.File
 import java.util.concurrent.TimeUnit
 import org.lodos.app.guest.GuestLaunch
