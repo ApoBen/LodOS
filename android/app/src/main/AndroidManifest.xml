@@ -50,14 +50,7 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="true"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
-            android:launchMode="singleTask">
-            <!-- T166: DEBUG_IME_COMMIT broadcast receiver for testing IME commits -->
-            <receiver android:name=".DisplayActivity\$DebugImeCommitReceiver" android:exported="false">
-                <intent-filter>
-                    <action android:name="org.lodos.DEBUG_IME_COMMIT" />
-                </intent-filter>
-            </receiver>
-        </activity>
+            android:launchMode="singleTask" />
         <!-- T040: read-only FileProvider for bug report zips -->
         <provider
             android:name=".bugreport.BugReportFileProvider"
