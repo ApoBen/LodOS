@@ -221,9 +221,10 @@ mod tests {
         let path_str = sock_path
             .to_str()
             .expect("path is not valid UTF-8");
+        let c_path = CString::new(path_str).expect("C string");
         let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
         addr.sun_family = libc::AF_UNIX as libc::sa_family_t;
-        let bytes = CString::new(path_str).expect("C string").as_bytes_with_nul();
+        let bytes = c_path.as_bytes_with_nul();
         assert!(
             bytes.len() <= addr.sun_path.len(),
             "socket path too long"
