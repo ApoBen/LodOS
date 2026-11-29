@@ -199,7 +199,7 @@ mod tests {
 
         // Send AllocSlot for 3 slots
         for i in 0..3 {
-            let alloc = AhbMsg::new(Opcode::AllocSlot, 10 + i);
+            let mut alloc = AhbMsg::new(Opcode::AllocSlot, 10 + i);
             alloc.surface_id = 7;
             alloc.width = 16;
             alloc.height = 16;
