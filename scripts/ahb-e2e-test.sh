@@ -109,13 +109,6 @@ else
     SERVER_BIN="$TARGET_DIR/debug/ahb-mock-server"
     [ -x "$SERVER_BIN" ] || { echo "missing server binary: $SERVER_BIN" >&2; exit 1; }
 
-    cc -std=c11 -O2 -Wall -Wextra -Werror \
-        -Inative/vk-bridge/icd \
-        native/vk-bridge/tests/ahb_e2e_client.c \
-        native/vk-bridge/icd/ahb_wsi_client.c \
-        native/vk-bridge/icd/ahb_wsi_proto.c \
-        -o "$TMP/ahb_e2e_client"
-
     SOCK="$TMP/ahb-e2e.sock"
     SRV_LOG="$TMP/server.log"
 
