@@ -100,6 +100,9 @@ codex_quota(){ grep -qiE "usage limit|rate.?limit|quota|too many requests|\b429\
 claude_limited(){ grep -qiE 'usage limit|limit reached|rate.?limit|out of (extra )?usage|resets? (at|in)' "$1" \
   && grep -qE '"is_error": *true' "$1"; }
 
+# z.ai via claudex (user 2026-11-29): keys in ~/.claudex/profiles/claude-zai/.env; touch orch/ZAI_OFF to disable
+zai_ok(){ [ ! -f "$O/ZAI_OFF" ] && [ -x "$O/claudex-run.sh" ] && [ -f "$HOME/.claudex/profiles/claude-zai/.env" ] && [ ! -s "$S/zai_busy" ] \
+  && ! { [ -f "$S/zai_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/zai_limited_until")" ]; }; }
 # Claude Haiku via subscription (user 2026-11-28): only while 5h utilization < HAIKU_5H_CAP and 7d < HAIKU_7D_CAP; touch orch/HAIKU_OFF to disable
 CLAUDE=$HOME/.local/bin/claude
 claude_util_save(){ grep '"rate_limit_event"' "$1" | tail -1 | python3 -c 'import sys,json
@@ -188,6 +191,19 @@ $prev"
       return 0
     fi
     log "OPENCODE $id a$att finished rc=$orc"
+  elif agy_limited && codex_limited && zai_ok; then
+    # z.ai GLM (free flash model) via claudex profile, Claude Code harness; 1 lane at a time; bwrap like opencode
+    echo "$id" > "$S/zai_busy"; log "RUN $id a$att implementer=zai (${ZAI_MODEL:-glm-4.7-flash})"
+    local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
+    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex" "$HOME/.claude" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
+    ( cd "$R" && timeout 3h $BW "$O/claudex-run.sh" claude_zai -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
+       --model "${ZAI_MODEL:-glm-4.7-flash}" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
+    local zrc=$?; rm -f "$S/zai_busy"
+    if grep '"type":"result"' "$out" | tail -1 | grep -qiE '"is_error":true.*(429|rate.?limit|quota|insufficient|balance|exceeded)'; then
+      setf "$f" attempts "$((att-1))"; setf "$f" status todo
+      echo $(( $(date +%s) + 3600 )) > "$S/zai_limited_until"; log "zai quota (rc=$zrc) -> cooldown 1h"; return 0
+    fi
+    log "ZAI $id a$att finished rc=$zrc"
   elif agy_limited && codex_limited && gemini_ok; then
     log "RUN $id a$att implementer=gemini-cli"
     ( cd "$R" && PATH=$(dirname "$GEMINI"):$PATH timeout 3h "$GEMINI" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
