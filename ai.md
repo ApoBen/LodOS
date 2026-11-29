@@ -451,3 +451,4 @@ P5 generalize + github + CI
 - 2026-11-29 12:10 coord: +T246 phone phosh home look (favorites, dark, device TZ/locale) per user (expected GNOME-like portrait desktop; full gnome-shell blocked by R4).
 - 2026-11-29 12:25 coord: T246 done by coord: phone phosh home GNOME-like (7 favorites, TR locale, local TZ, scale 3, Nautilus opens). Open: apps light theme (needs xdg-desktop-portal-gtk/gnome settings portal).
 - 2026-11-29 12:30 coord: apps dark via ADW_DEBUG_COLOR_SCHEME; +T247 spike full GNOME Shell (mutter headless+screencast vs nested) per user goal.
+- 2026-11-29 12:35 coord: T247 path found on PC: rootful Xwayland + gnome-shell --nested (mutter 48.7) renders overview+dash; +T248 phone port (runner). Claude weekly 89% -> user rule: implement <=90%, coord <=95%; coord stops implementing.
