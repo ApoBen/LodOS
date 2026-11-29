@@ -75,6 +75,12 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
+        // Register debug IME commit receiver (only in DEBUG builds)
+        if (BuildConfig.DEBUG) {
+            val filter = IntentFilter("org.lodos.DEBUG_IME_COMMIT")
+            registerReceiver(DebugImeCommitReceiver(), filter)
+        }
+
         val surfaceView = object : SurfaceView(this) {
             override fun onCheckIsTextEditor() = androidKeyboardEnabled()
             override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
