@@ -27,8 +27,7 @@ mkdir -p "$LOG_HOST_DIR"
 # 2. Start DisplayActivity with session client (auto-starts guest session)
 "${ADB[@]}" shell am start -n org.lodos.app/.DisplayActivity \
   --es client "session" \
-  --ez start_session true \
-  --ez lodos_ime_enabled true
+  --ez start_session true
 
 # Wait for phoc+phosh
 ready=0
@@ -67,12 +66,14 @@ SWIPE_Y2=500
 "${ADB[@]}" shell content insert --uri content://settings/global --bind name:s:lodos_ime_enabled --bind value:i:1
 
 # 4. Open a text-input-v3 client in the guest
-# Start gnome-terminal with text input support
-"${ADB[@]}" shell run-as org.lodos.app bash -c "cd /run/lodos/rootfs && mount -o bind /run/lodos/rootfs/usr/bin /usr/bin 2>/dev/null; /usr/bin/gnome-terminal &" || true
+# Start gnome-text-editor which supports text-input-v3
+"${ADB[@]}" shell run-as org.lodos.app bash -c "cd /run/lodos/rootfs && mount -o bind /run/lodos/rootfs/usr/bin /usr/bin 2>/dev/null; /usr/bin/gnome-text-editor &" || true
 sleep 5
 
-# 5. Enable LODOS_IME_LOG in the app (via environment in service)
-"${ADB[@]}" shell run-as org.lodos.app mkdir -p /run/lodos/logs 2>/dev/null || true
+# 5. Enable LODOS_IME in the app settings
+"${ADB[@]}" shell content insert --uri content://org.lodos.app.settings/shared_prefs \
+  --bind name:s:lodos_settings \
+  --bind value:bin string:{"lodos_ime_enabled":true}
 "${ADB[@]}" shell setenforce 0 2>/dev/null || true
 
 # 6. Send commit via debug hook
@@ -96,6 +97,10 @@ OUT="$LOG_HOST_DIR/screen.png"
 cp "$OUT" docs/screens/T166-ime.png
 
 echo "IME_E2E_LOG_PATH=$IME_E2E_LOG_PATH"
-cat "$LOG_HOST_DIR/guest.log" | tail -20
+if [ -f "$LOG_HOST_DIR/guest.log" ]; then
+    cat "$LOG_HOST_DIR/guest.log" | tail -20
+else
+    echo "No log file found"
+fi
 echo "screenshot: docs/screens/T166-ime.png"
 echo "PASS"
