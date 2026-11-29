@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
+/* C11 unit tests for ahb_wsi_select (step T245). */
+#define _GNU_SOURCE
+#include "../icd/ahb_wsi_select.h"
+
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+static int g_passed = 0;
+
+#define TEST_ASSERT(cond) do { \
+    if (!(cond)) { \
+        fprintf(stderr, "FAIL %s:%d: %s\n", __func__, __LINE__, #cond); \
+        exit(1); \
+    } \
+} while (0)
+
+enum mock_mode {
+    MOCK_NORMAL = 0,
+};
+
+struct mock_args {
+    int sock_fd;
+    enum mock_mode mode;
+};
+
+static void *mock_server_thread(void *arg) {
+    struct mock_args *ma = arg;
+
+    for (;;) {
+        struct lodos_ahb_msg req;
+        int fds[AHB_WSI_MAX_FDS];
+        int nfds = 0;
+        int rc = ahb_wsi_recv_msg(ma->sock_fd, &req, fds, AHB_WSI_MAX_FDS, &nfds);
+        if (rc <= 0) break;
+
+        if (req.opcode == AHB_OP_HELLO) {
+            struct lodos_ahb_msg rep = ahb_wsi_msg_init(AHB_OP_HELLO, req.req_id);
+            rep.slot_id = 3u;
+            rep.drm_fourcc = AHB_WSI_DRM_FORMAT_ABGR8888;
+            TEST_ASSERT(ahb_wsi_send_msg(ma->sock_fd, &rep, NULL, 0) == 0);
+        }
+    }
+
+    if (ma->sock_fd >= 0) close(ma->sock_fd);
+    return NULL;
+}
+
+static void test_disabled(void) {
+    /* Set LODOS_ZERO_COPY=0 and verify SHM path. */
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    setenv("LODOS_ZERO_COPY", "0", 1);
+
+    struct ahb_wsi_select_result r;
+    int rc = ahb_wsi_select(&r);
+    TEST_ASSERT(rc == 0);
+    TEST_ASSERT(r.path == AHB_PATH_SHM);
+    TEST_ASSERT(r.reason == AHB_REASON_DISABLED);
+    TEST_ASSERT(r.client == NULL);
+    ahb_wsi_select_result_destroy(&r);
+
+    unsetenv("LODOS_ZERO_COPY");
+    g_passed++;
+}
+
+static void test_no_env(void) {
+    /* Verify default SHM path when no env vars set. */
+    unsetenv("LODOS_ZERO_COPY");
+    unsetenv("LODOS_AHB_WSI_SOCK");
+
+    struct ahb_wsi_select_result r;
+    int rc = ahb_wsi_select(&r);
+    TEST_ASSERT(rc == 0);
+    TEST_ASSERT(r.path == AHB_PATH_SHM);
+    TEST_ASSERT(r.reason == AHB_REASON_NO_ENV);
+    TEST_ASSERT(r.client == NULL);
+    ahb_wsi_select_result_destroy(&r);
+
+    g_passed++;
+}
+
+static void test_bad_path(void) {
+    /* Verify SHM path for nonexistent socket. */
+    setenv("LODOS_AHB_WSI_SOCK", "/tmp/nonexistent-lodos-ahb-wsi-test.sock", 1);
+    unsetenv("LODOS_ZERO_COPY");
+
+    struct ahb_wsi_select_result r;
+    int rc = ahb_wsi_select(&r);
+    TEST_ASSERT(rc == 0);
+    TEST_ASSERT(r.path == AHB_PATH_SHM);
+    TEST_ASSERT(r.reason == AHB_REASON_CONNECT_FAILED);
+    TEST_ASSERT(r.client == NULL);
+    ahb_wsi_select_result_destroy(&r);
+
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    g_passed++;
+}
+
+static void test_socketpair_ok(void) {
+    /* Verify zero-copy path when socketpair + mock server works. */
+    int sv[2];
+    TEST_ASSERT(ahb_wsi_seqpacket_pair(sv) == 0);
+
+    struct mock_args ma = { .sock_fd = sv[1], .mode = MOCK_NORMAL };
+    pthread_t th;
+    TEST_ASSERT(pthread_create(&th, NULL, mock_server_thread, &ma) == 0);
+
+    struct ahb_wsi_select_result r;
+    int rc = ahb_wsi_select(&r);
+    TEST_ASSERT(rc == 0);
+    TEST_ASSERT(r.path == AHB_PATH_ZERO_COPY);
+    TEST_ASSERT(r.reason == AHB_REASON_OK);
+    TEST_ASSERT(r.client != NULL);
+
+    ahb_wsi_select_result_destroy(&r);
+    TEST_ASSERT(pthread_join(th, NULL) == 0);
+    g_passed++;
+}
+
+int main(void) {
+    test_disabled();
+    test_no_env();
+    test_bad_path();
+    test_socketpair_ok();
+    printf("AHB_WSI_SELECT_TESTS OK %d\n", g_passed);
+    return 0;
+}
