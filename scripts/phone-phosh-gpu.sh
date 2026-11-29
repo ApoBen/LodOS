@@ -3,7 +3,7 @@
 # Copyright (C) 2026 LodOS contributors
 # T202: phone phosh on zink/PanVK (Mali G720) -> PNG screenshot
 set -euo pipefail
-source "$(dirname "$0")/orch/env.sh"
+source "$(dirname "$0")/../orch/env.sh"
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
