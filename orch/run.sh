@@ -295,7 +295,7 @@ $prev"
 }
 
 log "runner start (lanes=$LANES)"
-rm -rf "$RUN_D"; mkdir -p "$RUN_D"
+rm -rf "$RUN_D"; mkdir -p "$RUN_D"; rm -f "$S/zai_busy"
 declare -A PIDS=()
 lane(){ # run one task in background; resource claim file removed on exit
   local f=$1 id; id=$(basename "$f" .md)
