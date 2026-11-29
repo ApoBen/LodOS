@@ -39,6 +39,8 @@ class ProbeActivity : Activity() {
             Thread({ installDesktopPackages() }, "lodos-desktop-packages").start()
         } else if (mode == "desktop-apps" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             Thread({ installDesktopApps() }, "lodos-desktop-apps").start()
+        } else if (mode == "gnome-shell-pkgs" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Thread({ installGnomeShellPackages() }, "lodos-gnome-shell-pkgs").start()
         } else {
             Thread({ runProbe() }, "lodos-probe").start()
         }
@@ -291,6 +293,36 @@ class ProbeActivity : Activity() {
             else log("DESKTOP_APPS_FAILED rc=${result.rc} ${tail(result.err, 400)}")
         } catch (t: Throwable) {
             log("DESKTOP_APPS_FAILED ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /** T248: GNOME Shell (mutter nested, rootful Xwayland) for the gnome-shell session mode (debug harness). */
+    private fun installGnomeShellPackages() {
+        try {
+            val rootfs = File(filesDir, "rootfs")
+            check(File(rootfs, "etc/debian_version").isFile) { "rootfs missing; run rootfs probe first" }
+            val result = runGuest(
+                applicationInfo.nativeLibraryDir,
+                File(cacheDir, "proot-tmp").apply { mkdirs() },
+                File(filesDir, "shm").apply { mkdirs() },
+                rootfs,
+                "gnome-shell-pkgs",
+                """
+                    set -e
+                    export DEBIAN_FRONTEND=noninteractive
+                    apt-get update -q
+                    apt-get install -y -q --no-install-recommends \
+                      gnome-shell xwayland xwayland-run dbus-system-bus-common gnome-session-bin mutter-common-bin \
+                      adwaita-icon-theme gsettings-desktop-schemas fonts-cantarell \
+                      systemd- systemd-sysv- dbus-user-session- libpam-systemd-
+                    apt-get clean
+                """.trimIndent(),
+                1800,
+            )
+            if (result.rc == 0) log("GNOME_SHELL_PKGS_DONE")
+            else log("GNOME_SHELL_PKGS_FAILED rc=${result.rc} ${tail(result.err, 400)}")
+        } catch (t: Throwable) {
+            log("GNOME_SHELL_PKGS_FAILED ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 

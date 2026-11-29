@@ -288,9 +288,11 @@ class GuestSessionService : Service() {
             .joinToString(", ", "[", "]") { "'$it.desktop'" }
         val tz = java.util.TimeZone.getDefault().id.takeIf { it.matches(Regex("[A-Za-z0-9_+/-]+")) && File(rootfs, "usr/share/zoneinfo/$it").isFile } ?: "UTC"
         val lang = if (java.util.Locale.getDefault().language == "tr" && File(rootfs, "usr/lib/locale/locale-archive").isFile) "tr_TR.UTF-8" else "C.UTF-8"
+        // T248: alt session mode (default phosh). Marker file: files/session-mode = gnome-shell
+        val gnomeMode = runCatching { File(filesDir, "session-mode").readText().trim() == "gnome-shell" }.getOrDefault(false)
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
-        script.writeText("""#!/bin/sh
+        script.writeText(if (gnomeMode) gnomeShellScript(favs) else """#!/bin/sh
 set -e
 gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
@@ -317,6 +319,31 @@ exec /usr/libexec/phosh --unlocked
             unit.writeText(text)
         }
     }
+
+    /** T248: GNOME Shell session = rootful Xwayland (client of phoc) + gnome-shell --nested on it. */
+    private fun gnomeShellScript(favs: String): String = """#!/bin/sh
+export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome XDG_SESSION_TYPE=wayland
+export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+dbus-update-activation-environment --all 2>/dev/null || true
+gsettings set org.gnome.desktop.screensaver lock-enabled false || true
+gsettings set org.gnome.desktop.session idle-delay 0 || true
+gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg' || true
+gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
+gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
+gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
+gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
+gsettings set org.gnome.shell favorite-apps "$favs" || true
+gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' || true
+rm -f /tmp/.X11-unix/X7
+# login1 is needed by gnome-shell; the setuid dbus helper cannot activate it under proot -> start elogind ourselves
+if ! busctl --system list 2>/dev/null | grep -q '^org.freedesktop.login1 '; then
+  env LD_PRELOAD=/usr/local/lib/lodos/libelogind_shim.so /usr/libexec/elogind >/tmp/lodos-elogind.log 2>&1 &
+  /usr/local/lib/lodos/wait-for bus system org.freedesktop.login1 || true
+fi
+WAYLAND_DISPLAY=wayland-0 Xwayland :7 -fullscreen -noreset >/tmp/lodos-gs-xwayland.log 2>&1 &
+for n in $(seq 100); do [ -S /tmp/.X11-unix/X7 ] && break; sleep 0.1; done
+exec env -u WAYLAND_DISPLAY DISPLAY=:7 gnome-shell --nested --wayland --no-x11 --wayland-display=gs-0 >/tmp/lodos-gnome-shell.log 2>&1
+"""
 
     private fun runAudioTest() {
         try {
