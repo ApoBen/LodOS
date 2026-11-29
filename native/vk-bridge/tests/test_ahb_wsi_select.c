@@ -9,7 +9,12 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <time.h>
 
 static int g_passed = 0;
 
@@ -102,14 +107,38 @@ static void test_bad_path(void) {
 }
 
 static void test_socketpair_ok(void) {
-    /* Verify zero-copy path when socketpair + mock server works. */
-    int sv[2];
-    TEST_ASSERT(ahb_wsi_seqpacket_pair(sv) == 0);
+    /* Verify zero-copy path when listening socket + mock server works. */
+    char sock_dir[PATH_MAX];
+    snprintf(sock_dir, sizeof(sock_dir), "/tmp/lodos-sel-%d", (int)getpid());
+    TEST_ASSERT(mkdir(sock_dir, 0700) == 0);
 
-    struct mock_args ma = { .sock_fd = sv[1], .mode = MOCK_NORMAL };
+    char sock_path[PATH_MAX];
+    snprintf(sock_path, sizeof(sock_path), "%s/s", sock_dir);
+
+    /* Create listening socket. */
+    int lfd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+    TEST_ASSERT(lfd >= 0);
+    struct sockaddr_un sa;
+    memset(&sa, 0, sizeof(sa));
+    sa.sun_family = AF_UNIX;
+    snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", sock_path);
+    TEST_ASSERT(bind(lfd, (const struct sockaddr *)&sa, sizeof(sa)) == 0);
+    TEST_ASSERT(listen(lfd, 1) == 0);
+
+    /* Set env vars. */
+    setenv("LODOS_AHB_WSI_SOCK", sock_path, 1);
+    unsetenv("LODOS_ZERO_COPY");
+
+    /* Start mock server thread that accepts connection. */
+    struct mock_args ma = { .sock_fd = lfd, .mode = MOCK_NORMAL };
     pthread_t th;
     TEST_ASSERT(pthread_create(&th, NULL, mock_server_thread, &ma) == 0);
 
+    /* Give mock thread time to accept. */
+    struct timespec ts = { .tv_sec = 0, .tv_nsec = 10000000 }; /* 10ms */
+    nanosleep(&ts, NULL);
+
+    /* Now select should connect via the env var. */
     struct ahb_wsi_select_result r;
     int rc = ahb_wsi_select(&r);
     TEST_ASSERT(rc == 0);
@@ -119,6 +148,12 @@ static void test_socketpair_ok(void) {
 
     ahb_wsi_select_result_destroy(&r);
     TEST_ASSERT(pthread_join(th, NULL) == 0);
+
+    /* Cleanup. */
+    close(lfd);
+    unlink(sock_path);
+    rmdir(sock_dir);
+    unsetenv("LODOS_AHB_WSI_SOCK");
     g_passed++;
 }
 
