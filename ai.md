@@ -449,3 +449,4 @@ P5 generalize + github + CI
 - 2026-11-29 11:45 coord: T209/T215/T242 done (deepseek a1); T213 accept PASS (selftest 19/0) -> done; ROUTER_OFF removed; deepseek limited again 4h; zai T166 a2, orfree T243.
 - 2026-11-29 12:00 coord: phone app crash fixed (registerReceiver RECEIVER_EXPORTED on API33+, from T166 wip); APK rebuilt+installed; Phosh app grid OK on phone. Build env: ANDROID_HOME=~/development/android (android/local.properties missing).
 - 2026-11-29 12:10 coord: +T246 phone phosh home look (favorites, dark, device TZ/locale) per user (expected GNOME-like portrait desktop; full gnome-shell blocked by R4).
+- 2026-11-29 12:25 coord: T246 done by coord: phone phosh home GNOME-like (7 favorites, TR locale, local TZ, scale 3, Nautilus opens). Open: apps light theme (needs xdg-desktop-portal-gtk/gnome settings portal).
