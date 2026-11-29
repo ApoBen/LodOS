@@ -469,21 +469,67 @@ mod tests {
     use std::{fs, io::Write};
 
     fn make_pipe_read_end() -> OwnedFd {
+        let (read_end, _write_end) = make_pipe_probe();
+        read_end
+    }
+
+    /// Creates a pipe and returns `(read_end, write_end)`. Tests keep the write
+    /// end as a liveness probe for the read end handed to the pool.
+    fn make_pipe_probe() -> (OwnedFd, OwnedFd) {
         let mut fds = [-1; 2];
         // SAFETY: `fds` is a valid 2-element array for `pipe2`.
         let rc = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) };
         assert_eq!(rc, 0, "pipe2 failed");
-        // SAFETY: `pipe2` opened both fds; close write end and return read end as OwnedFd.
-        unsafe {
-            libc::close(fds[1]);
-            OwnedFd::from_raw_fd(fds[0])
+        // SAFETY: `pipe2` opened both fds and returned two independent owned descriptors.
+        unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) }
+    }
+
+    /// Returns `true` when every read end of the pipe behind `write_end` has
+    /// been closed. Writing raises `EPIPE` only once no reader remains, so this
+    /// checks closure of that specific fd rather than a process-wide fd count
+    /// (which other test threads mutate concurrently).
+    fn read_end_closed(write_end: &OwnedFd) -> bool {
+        // SAFETY: `write_end` is a valid open descriptor and the byte pointer is
+        // valid for the single byte written.
+        let rc = unsafe { libc::write(write_end.as_raw_fd(), b"x".as_ptr().cast(), 1) };
+        if rc >= 0 {
+            return false;
+        }
+        io::Error::last_os_error().raw_os_error() == Some(libc::EPIPE)
+    }
+
+    /// Test allocator that gives the pool a pipe read end as the buffer fd so
+    /// the test can prove the pool actually closed that exact descriptor.
+    struct PipeAllocator {
+        buffer_probe: Option<OwnedFd>,
+    }
+
+    impl BufferAllocator for PipeAllocator {
+        fn alloc(
+            &mut self,
+            w: u32,
+            h: u32,
+            format: u32,
+            _usage: u64,
+        ) -> Result<AllocatedBuffer, PoolError> {
+            let (read_end, write_end) = make_pipe_probe();
+            self.buffer_probe = Some(write_end);
+            Ok(AllocatedBuffer {
+                fd: read_end,
+                width: w,
+                height: h,
+                stride_bytes: w * 4,
+                format,
+                modifier: 0,
+                size_bytes: (w as usize) * (h as usize) * 4,
+            })
         }
     }
 
-    fn open_fd_count() -> usize {
-        fs::read_dir("/proc/self/fd")
-            .expect("read /proc/self/fd")
-            .count()
+    impl PipeAllocator {
+        fn take_buffer_probe(&mut self) -> OwnedFd {
+            self.buffer_probe.take().expect("alloc must set a buffer probe")
+        }
     }
 
     #[test]
@@ -621,23 +667,64 @@ mod tests {
 
     #[test]
     fn fence_and_buffer_fds_closed_on_drop_and_free() {
-        let before = open_fd_count();
-        {
-            let mut alloc = MemfdAllocator;
-            let mut pool = SlotPool::new(1, 3);
-            for _ in 0..5 {
-                let (id, _) = pool.alloc_slot(&mut alloc, 64, 64, 1, 0).expect("alloc");
-                let f1 = make_pipe_read_end();
-                pool.present(id, Some(f1)).expect("present");
-                let (_, got_f1) = pool.begin_sampling(id).expect("sample");
-                drop(got_f1);
-                let f2 = make_pipe_read_end();
-                pool.finish_sampling(id, Some(f2)).expect("finish");
-                pool.free_slot(id).expect("free");
-            }
+        // Verify closure of the specific fds handed to the pool: each pipe read
+        // end given to the pool has its write end kept here, and EPIPE proves
+        // no read end remains open. Unlike a process-wide descriptor census
+        // this is unaffected by fds opened/closed by other test threads.
+        let mut alloc = PipeAllocator { buffer_probe: None };
+        let mut pool = SlotPool::new(1, 3);
+        for _ in 0..5 {
+            let (id, _) = pool.alloc_slot(&mut alloc, 64, 64, 1, 0).expect("alloc");
+            let buf_probe = alloc.take_buffer_probe();
+
+            let (acq_read, acq_probe) = make_pipe_probe();
+            pool.present(id, Some(acq_read)).expect("present");
+
+            let (_, got_acq) = pool.begin_sampling(id).expect("sample");
+            assert!(
+                !read_end_closed(&acq_probe),
+                "acquire fence fd closed while still owned"
+            );
+            drop(got_acq);
+            assert!(
+                read_end_closed(&acq_probe),
+                "acquire fence fd leaked after drop"
+            );
+
+            let (rel_read, rel_probe) = make_pipe_probe();
+            pool.finish_sampling(id, Some(rel_read)).expect("finish");
+            assert!(
+                !read_end_closed(&rel_probe),
+                "release fence fd closed while still owned"
+            );
+            assert!(!read_end_closed(&buf_probe), "buffer fd closed before free");
+
+            pool.free_slot(id).expect("free");
+            assert!(
+                read_end_closed(&rel_probe),
+                "release fence fd leaked after free_slot"
+            );
+            assert!(
+                read_end_closed(&buf_probe),
+                "buffer fd leaked after free_slot"
+            );
         }
-        let after = open_fd_count();
-        assert_eq!(before, after, "fd leak detected: before={before} after={after}");
+
+        // Dropping the pool must close a still-presented acquire fence and buffer.
+        let (id, _) = pool.alloc_slot(&mut alloc, 32, 32, 1, 0).expect("alloc");
+        let buf_probe = alloc.take_buffer_probe();
+        let (acq_read, acq_probe) = make_pipe_probe();
+        pool.present(id, Some(acq_read)).expect("present");
+        assert!(
+            !read_end_closed(&acq_probe) && !read_end_closed(&buf_probe),
+            "fds closed before pool drop"
+        );
+        drop(pool);
+        assert!(
+            read_end_closed(&acq_probe),
+            "acquire fence fd leaked on pool drop"
+        );
+        assert!(read_end_closed(&buf_probe), "buffer fd leaked on pool drop");
     }
 
     #[test]

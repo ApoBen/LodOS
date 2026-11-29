@@ -29,7 +29,8 @@ pub fn touch_action(action: i32) -> Option<TouchAction> {
 pub fn evdev_key(code: i32) -> Option<u32> {
     let mapped = match code {
         4 => 1,                          // BACK / Escape
-        7..=16 => 2 + (code - 7) as u32, // digits
+        7 => 11,                         // KEYCODE_0 -> KEY_0
+        8..=16 => 2 + (code - 8) as u32, // KEYCODE_1..=9 -> KEY_1..=KEY_9
         19 => 103,
         20 => 108,
         21 => 105,
@@ -43,8 +44,10 @@ pub fn evdev_key(code: i32) -> Option<u32> {
         }
         55 => 51,
         56 => 52,
-        57 | 58 => 42,
-        59 | 60 => 54,
+        57 => 56,
+        58 => 100,
+        59 => 42,
+        60 => 54,
         61 => 15,
         62 => 57,
         66 => 28,
@@ -152,11 +155,13 @@ mod tests {
         assert_eq!(evdev_key(54), Some(44)); // Z -> KEY_Z
     }
     #[test]
-    fn digit_range_maps_contiguous_2_to_11() {
+    fn digit_range_maps_linux_key_0_to_9() {
         let digits: Vec<Option<u32>> = (7..=16).map(evdev_key).collect();
         assert_eq!(
             digits,
-            (2u32..=11).map(Some).collect::<Vec<_>>()
+            std::iter::once(Some(11))
+                .chain((2u32..=10).map(Some))
+                .collect::<Vec<_>>()
         );
     }
     #[test]
@@ -169,11 +174,11 @@ mod tests {
         assert_eq!(evdev_key(67), Some(14));
     }
     #[test]
-    fn modifier_keycodes_current_mapping() {
-        assert_eq!(evdev_key(57), Some(42));
-        assert_eq!(evdev_key(58), Some(42));
-        assert_eq!(evdev_key(59), Some(54));
-        assert_eq!(evdev_key(60), Some(54));
+    fn modifier_keycodes_match_linux_evdev() {
+        assert_eq!(evdev_key(57), Some(56)); // KEY_LEFTALT
+        assert_eq!(evdev_key(58), Some(100)); // KEY_RIGHTALT
+        assert_eq!(evdev_key(59), Some(42)); // KEY_LEFTSHIFT
+        assert_eq!(evdev_key(60), Some(54)); // KEY_RIGHTSHIFT
     }
     #[test]
     fn turkish_oem_and_negative_keycodes_unmapped() {
@@ -231,13 +236,11 @@ mod tests {
         );
     }
     #[test]
-    #[ignore = "bug: Android KEYCODE_0..KEYCODE_9 (7..=16) map to evdev 2..=11 instead of KEY_0=11 and KEY_1..=9=2..=10"]
     fn digit_keycodes_match_linux_evdev() {
         assert_eq!(evdev_key(7), Some(11)); // KEYCODE_0 -> KEY_0
         assert_eq!(evdev_key(8), Some(2)); // KEYCODE_1 -> KEY_1
     }
     #[test]
-    #[ignore = "bug: Android ALT/SHIFT keycodes 57..=60 map ALT to KEY_LEFTSHIFT(42) and SHIFT_LEFT to KEY_RIGHTSHIFT(54)"]
     fn alt_and_shift_keycodes_match_linux_evdev() {
         assert_eq!(evdev_key(57), Some(56)); // KEY_LEFTALT
         assert_eq!(evdev_key(58), Some(100)); // KEY_RIGHTALT
