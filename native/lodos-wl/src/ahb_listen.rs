@@ -9,10 +9,10 @@ use std::{
     ffi::CString,
     io::{self, Write},
     os::unix::{
-        io::{AsFd, BorrowedFd, OwnedFd},
-        net::{UnixStream, UnixListener},
+        io::{AsFd, BorrowedFd, FromRawFd, OwnedFd},
+        net::UnixStream,
     },
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
         Arc,
