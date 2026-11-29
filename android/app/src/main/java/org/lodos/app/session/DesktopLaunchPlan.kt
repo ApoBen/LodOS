@@ -56,6 +56,10 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 settingsEnv["LODOS_FG_PRESET"] = fgPreset
                 settingsEnv["LODOS_FG_SHARPNESS"] = fgSharpness.coerceIn(0f, 1f).toString()
             }
+            settingsEnv["LODOS_AHB_WSI_SOCK"] = GUEST_AHB_WSI_SOCKET
+            if (!zeroCopy) {
+                settingsEnv["LODOS_ZERO_COPY"] = "0"
+            }
             settingsEnv.putAll(deviceEnv)
             val spec = GuestSpec(
                 paths = paths,
