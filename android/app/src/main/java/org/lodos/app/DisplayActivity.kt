@@ -75,7 +75,12 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         // Register debug IME commit receiver (only in DEBUG builds)
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter("org.lodos.DEBUG_IME_COMMIT")
-            registerReceiver(debugImeCommitReceiver, filter)
+            // API 33+ requires an explicit export flag; exported so `adb shell am broadcast` reaches it (debug only)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(debugImeCommitReceiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(debugImeCommitReceiver, filter)
+            }
         }
 
         val surfaceView = object : SurfaceView(this) {
