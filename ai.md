@@ -457,3 +457,4 @@ P5 generalize + github + CI
 - 2026-11-29 12:50 review: T243/T245 blocked = infra (9router 401 auth, no code written) -> reset todo a0; run.sh router auth err -> quota path (no attempt burn); ROUTER_OFF; queue T243(gradle)/T244(pcdisplay)/T245(PC) runnable; T248 coord-owned (status user).
 - 2026-11-29 13:10 coord: T248 haiku: gnome-shell on phone alive but sized wrong (800x600 corner) -> T248 back to runner todo with notes; phone reverted to phosh mode; coord_busy removed (idle poweroff armed). Claude weekly 90% -> coord stops implementing.
 - 2026-11-29 14:10 coord: 9router now 429 quota (both gemini keys) -> ROUTER_OFF correct; timer lodos-router-on2 removes it 11-30 10:05 (lost if PC off).
+- 2026-11-29 14:15 coord: touch offset fixed (TouchMapper output was hardcoded 1080x2400 while phoc mode now real size); fixed T166 wip build break (private imeOn in GuestSessionService). R68: runner add -A commits broken wip into master.
