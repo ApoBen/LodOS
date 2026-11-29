@@ -222,7 +222,8 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
             TouchPointer(event.getPointerId(i), event.getX(i), event.getY(i))
         }
         Log.d(TAG, "touch action=${event.actionMasked} pointers=${pointers.size} view=${viewWidth}x${viewHeight}")
-        TouchMapper.map(event.actionMasked, event.actionIndex, pointers, viewWidth, viewHeight).forEach {
+        // output = phoc mode, which CompositorIni now sets to the real display size (was hardcoded 1080x2400 -> touches landed too high)
+        TouchMapper.map(event.actionMasked, event.actionIndex, pointers, viewWidth, viewHeight, viewWidth, viewHeight).forEach {
             touch(it.id, it.action, it.x, it.y)
         }
         return true
