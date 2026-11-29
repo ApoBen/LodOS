@@ -137,5 +137,5 @@ write_doc() {
   mv "$tmp" "$DOC"
 }
 
-write_doc "Status: PASS. renderer \`$R\`; startup (wall from session launch): GL renderer ${G_T:-NA}s, phosh ready ${P_T:-NA}s; phosh alive at dump (pid $PHOSH_PID). Image: \`$PNG\`. Notes: (1) Same GL path as T186/T191: libEGL surfaceless has no DRM device on Mali, zink winsys with GALLIUM_DRIVER=zink; the GL renderer string is zink on PanVK-G720 MC7. (2) Guest-only dev unlock via pam_permit. (3) No DRM, so grim falls back to manual screenshot."
+write_doc 'Status: PASS. renderer '"$R"'; startup (wall from session launch): GL renderer '"${G_T:-NA}"'s, phosh ready '"${P_T:-NA}"'s; phosh alive at dump (pid $PHOSH_PID). Image: '"$PNG"'. Notes: (1) Same GL path as T186/T191: libEGL surfaceless has no DRM device on Mali, zink winsys with GALLIUM_DRIVER=zink; the GL renderer string is zink on PanVK-G720 MC7. (2) Guest-only dev unlock via pam_permit. (3) No DRM, so grim falls back to manual screenshot.'
 echo "$PNG written (phosh on zink over PanVK)"
