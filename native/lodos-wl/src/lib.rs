@@ -28,6 +28,8 @@ pub mod ahb_proto;
 pub mod ahb_pool;
 #[cfg(unix)]
 pub mod ahb_server;
+#[cfg(unix)]
+pub mod ahb_listen;
 
 #[cfg(feature = "headless")]
 pub use framebuffer::Framebuffer;
