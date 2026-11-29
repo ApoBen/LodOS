@@ -437,3 +437,4 @@ P5 generalize + github + CI
 - 2026-11-29 02:40 workpack7: T229(11 rust tests),T223,T224,T225 PASS. workpack8 (12 tasks T230-T241) sent
 - 2026-11-29 03:10 ROUTER_OFF (both gemini keys 429 till ~10:00; remove then). oc free models back 03:04. T206 keeps being re-queued by quota path after done (race) - recheck
 - 2026-11-29 03:10 workpack8: 12/12 PASS (accept fixes: T232 awk, T241 headless+serial; flaky ahb_pool fd test -> T242 runner). Work-PC agy total ~30 tasks tonight, +13.5k lines (docs, license/SPDX, CI, site, zero-copy proto/pool/server/client + e2e). alpha est ~78%
+- 2026-11-29 03:29 claudex (sasdsamatt123/claudex, MIT, vetted: only provider endpoints, keys 0600 in ~/.claudex/profiles). zai glm-4.7-flash works (slow ~80s/simple tool turn) -> runner branch after opencode, 1 lane. minimax: model access error (no plan?), openrouter qwen3-coder:free gone -> unused
