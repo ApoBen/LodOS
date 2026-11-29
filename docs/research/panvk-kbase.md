@@ -76,12 +76,12 @@ Setup:
 - wlroots: patched with 0001-lodos-nodrm-gles2-shm-readback.patch and 0002-revert-layer-shell-0-dimension-anchor-check.patch (same as T191).
 - phosh 0.46 (trixie) running as phoc `-E` session shell.
 - GL renderer: zink over PanVK ICD (`GALLIUM_DRIVER=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless`).
-- Host: headless aarch64 lodos-wl (same as T192), abstract `@lodos-t202`, frame via SIGUSR1 dump.
+- No DRM device (surfaceless EGL), so `grim` may not work; manual screenshot required.
 - Output: `docs/screens/T202-phone-phosh-gpu.png` (PNG_STDDEV > 5 required).
 
 Script: `scripts/phone-phosh-gpu.sh` (PHONE only, uses ANDROID_SERIAL).
-- `file` = tarball basename; `url` = base-url + "/" + file; `sha256`/`size` = of the tarball.
-- Other fields copied from the tarball's `<top>/manifest.json` (read in place via tarfile).
-- Entries sorted by tarball name. Tarballs without a valid manifest are skipped with a
-  `warning:` on stderr.
-- Exit 2 if no valid tarball is found (empty dir included); 1 on other errors.
+- Checks: PHOC_GL_RENDERER (zink on PanVK-G720 MC7), PHOSH_ALIVE=1, PNG exists.
+- Requires: PanVK driver at `/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json` (T171).
+- Rebuilds wlroots if `/opt/wlr-lodos/lib/libwlroots-0.18.so` missing (phone-wlroots-build.sh).
+- Phosh PAM: pam_permit (dev unlock) to avoid passcode requirement.
+- No software fallback (D22): fails if renderer is llvmpipe/softpipe/lavapipe/swrast/swiftshader.
