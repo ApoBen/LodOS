@@ -33,17 +33,23 @@ class AhbWsiLaunchTest {
     }
 
     @Test fun envPresent() {
-        val env = GuestLaunch.guestEnv(plan().spec)
+        val steps = plan().steps
+        val spec = (steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
+        val env = GuestLaunch.guestEnv(spec)
         assertEquals("/run/lodos-host/ahb-wsi.sock", env["LODOS_AHB_WSI_SOCK"])
     }
 
     @Test fun zeroCopyFalseSetsEnv() {
-        val env = GuestLaunch.guestEnv(plan(zeroCopy = false).spec)
+        val steps = plan(zeroCopy = false).steps
+        val spec = (steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
+        val env = GuestLaunch.guestEnv(spec)
         assertEquals("0", env["LODOS_ZERO_COPY"])
     }
 
     @Test fun defaultOmitsZeroCopy() {
-        val env = GuestLaunch.guestEnv(plan().spec)
+        val steps = plan().steps
+        val spec = (steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
+        val env = GuestLaunch.guestEnv(spec)
         assertFalse(env.containsKey("LODOS_ZERO_COPY"))
     }
 }
