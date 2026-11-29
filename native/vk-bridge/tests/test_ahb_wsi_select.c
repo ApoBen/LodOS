@@ -36,6 +36,9 @@ struct mock_args {
 
 static void *mock_server_thread(void *arg) {
     struct mock_args *ma = arg;
+    int lfd = ma->sock_fd;
+    ma->sock_fd = accept(lfd, NULL, NULL); /* serve the accepted conn, not the listen fd */
+    if (ma->sock_fd < 0) return NULL;
 
     for (;;) {
         struct lodos_ahb_msg req;
