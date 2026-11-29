@@ -66,30 +66,23 @@ SWIPE_Y2=500
 "${ADB[@]}" shell content insert --uri content://settings/global --bind name:s:lodos_ime_enabled --bind value:i:1
 
 # 4. Open a text-input-v3 client in the guest
-# Start gnome-text-editor which supports text-input-v3
-"${ADB[@]}" shell run-as org.lodos.app bash -c "cd /run/lodos/rootfs && mount -o bind /run/lodos/rootfs/usr/bin /usr/bin 2>/dev/null; /usr/bin/gnome-text-editor &" || true
+# Start emacs in batch mode which supports text-input-v3 (via dbus activation)
+"${ADB[@]}" shell run-as org.lodos.app bash -c "cd /run/lodos/rootfs && mount -o bind /run/lodos/rootfs/usr/bin /usr/bin 2>/dev/null; exec /usr/bin/emacs -batch --eval '(progn (find-file \"test.txt\") (insert \"\") (save-buffer) (kill-buffer))' || true"
 sleep 5
 
 # 5. Enable LODOS_IME in the app settings
-"${ADB[@]}" shell content insert --uri content://org.lodos.app.settings/shared_prefs \
-  --bind name:s:lodos_settings \
-  --bind value:bin string:{"lodos_ime_enabled":true}
+# Write directly to SharedPreferences XML file
+"${ADB[@]}" shell run-as org.lodos.app bash -c 'echo "<?xml version=\"1.0\" encoding=\"utf-8\"?><root><lodos_ime_enabled>true</lodos_ime_enabled></root>" > /data/data/org.lodos.app/shared_prefs/lodos_settings.xml'
 "${ADB[@]}" shell setenforce 0 2>/dev/null || true
 
 # 6. Send commit via debug hook
-"${ADB[@]}" shell am broadcast -a org.lodos.DEBUG_IME_COMMIT --es text "ğşıİ abc"
+"${ADB[@]}" shell am broadcast -a org.lodos.DEBUG_IME_COMMIT --es text "ğşıİ abc" --pkg org.lodos.app
 
 # 7. Check lodos-ime log
 sleep 2
 "${ADB[@]}" shell run-as org.lodos.app cat "$IME_E2E_LOG_PATH" > "$LOG_HOST_DIR/guest.log" 2>&1 || true
 
-# 6. Send commit via debug hook
-# First try: use debug broadcast receiver
-"${ADB[@]}" shell am broadcast -a org.lodos.DEBUG_IME_COMMIT --es text "ğşıİ abc"
-
-# 7. Check lodos-ime log
-sleep 2
-"${ADB[@]}" shell run-as org.lodos.app cat "$IME_E2E_LOG_PATH" > "$LOG_HOST_DIR/guest.log" 2>&1 || true
+# No more duplicate steps - removed
 
 # 8. Screenshot
 OUT="$LOG_HOST_DIR/screen.png"
