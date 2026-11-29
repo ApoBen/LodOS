@@ -121,8 +121,9 @@ static void test_socketpair_ok(void) {
     struct sockaddr_un sa;
     memset(&sa, 0, sizeof(sa));
     sa.sun_family = AF_UNIX;
-    snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", sock_path);
-    TEST_ASSERT(bind(lfd, (const struct sockaddr *)&sa, sizeof(sa)) == 0);
+    strncpy(sa.sun_path, sock_path, sizeof(sa.sun_path) - 1);
+    sa.sun_path[sizeof(sa.sun_path) - 1] = '\0';
+    TEST_ASSERT(bind(lfd, (const struct sockaddr *)&sa, sizeof(sa.sun_family) + strlen(sa.sun_path)) == 0);
     TEST_ASSERT(listen(lfd, 1) == 0);
 
     /* Set env vars. */
