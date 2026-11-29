@@ -9,7 +9,15 @@
 # GSETTINGS_BACKEND=memory (R59). No software fallback (D22): a non-zink renderer fails the run.
 # Prints PHOC_GL_RENDERER=<string>, PHOSH_ALIVE=1|0 and PNG_STDDEV=<value>. Uses ANDROID_SERIAL only.
 set -euo pipefail
-source "$(dirname "$0")/tablet-guest-lib.sh"
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+source orch/env.sh
+
+ADB=(adb -s "$ANDROID_SERIAL")
+L=/data/local/tmp/lodos/t202
+PROOT_DIR=$L/proot
+RFS=$L/rootfs/debian
+TB=build/rootfs/debian-trixie-arm64-phone.tar.gz
 
 # Phone phosh GPU script variables (PHONE only, never TABLET_SERIAL).
 W=${PHONE_PHOC_W:-720}; H=${PHONE_PHOC_H:-1600}
@@ -74,9 +82,27 @@ trap cleanup EXIT INT TERM
 [ -s "$GUEST_PANVK/libvulkan_panfrost.so" ] || { echo "PanVK driver not installed at $GUEST_PANVK" >&2; exit 2; }
 [ -s "$GUEST_PANVK/$ICD_NAME" ] || { echo "PanVK ICD not installed at $ICD_GUEST" >&2; exit 2; }
 
-# 2. Guest: patched wlroots (T191), phosh stack, ICD, u2a shim, session dbus config.
+# 2. Prepare guest: proot + rootfs (same as phone-guest-panvk.sh).
+"${ADB[@]}" shell "mkdir -p $PROOT_DIR $L/tmp $L/rootfs $L/shm"
+for f in libproot.so libproot-loader.so; do
+  "${ADB[@]}" push "build/proot/arm64/$f" "$PROOT_DIR/$f" >/dev/null
+  "${ADB[@]}" shell "chmod 755 $PROOT_DIR/$f"
+done
+TGZ=build/rootfs/debian-trixie-arm64-phone.tar.gz
+if [ ! -f "$TGZ" ]; then
+  echo "Phone rootfs tarball missing: $TGZ (run phone-guest-panvk.sh DRY_RUN first or fetch-rootfs.sh)"
+  exit 2
+fi
+done_sha=$("${ADB[@]}" shell "cat $RFS/.lodos-rootfs-sha 2>/dev/null" | tr -d '\r' || true)
+if [ "$done_sha" != "$SHA" ]; then
+  "${ADB[@]}" push "$TGZ" "$L/rootfs/debian.tar.gz" >/dev/null
+  "${ADB[@]}" shell "rm -rf $RFS && mkdir -p $RFS && cd $L/rootfs && toybox tar -xzf debian.tar.gz -C debian"
+  "${ADB[@]}" shell "rm -f $L/rootfs/debian.tar.gz; rm -f $RFS/etc/resolv.conf; \
+    printf 'nameserver 8.8.8.8\nnameserver 1.1.1.1\n' > $RFS/etc/resolv.conf; echo $SHA > $RFS/.lodos-rootfs-sha"
+fi
+
+# 3. Guest: patched wlroots (T191), phosh stack, ICD, u2a shim, session dbus config.
 "${ADB[@]}" shell "mkdir -p $HOST/bin $RUN $RFS/run/host-xdg && chmod 700 $RUN"
-lodos_guest_prepare
 # Idempotent by patch sha (T191).
 bash scripts/tablet-wlroots-build.sh
 guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in phosh phoc squeekboard gnome-session-bin dbus-user-session dbus-daemon elogind libpam-elogind gnome-settings-daemon-common wayland-utils xkb-data fonts-dejavu-core libegl-mesa0 libgl1-mesa-dri libvulkan1 procps; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; apt-get clean; }'
