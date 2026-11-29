@@ -239,7 +239,7 @@ $prev"
        -c "sandbox_workspace_write.writable_roots=[\"$HOME/.cargo\",\"$HOME/.gradle\",\"$HOME/.cache\",\"/tmp\"]" \
        "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" </dev/null >"$out" 2>&1
     local rrc=$?
-    if [ $rrc -ne 0 ] && codex_quota "$out"; then
+    if [ $rrc -ne 0 ] && { codex_quota "$out" || grep -qE "UNAUTHENTICATED|API key not valid" "$out"; }; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo
       echo $(( $(date +%s) + ${ROUTER_COOLDOWN:-600} )) > "$S/router_limited_until.$(echo "$ROUTER_MODEL" | tr '/' '_')"
       log "router quota (rc=$rrc) $ROUTER_MODEL -> cooldown ${ROUTER_COOLDOWN:-600}s"; return 0

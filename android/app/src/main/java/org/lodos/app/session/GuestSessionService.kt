@@ -336,9 +336,9 @@ gsettings set org.gnome.shell favorite-apps "$favs" || true
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' || true
 rm -f /tmp/.X11-unix/X7
 # login1 is needed by gnome-shell; the setuid dbus helper cannot activate it under proot -> start elogind ourselves
-if ! busctl --system list 2>/dev/null | grep -q '^org.freedesktop.login1 '; then
+if ! busctl --system list --acquired 2>/dev/null | grep -q '^org.freedesktop.login1 '; then
   env LD_PRELOAD=/usr/local/lib/lodos/libelogind_shim.so /usr/libexec/elogind >/tmp/lodos-elogind.log 2>&1 &
-  /usr/local/lib/lodos/wait-for bus system org.freedesktop.login1 || true
+  for n in $(seq 100); do busctl --system list --acquired 2>/dev/null | grep -q '^org.freedesktop.login1 ' && break; sleep 0.1; done
 fi
 WAYLAND_DISPLAY=wayland-0 Xwayland :7 -fullscreen -noreset >/tmp/lodos-gs-xwayland.log 2>&1 &
 for n in $(seq 100); do [ -S /tmp/.X11-unix/X7 ] && break; sleep 0.1; done
