@@ -26,6 +26,14 @@ else
     MODE=""
 fi
 
+# Build C client (needed by both modes)
+cc -std=c11 -O2 -Wall -Wextra -Werror \
+    -Inative/vk-bridge/icd \
+    native/vk-bridge/tests/ahb_e2e_client.c \
+    native/vk-bridge/icd/ahb_wsi_client.c \
+    native/vk-bridge/icd/ahb_wsi_proto.c \
+    -o "$TMP/ahb_e2e_client"
+
 if [ "$MODE" == "--lodos-wl" ]; then
     # Lodos-wl mode: real headless lodos-wl binary + C client
     TARGET_DIR="$ROOT/native/lodos-wl/target"
