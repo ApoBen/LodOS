@@ -1207,6 +1207,13 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             }
         }
 
+        // Start AHB-WSI listener if env is set (T220-4 wiring)
+        #[cfg(unix)]
+        {
+            use crate::ahb_listen::run_listener;
+            let _ = run_listener();
+        }
+
         let app = App {
             compositor_state,
             xdg_shell_state,
