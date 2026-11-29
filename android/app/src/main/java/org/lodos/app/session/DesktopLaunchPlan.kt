@@ -68,6 +68,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 extraBinds = listOfNotNull(
                     (audioSocket?.let { it to GuestLaunch.GUEST_AUDIO_SOCKET }),
                     (File(displayDir, SOCKET_NAME).absolutePath to "$GUEST_DISPLAY_DIR/$SOCKET_NAME"),
+                    (File(displayDir, AHB_WSI_SOCKET_NAME).absolutePath to GUEST_AHB_WSI_SOCKET),
                 ) + extraBinds,
                 extraEnv = mapOf(
                     "WLR_BACKENDS" to "wayland",
