@@ -11,26 +11,22 @@ source scripts/tablet-guest-lib.sh
 HELLO_EXE=build/win/hello.exe
 test -f "$HELLO_EXE" || { echo "hello.exe not found at $HELLO_EXE"; exit 1; }
 
-# Verify all 4 hangover debs exist
-for deb in build/hangover/extract/hangover-libarm64ecfex_11.16_arm64.deb \
-           build/hangover/extract/hangover-libwow64fex_11.16_arm64.deb \
-           build/hangover/extract/hangover-wine_11.16~trixie_arm64.deb \
-           build/hangover/extract/hangover-wowbox64_11.16_arm64.deb; do
-  test -f "$deb" || { echo "Missing $deb"; exit 1; }
-done
+# Verify hangover debs exist (glob avoids hardcoded filenames)
+shopt -s nullglob
+DEBS=(build/hangover/extract/hangover-*.deb)
+[ ${#DEBS[@]} -gt 0 ] || { echo "No hangover debs found"; exit 1; }
 
 # 1. Prepare tablet guest rootfs
 lodos_guest_prepare
 
 # 2. Push hello.exe + debs into guest rootfs /tmp (visible as /tmp inside proot)
 "${ADB[@]}" push "$HELLO_EXE" "$RFS/tmp/hello.exe" >/dev/null
-for deb in build/hangover/extract/hangover-*.deb; do
+for deb in "${DEBS[@]}"; do
   "${ADB[@]}" push "$deb" "$RFS/tmp/$(basename "$deb")" >/dev/null
 done
-# Ensure /tmp exists inside rootfs
 "${ADB[@]}" shell "mkdir -p $RFS/tmp" >/dev/null
 
-# 3. Guest: install hangover debs (skip if wine already present)
+# 3. Guest: install hangover debs (skip if wine --version already ok)
 WINE_OK=0
 guest 'wine --version >/dev/null 2>&1' && WINE_OK=1 || true
 if [ "$WINE_OK" -eq 0 ]; then
