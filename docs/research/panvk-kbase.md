@@ -66,6 +66,20 @@ Format (`json.dump(sort_keys=True, indent=1)`, no timestamps, deterministic):
 {"schema": 1, "drivers": [{"file", "url", "sha256", "size", "name", "lib_sha256",
   "source_repo", "source_commit", "license", "arch"}, ...]}
 ```
+
+## phosh GPU (T202)
+
+Status: **TODO** - need to run scripts/phone-phosh-gpu.sh and verify renderer is zink over PanVK.
+
+Setup:
+- Phone guest: Debian trixie arm64 proot (same as T171).
+- wlroots: patched with 0001-lodos-nodrm-gles2-shm-readback.patch and 0002-revert-layer-shell-0-dimension-anchor-check.patch (same as T191).
+- phosh 0.46 (trixie) running as phoc `-E` session shell.
+- GL renderer: zink over PanVK ICD (`GALLIUM_DRIVER=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless`).
+- Host: headless aarch64 lodos-wl (same as T192), abstract `@lodos-t202`, frame via SIGUSR1 dump.
+- Output: `docs/screens/T202-phone-phosh-gpu.png` (PNG_STDDEV > 5 required).
+
+Script: `scripts/phone-phosh-gpu.sh` (PHONE only, uses ANDROID_SERIAL).
 - `file` = tarball basename; `url` = base-url + "/" + file; `sha256`/`size` = of the tarball.
 - Other fields copied from the tarball's `<top>/manifest.json` (read in place via tarfile).
 - Entries sorted by tarball name. Tarballs without a valid manifest are skipped with a
