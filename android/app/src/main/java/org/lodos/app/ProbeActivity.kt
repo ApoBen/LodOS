@@ -37,6 +37,8 @@ class ProbeActivity : Activity() {
             Thread({ runRootfsProbe(tarball, rootfsName) }, "lodos-rfs-probe").start()
         } else if (mode == "desktop-packages" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             Thread({ installDesktopPackages() }, "lodos-desktop-packages").start()
+        } else if (mode == "desktop-apps" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Thread({ installDesktopApps() }, "lodos-desktop-apps").start()
         } else {
             Thread({ runProbe() }, "lodos-probe").start()
         }
@@ -256,6 +258,39 @@ class ProbeActivity : Activity() {
             else log("DESKTOP_PACKAGES_FAILED rc=${result.rc} ${tail(result.err, 400)}")
         } catch (t: Throwable) {
             log("DESKTOP_PACKAGES_FAILED ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /** T246: GNOME apps for the phosh favorites (debug harness; release gets them via rootfs image). */
+    private fun installDesktopApps() {
+        try {
+            val rootfs = File(filesDir, "rootfs")
+            check(File(rootfs, "etc/debian_version").isFile) { "rootfs missing; run rootfs probe first" }
+            val result = runGuest(
+                applicationInfo.nativeLibraryDir,
+                File(cacheDir, "proot-tmp").apply { mkdirs() },
+                File(filesDir, "shm").apply { mkdirs() },
+                rootfs,
+                "desktop-apps",
+                """
+                    set -e
+                    export DEBIAN_FRONTEND=noninteractive
+                    apt-get update -q
+                    apt-get install -y -q --no-install-recommends \
+                      nautilus gnome-text-editor gnome-calculator gnome-console gnome-clocks \
+                      epiphany-browser adwaita-icon-theme gsettings-desktop-schemas locales tzdata \
+                      systemd- systemd-sysv- dbus-user-session- libpam-systemd-
+                    grep -q '^tr_TR.UTF-8' /etc/locale.gen 2>/dev/null || echo 'tr_TR.UTF-8 UTF-8' >> /etc/locale.gen
+                    locale-gen tr_TR.UTF-8 || true
+                    glib-compile-schemas /usr/share/glib-2.0/schemas || true
+                    apt-get clean
+                """.trimIndent(),
+                1800,
+            )
+            if (result.rc == 0) log("DESKTOP_APPS_DONE")
+            else log("DESKTOP_APPS_FAILED rc=${result.rc} ${tail(result.err, 400)}")
+        } catch (t: Throwable) {
+            log("DESKTOP_APPS_FAILED ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 

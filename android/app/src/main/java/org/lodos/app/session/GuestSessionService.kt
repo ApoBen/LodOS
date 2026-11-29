@@ -264,6 +264,15 @@ class GuestSessionService : Service() {
 <path d="m0 1770 300-470 260 420 300-540 220 420v800H0Z" fill="#172d40"/>
 <path d="M0 2020q270-160 540 0t540 0v380H0Z" fill="#101f30"/>
 </svg>""")
+        // T246: GNOME-like home: favorites limited to apps present in the guest
+        val wanted = listOf(
+            "org.gnome.Nautilus", "firefox-esr", "org.gnome.Epiphany", "org.gnome.Console",
+            "org.gnome.TextEditor", "org.gnome.Settings", "org.gnome.Calculator", "org.gnome.clocks", "foot",
+        )
+        val favs = wanted.filter { File(rootfs, "usr/share/applications/$it.desktop").isFile }
+            .joinToString(", ", "[", "]") { "'$it.desktop'" }
+        val tz = java.util.TimeZone.getDefault().id.takeIf { it.matches(Regex("[A-Za-z0-9_+/-]+")) && File(rootfs, "usr/share/zoneinfo/$it").isFile } ?: "UTC"
+        val lang = if (java.util.Locale.getDefault().language == "tr" && File(rootfs, "usr/lib/locale/locale-archive").isFile) "tr_TR.UTF-8" else "C.UTF-8"
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
         script.writeText("""#!/bin/sh
@@ -272,6 +281,10 @@ gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
 gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg'
 gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
+gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
+gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
+gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
+gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
 exec /usr/libexec/phosh --unlocked
 """)
         script.setExecutable(true, false)
@@ -280,6 +293,8 @@ exec /usr/libexec/phosh --unlocked
         if (unit.isFile) {
             var text = unit.readText().replace("Environment=GSETTINGS_BACKEND=memory\n", "")
             text = text.replace("ExecStart=/usr/libexec/phosh", "ExecStart=/tmp/lodos-phosh-start.sh")
+            text = text.lines().filterNot { it.startsWith("Environment=TZ=") || it.startsWith("Environment=LANG=") }.joinToString("\n")
+            text = text.replace("[Service]\n", "[Service]\nEnvironment=TZ=$tz\nEnvironment=LANG=$lang\n")
             unit.writeText(text)
         }
     }
