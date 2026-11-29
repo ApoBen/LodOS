@@ -7,6 +7,6 @@ S="native/vk-bridge/icd/ahb_wsi_client.c native/vk-bridge/icd/ahb_wsi_proto.c"; 
 for f in $S native/vk-bridge/icd/ahb_wsi_client.h $T; do [ -f $f ] || { echo "no $f"; exit 1; }; done
 W=$(mktemp -d); trap 'rm -rf $W' EXIT
 cc -std=c11 -Wall -Wextra -Werror -D_GNU_SOURCE -pthread -Inative/vk-bridge/icd $T $S -o $W/t
-O=$(timeout 60 $W/t 2>&1); echo "$O" | tail -2; n=$(grep -oE 'AHB_WSI_CLIENT_TESTS OK [0-9]+' <<<"$O" | awk '{print $4}'); [ "${n:-0}" -ge 4 ] || exit 1
+O=$(timeout 60 $W/t 2>&1); echo "$O" | tail -2; n=$(grep -oE 'AHB_WSI_CLIENT_TESTS OK [0-9]+' <<<"$O" | awk '{print $3}'); [ "${n:-0}" -ge 4 ] || exit 1
 grep -q ahb_wsi_client scripts/selftest.sh || { echo selftest; exit 1; }
 echo PASS
