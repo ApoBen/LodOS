@@ -277,7 +277,12 @@ P5 generalize + github + CI
 [~] T206 tools/vk-gap.py (pure PC, carbon) a1/a2 lost to opencode free-limit -> max 5
 [x] T207 bug report deduped into bugreport/ (27 JVM); blocked was reviewer accept regex false positive (fixed, rerun PASS)
 [x] T208 scripts/make-driver-index.py drivers-index.json schema1 (junk skip, deterministic, rc2 empty) (a1 haiku)
-[ ] T209 app DriverIndex parse+pick (gradle, JVM; deps T208)
+[x] T209 app DriverIndex parse+pick, 15 JVM tests (opencode; also fixed HEAD compile: buildConfig + DisplayActivity IME field)
+[x] T242 ahb_pool fd-leak test per-fd EPIPE probes (5x cargo test green) + input_map digit/ALT/SHIFT fixes, 2 ignored tests enabled (opencode)
+[~] T215 vk-bridge desc-template PLT reloc 0x00 on coord PC (runner)
+[ ] T243 app AHB-WSI sock bind + LODOS_AHB_WSI_SOCK/LODOS_ZERO_COPY env, JVM tests (gradle)
+[ ] T244 compositor listens on LODOS_AHB_WSI_SOCK -> ahb_server, real-binary e2e (pcdisplay)
+[ ] T245 icd ahb_wsi_select.c zero-copy/shm path select + reason, C test (pure PC)
 [ ] T210 scripts/check-patch-docs.py + README/UPSTREAM fixes (pure PC)
 (live status: task files frontmatter)
 
@@ -440,3 +445,4 @@ P5 generalize + github + CI
 - 2026-11-29 03:29 claudex (sasdsamatt123/claudex, MIT, vetted: only provider endpoints, keys 0600 in ~/.claudex/profiles). zai glm-4.7-flash works (slow ~80s/simple tool turn) -> runner branch after opencode, 1 lane. minimax: model access error (no plan?), openrouter qwen3-coder:free gone -> unused
 - 2026-11-29 03:31 +orfree lane: openrouter/free works (tool call ok, fast); limit ~50 req/day free -> ~1 task/day
 - 2026-11-29 03:52 coord: reload fixed (zai T166, orfree T196 running). PC kapanıyor; 10:00 açılışta: rm orch/ROUTER_OFF (timer reboot'ta kaybolur), runner+lanes kontrol.
+- 2026-11-29 11:40 review: T209+T242 done/ok (code swept into T209 commit, R67). no adb devices -> phone/tablet tasks idle; +T243(gradle) T244(pcdisplay) T245(pure PC) AHB-WSI chain. rm ROUTER_OFF (past 10:00).
