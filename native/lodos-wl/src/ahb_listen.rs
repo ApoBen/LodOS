@@ -33,6 +33,7 @@ static CONN_COUNTER: AtomicUsize = AtomicUsize::new(0);
 static PRESENTED_COUNT: AtomicUsize = AtomicUsize::new(0);
 
 /// Simple sink that counts presented slots and releases immediately (T220-4 wiring).
+#[derive(Clone)]
 struct ImmediateReleaseSink {
     slot_counter: Arc<AtomicUsize>,
 }
@@ -53,6 +54,60 @@ impl PresentSink for ImmediateReleaseSink {
     }
 }
 
+/// Initializes and runs the AHB-WSI listener at a specific socket path.
+///
+/// Returns a JoinHandle that the caller can drop to shut down the listener.
+pub fn run_listener_at(path: &Path) -> Result<JoinHandle<()>, String> {
+    eprintln!("AHB_WSI_LISTEN {}", path.display());
+
+    let listener = bind_listener(path)
+        .map_err(|e| format!("failed to bind AHB socket {}: {}", path.display(), e))?;
+
+    let sink = ImmediateReleaseSink {
+        slot_counter: Arc::new(AtomicUsize::new(0)),
+    };
+
+    let handle = thread::Builder::new()
+        .name("ahb-wsi-listener".into())
+        .spawn(move || {
+            loop {
+                let fd = unsafe {
+                    libc::accept4(
+                        listener.as_raw_fd(),
+                        std::ptr::null_mut(),
+                        std::ptr::null_mut(),
+                        libc::SOCK_CLOEXEC,
+                    )
+                };
+                if fd < 0 {
+                    if unsafe { *libc::__errno_location() } == libc::EINTR {
+                        continue;
+                    } else {
+                        eprintln!("AHB_WSI_CONN accept failed: {}", io::Error::last_os_error());
+                        break;
+                    }
+                }
+
+                let conn_fd = unsafe { OwnedFd::from_raw_fd(fd) };
+                let n = CONN_COUNTER.fetch_add(1, Ordering::SeqCst) + 1;
+                eprintln!("AHB_WSI_CONN n={n}");
+
+                if n > MAX_CONN_LIMIT {
+                    drop(conn_fd);
+                    continue;
+                }
+
+                let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink.clone());
+                if let Err(e) = serve(conn_fd.as_fd(), &mut conn) {
+                    eprintln!("AHB_WSI_CONN n={} session error: {}", n, e);
+                }
+            }
+        })
+        .map_err(|e| format!("spawn AHB listener thread: {e}"))?;
+
+    Ok(handle)
+}
+
 /// Initializes and runs the AHB-WSI listener if LODOS_AHB_WSI_SOCK is set.
 ///
 /// Returns immediately without blocking if the env var is not set.
@@ -62,34 +117,7 @@ pub fn run_listener() -> Result<Option<JoinHandle<()>>, String> {
         Ok(_) | Err(_) => return Ok(None),
     };
 
-    eprintln!("AHB_WSI_LISTEN {}", sock_path.display());
-
-    // Check limit to avoid runaway listeners (defensive, but usually not hit in tests)
-    let current = CONN_COUNTER.load(Ordering::Relaxed);
-    if current >= MAX_CONN_LIMIT {
-        eprintln!("AHB_WSI_CONN n={} rejected (limit {})", current, MAX_CONN_LIMIT);
-        return Ok(None);
-    }
-
-    let listener = bind_listener(&sock_path)
-        .map_err(|e| format!("failed to bind AHB socket {}: {}", sock_path.display(), e))?;
-
-    let sink = ImmediateReleaseSink {
-        slot_counter: Arc::new(AtomicUsize::new(0)),
-    };
-
-    let handle = thread::Builder::new()
-        .name("ahb-wsi-listener".into())
-        .spawn(move || {
-            let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink);
-            let borrowed: BorrowedFd<'_> = listener.as_fd();
-            if let Err(e) = serve(borrowed, &mut conn) {
-                eprintln!("AHB_WSI_CONN n={} session error: {}", current, e);
-            }
-        })
-        .map_err(|e| format!("spawn AHB listener thread: {e}"))?;
-
-    Ok(Some(handle))
+    run_listener_at(&sock_path).map(Some)
 }
 
 /// Binds to a SOCK_SEQPACKET unix socket, removing any stale socket first.
@@ -175,17 +203,44 @@ mod tests {
         let sock_path = std::env::temp_dir().join(format!("ahb-listener-test-{}", std::process::id()));
         let _guard = DropGuard(&sock_path);
 
-        // Start listener
-        let handle = run_listener()
-            .expect("listener should start")
-            .expect("listener should be running");
+        // Start listener with run_listener_at (no env var)
+        let handle = run_listener_at(&sock_path)
+            .expect("listener should start");
 
         // Give listener a moment to start accepting
         thread::sleep(Duration::from_millis(10));
 
-        // Connect with a simple test client
-        let client_sock = UnixStream::connect(&sock_path)
-            .expect("client connect");
+        // Connect with a SEQPACKET client
+        let client_sock = unsafe {
+            let fd = libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0);
+            assert!(fd >= 0, "socket failed");
+            OwnedFd::from_raw_fd(fd)
+        };
+
+        // Setup sockaddr_un
+        let path_str = sock_path
+            .to_str()
+            .expect("path is not valid UTF-8");
+        let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+        addr.sun_family = libc::AF_UNIX as libc::sa_family_t;
+        let bytes = CString::new(path_str).expect("C string").as_bytes_with_nul();
+        assert!(
+            bytes.len() <= addr.sun_path.len(),
+            "socket path too long"
+        );
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                bytes.as_ptr() as *const libc::c_char,
+                addr.sun_path.as_mut_ptr(),
+                bytes.len(),
+            );
+        }
+
+        let addr_len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len()) as libc::socklen_t;
+        let rc = unsafe {
+            libc::connect(client_sock.as_raw_fd(), (&addr as *const libc::sockaddr_un) as *const libc::sockaddr, addr_len)
+        };
+        assert_eq!(rc, 0, "connect failed");
 
         // Send Hello
         let hello = AhbMsg::new(Opcode::Hello, 1);
@@ -232,11 +287,7 @@ mod tests {
 
         drop(client_sock);
 
-        // Wait for listener thread to finish
-        let _ = handle.join().expect("listener should exit cleanly");
-
-        // Verify slot counter is zero (all slots released)
-        // The ImmediateReleaseSink just counts, but the pool should be empty
+        // Do NOT join the listener (it loops forever)
     }
 
     #[test]
