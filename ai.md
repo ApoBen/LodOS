@@ -435,3 +435,4 @@ P5 generalize + github + CI
 - 2026-11-29 02:16 workpack6 ready: T226 (rust ahb_proto), T227 (panvk feats plan), T228 (C proto)
 - 2026-11-29 02:30 workpack6 (hydrogen): T226 9 tests, T228 7 tests, T227 PASS; rust: 0 unwrap outside tests, 19/19 unsafe w/ SAFETY. workpack7: T229,T223,T224,T225 (pack5 was skipped)
 - 2026-11-29 02:40 workpack7: T229(11 rust tests),T223,T224,T225 PASS. workpack8 (12 tasks T230-T241) sent
+- 2026-11-29 03:10 ROUTER_OFF (both gemini keys 429 till ~10:00; remove then). oc free models back 03:04. T206 keeps being re-queued by quota path after done (race) - recheck
