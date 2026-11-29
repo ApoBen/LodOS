@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 LodOS contributors
 /* Zero-copy path selection for AHB-WSI (step T245). */
-#define _GNU_SOURCE
 #include "ahb_wsi_select.h"
 #include <stdio.h>
 #include <stdlib.h>
