@@ -22,6 +22,9 @@ private fun imeOn(env: Map<String, String>): Boolean = env[LODOS_IME_ENV] == "1"
 fun imeBinds(nativeLibDir: String, env: Map<String, String>): List<Pair<String, String>> =
     if (imeOn(env)) listOf("$nativeLibDir/$LODOS_IME_LIB" to LODOS_IME_GUEST_BIN) else emptyList()
 
+/** Check if IME is enabled based on environment. */
+fun imeOn(env: Map<String, String>): Boolean = env[LODOS_IME_ENV] == "1"
+
 /** Guest env for the IME client socket; empty unless LODOS_IME=1. */
 fun imeGuestEnv(env: Map<String, String>): Map<String, String> =
     if (imeOn(env)) mapOf(LODOS_IME_SOCK_ENV to LODOS_IME_GUEST_SOCK) else emptyMap()
