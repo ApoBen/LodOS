@@ -56,6 +56,9 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
             imeSession?.send(ImeMsg.Commit(text))
         }
     }
+
+    /** T166: enable IME by default in DEBUG builds. */
+    private fun imeOn(): Boolean = if (BuildConfig.DEBUG) true else settings.lodosImeEnabled
     private lateinit var displaySurface: SurfaceView
     @Volatile private var imeSession: ImeSession? = null
     @Volatile private var imeInputType = android.text.InputType.TYPE_CLASS_TEXT
