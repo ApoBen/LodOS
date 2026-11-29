@@ -337,6 +337,7 @@ gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' || true
 rm -f /tmp/.X11-unix/X7
 # login1 for gnome-shell: the setuid dbus helper cannot activate it under proot -> run elogind ourselves
 mkdir -p /sys/fs/cgroup /run/systemd /run/user/0 2>/dev/null
+{ echo PROC; cat /proc/self/cgroup; echo MOUNTS; grep -i cgroup /proc/self/mountinfo; echo LS; ls -la /sys/fs/cgroup /run/systemd; echo ID; id; } >/tmp/lodos-cgdiag.txt 2>&1
 if ! busctl --system list --acquired 2>/dev/null | grep -q '^org.freedesktop.login1 '; then
   env LODOS_SHIM_TRACE=1 LD_PRELOAD=/usr/local/lib/lodos/libelogind_shim.so /usr/libexec/elogind >/tmp/lodos-elogind.log 2>&1 &
   for n in $(seq 100); do busctl --system list --acquired 2>/dev/null | grep -q '^org.freedesktop.login1 ' && break; sleep 0.1; done
