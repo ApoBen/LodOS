@@ -109,10 +109,12 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
+        Log.i(TAG, "DisplayActivity surfaceCreated")
         val runDir = displayRunDir().apply { mkdirs() }
         val sockPath = File(runDir, "wayland-0").absolutePath
         Log.i(TAG, "surfaceCreated -> native start($sockPath)")
         start(sockPath, holder.surface)
+        Log.i(TAG, "DisplayActivity starting IME server")
         startImeServer()
 
         if (!sessionStartRequested && intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT &&
