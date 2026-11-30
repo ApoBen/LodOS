@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <poll.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -78,6 +79,33 @@ int ahb_wsi_client_hello(struct ahb_wsi_client *c, uint32_t desired_max_slots,
 
     int rc = ahb_wsi_send_msg(c->sock_fd, &req, NULL, 0);
     if (rc != 0) return rc;
+
+    /* Wait for the host reply, but never hang: default 500 ms, tunable for tests. */
+    unsigned hello_timeout_ms = 500u;
+    const char *env_timeout = getenv("LODOS_AHB_HELLO_TIMEOUT_MS");
+    if (env_timeout && env_timeout[0]) {
+        char *endp = NULL;
+        long v = strtol(env_timeout, &endp, 10);
+        if (endp && *endp == '\0' && v >= 0 && v <= 600000L) {
+            hello_timeout_ms = (unsigned)v;
+        }
+    }
+
+    struct pollfd pfd = {
+        .fd = c->sock_fd,
+        .events = POLLIN,
+        .revents = 0,
+    };
+    int prc;
+    do {
+        prc = poll(&pfd, 1, (int)hello_timeout_ms);
+    } while (prc < 0 && errno == EINTR);
+
+    if (prc == 0) return -ETIMEDOUT;
+    if (prc < 0) return -errno;
+    if ((pfd.revents & (POLLERR | POLLNVAL)) != 0 && (pfd.revents & POLLIN) == 0) {
+        return -ECONNRESET;
+    }
 
     struct lodos_ahb_msg rep;
     int rx_fds[AHB_WSI_MAX_FDS];

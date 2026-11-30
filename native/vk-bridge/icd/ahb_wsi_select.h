@@ -35,8 +35,8 @@ struct ahb_wsi_select_result {
 };
 
 /* Select WSI path based on LODOS_ZERO_COPY and LODOS_AHB_WSI_SOCK env vars.
- * Returns 0 on success, -errno on connect failure, -1 on hello failure (reason set).
- * On error, path = AHB_PATH_SHM, reason is set, and client is NULL.
+ * Returns 0 when a path is selected; any failure falls back to SHM (reason set).
+ * On fallback, path = AHB_PATH_SHM, reason is set, and client is NULL.
  * Always prints one line to stderr: "LODOS_WSI_PATH=<zero_copy|shm> reason=<r>".
  * On success, caller owns the client (must call ahb_wsi_client_destroy on it). */
 int ahb_wsi_select(struct ahb_wsi_select_result *r);

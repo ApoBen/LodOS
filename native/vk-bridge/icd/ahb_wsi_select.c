@@ -55,8 +55,8 @@ int ahb_wsi_select(struct ahb_wsi_select_result *r) {
         r->reason = AHB_REASON_HELLO_FAILED;
         ahb_wsi_client_destroy(client);
         free(client);
-        fprintf(stderr, "LODOS_WSI_PATH=shm reason=hello_failed\n");
-        return -1;
+        fprintf(stderr, "LODOS_WSI_PATH=shm reason=hello_failed:%s\n", strerror(-rc));
+        return 0;
     }
 
     /* Success: zero-copy path selected. */
