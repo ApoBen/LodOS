@@ -283,13 +283,16 @@ P5 generalize + github + CI
 [x] T243 app AHB-WSI sock bind + LODOS_AHB_WSI_SOCK/LODOS_ZERO_COPY env, JVM tests (gradle)
 [x] T244 ahb_listen.rs accept4 loop + run_listener_at + SEQPACKET session test, 80+3 tests (zai a1; review84 checked)
 [x] T245 icd ahb_wsi_select.c path select 4 tests; coord fixed test mock (recv on listen fd, no accept) review84
-[~] T249 ahb-e2e-test.sh --lodos-wl: real headless binary + C client (split from T244, deps T244)
+[x] T249 ahb-e2e-test.sh --lodos-wl real headless binary + C client PASS (a3 opencode; review86 diff ok)
 [x] T210 scripts/check-patch-docs.py + README/UPSTREAM fixes (pure PC)
 [ ] T248 PHONE gnome-shell nested session alt desktop, size fix pending (phone)
 [x] T252 icd HELLO 500ms poll timeout (env override) + select falls back shm rc0, 5 tests (opencode deepseek a1, review85 ok)
 [x] T253 icd wsi_ahb_swap.c create/destroy slot-set, shm fallback, 3 mock tests (opencode deepseek a1, review85 ok)
-[ ] T254 wsi_ahb_swap present+acquire (release wait, timeout) +3 tests (pure C, PC; T220-5 step2)
-[ ] T255 hook wsi_ahb_swap create/destroy into ICD swapchain, unity include, host ICD build (pure C, PC; T220-5 step3)
+[x] T254 wsi_ahb_swap present+acquire (release wait, timeout) +3 tests (a1 opencode; review86 ok)
+[~] T255 hook wsi_ahb_swap create/destroy into ICD swapchain, unity include, host ICD build (pure C, PC; T220-5 step3; a1 zai)
+[ ] T256 wsi_ahb_swap_write rows->slot mmap +2 tests (pure C, PC; T220-5 step4a)
+[ ] T257 ahb_listen slot_checksum FNV + AHB_WSI_SUM log + test (Rust, PC)
+[ ] T258 e2e pixel match guest GUEST_SUM == host AHB_WSI_SUM (deps T256,T257)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -310,6 +313,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-11-30 10:35 review86: T254 ok (present/acquire, 6 tests), T249 ok (e2e --lodos-wl PASS); T254 commit swept T255 wip (R67); +T256 slot write (C) +T257 host slot checksum (Rust) parallel, +T258 e2e pixel match (dep); opencode free off 4h -> zai only; phone tasks hold till 20:00, tablet offline; no new patches/.
 - 2026-11-30 10:20 review85: T252/T253 ok (opencode deepseek-flash a1 each; accept logs + diffs checked: poll timeout, shm fallback, mock accept()); +T254 swap present/acquire, +T255 ICD swapchain hook (both pure PC, parallel); phone+tablet offline -> T248/T250/T251/T192/T196 wait; T249 a3 running; no new patches/.
 - 2026-11-29 23:58 review84: T244 done ok (real accept4 loop+SEQPACKET test); T245 a6 zai 529 -> coord 4-line test-mock fix (accept), done; new pure-PC T252 (hello timeout) T253 (wsi_ahb_swap helper); phone+tablet offline -> phone/tablet tasks idle; only zai enabled; R74 lane spam fix still needs runner restart; no new patches/.
 2026-11-29 review80: T208 ok (accept PASS, script read); T207 blocked 4x = MY accept regex matched .bugreport.BugReportFileProvider -> fixed, rerun PASS -> done; +T209 DriverIndex (gradle) +T210 patch-docs check (PC); phone lane T202/T166, tablet T192 running/T196 queued
