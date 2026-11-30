@@ -289,12 +289,14 @@ P5 generalize + github + CI
 [x] T252 icd HELLO 500ms poll timeout (env override) + select falls back shm rc0, 5 tests (opencode deepseek a1, review85 ok)
 [x] T253 icd wsi_ahb_swap.c create/destroy slot-set, shm fallback, 3 mock tests (opencode deepseek a1, review85 ok)
 [x] T254 wsi_ahb_swap present+acquire (release wait, timeout) +3 tests (a1 opencode; review86 ok)
-[~] T255 hook wsi_ahb_swap create/destroy into ICD swapchain, unity include, host ICD build (pure C, PC; T220-5 step3; a1 zai)
+[x] T255 wsi_ahb_swap create/destroy hooked in ICD swapchain (wsi_wayland.c), ahb_wsi_unity.c, exports unchanged (zai a1)
 [x] T256 wsi_ahb_swap_write rows->slot mmap +2 tests, 8 tests PASS (orfree a1; review87 ok)
 [x] T257 ahb_listen slot_checksum FNV-1a (pread) + AHB_WSI_SUM log + test, 57 tests (orfree a1; review87 ok; commit also swept coord GuestLaunch fakeproc, R67)
-[~] T258 e2e pixel match guest GUEST_SUM == host AHB_WSI_SUM (orfree a1 running)
+[x] T258 e2e pixel match guest GUEST_SUM == host AHB_WSI_SUM on lodos-wl (zai a4; impl loosened mock grep in accept, equivalent, review ok)
 [ ] T259 wsi_present_one mirrors frame into AHB slot (acquire+write+present), shm kept (pure C, PC; T220-5 step4b; deps T255,T256)
 [ ] T260 RESEARCH T220-7 wlroots render into AHB slots, start from Xtr126/wlroots-android-bridge (GPL-3.0) -> docs/design/wlr-ahb-target.md (carbon, docs)
+[ ] T261 GPU e2e: vkcube via ICD mirrors into AHB slots (host_wsi.sh WSI_AHB=1, N>=30 sums, D>=2 distinct; pcdisplay; deps T259)
+[ ] T262 wsi_ahb_swap: map slots once at create (no per-write mmap) + padded host stride unit test (pure C)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -486,3 +488,4 @@ P5 generalize + github + CI
 - 2026-11-30 10:58 coord: Epiphany fixed: bwrap sandbox fails under proot (/proc/sys/kernel/overflowuid) -> WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 + WEBKIT_DISABLE_DMABUF_RENDERER=1 in start scripts. Opens with OSK (docs/screens/phone-epiphany.png); page load not verified.
 - 2026-11-30 11:12 coord: btop works (fake /sys/devices listing + real children re-bound); needs 80 cols (portrait 43) -> landscape/zoom. OSK hide/show -> T251 update 2.
 - 2026-11-30 11:28 coord: user: OpenRouter lane off (orf_limited_until +1y; delete file to re-enable). Idle-poweroff timer re-armed (transient lost on reboot): PC powers off after ~30min with no implementer.
+- 2026-11-30 11:55 review: T255+T258 verified (hook present; e2e compare real). T259 running (zai). +T261 vkcube AHB mirror GPU e2e (pcdisplay), +T262 persistent slot mmaps + padded stride test (pure C). Runnable: T260,T262,(T192/T196 tablet), T261 after T259.
