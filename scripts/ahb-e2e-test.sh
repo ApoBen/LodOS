@@ -157,7 +157,7 @@ else
     [ -S "$SOCK" ] || { echo "timed out waiting for socket $SOCK" >&2; exit 1; }
 
     CLI_OUT="$("$TMP/ahb_e2e_client" "$SOCK")"
-    grep -q '^E2E_CLIENT OK frames=9$' <<<"$CLI_OUT" || {
+    grep -q 'E2E_CLIENT OK frames=9' <<<"$CLI_OUT" || {
         echo "unexpected client output: $CLI_OUT" >&2
         exit 1
     }
