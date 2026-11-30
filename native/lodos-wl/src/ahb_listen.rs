@@ -32,6 +32,45 @@ static CONN_COUNTER: AtomicUsize = AtomicUsize::new(0);
 /// Count of presented frames for AHB_WSI_PRESENT debug logging.
 static PRESENTED_COUNT: AtomicUsize = AtomicUsize::new(0);
 
+/// FNV-1a 64-bit checksum over a presented AHB buffer slot's pixel data (T257).
+pub fn slot_checksum(buf: &crate::ahb_pool::AllocatedBuffer) -> std::io::Result<u64> {
+    let total_bytes = (buf.stride_bytes as usize)
+        .checked_mul(buf.height as usize)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "slot size overflow"))?;
+    let mut frame = vec![0u8; total_bytes];
+    let fd = buf.as_fd().as_raw_fd();
+    let mut done = 0usize;
+    while done < frame.len() {
+        let n = unsafe {
+            libc::pread(
+                fd,
+                frame[done..].as_mut_ptr().cast::<libc::c_void>(),
+                frame.len() - done,
+                done as libc::off_t,
+            )
+        };
+        if n < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        if n == 0 {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "slot buffer read EOF"));
+        }
+        done += n as usize;
+    }
+
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for row in 0..buf.height as usize {
+        let row_off = row * buf.stride_bytes as usize;
+        let row_bytes = (buf.width as usize * 4).min(buf.stride_bytes as usize);
+        for i in 0..row_bytes {
+            let b = frame[row_off + i];
+            hash ^= u64::from(b);
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+    }
+    Ok(hash)
+}
+
 /// Simple sink that counts presented slots and releases immediately (T220-4 wiring).
 #[derive(Clone)]
 struct ImmediateReleaseSink {
@@ -46,6 +85,14 @@ impl PresentSink for ImmediateReleaseSink {
         // Log every 60th frame as per T244 spec
         if frame_num > 0 && frame_num % 60 == 0 {
             eprintln!("AHB_WSI_PRESENT slot={} frame={}", slot_id, frame_num);
+        }
+
+        // T257: checksum first presented frame of the process and every 60th frame
+        if frame_num == 0 || frame_num % 60 == 0 {
+            match slot_checksum(frame.buffer) {
+                Ok(sum) => eprintln!("AHB_WSI_SUM slot={} sum={:016x}", slot_id, sum),
+                Err(e) => eprintln!("AHB_WSI_SUM slot={} err={}", slot_id, e),
+            }
         }
 
         // Release immediately, no real composition (PC headless test for now)
@@ -303,6 +350,49 @@ mod tests {
         if let Ok(v) = old {
             let _ = std::env::set_var("LODOS_AHB_WSI_SOCK", v);
         }
+    }
+
+    #[test]
+    fn slot_checksum_matches_pattern() {
+        let mut alloc = crate::ahb_pool::MemfdAllocator;
+        let buf = crate::ahb_pool::BufferAllocator::alloc(
+            &mut alloc,
+            4,
+            2,
+            crate::ahb_proto::DRM_FORMAT_ABGR8888,
+            0,
+        )
+        .expect("memfd alloc");
+
+        // Row r byte i = (r*16+i) as u8, written at row offset r*stride
+        let stride = buf.stride_bytes as usize;
+        for r in 0..buf.height as usize {
+            for i in 0..buf.width as usize * 4 {
+                let b = (r * 16 + i) as u8;
+                unsafe {
+                    libc::pwrite(
+                        buf.as_fd().as_raw_fd(),
+                        &b as *const u8 as *const libc::c_void,
+                        1,
+                        ((r * stride) + i) as libc::off_t,
+                    );
+                }
+            }
+        }
+
+        let sum = slot_checksum(&buf).expect("slot_checksum");
+
+        // Expected FNV-1a over the same 2*16 pixel bytes
+        let mut expected: u64 = 0xcbf2_9ce4_8422_2325;
+        for r in 0..buf.height as usize {
+            for i in 0..buf.width as usize * 4 {
+                let b = (r * 16 + i) as u8;
+                expected ^= u64::from(b);
+                expected = expected.wrapping_mul(0x100000001b3);
+            }
+        }
+        assert_eq!(sum, expected, "slot_checksum mismatch");
+        println!("SLOT_SUM_OK {:016x}", sum);
     }
 
     struct DropGuard<'a>(&'a PathBuf);
