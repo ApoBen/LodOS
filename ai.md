@@ -485,3 +485,4 @@ P5 generalize + github + CI
 - 2026-11-30 10:53 coord: user: Files empty home, wants long-press/2-finger menu, scroll, new folder -> T254 (hold until 20:00).
 - 2026-11-30 10:58 coord: Epiphany fixed: bwrap sandbox fails under proot (/proc/sys/kernel/overflowuid) -> WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 + WEBKIT_DISABLE_DMABUF_RENDERER=1 in start scripts. Opens with OSK (docs/screens/phone-epiphany.png); page load not verified.
 - 2026-11-30 11:12 coord: btop works (fake /sys/devices listing + real children re-bound); needs 80 cols (portrait 43) -> landscape/zoom. OSK hide/show -> T251 update 2.
+- 2026-11-30 11:28 coord: user: OpenRouter lane off (orf_limited_until +1y; delete file to re-enable). Idle-poweroff timer re-armed (transient lost on reboot): PC powers off after ~30min with no implementer.
