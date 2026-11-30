@@ -317,6 +317,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-11-30 11:55 review88: T255+T258 verified (hook present; e2e compare real). T259 running (zai). +T261 vkcube AHB mirror GPU e2e (pcdisplay), +T262 persistent slot mmaps + padded stride test (pure C). Runnable: T260,T262,(T192/T196 tablet), T261 after T259.
 - 2026-11-30 review87: T256/T257 ok (accept PASS, code spot-checked); T255+T258 running; new T259 (ICD AHB mirror present) + T260 (wlroots AHB target research, reuse wlroots-android-bridge); phone tasks still hold; tablet T192/T196 todo
 - 2026-11-30 10:35 review86: T254 ok (present/acquire, 6 tests), T249 ok (e2e --lodos-wl PASS); T254 commit swept T255 wip (R67); +T256 slot write (C) +T257 host slot checksum (Rust) parallel, +T258 e2e pixel match (dep); opencode free off 4h -> zai only; phone tasks hold till 20:00, tablet offline; no new patches/.
 - 2026-11-30 10:20 review85: T252/T253 ok (opencode deepseek-flash a1 each; accept logs + diffs checked: poll timeout, shm fallback, mock accept()); +T254 swap present/acquire, +T255 ICD swapchain hook (both pure PC, parallel); phone+tablet offline -> T248/T250/T251/T192/T196 wait; T249 a3 running; no new patches/.
@@ -488,4 +489,3 @@ P5 generalize + github + CI
 - 2026-11-30 10:58 coord: Epiphany fixed: bwrap sandbox fails under proot (/proc/sys/kernel/overflowuid) -> WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 + WEBKIT_DISABLE_DMABUF_RENDERER=1 in start scripts. Opens with OSK (docs/screens/phone-epiphany.png); page load not verified.
 - 2026-11-30 11:12 coord: btop works (fake /sys/devices listing + real children re-bound); needs 80 cols (portrait 43) -> landscape/zoom. OSK hide/show -> T251 update 2.
 - 2026-11-30 11:28 coord: user: OpenRouter lane off (orf_limited_until +1y; delete file to re-enable). Idle-poweroff timer re-armed (transient lost on reboot): PC powers off after ~30min with no implementer.
-- 2026-11-30 11:55 review: T255+T258 verified (hook present; e2e compare real). T259 running (zai). +T261 vkcube AHB mirror GPU e2e (pcdisplay), +T262 persistent slot mmaps + padded stride test (pure C). Runnable: T260,T262,(T192/T196 tablet), T261 after T259.
