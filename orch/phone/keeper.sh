@@ -10,7 +10,7 @@ restore(){
   read br mode < $B/saved
   settings put system screen_brightness_mode "$mode"
   settings put system screen_brightness "$br"
-  dumpsys activity activities | grep -q 'mResumedActivity.*BlackActivity\|topResumedActivity.*BlackActivity' && am force-stop org.lodos.app
+  dumpsys activity activities | grep -q 'mResumedActivity.*BlackActivity\|topResumedActivity.*BlackActivity' && input tap 5 5 # closes BlackActivity only (was force-stop: killed LodOS)
   rm -f $B/saved; dim=0; echo "$(date) restore" >> $B/keeper.log
 }
 trap 'restore; exit 0' INT TERM
