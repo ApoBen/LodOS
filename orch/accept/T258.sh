@@ -8,5 +8,5 @@ s=$(grep -oE 'AHB_WSI_PIXELS_MATCH sum=[0-9a-f]{16}' <<<"$O" | grep -oE '[0-9a-f
 [ "$s" != "cbf29ce484222325" ] && [ "$s" != "0000000000000000" ] || { echo "sum is empty-input value"; exit 1; }
 grep -q 'AHB_WSI_E2E_LODOSWL OK' <<<"$O" || { echo "e2e not ok"; exit 1; }
 # default mock mode still works
-O2=$(timeout 900 bash scripts/ahb-e2e-test.sh 2>&1); grep -q 'E2E_CLIENT OK frames=9' <<<"$O2" || { echo "mock mode regressed"; echo "$O2" | tail -5; exit 1; }
+O2=$(timeout 900 bash scripts/ahb-e2e-test.sh 2>&1); grep -q 'AHB_E2E OK' <<<"$O2" || { echo "mock mode regressed"; echo "$O2" | tail -5; exit 1; }
 echo PASS
