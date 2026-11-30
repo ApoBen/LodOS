@@ -27,6 +27,8 @@ import org.lodos.app.guest.GuestLaunch
 import org.lodos.app.guest.GuestPaths
 import org.lodos.app.guest.GuestSpec
 import org.lodos.app.input.TouchMapper
+import org.lodos.app.input.EdgeBand
+import org.lodos.app.input.TouchSample
 import org.lodos.app.input.TouchPointer
 import org.lodos.app.input.ImeMsg
 import org.lodos.app.input.ImeSession
@@ -223,13 +225,43 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         }
         Log.d(TAG, "touch action=${event.actionMasked} pointers=${pointers.size} view=${viewWidth}x${viewHeight}")
         // output = phoc mode, which CompositorIni now sets to the real display size (was hardcoded 1080x2400 -> touches landed too high)
-        TouchMapper.map(event.actionMasked, event.actionIndex, pointers, viewWidth, viewHeight, viewWidth, viewHeight).forEach {
+        lastW = viewWidth; lastH = viewHeight
+        val d = resources.displayMetrics.density
+        val band = edgeBand?.takeIf { edgeH == viewHeight } ?: EdgeBand(viewHeight.toFloat(), 32 * d, 12 * d).also { edgeBand = it; edgeH = viewHeight }
+        // T251: swipes starting near the top/bottom edge are re-based to the edge so Phosh panel/home bar get them
+        band.process(TouchMapper.map(event.actionMasked, event.actionIndex, pointers, viewWidth, viewHeight, viewWidth, viewHeight)).forEach {
             touch(it.id, it.action, it.x, it.y)
         }
         return true
     }
 
+    private var edgeBand: EdgeBand? = null
+    private var edgeH = 0
+    private var lastW = 0
+    private var lastH = 0
+    private val uiHandler by lazy { android.os.Handler(mainLooper) }
+
+    /** T251: Android back -> synthetic swipe up from Phosh's home bar (toggles overview). */
+    private fun swipeFromBottom() {
+        val w = lastW; val h = lastH
+        if (w <= 0 || h <= 0) return
+        val id = 99; val x = w / 2f; val steps = 10
+        for (i in 0..steps + 1) {
+            uiHandler.postDelayed({
+                when (i) {
+                    0 -> touch(id, TouchMapper.DOWN, x, h - 1f)
+                    steps + 1 -> touch(id, TouchMapper.UP, x, h * 0.55f)
+                    else -> touch(id, TouchMapper.MOVE, x, (h - 1f) - (h * 0.45f) * i / steps)
+                }
+            }, i * 16L)
+        }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) swipeFromBottom()
+            return true // never leave LodOS on back
+        }
         if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {
             key(event.keyCode, event.action == KeyEvent.ACTION_DOWN)
             return true
