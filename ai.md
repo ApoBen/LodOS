@@ -290,9 +290,11 @@ P5 generalize + github + CI
 [x] T253 icd wsi_ahb_swap.c create/destroy slot-set, shm fallback, 3 mock tests (opencode deepseek a1, review85 ok)
 [x] T254 wsi_ahb_swap present+acquire (release wait, timeout) +3 tests (a1 opencode; review86 ok)
 [~] T255 hook wsi_ahb_swap create/destroy into ICD swapchain, unity include, host ICD build (pure C, PC; T220-5 step3; a1 zai)
-[ ] T256 wsi_ahb_swap_write rows->slot mmap +2 tests (pure C, PC; T220-5 step4a)
-[ ] T257 ahb_listen slot_checksum FNV + AHB_WSI_SUM log + test (Rust, PC)
-[ ] T258 e2e pixel match guest GUEST_SUM == host AHB_WSI_SUM (deps T256,T257)
+[x] T256 wsi_ahb_swap_write rows->slot mmap +2 tests, 8 tests PASS (orfree a1; review87 ok)
+[x] T257 ahb_listen slot_checksum FNV-1a (pread) + AHB_WSI_SUM log + test, 57 tests (orfree a1; review87 ok; commit also swept coord GuestLaunch fakeproc, R67)
+[~] T258 e2e pixel match guest GUEST_SUM == host AHB_WSI_SUM (orfree a1 running)
+[ ] T259 wsi_present_one mirrors frame into AHB slot (acquire+write+present), shm kept (pure C, PC; T220-5 step4b; deps T255,T256)
+[ ] T260 RESEARCH T220-7 wlroots render into AHB slots, start from Xtr126/wlroots-android-bridge (GPL-3.0) -> docs/design/wlr-ahb-target.md (carbon, docs)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -313,6 +315,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-11-30 review87: T256/T257 ok (accept PASS, code spot-checked); T255+T258 running; new T259 (ICD AHB mirror present) + T260 (wlroots AHB target research, reuse wlroots-android-bridge); phone tasks still hold; tablet T192/T196 todo
 - 2026-11-30 10:35 review86: T254 ok (present/acquire, 6 tests), T249 ok (e2e --lodos-wl PASS); T254 commit swept T255 wip (R67); +T256 slot write (C) +T257 host slot checksum (Rust) parallel, +T258 e2e pixel match (dep); opencode free off 4h -> zai only; phone tasks hold till 20:00, tablet offline; no new patches/.
 - 2026-11-30 10:20 review85: T252/T253 ok (opencode deepseek-flash a1 each; accept logs + diffs checked: poll timeout, shm fallback, mock accept()); +T254 swap present/acquire, +T255 ICD swapchain hook (both pure PC, parallel); phone+tablet offline -> T248/T250/T251/T192/T196 wait; T249 a3 running; no new patches/.
 - 2026-11-29 23:58 review84: T244 done ok (real accept4 loop+SEQPACKET test); T245 a6 zai 529 -> coord 4-line test-mock fix (accept), done; new pure-PC T252 (hello timeout) T253 (wsi_ahb_swap helper); phone+tablet offline -> phone/tablet tasks idle; only zai enabled; R74 lane spam fix still needs runner restart; no new patches/.
