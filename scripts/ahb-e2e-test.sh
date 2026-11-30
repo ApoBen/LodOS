@@ -53,6 +53,8 @@ if [ "$MODE" == "--lodos-wl" ]; then
     WL_LOG="$TMP/wl.log"
 
     export LODOS_AHB_WSI_SOCK="$SOCK"
+    # T258: enable pixel mode in the C client
+    export LODOS_E2E_PIXEL=1
     "$WL_BIN" "$TMP/wl-0" >"$WL_LOG" 2>&1 &
     WL_PID=$!
 
@@ -92,6 +94,33 @@ if [ "$MODE" == "--lodos-wl" ]; then
     kill "$WL_PID" 2>/dev/null || true
     wait "$WL_PID" 2>/dev/null || true
     WL_PID=""
+
+    # T258: compare guest-side pixel checksum with host-side AHB_WSI_SUM.
+    GUEST_LINE="$(printf '%s\n' "$CLI_OUT" | grep -m1 '^GUEST_SUM slot=' || true)"
+    if [ -z "$GUEST_LINE" ]; then
+        echo "missing GUEST_SUM in client output: $CLI_OUT" >&2
+        exit 1
+    fi
+    GUEST_SLOT="$(printf '%s\n' "$GUEST_LINE" | sed -E 's/^GUEST_SUM slot=([0-9]+) sum=.*/\1/')"
+    GUEST_SUM="$(printf '%s\n' "$GUEST_LINE" | sed -E 's/^GUEST_SUM slot=[0-9]+ sum=([0-9a-f]{16})/\1/')"
+
+    HOST_LINE="$(grep -m1 "^AHB_WSI_SUM slot=${GUEST_SLOT} sum=" "$WL_LOG" || true)"
+    if [ -z "$HOST_LINE" ]; then
+        echo "missing AHB_WSI_SUM slot=${GUEST_SLOT} in host log" >&2
+        echo "GUEST_SUM: $GUEST_LINE" >&2
+        cat "$WL_LOG" >&2
+        exit 1
+    fi
+    HOST_SUM="$(printf '%s\n' "$HOST_LINE" | sed -E 's/^AHB_WSI_SUM slot=[0-9]+ sum=([0-9a-f]{16})/\1/')"
+
+    if [ "$GUEST_SUM" != "$HOST_SUM" ]; then
+        echo "GUEST_SUM: $GUEST_LINE" >&2
+        echo "AHB_WSI_SUM: $HOST_LINE" >&2
+        echo "pixel checksum mismatch" >&2
+        exit 1
+    fi
+
+    echo "AHB_WSI_PIXELS_MATCH sum=$GUEST_SUM"
 
     echo "AHB_WSI_E2E_LODOSWL OK"
 else

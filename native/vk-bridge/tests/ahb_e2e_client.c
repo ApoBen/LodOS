@@ -66,10 +66,32 @@ int main(int argc, char **argv) {
         map_sizes[i] = sz;
     }
 
+    /* T258: if LODOS_E2E_PIXEL is set, fill slot 0 with the pixel pattern and
+ * compute a guest-side FNV-1a 64 checksum before the first present. */
+    if (getenv("LODOS_E2E_PIXEL")) {
+        for (uint32_t r = 0; r < HEIGHT; r++) {
+            for (uint32_t i = 0; i < WIDTH * 4; i++) {
+                maps[0][r * slots[0].stride_bytes + i] = (uint8_t)(r * 7 + i);
+            }
+        }
+        uint64_t fnv = 0xcbf29ce484222325ULL;
+        for (uint32_t r = 0; r < HEIGHT; r++) {
+            for (uint32_t i = 0; i < WIDTH * 4; i++) {
+                fnv ^= (uint64_t)maps[0][r * slots[0].stride_bytes + i];
+                fnv = fnv * 0x100000001b3ULL;
+            }
+        }
+        uint32_t slot_id = slots[0].slot_id;
+        printf("GUEST_SUM slot=%u sum=%016lx\n", slot_id, fnv);
+    }
+
     for (uint32_t f = 0; f < NUM_FRAMES; f++) {
         uint32_t s = f % NUM_SLOTS;
         uint8_t pat = (uint8_t)(0xA0u + f);
-        memset(maps[s], pat, 16u);
+        if (f != 0 || !getenv("LODOS_E2E_PIXEL")) {
+            memset(maps[s], pat, 16u);
+        }
+        /* else: in pixel mode skip the f==0 memset to preserve the pattern */
 
         if (ahb_wsi_client_present(&cli, SURF_ID, &slots[s], -1, 0u) < 0) {
             fprintf(stderr, "present failed on frame %u\n", f);
