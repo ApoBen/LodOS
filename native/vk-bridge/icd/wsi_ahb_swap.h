@@ -37,6 +37,12 @@ int  wsi_ahb_swap_present(struct wsi_ahb_swap *s, uint32_t idx,
 int  wsi_ahb_swap_acquire(struct wsi_ahb_swap *s, int timeout_ms,
                           uint32_t *out_idx, int *out_release_fence_fd);
 
+/* Copy `rows` rows from `src` (with `src_stride` byte pitch) into the host
+ * slot `idx`. Returns 0 on success, -ENOTSUP if shm path active, -EINVAL for
+ * invalid args, -EBUSY if slot is host_owned, or -errno on mmap failure. */
+int  wsi_ahb_swap_write(struct wsi_ahb_swap *s, uint32_t idx,
+                        const void *src, uint32_t src_stride, uint32_t rows);
+
 #ifdef __cplusplus
 }
 #endif

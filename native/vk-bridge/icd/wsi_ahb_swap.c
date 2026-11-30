@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
@@ -90,6 +91,34 @@ int wsi_ahb_swap_acquire(struct wsi_ahb_swap *s, int timeout_ms,
 
     if (fence_fd >= 0) close(fence_fd);
     return -ENOENT;
+}
+
+int wsi_ahb_swap_write(struct wsi_ahb_swap *s, uint32_t idx,
+                       const void *src, uint32_t src_stride, uint32_t rows) {
+    if (!s || !s->zero_copy) return -ENOTSUP;
+    if (idx >= s->n) return -EINVAL;
+    if (!src) return -EINVAL;
+    if (src_stride == 0) return -EINVAL;
+
+    const struct ahb_wsi_slot *slot = &s->slots[idx];
+    if (slot->host_owned) return -EBUSY;
+    if (rows > slot->height) return -EINVAL;
+
+    size_t map_size = (size_t)slot->stride_bytes * slot->height;
+    void *map = mmap(NULL, map_size, PROT_READ | PROT_WRITE, MAP_SHARED, slot->fd, 0);
+    if (map == MAP_FAILED) return -errno;
+
+    const uint8_t *src_row = (const uint8_t *)src;
+    uint8_t *dst_row = (uint8_t *)map;
+    for (uint32_t r = 0; r < rows; r++) {
+        const uint8_t *src_data = src_row + r * src_stride;
+        uint8_t *dst_data = dst_row + r * slot->stride_bytes;
+        size_t copy_bytes = src_stride < slot->stride_bytes ? src_stride : slot->stride_bytes;
+        memcpy(dst_data, src_data, copy_bytes);
+    }
+
+    munmap(map, map_size);
+    return 0;
 }
 
 void wsi_ahb_swap_destroy(struct wsi_ahb_swap *s) {

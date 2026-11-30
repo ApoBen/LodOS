@@ -321,6 +321,104 @@ static void test_shm_notsup(void) {
     g_passed++;
 }
 
+static void test_write_roundtrip(void) {
+    char dir[128], path[160];
+    int lfd = setup_listen(5, dir, sizeof(dir), path, sizeof(path));
+
+    struct mock_args ma = { .lfd = lfd, .sock_fd = -1, .mode = MOCK_NORMAL };
+    pthread_t th;
+    TEST_ASSERT(pthread_create(&th, NULL, mock_server_thread, &ma) == 0);
+
+    setenv("LODOS_AHB_WSI_SOCK", path, 1);
+    unsetenv("LODOS_ZERO_COPY");
+
+    struct wsi_ahb_swap s;
+    TEST_ASSERT(wsi_ahb_swap_create(&s, 7u, 64u, 32u, 3u) == 0);
+    TEST_ASSERT(s.zero_copy == 1);
+
+    /* Fill 64*4-stride buffer: byte i of row r = (uint8_t)(r*7+i) */
+    uint8_t *buf = malloc(64u * 4u * 32u);
+    TEST_ASSERT(buf != NULL);
+    for (uint32_t r = 0; r < 32u; r++) {
+        for (uint32_t i = 0; i < 64u * 4u; i++) {
+            buf[r * 64u * 4u + i] = (uint8_t)(r * 7 + i);
+        }
+    }
+
+    /* Write into slot 1 */
+    int wrc = wsi_ahb_swap_write(&s, 1u, buf, 64u * 4u, 32u);
+    TEST_ASSERT(wrc == 0);
+
+    /* Mmap slot 1 separately and verify all bytes */
+    size_t slot_size = (size_t)s.slots[1].stride_bytes * 32u;
+    uint8_t *verify = mmap(NULL, slot_size, PROT_READ, MAP_SHARED, s.slots[1].fd, 0);
+    TEST_ASSERT(verify != MAP_FAILED);
+
+    for (uint32_t r = 0; r < 32u; r++) {
+        for (uint32_t i = 0; i < 64u * 4u; i++) {
+            TEST_ASSERT(verify[r * s.slots[1].stride_bytes + i] == buf[r * 64u * 4u + i]);
+        }
+    }
+    munmap(verify, slot_size);
+    free(buf);
+
+    printf("WRITE_ROUNDTRIP ok bytes=%u\n", 64u * 4u * 32u);
+
+    wsi_ahb_swap_destroy(&s);
+    TEST_ASSERT(pthread_join(th, NULL) == 0);
+
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    close(lfd);
+    unlink(path);
+    rmdir(dir);
+    g_passed++;
+}
+
+static void test_write_guards(void) {
+    /* Case 1: shm-fallback swap -> write returns -ENOTSUP */
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    unsetenv("LODOS_ZERO_COPY");
+
+    struct wsi_ahb_swap s;
+    TEST_ASSERT(wsi_ahb_swap_create(&s, 8u, 64u, 32u, 3u) == 0);
+    TEST_ASSERT(s.zero_copy == 0);
+
+    uint8_t buf[256];
+    memset(buf, 0xAB, sizeof(buf));
+    TEST_ASSERT(wsi_ahb_swap_write(&s, 0u, buf, 256u, 1u) == -ENOTSUP);
+    wsi_ahb_swap_destroy(&s);
+
+    /* Case 2: zero_copy swap with host-owned slot -> write returns -EBUSY */
+    char dir[128], path[160];
+    int lfd = setup_listen(6, dir, sizeof(dir), path, sizeof(path));
+
+    struct mock_args ma = { .lfd = lfd, .sock_fd = -1, .mode = MOCK_WITHHOLD_RELEASE };
+    pthread_t th;
+    TEST_ASSERT(pthread_create(&th, NULL, mock_server_thread, &ma) == 0);
+
+    setenv("LODOS_AHB_WSI_SOCK", path, 1);
+    unsetenv("LODOS_ZERO_COPY");
+
+    TEST_ASSERT(wsi_ahb_swap_create(&s, 9u, 64u, 32u, 3u) == 0);
+    TEST_ASSERT(s.zero_copy == 1);
+
+    /* Present slot 0 so it becomes host_owned */
+    TEST_ASSERT(wsi_ahb_swap_present(&s, 0u, -1) == 0);
+    TEST_ASSERT(s.slots[0].host_owned == 1);
+
+    TEST_ASSERT(wsi_ahb_swap_write(&s, 0u, buf, 256u, 1u) == -EBUSY);
+
+    wsi_ahb_swap_destroy(&s);
+    TEST_ASSERT(pthread_join(th, NULL) == 0);
+
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    close(lfd);
+    unlink(path);
+    rmdir(dir);
+    printf("WRITE_GUARDS ok\n");
+    g_passed++;
+}
+
 int main(void) {
     test_no_env();
     test_ok();
@@ -328,6 +426,8 @@ int main(void) {
     test_present_cycle();
     test_acquire_timeout();
     test_shm_notsup();
+    test_write_roundtrip();
+    test_write_guards();
     printf("WSI_AHB_SWAP_TESTS OK %d\n", g_passed);
     return 0;
 }
