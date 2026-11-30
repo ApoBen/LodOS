@@ -227,7 +227,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         // output = phoc mode, which CompositorIni now sets to the real display size (was hardcoded 1080x2400 -> touches landed too high)
         lastW = viewWidth; lastH = viewHeight
         val d = resources.displayMetrics.density
-        val band = edgeBand?.takeIf { edgeH == viewHeight } ?: EdgeBand(viewHeight.toFloat(), 32 * d, 12 * d).also { edgeBand = it; edgeH = viewHeight }
+        val band = edgeBand?.takeIf { edgeH == viewHeight } ?: EdgeBand(viewHeight.toFloat(), 56 * d, 12 * d).also { edgeBand = it; edgeH = viewHeight }
         // T251: swipes starting near the top/bottom edge are re-based to the edge so Phosh panel/home bar get them
         band.process(TouchMapper.map(event.actionMasked, event.actionIndex, pointers, viewWidth, viewHeight, viewWidth, viewHeight)).forEach {
             touch(it.id, it.action, it.x, it.y)

@@ -295,6 +295,23 @@ class GuestSessionService : Service() {
         val lang = if (java.util.Locale.getDefault().language == "tr" && File(rootfs, "usr/lib/locale/locale-archive").isFile) "tr_TR.UTF-8" else "C.UTF-8"
         // T248: alt session mode (default phosh). Marker file: files/session-mode = gnome-shell
         val gnomeMode = runCatching { File(filesDir, "session-mode").readText().trim() == "gnome-shell" }.getOrDefault(false)
+        // Terminal opens with a short fastfetch (logo on top for portrait): OS, RAM, storage only
+        runCatching {
+            File(rootfs, "root/.config/fastfetch").mkdirs()
+            File(rootfs, "root/.config/fastfetch/config.jsonc").writeText("""{
+  "logo": { "source": "debian", "position": "top", "padding": { "top": 0, "left": 2 } },
+  "display": { "separator": "  ", "key": { "width": 10 } },
+  "modules": [
+    { "type": "os", "key": "Sistem", "format": "{name} {version-id}" },
+    { "type": "memory", "key": "RAM" },
+    { "type": "disk", "key": "Depolama", "folders": "/", "format": "{size-used} / {size-total} ({size-percentage})" }
+  ]
+}
+""")
+            val rc = File(rootfs, "root/.bashrc")
+            val line = "[ -n \"${'$'}PS1\" ] && command -v fastfetch >/dev/null && fastfetch # lodos"
+            if (!(rc.takeIf { it.isFile }?.readText() ?: "").contains("fastfetch # lodos")) rc.appendText("\n$line\n")
+        }.onFailure { Log.w(TAG, "fastfetch setup failed", it) }
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
         script.writeText(if (gnomeMode) gnomeShellScript(favs) else """#!/bin/sh
@@ -311,6 +328,8 @@ gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh 
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
+gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true || true
+if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
 exec /usr/libexec/phosh --unlocked
 """)
         script.setExecutable(true, false)
