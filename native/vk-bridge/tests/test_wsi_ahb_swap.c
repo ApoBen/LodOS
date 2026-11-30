@@ -32,6 +32,7 @@ static int g_passed = 0;
 enum mock_mode {
     MOCK_NORMAL = 0,
     MOCK_CLOSE_ON_ALLOC = 1,
+    MOCK_WITHHOLD_RELEASE = 2,
 };
 
 struct mock_args {
@@ -91,6 +92,16 @@ static void *mock_server_thread(void *arg) {
             rep.flags = AHB_WSI_FLAG_HAS_FD;
             TEST_ASSERT(ahb_wsi_send_msg(ma->sock_fd, &rep, &mfd, 1) == 0);
             next_slot++;
+        } else if (req.opcode == AHB_OP_PRESENT) {
+            /* Host-side present: immediately release the slot back, unless
+             * the test asks us to withhold the release. */
+            if (ma->mode != MOCK_WITHHOLD_RELEASE) {
+                struct lodos_ahb_msg rep = ahb_wsi_msg_init(AHB_OP_RELEASE, req.req_id);
+                rep.surface_id = req.surface_id;
+                rep.slot_id = req.slot_id;
+                /* Best effort: the client may already have closed on destroy. */
+                (void)ahb_wsi_send_msg(ma->sock_fd, &rep, NULL, 0);
+            }
         } else if (req.opcode == AHB_OP_FREE_SLOT) {
             if (req.slot_id < AHB_WSI_CLIENT_MAX_SLOTS &&
                 slot_memfds[req.slot_id] >= 0) {
@@ -203,10 +214,120 @@ static void test_alloc_fail(void) {
     g_passed++;
 }
 
+static void test_present_cycle(void) {
+    char dir[128], path[160];
+    int lfd = setup_listen(3, dir, sizeof(dir), path, sizeof(path));
+
+    struct mock_args ma = { .lfd = lfd, .sock_fd = -1, .mode = MOCK_NORMAL };
+    pthread_t th;
+    TEST_ASSERT(pthread_create(&th, NULL, mock_server_thread, &ma) == 0);
+
+    setenv("LODOS_AHB_WSI_SOCK", path, 1);
+    unsetenv("LODOS_ZERO_COPY");
+
+    struct wsi_ahb_swap s;
+    TEST_ASSERT(wsi_ahb_swap_create(&s, 11u, 64u, 32u, 3u) == 0);
+    TEST_ASSERT(s.zero_copy == 1);
+
+    uint32_t got[3];
+    for (uint32_t i = 0; i < 3u; i++) {
+        int rfd = -2;
+        TEST_ASSERT(wsi_ahb_swap_acquire(&s, 1000, &got[i], &rfd) == 0);
+        TEST_ASSERT(rfd == -1);
+        TEST_ASSERT(wsi_ahb_swap_present(&s, got[i], -1) == 0);
+    }
+    TEST_ASSERT(got[0] != got[1]);
+    TEST_ASSERT(got[1] != got[2]);
+    TEST_ASSERT(got[0] != got[2]);
+
+    uint32_t idx = 99u;
+    int rfd = -2;
+    TEST_ASSERT(wsi_ahb_swap_acquire(&s, 1000, &idx, &rfd) == 0);
+    TEST_ASSERT(idx < 3u);
+    TEST_ASSERT(rfd == -1);
+    printf("ACQ_AFTER_RELEASE idx=%u\n", idx);
+
+    wsi_ahb_swap_destroy(&s);
+    TEST_ASSERT(pthread_join(th, NULL) == 0);
+
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    close(lfd);
+    unlink(path);
+    rmdir(dir);
+    g_passed++;
+}
+
+static void test_acquire_timeout(void) {
+    char dir[128], path[160];
+    int lfd = setup_listen(4, dir, sizeof(dir), path, sizeof(path));
+
+    struct mock_args ma = { .lfd = lfd, .sock_fd = -1, .mode = MOCK_WITHHOLD_RELEASE };
+    pthread_t th;
+    TEST_ASSERT(pthread_create(&th, NULL, mock_server_thread, &ma) == 0);
+
+    setenv("LODOS_AHB_WSI_SOCK", path, 1);
+    unsetenv("LODOS_ZERO_COPY");
+
+    struct wsi_ahb_swap s;
+    TEST_ASSERT(wsi_ahb_swap_create(&s, 13u, 64u, 32u, 3u) == 0);
+    TEST_ASSERT(s.zero_copy == 1);
+
+    for (uint32_t i = 0; i < 3u; i++) {
+        uint32_t idx = 99u;
+        int rfd = -2;
+        TEST_ASSERT(wsi_ahb_swap_acquire(&s, 1000, &idx, &rfd) == 0);
+        TEST_ASSERT(rfd == -1);
+        TEST_ASSERT(wsi_ahb_swap_present(&s, idx, -1) == 0);
+    }
+
+    struct timespec t0, t1;
+    TEST_ASSERT(clock_gettime(CLOCK_MONOTONIC, &t0) == 0);
+    uint32_t idx = 99u;
+    int rfd = -2;
+    TEST_ASSERT(wsi_ahb_swap_acquire(&s, 200, &idx, &rfd) == -ETIMEDOUT);
+    TEST_ASSERT(clock_gettime(CLOCK_MONOTONIC, &t1) == 0);
+    TEST_ASSERT(rfd == -1);
+    TEST_ASSERT(idx == 99u);
+
+    long ms = (t1.tv_sec - t0.tv_sec) * 1000L +
+              (t1.tv_nsec - t0.tv_nsec) / 1000000L;
+    printf("ACQ_TIMEOUT ms=%ld\n", ms);
+
+    wsi_ahb_swap_destroy(&s);
+    TEST_ASSERT(pthread_join(th, NULL) == 0);
+
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    close(lfd);
+    unlink(path);
+    rmdir(dir);
+    g_passed++;
+}
+
+static void test_shm_notsup(void) {
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    unsetenv("LODOS_ZERO_COPY");
+
+    struct wsi_ahb_swap s;
+    TEST_ASSERT(wsi_ahb_swap_create(&s, 17u, 64u, 32u, 3u) == 0);
+    TEST_ASSERT(s.zero_copy == 0);
+
+    uint32_t idx = 0u;
+    int rfd = -1;
+    TEST_ASSERT(wsi_ahb_swap_present(&s, 0u, -1) == -ENOTSUP);
+    TEST_ASSERT(wsi_ahb_swap_acquire(&s, 10, &idx, &rfd) == -ENOTSUP);
+    printf("NOTSUP_OK\n");
+
+    wsi_ahb_swap_destroy(&s);
+    g_passed++;
+}
+
 int main(void) {
     test_no_env();
     test_ok();
     test_alloc_fail();
+    test_present_cycle();
+    test_acquire_timeout();
+    test_shm_notsup();
     printf("WSI_AHB_SWAP_TESTS OK %d\n", g_passed);
     return 0;
 }

@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
                         uint32_t h, uint32_t n) {
@@ -41,6 +42,54 @@ int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
     s->zero_copy = 1;
     fprintf(stderr, "LODOS_WSI_PATH=zero_copy slots=%u %ux%u\n", n, w, h);
     return 0;
+}
+
+int wsi_ahb_swap_present(struct wsi_ahb_swap *s, uint32_t idx,
+                         int acquire_fence_fd) {
+    if (!s || !s->zero_copy) return -ENOTSUP;
+    if (idx >= s->n) return -EINVAL;
+    return ahb_wsi_client_present(s->sel.client, s->surface_id, &s->slots[idx],
+                                  acquire_fence_fd, 0);
+}
+
+int wsi_ahb_swap_acquire(struct wsi_ahb_swap *s, int timeout_ms,
+                         uint32_t *out_idx, int *out_release_fence_fd) {
+    if (out_release_fence_fd) *out_release_fence_fd = -1;
+    if (!s || !s->zero_copy) return -ENOTSUP;
+    if (!out_idx) return -EINVAL;
+
+    /* Fast path: any slot the host does not own is immediately available. */
+    for (uint32_t i = 0; i < s->n; i++) {
+        if (!s->slots[i].host_owned) {
+            *out_idx = i;
+            return 0;
+        }
+    }
+
+    /* All slots are host-owned; wait for a release message. */
+    uint32_t slot_id = 0;
+    int fence_fd = -1;
+    int rc = ahb_wsi_client_wait_release(s->sel.client, &slot_id, timeout_ms,
+                                         &fence_fd, s->slots, s->n);
+    if (rc < 0) {
+        if (fence_fd >= 0) close(fence_fd);
+        return rc;
+    }
+
+    for (uint32_t i = 0; i < s->n; i++) {
+        if (s->slots[i].slot_id == slot_id) {
+            *out_idx = i;
+            if (out_release_fence_fd) {
+                *out_release_fence_fd = fence_fd;
+            } else if (fence_fd >= 0) {
+                close(fence_fd);
+            }
+            return 0;
+        }
+    }
+
+    if (fence_fd >= 0) close(fence_fd);
+    return -ENOENT;
 }
 
 void wsi_ahb_swap_destroy(struct wsi_ahb_swap *s) {

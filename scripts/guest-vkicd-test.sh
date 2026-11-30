@@ -40,7 +40,7 @@ ACC="$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-androi
 # Stage guest source tree for proot glibc gcc build
 S=$OUT/src
 mkdir -p "$S"/{icd,client,transport,gen,genout,include}
-cp "$SRC"/icd/icd.c "$SRC"/icd/wsi_wayland.c "$SRC"/icd/icd.map "$SRC"/icd/lodos_icd.json "$S/icd/"
+cp "$SRC"/icd/*.[ch] "$SRC"/icd/icd.map "$SRC"/icd/lodos_icd.json "$S/icd/"
 cp "$SRC"/client/vkbc.[ch] "$S/client/"
 cp "$SRC"/transport/*.[ch] "$S/transport/"
 cp "$SRC/gen/vkb_wire.h" "$S/gen/"

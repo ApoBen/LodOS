@@ -26,6 +26,17 @@ int  wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w
 /* Frees slots (ahb_wsi_client_free), destroys select result; idempotent. */
 void wsi_ahb_swap_destroy(struct wsi_ahb_swap *s);
 
+/* Present slot `idx` (host takes ownership). Returns 0 on success, -ENOTSUP if
+ * the shm path is active, -EINVAL if idx >= n, else the client rc. */
+int  wsi_ahb_swap_present(struct wsi_ahb_swap *s, uint32_t idx,
+                          int acquire_fence_fd);
+
+/* Acquire a guest-owned slot, waiting up to timeout_ms for a host release.
+ * Writes the slot index to *out_idx and any release fence fd (-1 if none) to
+ * *out_release_fence_fd. Returns 0, -ENOTSUP (shm path), -ETIMEDOUT or -errno. */
+int  wsi_ahb_swap_acquire(struct wsi_ahb_swap *s, int timeout_ms,
+                          uint32_t *out_idx, int *out_release_fence_fd);
+
 #ifdef __cplusplus
 }
 #endif
