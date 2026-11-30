@@ -213,6 +213,18 @@ if command -v gcc >/dev/null 2>&1; then
             -o "$TMP/test_ahb_wsi_select" && "$TMP/test_ahb_wsi_select"
     }
     run_check "ahb_wsi_select" check_ahb_wsi_select
+
+    check_wsi_ahb_swap() {
+        cc -std=c11 -O2 -Wall -Wextra -Werror -pthread \
+            -Inative/vk-bridge/icd \
+            native/vk-bridge/tests/test_wsi_ahb_swap.c \
+            native/vk-bridge/icd/wsi_ahb_swap.c \
+            native/vk-bridge/icd/ahb_wsi_select.c \
+            native/vk-bridge/icd/ahb_wsi_client.c \
+            native/vk-bridge/icd/ahb_wsi_proto.c \
+            -o "$TMP/test_wsi_ahb_swap" && "$TMP/test_wsi_ahb_swap"
+    }
+    run_check "wsi_ahb_swap" check_wsi_ahb_swap
 else
     record_skip "vk-bridge-transport" "gcc not installed"
     record_skip "lodos-fg-flow" "gcc not installed"
@@ -220,6 +232,7 @@ else
     record_skip "ahb_wsi_proto" "gcc not installed"
     record_skip "ahb_wsi_client" "gcc not installed"
     record_skip "ahb_wsi_select" "gcc not installed"
+    record_skip "wsi_ahb_swap" "gcc not installed"
 fi
 
 # 7b. Frame timing analyzer tests (pure Python stdlib)
