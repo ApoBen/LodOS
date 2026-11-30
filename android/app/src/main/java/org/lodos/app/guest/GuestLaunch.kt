@@ -125,20 +125,33 @@ object GuestLaunch {
             "-b", "/sys",
             "-b", "${p.runDir}:$GUEST_RUN",
         )
-        // Android SELinux denies /proc/stat to apps; libgtop (GNOME Console) aborts and fastfetch/top
-        // misbehave without it. Bind a static fake like Termux proot-distro does.
-        if (!runCatching { File("/proc/stat").readBytes() }.isSuccess) {
-            val fake = File(p.filesDir, "fakeproc/stat")
-            runCatching {
-                fake.parentFile?.mkdirs()
-                val n = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
-                fake.writeText(buildString {
-                    append("cpu  1957 0 2877 93280 262 342 254 87 0 0\n")
-                    for (i in 0 until n) append("cpu$i 245 0 360 11660 33 43 32 11 0 0\n")
-                    append("intr 0\nctxt 0\nbtime 0\nprocesses 1\nprocs_running 1\nprocs_blocked 0\nsoftirq 0\n")
-                })
-                a += listOf("-b", "${fake.absolutePath}:/proc/stat")
+        // Android SELinux denies several /proc files and /sys/devices/system/cpu to apps; libgtop
+        // (GNOME Console) aborts, btop/fastfetch/top fail. Bind static fakes like Termux proot-distro.
+        val n = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val fakes = linkedMapOf(
+            "/proc/stat" to buildString {
+                append("cpu  1957 0 2877 93280 262 342 254 87 0 0\n")
+                for (i in 0 until n) append("cpu$i 245 0 360 11660 33 43 32 11 0 0\n")
+                append("intr 0\nctxt 0\nbtime 0\nprocesses 1\nprocs_running 1\nprocs_blocked 0\nsoftirq 0\n")
+            },
+            "/proc/loadavg" to "0.12 0.07 0.02 2/165 765\n",
+            "/proc/uptime" to "7713.00 47000.00\n",
+            "/proc/version" to "Linux version ${System.getProperty("os.version") ?: "6.1.0"} (lodos) #1 SMP PREEMPT\n",
+            "/proc/vmstat" to "nr_free_pages 100000\npgpgin 0\npgpgout 0\npswpin 0\npswpout 0\n",
+        )
+        val fakeDir = File(p.filesDir, "fakeproc")
+        fakes.forEach { (path, body) ->
+            if (!runCatching { File(path).readBytes() }.isSuccess) runCatching {
+                val f = File(fakeDir, path.removePrefix("/").replace('/', '_'))
+                f.parentFile?.mkdirs(); f.writeText(body)
+                a += listOf("-b", "${f.absolutePath}:$path")
             }
+        }
+        if (File("/sys/devices/system/cpu").list() == null) runCatching {
+            val cpu = File(fakeDir, "sys_cpu")
+            for (i in 0 until n) File(cpu, "cpu$i").mkdirs()
+            listOf("online", "possible", "present").forEach { File(cpu, it).writeText("0-${n - 1}\n") }
+            a += listOf("-b", "${cpu.absolutePath}:/sys/devices/system/cpu")
         }
         p.sdcard?.let { a += listOf("-b", "$it:/sdcard") }
         guestGpuPlan(spec).binds.forEach { device -> a += listOf("-b", device) }
