@@ -35,6 +35,7 @@
         <activity android:name=".game.GameProfilesActivity" android:exported="false" />
         <activity
             android:name=".BlackActivity"
+            android:taskAffinity="org.lodos.app.keeper"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
