@@ -323,6 +323,7 @@ gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/b
 # D-Bus-activated apps (Nautilus, Console...) inherit the bus env, not ours -> export display/TZ/LANG
 # libadwaita reads dark mode from the settings portal (absent here); force it via its env knob
 export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
@@ -348,6 +349,8 @@ exec /usr/libexec/phosh --unlocked
     private fun gnomeShellScript(favs: String): String = """#!/bin/sh
 export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome XDG_SESSION_TYPE=wayland
 export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+# WebKit (Epiphany): bwrap sandbox cannot run under proot/Android (no /proc/sys/kernel/overflowuid); no dmabuf GPU path
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set org.gnome.desktop.screensaver lock-enabled false || true
 gsettings set org.gnome.desktop.session idle-delay 0 || true
