@@ -125,6 +125,21 @@ object GuestLaunch {
             "-b", "/sys",
             "-b", "${p.runDir}:$GUEST_RUN",
         )
+        // Android SELinux denies /proc/stat to apps; libgtop (GNOME Console) aborts and fastfetch/top
+        // misbehave without it. Bind a static fake like Termux proot-distro does.
+        if (!runCatching { File("/proc/stat").readBytes() }.isSuccess) {
+            val fake = File(p.filesDir, "fakeproc/stat")
+            runCatching {
+                fake.parentFile?.mkdirs()
+                val n = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+                fake.writeText(buildString {
+                    append("cpu  1957 0 2877 93280 262 342 254 87 0 0\n")
+                    for (i in 0 until n) append("cpu$i 245 0 360 11660 33 43 32 11 0 0\n")
+                    append("intr 0\nctxt 0\nbtime 0\nprocesses 1\nprocs_running 1\nprocs_blocked 0\nsoftirq 0\n")
+                })
+                a += listOf("-b", "${fake.absolutePath}:/proc/stat")
+            }
+        }
         p.sdcard?.let { a += listOf("-b", "$it:/sdcard") }
         guestGpuPlan(spec).binds.forEach { device -> a += listOf("-b", device) }
         spec.extraBinds.forEach { (h, g) -> a += listOf("-b", "$h:$g") }
