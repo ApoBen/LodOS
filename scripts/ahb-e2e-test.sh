@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 
 # Parse arguments
-if [ "$1" == "--lodos-wl" ]; then
+if [ "${1:-}" == "--lodos-wl" ]; then
     MODE="--lodos-wl"
     shift
 else
@@ -43,7 +43,7 @@ if [ "$MODE" == "--lodos-wl" ]; then
     WL_BIN="$TARGET_DIR/debug/lodos-wl"
     [ -x "$WL_BIN" ] || { echo "missing lodos-wl binary: $WL_BIN" >&2; exit 1; }
 
-    # Build only headless lodos-wl (ahb-mock-server not needed)
+    # Build only headless lodos-wl; no mock server involved in this mode.
     (
         cd "$ROOT/native/lodos-wl"
         cargo build --locked --features headless --bin lodos-wl
@@ -88,10 +88,9 @@ if [ "$MODE" == "--lodos-wl" ]; then
         exit 1
     fi
 
-    wait "$WL_PID" || {
-        cat "$WL_LOG" >&2 || true
-        exit 1
-    }
+    # lodos-wl keeps running (event loop); stop it now that the session is done.
+    kill "$WL_PID" 2>/dev/null || true
+    wait "$WL_PID" 2>/dev/null || true
     WL_PID=""
 
     echo "AHB_WSI_E2E_LODOSWL OK"
