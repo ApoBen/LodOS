@@ -1223,6 +1223,7 @@ static const proc_ent k_global_procs[] = {
 };
 
 #include "vkb_icd_gen.inc"
+#include "ahb_wsi_unity.c" /* T255 AHB-WSI swapchain helper (needs the thunks above) */
 #include "wsi_wayland.c" /* T047 guest-side WSI (uses the thunks above) */
 
 static PFN_vkVoidFunction lookup_proc(const proc_ent *tab, size_t n, const char *name) {

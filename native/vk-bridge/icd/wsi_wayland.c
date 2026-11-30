@@ -16,6 +16,8 @@
 #include <sys/mman.h>
 #include <sys/syscall.h>
 
+#include "wsi_ahb_swap.h" /* T255: AHB-WSI negotiation hooked into swapchain create/destroy */
+
 /* ---- minimal libwayland-client ABI (stable since 1.20) ---- */
 struct wl_proxy;
 struct wl_event_queue;
@@ -223,6 +225,8 @@ typedef struct {
     void *shm_ptr;
     size_t shm_size, img_bytes;
     int retired;
+    struct wsi_ahb_swap ahb; /* T255: negotiated AHB-WSI slots (rendering still shm) */
+    int ahb_init;
 } wsi_swapchain;
 
 static void wsi_registry_global(void *data, struct wl_proxy *reg, uint32_t name, const char *iface, uint32_t ver) {
@@ -300,6 +304,7 @@ static void wsi_swapchain_free(wsi_swapchain *sc) {
     if (sc->queue) wl.queue_destroy(sc->queue);
     if (sc->shm_ptr) munmap(sc->shm_ptr, sc->shm_size);
     if (sc->shm_fd >= 0) close(sc->shm_fd);
+    if (sc->ahb_init) wsi_ahb_swap_destroy(&sc->ahb);
     free(sc->img);
     free(sc);
 }
@@ -462,6 +467,9 @@ static VKAPI_ATTR VkResult VKAPI_CALL icd_vkCreateSwapchainKHR(
         wsi_swapchain_free(sc);
         return r;
     }
+    if (wsi_ahb_swap_create(&sc->ahb, (uint32_t)(uintptr_t)sc, sc->extent.width,
+                            sc->extent.height, sc->nimg) == 0)
+        sc->ahb_init = 1;
     *pSwapchain = (VkSwapchainKHR)(uintptr_t)sc;
     return VK_SUCCESS;
 }
