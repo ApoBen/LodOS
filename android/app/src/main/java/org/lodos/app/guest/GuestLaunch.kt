@@ -147,6 +147,15 @@ object GuestLaunch {
                 a += listOf("-b", "${f.absolutePath}:$path")
             }
         }
+        // btop lists /sys/devices itself (denied on Android): bind a fake listing, then re-bind the
+        // real readable children on top so GPU/sysfs lookups keep working.
+        if (File("/sys/devices").list() == null) runCatching {
+            val dev = File(fakeDir, "sys_devices")
+            val kids = listOf("system", "platform", "virtual", "soc0", "armv8_pmuv3")
+            kids.forEach { File(dev, it).mkdirs() }
+            a += listOf("-b", "${dev.absolutePath}:/sys/devices")
+            kids.filter { File("/sys/devices/$it").exists() }.forEach { a += listOf("-b", "/sys/devices/$it") }
+        }
         if (File("/sys/devices/system/cpu").list() == null) runCatching {
             val cpu = File(fakeDir, "sys_cpu")
             for (i in 0 until n) File(cpu, "cpu$i").mkdirs()
