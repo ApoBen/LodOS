@@ -279,7 +279,7 @@ class ProbeActivity : Activity() {
                     export DEBIAN_FRONTEND=noninteractive
                     apt-get update -q
                     apt-get install -y -q --no-install-recommends \
-                      nautilus gnome-text-editor gnome-calculator gnome-console gnome-clocks \
+                      nautilus gnome-text-editor gnome-calculator gnome-console gnome-clocks fastfetch \
                       epiphany-browser adwaita-icon-theme gsettings-desktop-schemas locales tzdata \
                       systemd- systemd-sysv- dbus-user-session- libpam-systemd-
                     grep -q '^tr_TR.UTF-8' /etc/locale.gen 2>/dev/null || echo 'tr_TR.UTF-8 UTF-8' >> /etc/locale.gen
