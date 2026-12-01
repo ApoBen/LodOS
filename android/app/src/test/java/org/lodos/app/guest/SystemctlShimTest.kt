@@ -20,6 +20,11 @@ class SystemctlShimTest {
         assertEquals(payload.toList(), target.readBytes().toList())
     }
 
+    @Test fun requiredPackagesIncludePython3ForShim() {
+        assertTrue(SystemctlShim.REQUIRED_PACKAGES.contains("python3-minimal"))
+        assertTrue(SystemctlShim.REQUIRED_PACKAGES.contains("libpython3-stdlib"))
+    }
+
     @Test fun reinstallIsIdempotent() {
         val rootfs = Files.createTempDirectory("rootfs").toFile()
         SystemctlShim.install(rootfs) { ByteArrayInputStream(payload) }
