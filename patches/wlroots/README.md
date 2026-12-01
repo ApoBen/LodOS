@@ -32,10 +32,19 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 - **Known limit:** `render/lodos_ahb` include dir is declared as `lodos_ahb_inc` but not added to `wlr_inc`, because the top-level meson.build defines `wlr_inc` after `subdir('render')`. Sources include siblings by relative path, so compile does not need it.
 - **Upstreamable:** no. It is LodOS host-protocol specific (AHB swap to the LodOS compositor host).
 
+## 0003-lodos-ahb-zero-copy-present.patch
+
+- **What changed:** with `LODOS_WLR_AHB=1` (and `LODOS_WLR_NODRM=1`) the nested Wayland output's primary swapchain is created on a per-output `wlr_lodos_ahb_allocator` (injected `render/lodos_ahb`, 3 host slots over `$LODOS_AHB_WSI_SOCK`) instead of the SHM allocator (`types/output/swapchain.c` asks `lodos_wl_output_ahb_allocator()` in `backend/wayland/output.c`). gles2 renders into the slot dmabuf through the normal EGLImage path and `glFinish()`es at pass submit (`render/gles2/pass.c`, no acquire fence yet). `output_test()` accepts slot buffers; `output_commit()` sends `OP_PRESENT` (`lodos_ahb_buffer_present`) instead of attaching a `wl_buffer`, commits the surface without a buffer and logs `ZERO_COPY_PRESENT slot=<n>` once per presented frame (WLR_ERROR, visible without `G_MESSAGES_DEBUG`). Host has no slots / no socket → allocator returns NULL, logs `LODOS_WLR_AHB fallback`, and the 0001 SHM path runs. `LODOS_WLR_AHB` unset/`0` = unchanged. Applies after 0001 (`scripts/pc-build-wlroots-nodrm-guest.sh`).
+- **Why:** removes the per-frame `glReadPixels` + SHM copy of 0001 for nested phoc (design `docs/design/wlr-ahb-target.md`, step T260-3). The parent compositor has no linux-dmabuf, so slot buffers must bypass `get_or_create_wl_buffer()`.
+- **How tested:** `scripts/pc-phoc-ahb.sh on|off` (headless `lodos-wl` with `LODOS_AHB_UDMABUF=1` udmabuf slots, nested phoc on Arc A750 via guest Mesa iris, foot); `orch/accept/T273.sh`: on = `ZERO_COPY_PRESENT` lines, no fallback; off = none; on/off frames match.
+- **Known limits:** one nested output per socket; host copies the slot synchronously on present (headless mock) so no release-fence backpressure yet (T260-4); phone/tablet build scripts do not apply 0003 yet.
+- **Upstreamable:** no. LodOS host protocol specific.
+
 ## What
 
 - 0001: `LODOS_WLR_NODRM=1` GLES2 without a DRM fd (SHM render targets, readback, Wayland backend state fixes). Details above.
 - 0002: reverts the layer-shell 0-dimension anchor check (Debian patch).
+- 0003: `LODOS_WLR_AHB=1` renders into host AHB slots and presents with `ZERO_COPY_PRESENT` (no SHM copy).
 - `lodos_ahb` (D34): injected by `scripts/wlr-ahb-inject.sh`, not a patch.
 
 ## Why

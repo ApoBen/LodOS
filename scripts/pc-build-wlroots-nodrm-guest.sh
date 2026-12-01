@@ -8,6 +8,7 @@ SRC=$ROOT/build/wlroots-src
 WORK=$ROOT/build/wlroots-nodrm-src
 BUILD=$ROOT/build/wlroots-nodrm
 PATCH=$ROOT/patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch
+AHB_PATCH=$ROOT/patches/wlroots/0003-lodos-ahb-zero-copy-present.patch
 
 [ -d "$SRC" ] || { echo "wlroots source missing: $SRC" >&2; exit 1; }
 [ -s "$PATCH" ] || { echo "wlroots patch missing: $PATCH" >&2; exit 1; }
@@ -16,6 +17,7 @@ PATCH=$ROOT/patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch
 rm -rf "$WORK" "$BUILD"
 cp -a "$SRC" "$WORK"
 patch -d "$WORK" -p1 < "$PATCH"
+patch -d "$WORK" -p1 < "$AHB_PATCH"   # T273: LODOS_WLR_AHB=1 present path (needs the injected allocator below)
 # D34: inject lodos_ahb allocator into the work copy (after patch; never the pristine SRC).
 bash "$ROOT/scripts/wlr-ahb-inject.sh" "$WORK"
 
