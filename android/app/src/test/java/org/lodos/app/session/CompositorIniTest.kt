@@ -24,6 +24,18 @@ class CompositorIniTest {
         assertTrue(ini.contains("scale=2\n"))
     }
 
+    // T281: mode follows the current orientation, no portrait->landscape stretch
+    @Test fun landscapeTabletKeepsLandscapeMode() {
+        val ini = CompositorIni.render(2960, 1848, 280, profile(FormFactor.TABLET))
+        assertTrue(ini.contains("mode=2960x1848\n"))
+        assertTrue(ini.contains("scale=1.75\n"))
+    }
+
+    @Test fun portraitPhoneKeepsPortraitMode() {
+        val ini = CompositorIni.render(720, 1600, 320, profile(FormFactor.PHONE))
+        assertTrue(ini.contains("mode=720x1600\n"))
+    }
+
     @Test fun twoHundredPercentDensityUsesTwo() {
         val ini = CompositorIni.render(720, 1600, 320, profile(FormFactor.PHONE))
         assertTrue(ini.contains("scale=2\n"))
