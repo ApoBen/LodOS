@@ -290,7 +290,7 @@ P5 generalize + github + CI
 [ ] T248 PHONE gnome-shell nested session alt desktop, size fix pending (phone)
 [x] T252 icd HELLO 500ms poll timeout (env override) + select falls back shm rc0, 5 tests (opencode deepseek a1, review85 ok)
 [x] T253 icd wsi_ahb_swap.c create/destroy slot-set, shm fallback, 3 mock tests (opencode deepseek a1, review85 ok)
-[x] T254 wsi_ahb_swap present+acquire (release wait, timeout) +3 tests (a1 opencode; review86 ok)
+[~] T254 PHONE Files usable (a5 build fixed, release APK ready, user install approval needed)
 [x] T255 wsi_ahb_swap create/destroy hooked in ICD swapchain (wsi_wayland.c), ahb_wsi_unity.c, exports unchanged (zai a1)
 [x] T256 wsi_ahb_swap_write rows->slot mmap +2 tests, 8 tests PASS (orfree a1; review87 ok)
 [x] T257 ahb_listen slot_checksum FNV-1a (pread) + AHB_WSI_SUM log + test, 57 tests (orfree a1; review87 ok; commit also swept coord GuestLaunch fakeproc, R67)
@@ -541,4 +541,4 @@ P5 generalize + github + CI
 - 2026-11-30 11:28 coord: user: OpenRouter lane off (orf_limited_until +1y; delete file to re-enable). Idle-poweroff timer re-armed (transient lost on reboot): PC powers off after ~30min with no implementer.
 - 2026-11-30 12:02 coord: user black screen on LodOS open = phone keeper's BlackActivity (dim overlay) sat on top of LodOS task; keeper restore force-stopped LodOS. Fix: BlackActivity own taskAffinity, keeper restore taps instead of force-stop. lodos-phone.service stopped for demo today (enabled, restarts on boot; now harmless).
 - 2026-12-01 18:14 coord: user asked: install ponytail (DietrichGebert/ponytail, MIT, 202k stars; hooks audited: local node only, no network; writes ~/.config/ponytail config). Installed Claude Code plugin ponytail@ponytail 5.3.3 (user scope) + OpenCode plugin @dietrichgebert/ponytail. Active from next session start (this coord session + running Haiku agent not affected).
-- 2026-12-01 18:40 coord: T251 DONE by Haiku subagent (accept PASS): back hides squeekboard via /run/lodos/cmd FIFO + osk-visible poll, else overview; scripts/phone-nav.sh. Swept into runner commits. Flaky screenshot-diff thresholds noted; handle button (C) not done. Real-finger check pending.
+- 2026-12-01 22:42 coord: T254 build fixed (lint panvk dependency warning, debug keystore read-only FS). Updated scripts/phone-files.sh to use release APK. Build passes; app installs with user approval required. T254 attempt a5 complete.
