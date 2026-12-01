@@ -325,6 +325,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 19:06 coord: T267 a1 lost to z.ai overload -> attempt refunded; run.sh zai branch: overloaded/529 -> cooldown, not fail (needs runner restart).
 - 2026-12-01 18:45 review91: T261 (Arc sums=60 distinct=60) + T265 (5 tests, fence waited) ok. T266 running (zai, pcdisplay). +T268 gles2->AHB slot render via udmabuf (GPU, no display lane) +T269 destroy drain (pure C). Runnable: T268,T269,T267(after T266),T192/T196 tablet. No new patches/.
 - 2026-12-01 coord: user goal = laptop-equivalent experience (lodosai.md); +T266 parity bench script (PC) +T267 phone run + docs/PARITY.md.
 - 2026-12-01 18:40 review90: T260/T263/T264 ok (accept PASS; fence wait + setting diff read; design doc licensing sane). +T265 wlr AHB allocator (pure C, headers sanity-checked). T261 running (pcdisplay). Tablet T192/T196 todo (offline); phone holds kept. No new patches/.

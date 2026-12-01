@@ -20,6 +20,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
+#[cfg(target_os = "linux")]
 use crate::ahb_pool::MemfdAllocator;
 use crate::ahb_server::{serve, AhbConnection, PresentSink, PresentedFrame};
 
@@ -140,7 +141,7 @@ pub fn run_listener_at(path: &Path) -> Result<JoinHandle<()>, String> {
                     )
                 };
                 if fd < 0 {
-                    if unsafe { *libc::__errno_location() } == libc::EINTR {
+                    if io::Error::last_os_error().raw_os_error() == Some(libc::EINTR) {
                         continue;
                     } else {
                         eprintln!("AHB_WSI_CONN accept failed: {}", io::Error::last_os_error());
@@ -157,9 +158,12 @@ pub fn run_listener_at(path: &Path) -> Result<JoinHandle<()>, String> {
                     continue;
                 }
 
-                let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink.clone());
-                if let Err(e) = serve(conn_fd.as_fd(), &mut conn) {
-                    eprintln!("AHB_WSI_CONN n={} session error: {}", n, e);
+                #[cfg(target_os = "linux")]
+                {
+                    let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink.clone());
+                    if let Err(e) = serve(conn_fd.as_fd(), &mut conn) {
+                        eprintln!("AHB_WSI_CONN n={} session error: {}", n, e);
+                    }
                 }
             }
         })

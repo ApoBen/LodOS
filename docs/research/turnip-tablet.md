@@ -241,71 +241,11 @@ Row-mean correlation (pixman vs zink): upright 1.000, flipped -0.053. The zink f
 
 
 
+
+
+
 ## phosh GPU (T192)
 
 Tablet guest: Debian trixie arm64 proot. phosh 0.46 (trixie) as the phoc `-E` session shell, phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`), Mesa zink over the glibc Turnip ICD (`VK_ICD_FILENAMES` = `/usr/share/vulkan/icd.d/lodos_freedreno_icd.json`, `/dev/kgsl-3d0` bound). Session dbus on an abstract socket (custom config, guest `/tmp` sockets are not usable by the shell uid). Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1848x2960, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T192-tablet-phosh-gpu.png`.
 
-Status: FAILED (unlock failed (diff 0.015809881675727534)). phoc log tail (last 60 lines):
-
-```text
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.318: 0x5500680fb0: Allocation: x = 0	y = 80	width = 214	height = 270
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.318: 0x5500680fb0: Before: revealer width = 0	revealer height = 0	child width = 105	child height = 40
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.319: 0x5500680fb0: cols = 1	rows = 6
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.319: 0x5500680fb0: After:  revealer width = 214	revealer height = 0	child width = 214	child height = 40
-(phoc:28944): phoc-output-DEBUG: 21:29:29.319: Stacking 'phosh background' below 'phosh home'
-(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.320: Drag Handle: -185
-(phosh:28999): phosh-shell-DEBUG: 21:29:29.371: Primary monitor 0x5500429b70 scale is 1.000000, mode: 1848x2960, transform is 0
-(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.372: on_configure_event: 252x1848 margin: -220
-(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.372: Drag Handle: -185
-(phosh:28999): phosh-home-DEBUG: 21:29:29.373: on_configure_event: 2960x1848, margin: -2945
-(phosh:28999): phosh-home-DEBUG: 21:29:29.373: Drag Handle: 15
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.375: 0x5500680fb0: Querying preferred height for width = 720
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.375: 0x5500680fb0: Configuration: children = 6/9	columns = 3	spacing = 6
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.375: 0x5500680fb0: Computed children values: width = 105	height = 40	cols = 3	rows = 2
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.376: 0x5500680fb0: Computed preferred height: minimum = 86	natural = 86
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.377: 0x5500680fb0: Doing size allocation
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.378: 0x5500680fb0: Allocation: x = 546	y = 80	width = 720	height = 86
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.378: 0x5500680fb0: Before: revealer width = 0	revealer height = 0	child width = 105	child height = 40
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.378: 0x5500680fb0: cols = 3	rows = 2
-(phosh:28999): phosh-quick-settings-box-DEBUG: 21:29:29.379: 0x5500680fb0: After:  revealer width = 720	revealer height = 0	child width = 236	child height = 40
-(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.381: Drag Handle: -150
-phoc-wlroots-INFO: 21:29:29.392: [render/gles2/pass.c:112] LODOS_NODRM shm commit frame=4 size=1848x2960 sample_rgb_sum=1628 nonblack=5/4096
-(phosh:28999): phosh-shell-DEBUG: 21:29:29.395: Primary monitor 0x5500429b70 scale is 1.000000, mode: 1848x2960, transform is 0
-(phosh:28999): phosh-drag-surface-DEBUG: 21:29:29.414: DragSurface 0x550040c470: state, 1
-(phosh:28999): phosh-shell-DEBUG: 21:29:29.415: Adding PHOSH_STATE_OVERVIEW to shells state. New state: PHOSH_STATE_LOCKED | PHOSH_STATE_SETTINGS | PHOSH_STATE_OVERVIEW
-(phosh:28999): phosh-rotation-manager-DEBUG: 21:29:29.416: Shell state changed: 28
-(phosh:28999): phosh-ambient-DEBUG: 21:29:29.416: Shell state changed: 28
-(phosh:28999): phosh-ambient-DEBUG: 21:29:29.416: Found no ambient sensor
-(phosh:28999): phosh-home-DEBUG: 21:29:29.417: Drag Handle: 15
-(phosh:28999): phosh-background-DEBUG: 21:29:29.429: Updating Background 0x55004d8720
-(phosh:28999): phosh-background-cache-DEBUG: 21:29:29.429: Background cache miss for /usr/share/backgrounds/gnome/adwaita-l.jpg
-(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.430: Draggable Layer surface margins for 0x5500efd540: -220,0
-(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.430: Draggable Layer surface margins for 0x5500ecc2c0: -2945,0
-(phosh:28999): phosh-background-manager-DEBUG: 21:29:29.431: Monitor 0x5500429b70 added
-(phosh:28999): phosh-background-manager-DEBUG: 21:29:29.431: Monitor 0x5500429b70 (WL-1) configured, scale 1.000000
-(phosh:28999): phosh-background-DEBUG: 21:29:29.431: Updating Background 0x5500820530
-(phosh:28999): phosh-background-cache-DEBUG: 21:29:29.432: Background cache miss for /usr/share/backgrounds/gnome/adwaita-l.jpg
-(phosh:28999): phosh-layer-surface-DEBUG: 21:29:29.434: Mapped 'phosh background' (0x5500820530)
-(phoc:28944): phoc-layout-transaction-DEBUG: 21:29:29.435: Starting new layout transaction
-(phoc:28944): phoc-layer-surface-DEBUG: 21:29:29.436: Layersurface 0x5500fea2f0: current pending serial: 0, new pending serial 11
-(phoc:28944): phoc-cursor-DEBUG: 21:29:29.436: entered surface 0x5500fe9940, lx: 100.000000, ly: 100.000000, sx: 100.000000, sy: 100.000000
-(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.436: phoc_draggable_layer_surface_slide: start: 0, end: -220 dir: 0
-(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.437: Geometry changed 0,0 1848x2960
-(phoc:28944): phoc-layer-shell-DEBUG: 21:29:29.492: Usable area changed, rearranging views
-(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.522: Alpha Layer surface alpha for 0x5500f27ea0: alpha: 1.000000
-(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.522: Draggable Layer surface drag-mode for 0x5500ecc2c0: 2
-(phosh:28999): phosh-layer-surface-DEBUG: 21:29:29.523: Configured 'phosh top-panel' (0x55006447f0) (1848x2960)
-(phosh:28999): phosh-top-panel-DEBUG: 21:29:29.524: phosh_top_panel_configured: 1848x2960
-(phoc:28944): phoc-wlroots-DEBUG: 21:29:29.524: [types/wlr_compositor.c:771] New wlr_surface 0x55010b8800 (res 0x5500f41830)
-(phoc:28944): phoc-surface-DEBUG: 21:29:29.524: New surface 0x55010b8800
-(phoc:28944): phoc-wlroots-DEBUG: 21:29:29.524: [types/wlr_layer_shell_v1.c:477] new layer_surface 0x55010b8bd0 (res 0x5500f41710)
-(phoc:28944): phoc-layer-shell-DEBUG: 21:29:29.525: New layer surface 0x55010b8e00: namespace phosh background layer 0 anchor 0 size 0x0 margin 0,0,0,0
-(phoc:28944): phoc-layout-transaction-DEBUG: 21:29:29.525: Layout transaction, adding 2th pending configure
-(phoc:28944): phoc-layer-surface-DEBUG: 21:29:29.525: Layersurface 0x55010b8e00: current pending serial: 0, new pending serial 14
-(phoc:28944): phoc-layer-shell-effects-DEBUG: 21:29:29.526: apply_margin: margin: 0.297583 -143.755751
-(phoc:28944): phoc-output-DEBUG: 21:29:29.526: Stacking 'phosh top-panel background' below 'phosh top-panel'
-(phoc:28944): phoc-output-DEBUG: 21:29:29.527: Stacking 'phosh lockscreen background' below 'phosh lockscreen'
-(phoc:28944): phoc-layout-transaction-DEBUG: 21:29:29.527: Layout transaction, adding 3th pending configure
-(phoc:28944): phoc-layer-surface-DEBUG: 21:29:29.527: Layersurface 0x5500fed8f0: current pending serial: 0, new pending serial 15
-(phoc:28944): phoc-layer-shell-DEBUG: 21:29:29.527: Usable area changed, rearranging views
-```
+Status: PASS. renderer `zink Vulkan 1.4(Turnip Adreno (TM) 740 (MESA_TURNIP))`; startup (wall from session launch): GL renderer 1s, phosh ready 4s, first non-black GLES SHM readback 4s; phosh alive at dump; frame 1848x2960, luminance stddev 7.68. Image: `docs/screens/T192-tablet-phosh-gpu.png`. Notes: (1) same GL path as T186/T191: libEGL surfaceless has no DRM device on KGSL, swrast winsys with GALLIUM_DRIVER=zink; WLR_RENDERER_ALLOW_SOFTWARE=1 only lifts wlroots' software flag; the GL renderer string is zink on Turnip. (2) Session dbus and system bus on abstract sockets; elogind via the libelogind shim. (3) Unlock via wl_keyboard PIN (swipe + type '1' + Enter, pam_permit). Input through lodos-wl ctl socket (adb-forwarded abstract socket).

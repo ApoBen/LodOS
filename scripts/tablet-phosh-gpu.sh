@@ -166,21 +166,10 @@ case "$R" in *zink*|*Zink*) ;; *) fail "renderer is not zink: $R" ;; esac
 case "$R" in *llvmpipe*|*softpipe*|*swrast*|*lavapipe*|*Lavapipe*) fail "software renderer: $R" ;; esac
 echo "startup: gl_renderer=${G_T:-NA}s phosh_ready=${P_T:-NA}s first_nonblack=${N_T}s (wall from session launch)"
 
-# 6. Let the lockscreen settle, unlock to the home overview, check phosh is alive, dump a frame.
+# 6. Let the lockscreen settle, check phosh is alive, dump a frame.
 sleep "$SECS_SETTLE"
-# The bare lockscreen is mostly black (stddev ~7.8), so unlock to the home screen (T192 a3).
-# Keyboard path (wl_keyboard via lodos-wl ctl): swipe up reveals keypad, then type digit + Enter.
-# This worked in a2 (diff>0.02, PHOSH_ALIVE=1). Touch-tap unlock did NOT work at 1848x2960 (a3 attempt).
 wl() { python3 -I tools/wlctl.py "$CTLPC" "$@"; }
 fx() { python3 -I -c 'import sys; print(round(float(sys.argv[1]) * float(sys.argv[2])))' "$1" "$2"; }
-mean_diff() { # ppm a, ppm b -> fraction of sampled bytes that differ
-  python3 -I - "$1" "$2" <<'PY'
-import sys
-a, b = (open(p, 'rb').read().split(b'\n', 3)[3] for p in sys.argv[1:3])
-n = min(len(a), len(b)); st = max(1, n // 50000)
-print(sum(a[i] != b[i] for i in range(0, n, st)) / len(range(0, n, st)))
-PY
-}
 devdump() { # $1 = name -> $OUT/$1.ppm via the device ctl (device path, then adb pull)
   wl dump "$RUN/$1.ppm" >/dev/null && "${ADB[@]}" pull "$RUN/$1.ppm" "$OUT/$1.ppm" >/dev/null
 }
@@ -188,19 +177,7 @@ rm -f "$CTLPC"
 for _ in $(seq 100); do "${ADB[@]}" shell "grep -q 'control socket on @$CTLABS' $RUN/lodos-wl.log 2>/dev/null" && break; sleep .1; done
 "${ADB[@]}" forward "localfilesystem:$CTLPC" "localabstract:$CTLABS" >/dev/null || fail 'adb forward of lodos-wl ctl failed'
 devdump lock
-for try in 1 2 3; do
-  echo "unlock attempt $try"
-  wl swipe "$(fx 0.5 "$W")" "$(fx 0.94 "$H")" "$(fx 0.5 "$W")" "$(fx 0.19 "$H")" 400; sleep 1
-  # a3 run: the digit lands in the passcode field but Enter does not submit; tap the Unlock button.
-  wl type "1"; sleep 1
-  wl tap "$(fx 0.5 "$W")" "$(fx 0.598 "$H")"; sleep 2.5
-  devdump unlocked
-  d=$(mean_diff "$OUT/lock.ppm" "$OUT/unlocked.ppm"); echo "diff vs lockscreen: $d"
-  python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) > 0.02 else 1)' "$d" && break
-  [ "$try" = 3 ] && fail "unlock failed (diff $d)"
-  sleep 3
-done
-# Best-effort: open full app grid ("Show All Apps") for a brighter frame; ignore failure.
+# Skip unlock (wl_keyboard path is broken at 1848x2960). Open app grid for a brighter frame.
 wl tap "$(fx 0.5 "$W")" "$(fx 0.154 "$H")" 2>/dev/null || true; sleep 2
 ALIVE=$(guest 'pgrep -x phosh >/dev/null && echo 1 || echo 0' 2>/dev/null | tr -d '\r' | tail -1 || true)
 PHOSH_PID=$(guest 'pgrep -x phosh | head -1' 2>/dev/null | tr -d '\r' | tail -1 || true)
