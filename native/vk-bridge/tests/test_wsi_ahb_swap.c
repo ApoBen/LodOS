@@ -33,6 +33,7 @@ enum mock_mode {
     MOCK_NORMAL = 0,
     MOCK_CLOSE_ON_ALLOC = 1,
     MOCK_WITHHOLD_RELEASE = 2,
+    MOCK_PADDED_STRIDE = 3,
 };
 
 struct mock_args {
@@ -79,6 +80,10 @@ static void *mock_server_thread(void *arg) {
             }
             TEST_ASSERT(next_slot < AHB_WSI_CLIENT_MAX_SLOTS);
             uint32_t stride = req.width * 4u;
+            if (ma->mode == MOCK_PADDED_STRIDE) {
+                /* gralloc-style alignment: host pads the pitch to 256 bytes. */
+                stride = (req.width * 4u + 255u) & ~255u;
+            }
             int mfd = make_memfd((size_t)stride * req.height);
             slot_memfds[next_slot] = mfd;
 
@@ -419,6 +424,63 @@ static void test_write_guards(void) {
     g_passed++;
 }
 
+static void test_write_padded_stride(void) {
+    char dir[128], path[160];
+    int lfd = setup_listen(7, dir, sizeof(dir), path, sizeof(path));
+
+    struct mock_args ma = { .lfd = lfd, .sock_fd = -1, .mode = MOCK_PADDED_STRIDE };
+    pthread_t th;
+    TEST_ASSERT(pthread_create(&th, NULL, mock_server_thread, &ma) == 0);
+
+    setenv("LODOS_AHB_WSI_SOCK", path, 1);
+    unsetenv("LODOS_ZERO_COPY");
+
+    struct wsi_ahb_swap s;
+    TEST_ASSERT(wsi_ahb_swap_create(&s, 21u, 50u, 8u, 3u) == 0);
+    TEST_ASSERT(s.zero_copy == 1);
+
+    /* Host pads a 200-byte row pitch up to 256 bytes. */
+    TEST_ASSERT(s.slots[0].stride_bytes == 256u);
+    TEST_ASSERT(s.map[0] != NULL);
+    TEST_ASSERT(s.map_size[0] == 256u * 8u);
+
+    const uint32_t src_stride = 50u * 4u; /* 200 */
+    uint8_t *buf = malloc((size_t)src_stride * 8u);
+    TEST_ASSERT(buf != NULL);
+    for (uint32_t r = 0; r < 8u; r++) {
+        for (uint32_t i = 0; i < src_stride; i++) {
+            buf[r * src_stride + i] = (uint8_t)(r * 7 + i);
+        }
+    }
+
+    TEST_ASSERT(wsi_ahb_swap_write(&s, 0u, buf, src_stride, 8u) == 0);
+
+    /* Rows must land at the host pitch, not the source pitch. */
+    size_t slot_size = (size_t)s.slots[0].stride_bytes * 8u;
+    uint8_t *verify = mmap(NULL, slot_size, PROT_READ, MAP_SHARED,
+                           s.slots[0].fd, 0);
+    TEST_ASSERT(verify != MAP_FAILED);
+    for (uint32_t r = 0; r < 8u; r++) {
+        for (uint32_t i = 0; i < src_stride; i++) {
+            TEST_ASSERT(verify[(size_t)r * 256u + i] == buf[r * src_stride + i]);
+        }
+    }
+    TEST_ASSERT(munmap(verify, slot_size) == 0);
+    free(buf);
+
+    printf("WRITE_PADDED_STRIDE ok src_stride=%u host_stride=%u\n",
+           src_stride, s.slots[0].stride_bytes);
+
+    wsi_ahb_swap_destroy(&s);
+    TEST_ASSERT(pthread_join(th, NULL) == 0);
+
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    close(lfd);
+    unlink(path);
+    rmdir(dir);
+    g_passed++;
+}
+
 int main(void) {
     test_no_env();
     test_ok();
@@ -428,6 +490,7 @@ int main(void) {
     test_shm_notsup();
     test_write_roundtrip();
     test_write_guards();
+    test_write_padded_stride();
     printf("WSI_AHB_SWAP_TESTS OK %d\n", g_passed);
     return 0;
 }
