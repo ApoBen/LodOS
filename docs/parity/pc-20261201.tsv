@@ -1,0 +1,5 @@
+metric	host_s	guest_s	ratio
+cpu1	0.245	0.240	1.02
+cpuN	0.391	0.359	1.09
+fs	0.176	1.226	0.14
+spawn	0.388	0.766	0.51
