@@ -161,6 +161,21 @@ int wsi_ahb_swap_write(struct wsi_ahb_swap *s, uint32_t idx,
     return 0;
 }
 
+/* Consume RELEASEs already queued (non-blocking: wait_release with timeout 0) so the
+ * socket close after the FREE msgs does not reset the connection and drop them.
+ * shortcut: drains only what is queued now; a RELEASE that arrives later can still
+ * be lost, upgrade with shutdown(SHUT_WR) and reading the host to EOF. */
+static void drain_pending_releases(struct wsi_ahb_swap *s) {
+    for (;;) {
+        uint32_t slot_id = 0;
+        int fence_fd = -1;
+        int rc = ahb_wsi_client_wait_release(s->sel.client, &slot_id, 0, &fence_fd,
+                                             s->slots, s->n);
+        if (fence_fd >= 0) close(fence_fd);
+        if (rc != 0) return; /* -ETIMEDOUT: queue empty; other errors: stop */
+    }
+}
+
 void wsi_ahb_swap_destroy(struct wsi_ahb_swap *s) {
     if (!s) return;
 
@@ -173,6 +188,7 @@ void wsi_ahb_swap_destroy(struct wsi_ahb_swap *s) {
     }
 
     if (s->zero_copy && s->sel.client) {
+        drain_pending_releases(s);
         for (uint32_t i = 0; i < s->n; i++) {
             if (s->slots[i].fd >= 0) {
                 (void)ahb_wsi_client_free(s->sel.client, s->surface_id,
