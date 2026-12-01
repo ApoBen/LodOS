@@ -55,7 +55,9 @@ class GuestSessionService : Service() {
 
         /** Start a desktop session when DisplayActivity is already the visible host. */
         fun startForDisplay(ctx: Context) {
+            // sdcard flag: buildPlan still binds /sdcard only when the storage permission is really held
             val i = Intent(ctx, GuestSessionService::class.java).setAction(ACTION_START)
+                .putExtra(EXTRA_SDCARD_GRANTED, true)
                 .putExtra(EXTRA_DISPLAY_HOST_STARTED, true)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
@@ -236,7 +238,7 @@ class GuestSessionService : Service() {
                     audioBridge.start()
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
-                    configureUnlockedPhosh(spec.paths.rootfsDir)
+                    configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
                     if (org.lodos.app.guest.GuestLaunch.guestEnv(step.spec)["LODOS_FPS_AUTO"] == "1") {
                         fpsAutoController?.stop()
                         fpsAutoController = FpsAutoController(
@@ -256,7 +258,7 @@ class GuestSessionService : Service() {
     }
 
     /** Android already provides the device lock screen; keep the guest shell directly usable. */
-    private fun configureUnlockedPhosh(rootfsPath: String) {
+    private fun configureUnlockedPhosh(rootfsPath: String, storage: File?) {
         val rootfs = File(rootfsPath)
         val wallpaper = File(rootfs, "usr/share/backgrounds/lodos-default.svg")
         wallpaper.parentFile?.mkdirs()
@@ -285,6 +287,9 @@ class GuestSessionService : Service() {
                 })
             }
         }.onFailure { Log.w(TAG, "phoc.ini regen failed", it) }
+        // T254: Turkish XDG dirs in /root, linked to /sdcard when bound; Files sidebar gets "Telefon"
+        runCatching { HomeLinks.apply(File(rootfs, "root"), storage) }
+            .onFailure { Log.w(TAG, "home dirs setup failed", it) }
         // T246: GNOME-like home: favorites limited to apps present in the guest
         val wanted = listOf(
             "org.gnome.Nautilus", "firefox-esr", "org.gnome.Epiphany", "org.gnome.Console",

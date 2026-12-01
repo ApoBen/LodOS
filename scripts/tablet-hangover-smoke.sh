@@ -33,9 +33,9 @@ if [ "$WINE_OK" -eq 0 ]; then
   guest 'export DEBIAN_FRONTEND=noninteractive; cd /tmp && apt-get update -q && apt-get install -y ./hangover*.deb'
 fi
 
-# 4. Guest: wineboot (timeout 600)
+# 4. Guest: create wineprefix dir then wineboot (timeout 600)
 echo "=== wineboot ==="
-guest 'timeout 600 WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine wineboot -i'
+guest 'mkdir -p /root/.wine-lodos && timeout 600 WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine wineboot -i'
 
 # 5. Guest: wine version + hello.exe
 echo "=== wine version ==="
