@@ -26,7 +26,7 @@ PREFIX=/opt/wlr-lodos
 [ -s "$PATCH" ] || { echo "patch missing: $PATCH" >&2; exit 1; }
 [ -s "$PATCH2" ] || { echo "patch missing: $PATCH2" >&2; exit 1; }
 git -C "$WLR_REPO" cat-file -e "$WLR_REF^{commit}" || { echo "pinned wlroots commit missing" >&2; exit 1; }
-PATCH_SHA=$(cat "$PATCH" "$PATCH2" | sha256sum | cut -c1-64)
+PATCH_SHA=$(cat "$PATCH" "$PATCH2" "$ROOT"/scripts/wlr-ahb-inject.sh "$ROOT"/native/wlr-ahb/lodos_ahb.* "$ROOT"/native/vk-bridge/icd/wsi_ahb_swap.* "$ROOT"/native/vk-bridge/icd/ahb_wsi_* | sha256sum | cut -c1-64)
 
 # Guest setup: proot + rootfs (same as phone-guest-panvk.sh).
 ADB[1]="adb -s $ANDROID_SERIAL" bash -c 'mkdir -p $L/proot $L/tmp $L/rootfs $L/shm'
@@ -62,6 +62,10 @@ else
   # Source archive at the pinned commit + patches, pushed into the guest /tmp.
   TMPD=$(mktemp -d)
   git -C "$WLR_REPO" archive --format=tar --prefix=wlroots/ -o "$TMPD/wlroots.tar" "$WLR_REF"
+  # D34: unpack the archive, inject lodos_ahb into that work copy, repack (patches never touch render/meson.build).
+  mkdir "$TMPD/src" && tar -xf "$TMPD/wlroots.tar" -C "$TMPD/src"
+  bash "$ROOT/scripts/wlr-ahb-inject.sh" "$TMPD/src/wlroots"
+  tar -cf "$TMPD/wlroots.tar" -C "$TMPD/src" wlroots
   cp "$PATCH" "$TMPD/lodos.patch"
   cp "$PATCH2" "$TMPD/lodos2.patch"
   cat > "$TMPD/build.sh" <<'GUEST'

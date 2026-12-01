@@ -16,6 +16,8 @@ PATCH=$ROOT/patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch
 rm -rf "$WORK" "$BUILD"
 cp -a "$SRC" "$WORK"
 patch -d "$WORK" -p1 < "$PATCH"
+# D34: inject lodos_ahb allocator into the work copy (after patch; never the pristine SRC).
+bash "$ROOT/scripts/wlr-ahb-inject.sh" "$WORK"
 
 EXTRA_BINDS="-b $ROOT:$ROOT" bash "$ROOT/scripts/pc-guest.sh" run /bin/sh -ec '
   export DEBIAN_FRONTEND=noninteractive
