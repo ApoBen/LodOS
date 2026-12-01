@@ -67,7 +67,7 @@ use smithay::{
     delegate_compositor, delegate_dmabuf, delegate_output, delegate_seat, delegate_shm,
     delegate_xdg_decoration, delegate_xdg_shell,
     input::{
-        keyboard::{FilterResult, Keycode, XkbConfig},
+        keyboard::{xkb, FilterResult, Keycode, XkbConfig},
         pointer::{ButtonEvent, MotionEvent as PointerMotionEvent},
         touch::{DownEvent as TouchDownEvent, MotionEvent as TouchMotionEvent, UpEvent as TouchUpEvent},
         Seat, SeatHandler, SeatState,
@@ -171,6 +171,39 @@ fn log_msg(msg: &str) {
             }
         }
     }
+}
+
+/// Which XKB data backs the wl_keyboard keymap (logged as `XKB_SOURCE`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum XkbSource {
+    Env,
+    None,
+}
+
+impl XkbSource {
+    fn label(self) -> &'static str {
+        match self {
+            XkbSource::Env => "env",
+            XkbSource::None => "none",
+        }
+    }
+}
+
+/// True if the default RMLVO keymap compiles. libxkbcommon returns NULL (no panic) when XKB data is missing.
+// shortcut: no builtin keymap tier, smithay 0.7 builds a keyboard only from XkbConfig; upgrade by patching smithay.
+fn xkb_default_compiles() -> bool {
+    let cfg = XkbConfig::default();
+    let ctx = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
+    xkb::Keymap::new_from_names(
+        &ctx,
+        cfg.rules,
+        cfg.model,
+        cfg.layout,
+        cfg.variant,
+        cfg.options,
+        xkb::KEYMAP_COMPILE_NO_FLAGS,
+    )
+    .is_some()
 }
 
 /// Control messages injected into the Wayland server event loop (input, ping, PPM dump).
@@ -1091,8 +1124,18 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         let mut seat: Seat<App> = seat_state.new_wl_seat(&dh, "seat0");
         seat.add_pointer();
         seat.add_touch();
-        if let Err(e) = seat.add_keyboard(XkbConfig::default(), 200, 25) {
-            log_msg(&format!("lodos-wl: add_keyboard skipped ({e})"));
+        // Missing XKB data (fresh install, wiped rootfs) must not crash: no keyboard instead.
+        let xkb_source = if !xkb_default_compiles() {
+            XkbSource::None
+        } else if let Err(e) = seat.add_keyboard(XkbConfig::default(), 200, 25) {
+            log_msg(&format!("lodos-wl: add_keyboard failed ({e})"));
+            XkbSource::None
+        } else {
+            XkbSource::Env
+        };
+        log_msg(&format!("XKB_SOURCE={}", xkb_source.label()));
+        if xkb_source == XkbSource::None {
+            log_msg("XKB_FALLBACK=none");
         }
 
         let output_state = OutputManagerState::new_with_xdg_output::<App>(&dh);
@@ -1784,5 +1827,22 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_stop(
         if let Some(mut ctrl) = guard.take() {
             ctrl.shutdown();
         }
+    }
+}
+
+#[cfg(test)]
+mod xkb_tests {
+    use super::*;
+
+    #[test]
+    fn xkb_missing_data_falls_back_without_panic() {
+        let dir = std::env::temp_dir().join(format!("lodos-wl-xkb-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("XKB_CONFIG_ROOT", &dir);
+        let compiled = xkb_default_compiles();
+        std::env::remove_var("XKB_CONFIG_ROOT");
+        let _ = std::fs::remove_dir(&dir);
+        assert!(!compiled, "empty XKB_CONFIG_ROOT must not yield a keymap");
+        assert_eq!(XkbSource::None.label(), "none");
     }
 }
