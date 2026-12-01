@@ -351,6 +351,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 00:47 coord: user: rotating mid-session garbles output/edges (output mode fixed at start, activity rotates) -> +T292 lock DisplayActivity orientation (minimal); live rotation = later task.
 - 12-02 00:40 coord: LOG archived (186 old lines -> docs/ai-log-archive.md, ai.md 108KB->61KB); 9 coord lines wrongly inserted into OPEN moved back to LOG.
 - 12-02 00:33 coord: T289 boost (user ok): haiku_pace_off=T289, new state/opus_task=T289 (run.sh: that task's retries use opus). Runner restart queued after T274/T284 finish.
 - 12-02 00:28 coord: +T289 PHONE zero-copy present (wlroots 0003 on phone guest, AHB import into PanVK is the risk, FPS on/off). 5h resets 01:00; after 01:00 weekly pacing blocks haiku (u7 .15 > p~.08).
