@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app.session
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -550,6 +551,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(s))
     }
 
+    // Merged manifest declares foregroundServiceType=specialUse (checked in build/intermediates); lint still flags it.
+    @SuppressLint("ForegroundServiceType")
     private fun goForeground(s: SessionState) {
         val n = notification(s)
         if (Build.VERSION.SDK_INT >= 34) {

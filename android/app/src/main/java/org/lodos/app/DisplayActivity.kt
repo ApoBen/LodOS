@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Bitmap
 import android.os.Build
@@ -96,6 +97,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     @Volatile private var sawActiveProgress = false
     private var firstBootAtMs = 0L
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag") // pre-33 branch: the export flag does not exist there
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "DisplayActivity onCreate")
@@ -142,9 +144,11 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         renderInstall(InstallProgress(InstallStage.SETUP, StageStatus.ACTIVE, 0))
         setContentView(root)
 
-        window.insetsController?.let {
-            it.hide(WindowInsets.Type.systemBars())
-            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { // WindowInsetsController is API 30+; minSdk is 29
+            window.insetsController?.let {
+                it.hide(WindowInsets.Type.systemBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
         }
 
         // Register debug IME commit receiver (only in DEBUG builds) after surface is set
