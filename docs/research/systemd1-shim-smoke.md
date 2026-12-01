@@ -9,7 +9,7 @@ Scope: PC only, host private bus. Guest throwaway rootfs (T-C original spec) not
 | Call | Reply / behaviour | Result |
 |---|---|---|
 | name `org.freedesktop.systemd1` claimed | yes | PASS |
-| `GetUnit('nope.service')` | stub object path `/…/unit/nope_2eservice` (no `NoSuchUnit` error) | PASS (behaviour noted) |
+| `GetUnit('nope.service')` | `org.freedesktop.systemd1.Error.NoSuchUnit` (T304, patch 0002; was stub path before) | PASS |
 | `StartUnit('nope.service')` | `FileNotFound` | PASS |
 | `StartUnit('lodos-smoke.service','replace')` | job path; spawns `/bin/sleep 300` as child of shim | PASS |
 | `GetUnit('lodos-smoke.service')` | unit object path, active | PASS |
@@ -20,7 +20,7 @@ Scope: PC only, host private bus. Guest throwaway rootfs (T-C original spec) not
 ## Gaps vs gnome-session / flatpak needs (from docs/research/systemd1-dbus-shim.md §table)
 
 Still missing or not verified:
-- `GetUnit` returns a stub instead of `NoSuchUnit` for absent units (gnome-session leader may expect the error).
+- `GetUnit` NoSuchUnit for absent units: DONE T304 (patch 0002). Transient scopes are not tracked, so GetUnit on a scope from StartTransientUnit now returns NoSuchUnit (open).
 - `Manager.ResetFailed()` — not tested; add as no-op.
 - `Manager.UnsetAndSetEnvironment` — not tested.
 - `Manager.Get/GetAll` on Manager properties (`Version`, `Features`) — not tested.
