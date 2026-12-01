@@ -509,6 +509,21 @@ mod tests {
     use super::*;
     use std::{fs, io::Write};
 
+    #[test]
+    fn udmabuf_wrap_shares_memfd_pages() {
+        let buf = MemfdAllocator.alloc(16, 4, 0x3432_4241, 0).expect("memfd alloc");
+        // SAFETY: valid fd and 1-byte source buffer.
+        assert_eq!(unsafe { libc::pwrite(buf.fd.as_raw_fd(), b"\xab".as_ptr().cast(), 1, 0) }, 1);
+        let Ok(u) = udmabuf_from_memfd(buf.try_clone_fd().unwrap(), buf.size_bytes) else {
+            return; // no /dev/udmabuf access on this host
+        };
+        // SAFETY: read-only mapping of the udmabuf fd, unmapped below.
+        let p = unsafe { libc::mmap(std::ptr::null_mut(), 4096, libc::PROT_READ, libc::MAP_SHARED, u.as_raw_fd(), 0) };
+        assert_ne!(p, libc::MAP_FAILED);
+        assert_eq!(unsafe { *(p as *const u8) }, 0xab);
+        unsafe { libc::munmap(p, 4096) };
+    }
+
     fn make_pipe_read_end() -> OwnedFd {
         let (read_end, _write_end) = make_pipe_probe();
         read_end
