@@ -21,6 +21,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
@@ -98,6 +99,10 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "DisplayActivity onCreate")
+        // T292: guest output size is fixed at session start, so phones pin portrait and tablets lock the start orientation
+        val formFactor = org.lodos.app.device.DeviceClass.classify(org.lodos.app.device.AndroidDeviceFacts.read(this)).formFactor
+        requestedOrientation = if (formFactor == org.lodos.app.device.FormFactor.PHONE) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            else ActivityInfo.SCREEN_ORIENTATION_LOCKED
         // libxkbcommon (lodos-wl seat keyboard) has no /usr/share/X11/xkb on Android and
         // xkb_context_new() returns NULL -> SIGSEGV; point it at the guest rootfs xkb data.
         Os.setenv("XKB_CONFIG_ROOT", File(filesDir, "rootfs/usr/share/X11/xkb").path, true)
