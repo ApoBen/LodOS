@@ -8,11 +8,13 @@
 #   PROOT_OK <cmd>    | PROOT_FAIL <cmd> <err>
 #   TIME tawcroot true200=<ms> | TIME proot true200=<ms>
 # usage: scripts/tawcroot-spike.sh            (env: N=200 loop count)
+#   TAWC_COMMIT=<sha>  test another tawc commit (default: the a49a407 pin)
+#   TAWC_NO_PATCH=1    skip patches/tawc/*.patch (check whether upstream still has the bug)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 TAWC_URL=https://github.com/wmww/tawc.git
-TAWC_COMMIT=a49a4075228f4801dadc1eee584aed33fe8ea4ce   # same pin as docs/research/zero-copy-display.md
+TAWC_COMMIT=${TAWC_COMMIT:-a49a4075228f4801dadc1eee584aed33fe8ea4ce}   # same pin as docs/research/zero-copy-display.md
 SRC=$ROOT/third_party/src/tawc
 TAWCROOT=$SRC/build/tawcroot-host/tawcroot
 RFS=$ROOT/build/pc-rootfs
@@ -28,23 +30,25 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 if [ "$(git -C "$SRC" rev-parse HEAD)" != "$TAWC_COMMIT" ]; then
   git -C "$SRC" fetch -q origin "$TAWC_COMMIT" 2>/dev/null || git -C "$SRC" fetch -q origin
-  git -C "$SRC" -c advice.detachedHead=false checkout -q "$TAWC_COMMIT"
+  git -C "$SRC" -c advice.detachedHead=false checkout -q -f "$TAWC_COMMIT"
 fi
+# Clean tree at the pin: drop patches left by an earlier run (the clone is scratch, gitignored).
+[ -n "${TAWC_NO_PATCH:-}" ] && git -C "$SRC" checkout -q -- .
 
 # 1b. LodOS patches on top of the pin (patches/tawc/*.patch, T179). Idempotent: a patch whose
 # reverse applies is already in the tree and is skipped.
 for p in "$ROOT"/patches/tawc/*.patch; do
   [ -e "$p" ] || continue
+  [ -n "${TAWC_NO_PATCH:-}" ] && continue
   if git -C "$SRC" apply --check --reverse "$p" 2>/dev/null; then continue; fi
   log "applying $(basename "$p")"
   git -C "$SRC" apply "$p" || { log "patch failed: $p"; exit 1; }
 done
 
 # 2. build tawcroot (host x86_64, static, freestanding). Build cmd: make -C tawcroot tawcroot (CC=cc)
-if [ ! -x "$TAWCROOT" ]; then
-  log "building tawcroot: make -C third_party/src/tawc/tawcroot tawcroot"
-  make -C "$SRC/tawcroot" -j"$(nproc)" tawcroot >&2
-fi
+# Always run make: it rebuilds only when sources changed (checkout/patch touch mtimes).
+log "building tawcroot: make -C third_party/src/tawc/tawcroot tawcroot"
+make -C "$SRC/tawcroot" -j"$(nproc)" tawcroot >&2
 [ -x "$PROOT" ] || { log "missing $PROOT (run scripts/build-proot-pc.sh)"; exit 1; }
 [ -x "$RFS/bin/sh" ] || { log "missing rootfs $RFS (run scripts/pc-guest.sh setup)"; exit 1; }
 mkdir -p "$STATE/tmp"
