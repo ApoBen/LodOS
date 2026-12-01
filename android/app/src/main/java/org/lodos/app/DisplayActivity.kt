@@ -75,6 +75,9 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "DisplayActivity onCreate")
+        // libxkbcommon (lodos-wl seat keyboard) has no /usr/share/X11/xkb on Android and
+        // xkb_context_new() returns NULL -> SIGSEGV; point it at the guest rootfs xkb data.
+        Os.setenv("XKB_CONFIG_ROOT", File(filesDir, "rootfs/usr/share/X11/xkb").path, true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
