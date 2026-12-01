@@ -338,6 +338,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord: user never saw LodOS on tablet (T192 was shell-only, screen dimmed; tablet APK from 11-28) -> +T280 tablet showcase: latest APK, launcher -> Turnip desktop, screen left ON + screencap.
 - 2026-12-01 22:55 coord: T202 DONE (a4 haiku) PHONE phosh on zink/PanVK-G720 MC7, GNOME_ABOUT_GPU same, PNG docs/screens/T202 sent to user (guest clock UTC: 19:31 vs 22:31 -> TZ not set, minor). haiku pacing bypass auto-ended. review94 (sonnet) good: +T278 bwrap pid/user-ns sandbox (coord re-ran accept: kill -9 -1 inside, host canary alive, PASS) + unparked T276 behind it. Runner gap: ending attempt re-created parked T276.md via setf+add -A.
 - 2026-12-01 23:00 review94: T202 DONE (real PanVK+zink phosh on phone, accept PASS verified); T277 done (wine W^X verdict: anon-copy patch); T196 stays parked until T279 confirms execmod. Unparked T276 behind new T278 (bwrap pid-ns sandbox, fixes R78). Queue: T254 doing(phone/pcdisplay), T267 phone, T273 pcdisplay, T278 pure PC, T279 phone, T276 PC. No gradle task queued (none needed); no new patches/.
 - 2026-12-01 coord: T202 a3 got PanVK+zink+phosh installed in phone guest; failed only because live org.lodos.app phoc owns the socket -> REVIEW allows am force-stop org.lodos.app; max 5.
