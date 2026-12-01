@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e; set -o pipefail; export LC_ALL=C
+# resource: script runs ./gradlew (claims gradle lane)
 cd "$(git rev-parse --show-toplevel)"
 source orch/local/env 2>/dev/null || true
 [ -n "${TABLET_SERIAL:-}" ] || { echo "no TABLET_SERIAL"; exit 1; }
