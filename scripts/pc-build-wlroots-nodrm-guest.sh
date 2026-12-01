@@ -37,7 +37,8 @@ EXTRA_BINDS="-b $ROOT:$ROOT" bash "$ROOT/scripts/pc-guest.sh" run /bin/sh -ec '
     -Dbackends=drm,libinput \
     -Dxwayland=enabled \
     -Drenderers=gles2,vulkan \
-    -Dexamples=false
+    -Dexamples=false \
+    -Dc_link_args=-Wl,-rpath,\$ORIGIN/rt-libs
   ninja -C "$2"
 ' sh "$WORK" "$BUILD"
 
@@ -51,4 +52,11 @@ fi
 grep -a -q 'LODOS_WLR_NODRM' "$BUILD/libwlroots-0.18.so" || {
   echo 'built wlroots library does not contain the LodOS patch' >&2; exit 1;
 }
+# Runtime loader: RUNPATH $ORIGIN/rt-libs (set via c_link_args above) finds only
+# these two Debian libs. Do NOT link the whole pc-rootfs lib dir: it pulls Debian
+# libEGL/libgbm and breaks EGL (T268 a2).
+mkdir -p "$BUILD/rt-libs"
+for f in libdisplay-info.so.2 libliftoff.so.0; do
+  ln -sfn "../../pc-rootfs/usr/lib/x86_64-linux-gnu/$f" "$BUILD/rt-libs/$f"
+done
 echo "built $BUILD/libwlroots-0.18.so"
