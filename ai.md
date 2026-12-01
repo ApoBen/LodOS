@@ -335,6 +335,9 @@ P5 generalize + github + CI
 [ ] T293 RESEARCH live rotation design (pure PC, carbon)
 [ ] T294 gradle lintDebug fatal errors only (gradle lane)
 (live status: task files frontmatter)
+[x] T290 wine anon-copy patch  [x] T291 native health  [x] T292 orientation lock  [x] T293 live-rotation research (defer)  [x] T294 lint baseline
+[~] T288 PHONE ArtCraft  [ ] T289 PHONE zero-copy present
+[ ] T295 wire systemctl shim into guest-setup (PC)  [ ] T296 RESEARCH systemd1 D-Bus shim (PC doc)  [ ] T297 app provisioning shim step + unit test (gradle, deps T295)
 
 ## OPEN (need user)
 - 2026-12-01 USER DIRECTIVE systemd HYBRID, HIGH PRIORITY: build a hybrid so apps needing systemd run comfortably (shim e.g. docker-systemctl-replacement for packaged units/systemctl + user manager for GNOME 49+ session: real systemd --user if T276 shows it works, else lodos-init D-Bus org.freedesktop.systemd1 subset). Reviewer: when T276 is done, split its VERDICT into small implementation tasks (PC guest first, then rootfs/app integration, then phone) and queue them ahead of other non-blocking work. T274 (Flatpak) now deps T276.
@@ -355,6 +358,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 01:40 review: T291-T294 accepts PASS, quality ok. Systemd HYBRID directive: T285 shim shipped but unwired -> +T295 wire (PC), +T296 systemd1 D-Bus reuse research (PC), +T297 app step (gradle). Lanes: phone T288/T289, PC T295/T296, gradle T297. T274 next = host-side spawner (after T296). T196 parked (tablet off).
 - 12-02 01:30 review: T290,T292 accepts PASS, quality ok. Lanes: T288 phone(T289 queued behind), T291 PC; +T293 rotation research (PC), +T294 lint (gradle). T196 unpark still pending (tablet/wine smoke; needs T290 build check by user/tablet).
 - 12-02 00:55 coord: T274 Flatpak VERDICT partial: install+remote+app OK under proot, shim works w/o outer proot, nested proot fork-hangs -> next: host-side spawner (DroidDeck BwrapSpawner pattern). Runner restarted 00:52 with opus_task (killed T288/T290/T291 attempts; phone unplugged by user).
 - 12-02 00:47 coord: user: rotating mid-session garbles output/edges (output mode fixed at start, activity rotates) -> +T292 lock DisplayActivity orientation (minimal); live rotation = later task.
