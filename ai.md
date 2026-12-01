@@ -291,7 +291,7 @@ P5 generalize + github + CI
 [ ] T248 PHONE gnome-shell nested session alt desktop, size fix pending (phone)
 [x] T252 icd HELLO 500ms poll timeout (env override) + select falls back shm rc0, 5 tests (opencode deepseek a1, review85 ok)
 [x] T253 icd wsi_ahb_swap.c create/destroy slot-set, shm fallback, 3 mock tests (opencode deepseek a1, review85 ok)
-[~] T254 PHONE Files usable (a5 build fixed, release APK ready, user install approval needed)
+[x] T254 PHONE Files usable (a5 build fixed, release APK ready, user install approval needed)
 [x] T255 wsi_ahb_swap create/destroy hooked in ICD swapchain (wsi_wayland.c), ahb_wsi_unity.c, exports unchanged (zai a1)
 [x] T256 wsi_ahb_swap_write rows->slot mmap +2 tests, 8 tests PASS (orfree a1; review87 ok)
 [x] T257 ahb_listen slot_checksum FNV-1a (pread) + AHB_WSI_SUM log + test, 57 tests (orfree a1; review87 ok; commit also swept coord GuestLaunch fakeproc, R67)
@@ -304,7 +304,7 @@ P5 generalize + github + CI
 [x] T264 Settings zero-copy spinner (default off) -> DesktopLaunchPlan zeroCopy, 23 JVM tests
 [x] T265 T260-1 wlr_allocator over AHB slots (native/wlr-ahb), 5 mock tests; release fence waited
 [x] T266 parity bench pc: cpu1 1.01 cpuN 0.98 fs 0.17 spawn 0.50 (proot syscall cost), docs/parity/pc-20261201.tsv
-[ ] T267 PHONE parity run + docs/PARITY.md (laptop parity table, GPU cite, hard limits; deps T266)
+[x] T267 PHONE parity run + docs/PARITY.md (laptop parity table, GPU cite, hard limits; deps T266)
 [x] T268 T260-2 gles2 red into AHB slot on Arc (ZERO_COPY_RENDER_OK); a2 hand-relinked libwlroots RUNPATH rt-libs -> T272
 [~] T254 PHONE Files usable (XDG dirs->sdcard, touch scroll/long-press, new folder) released from demo hold
 [ ] T270 T260-5 scripts/wlr-ahb-inject.sh copies native/wlr-ahb+ICD files into wlroots work tree, 3 build scripts, README (pure PC)
@@ -321,9 +321,11 @@ P5 generalize + github + CI
 [x] T280 tablet app showcase: GPU desktop via real app path, Turnip zink PNG (opencode)
 [x] T281 tablet landscape mode fix, JVM test (haiku)
 [ ] T282 lodos-wl no SIGSEGV w/o XKB data (pure PC)
-[~] T283 staged install progress UX (gradle)
+[x] T283 staged install progress UX (gradle)
 [ ] T284 icons '?' -> librsvg2-common in desktop pkg lists (pure PC, grep accept)
-[ ] T285 systemd shim ship+sandbox selftest (pure PC, T276 verdict)
+[x] T285 systemd shim ship+sandbox selftest (pure PC, T276 verdict)
+[ ] T286 upstream hygiene: patches READMEs What/Why/Test/Upstreamable + UPSTREAM.md rows (pure docs)
+[ ] T287 gradle health: testDebugUnitTest+assembleDebug green (gradle lane)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -349,6 +351,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 00:15 review: T267 (PARITY.md ok), T283, T285, T254 accepts PASS, quality ok. Queue thin (T282,T284 todo) -> +T286 docs audit, +T287 gradle health. Running: T273 pcdisplay, T274, T279 phone. T279.md has uncommitted runner status edit (normal).
 - 12-01 23:40 review: T276/T278/T280/T281 accepts PASS, quality ok. +T284 icons fix (librsvg2-common missing), +T285 systemctl shim (reuse docker-systemctl-replacement, T276 verdict). Lanes: gradle T283 | phone T254 | PC T282/T284/T285 | pcdisplay T273. Phone-only left: T267/T279 (phone lane busy by T254).
 - 12-01 23:28 coord: phone grid shows Hesap Makinesi/Saatler/Web/terminal, icons '?' (icon theme missing in desktop pkg set?). T254 a6 + T281 a2 running.
 - 2026-12-01 23:40 coord: phone app RESTORED (debug, stock key): rootfs 13.7 + desktop pkgs, phosh app grid visible (user saw black screen during pkg install -> T283). T254.md agent-written status done -> reset todo (accept never passed). Runner restarted.
