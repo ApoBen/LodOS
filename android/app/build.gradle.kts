@@ -212,6 +212,19 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.con
     dependsOn(stagePanvkAssets)
 }
 
+// T303: bundled systemd-user-shim (GPL-3.0-or-later, built into build/). Absent binary = empty dir = no asset, installer no-ops.
+val systemdShimBinary = rootProject.projectDir.parentFile.resolve("build/systemd-user-shim-aarch64")
+val systemdShimAssetsOut = layout.buildDirectory.dir("generated/lodosSystemdShim")
+val stageSystemdUserShim by tasks.registering(Sync::class) {
+    into(systemdShimAssetsOut)
+    from(systemdShimBinary) { rename { "systemd-user-shim" } }
+}
+
+android.sourceSets.getByName("main").assets.srcDir(systemdShimAssetsOut)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(stageSystemdUserShim)
+}
+
 dependencies {
     implementation("com.github.termux.termux-app:terminal-view:v0.118.0")
     implementation("com.github.termux.termux-app:terminal-emulator:v0.118.0")
