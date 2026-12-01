@@ -267,8 +267,10 @@ impl Supervisor {
         if !units.contains_key("dbus.service") {
             let dbus_bin = self.config.root.join("usr/bin/dbus-daemon");
             if dbus_bin.is_file() {
-                let mut svc = ServiceSection::default();
-                svc.service_type = ServiceType::Simple;
+                let mut svc = ServiceSection {
+                    service_type: ServiceType::Simple,
+                    ..Default::default()
+                };
                 svc.exec_start.push(ExecCommand {
                     program: dbus_bin.to_string_lossy().into_owned(),
                     args: vec![
@@ -306,8 +308,10 @@ impl Supervisor {
             for rel in candidates {
                 let full = self.config.root.join(rel);
                 if full.is_file() {
-                    let mut svc = ServiceSection::default();
-                    svc.service_type = ServiceType::Simple;
+                    let mut svc = ServiceSection {
+                        service_type: ServiceType::Simple,
+                        ..Default::default()
+                    };
                     svc.exec_start.push(ExecCommand {
                         program: full.to_string_lossy().into_owned(),
                         args: Vec::new(),
@@ -381,7 +385,7 @@ impl Supervisor {
             core.push("elogind.service".to_string());
         }
         for c in &core {
-            if let Err(e) = self.start_with_deps(&[c.clone()]) {
+            if let Err(e) = self.start_with_deps(std::slice::from_ref(c)) {
                 self.logger
                     .error(&format!("boot: failed to start core unit {}: {}", c, e));
             } else {
@@ -556,14 +560,12 @@ impl Supervisor {
                 let child_pid =
                     self.spawn_command(cmd, &env_pairs, workdir.as_deref(), uid, gid, None)?;
                 let (code, sig) = self.wait_for_pid_sync(child_pid, self.config.oneshot_timeout_ms)?;
-                if code != Some(0) {
-                    if !cmd.ignore_failure {
-                        self.mark_failed(&unit.name, code, sig);
-                        return Err(format!(
-                            "forking ExecStart exited with code={:?} sig={:?}",
-                            code, sig
-                        ));
-                    }
+                if code != Some(0) && !cmd.ignore_failure {
+                    self.mark_failed(&unit.name, code, sig);
+                    return Err(format!(
+                        "forking ExecStart exited with code={:?} sig={:?}",
+                        code, sig
+                    ));
                 }
                 let tracked_pid = unit
                     .service

@@ -24,7 +24,7 @@
 
 use std::{
     io::{Read, Write},
-    os::unix::net::{SocketAddr, UnixListener, UnixStream},
+    os::unix::net::{UnixListener, UnixStream},
     path::{Path, PathBuf},
 };
 
@@ -98,7 +98,7 @@ pub(crate) fn insert_ctl_listener(handle: &LoopHandle<'static, App>, path: &Path
             #[cfg(target_os = "android")]
             {
                 use std::os::android::net::SocketAddrExt;
-                SocketAddr::from_abstract_name(name.as_bytes())
+                std::os::unix::net::SocketAddr::from_abstract_name(name.as_bytes())
                     .and_then(|a| UnixListener::bind_addr(&a))
                     .map_err(|e| format!("ctl bind @{name}: {e}"))?
             }

@@ -241,7 +241,7 @@ fn udmabuf_from_memfd(memfd: OwnedFd, size_bytes: usize) -> Result<OwnedFd, Pool
         {
             return Err(err());
         }
-        let dev = libc::open(b"/dev/udmabuf\0".as_ptr().cast(), libc::O_RDWR | libc::O_CLOEXEC);
+        let dev = libc::open(c"/dev/udmabuf".as_ptr(), libc::O_RDWR | libc::O_CLOEXEC);
         if dev < 0 {
             return Err(err());
         }

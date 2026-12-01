@@ -7,7 +7,6 @@ use jni::JNIEnv;
 use jni::objects::{JClass, JString, JValue};
 use jni::sys::jstring;
 use log::info;
-use std::ptr;
 
 #[no_mangle]
 pub extern "system" fn Java_org_lodos_app_WineLauncher_execute(mut env: JNIEnv, _: JClass, cmd: JString) -> i32 {

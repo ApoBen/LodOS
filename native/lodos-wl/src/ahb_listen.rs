@@ -7,11 +7,8 @@
 use std::{
     env,
     ffi::CString,
-    io::{self, Write},
-    os::unix::{
-        io::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd},
-        net::UnixStream,
-    },
+    io,
+    os::unix::io::{AsFd, AsRawFd, FromRawFd, OwnedFd},
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
@@ -119,12 +116,12 @@ impl PresentSink for ImmediateReleaseSink {
         let frame_num = PRESENTED_COUNT.fetch_add(1, Ordering::Relaxed);
 
         // Log every 60th frame as per T244 spec
-        if frame_num > 0 && frame_num % 60 == 0 {
+        if frame_num > 0 && frame_num.is_multiple_of(60) {
             eprintln!("AHB_WSI_PRESENT slot={} frame={}", slot_id, frame_num);
         }
 
         // T257: checksum first presented frame of the process and every 60th (env-overridable) frame
-        if frame_num % sum_interval() == 0 {
+        if frame_num.is_multiple_of(sum_interval()) {
             match slot_checksum(frame.buffer) {
                 Ok(sum) => eprintln!("AHB_WSI_SUM slot={} sum={:016x}", slot_id, sum),
                 Err(e) => eprintln!("AHB_WSI_SUM slot={} err={}", slot_id, e),
@@ -274,18 +271,10 @@ mod tests {
     use super::*;
     use crate::ahb_proto::{recv_msg, send_msg, AhbMsg, Opcode};
     use std::{
-        io::Write,
         os::unix::io::FromRawFd,
         thread,
         time::Duration,
     };
-
-    fn pipe_pair() -> (OwnedFd, OwnedFd) {
-        let mut fds = [-1; 2];
-        let rc = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) };
-        assert_eq!(rc, 0, "pipe2 failed");
-        unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) }
-    }
 
     #[test]
     fn listener_accepts_one_session() {
@@ -293,7 +282,7 @@ mod tests {
         let _guard = DropGuard(&sock_path);
 
         // Start listener with run_listener_at (no env var)
-        let handle = run_listener_at(&sock_path)
+        let _handle = run_listener_at(&sock_path)
             .expect("listener should start");
 
         // Give listener a moment to start accepting
@@ -383,14 +372,14 @@ mod tests {
     #[test]
     fn listener_no_behavior_without_env() {
         let old = std::env::var("LODOS_AHB_WSI_SOCK");
-        let _ = std::env::remove_var("LODOS_AHB_WSI_SOCK");
+        std::env::remove_var("LODOS_AHB_WSI_SOCK");
 
         let handle = run_listener().expect("should not error");
         assert!(handle.is_none(), "listener should not start without env");
 
         // Restore
         if let Ok(v) = old {
-            let _ = std::env::set_var("LODOS_AHB_WSI_SOCK", v);
+            std::env::set_var("LODOS_AHB_WSI_SOCK", v);
         }
     }
 
