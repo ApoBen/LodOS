@@ -56,7 +56,7 @@ impl TestEnv {
         for a in extra_args {
             cmd.arg(a);
         }
-        let child = cmd.spawn().expect("spawn lodos-init");
+        let mut child = cmd.spawn().expect("spawn lodos-init");
         let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline {
             if self.socket.exists() {
@@ -68,6 +68,8 @@ impl TestEnv {
             }
             thread::sleep(Duration::from_millis(25));
         }
+        let _ = child.kill();
+        let _ = child.wait();
         panic!(
             "lodos-init did not create ready socket at {}. log:\n{}",
             self.socket.display(),

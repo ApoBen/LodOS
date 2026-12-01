@@ -107,7 +107,7 @@ pub fn encode_request(req: &Request) -> String {
 }
 
 pub fn decode_request(line: &str) -> Result<Request, String> {
-    let trimmed = line.trim_end_matches(|c| c == '\n' || c == '\r');
+    let trimmed = line.trim_end_matches(['\n', '\r']);
     if trimmed.is_empty() {
         return Err("empty request".to_string());
     }

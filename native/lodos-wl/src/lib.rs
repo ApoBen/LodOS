@@ -277,6 +277,7 @@ struct FrameCache {
     win_fmt: i32,
     #[cfg_attr(not(feature = "headless"), allow(dead_code))]
     opaque: bool,
+    #[cfg_attr(not(feature = "headless"), allow(dead_code))]
     rgba: Vec<u32>,
 }
 
@@ -343,9 +344,9 @@ impl WinPresenter {
         self.last_frame = Some(frame);
         let post_us = self.post_cached_frame();
         let n = self.frames_posted;
-        if n == 1 || n % 120 == 0 {
+        if n == 1 || n.is_multiple_of(120) {
             if let Some(f) = &self.last_frame {
-                let avg_us = if n > 0 { self.total_post_us / n } else { 0 };
+                let avg_us = self.total_post_us.checked_div(n).unwrap_or(0);
                 log_msg(&format!(
                     "lodos-wl: present #{n} {}x{} fmt={shm_fmt:?} src_stride={src_stride} conv={convert_us}us post={post_us}us avg_post={avg_us}us",
                     f.width, f.height
@@ -1691,6 +1692,8 @@ fn start_with_window(sock_path: PathBuf, win: Option<NonNull<ANativeWindow>>) ->
 
 /// C ABI entry: `lodos_wl_start(socketPath, ANativeWindow*)`.
 /// Acquires its own reference on `window` if non-null.
+/// # Safety
+/// `socket_path` must be null or a valid NUL-terminated string; `window` must be null or a valid `ANativeWindow*`.
 #[no_mangle]
 pub unsafe extern "C" fn lodos_wl_start(
     socket_path: *const c_char,
@@ -1735,6 +1738,8 @@ unsafe fn jstring_to_string(env: *mut JNIEnv, s: jstring) -> Option<String> {
 }
 
 /// JNI entry: `org.lodos.app.DisplayActivity.start(socketPath: String, surface: Surface)`
+/// # Safety
+/// `env` must be a valid JNIEnv pointer for the current thread; `socket_path` and `surface` must be valid JNI references.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
     env: *mut JNIEnv,
@@ -1765,6 +1770,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
 }
 
 /// JNI entry: touch event in SurfaceView pixels; pointer ids are stable Android pointer ids.
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_touch(
     _env: *mut JNIEnv, _thiz: jobject, id: i32, action: i32, x: f32, y: f32,
@@ -1790,6 +1797,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_touch(
 }
 
 /// JNI entry: Android KeyEvent key code, translated to Linux evdev before seat injection.
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_key(
     _env: *mut JNIEnv, _thiz: jobject, android_key_code: i32, down: u8,
@@ -1803,6 +1812,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_key(
 }
 
 /// JNI entry: `org.lodos.app.DisplayActivity.releaseWindow()`
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_releaseWindow(
     _env: *mut JNIEnv,
@@ -1818,6 +1829,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_releaseWindow(
 }
 
 /// JNI entry: `org.lodos.app.DisplayActivity.stop()`
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_stop(
     _env: *mut JNIEnv,

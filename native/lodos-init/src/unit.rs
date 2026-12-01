@@ -78,23 +78,12 @@ pub struct WorkDirSpec {
     pub optional: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UnitSection {
     pub description: String,
     pub after: Vec<String>,
     pub requires: Vec<String>,
     pub wants: Vec<String>,
-}
-
-impl Default for UnitSection {
-    fn default() -> Self {
-        Self {
-            description: String::new(),
-            after: Vec::new(),
-            requires: Vec::new(),
-            wants: Vec::new(),
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -465,10 +454,7 @@ pub fn parse_unit_str(name: &str, path: &Path, content: &str) -> Result<UnitFile
                 }
                 _ => {}
             },
-            "Install" => match key {
-                "WantedBy" => extend_or_reset_words(&mut install_sec.wanted_by, val),
-                _ => {}
-            },
+            "Install" if key == "WantedBy" => extend_or_reset_words(&mut install_sec.wanted_by, val),
             _ => {}
         }
     }

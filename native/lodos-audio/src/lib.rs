@@ -267,7 +267,7 @@ impl Server {
     /// Accept clients sequentially forever (or `max_clients` if Some). Reconnects reuse the backend.
     pub fn run(&self, be: &mut dyn Backend, max_clients: Option<usize>) -> io::Result<()> {
         let mut served = 0usize;
-        while max_clients.map_or(true, |m| served < m) {
+        while max_clients.is_none_or(|m| served < m) {
             let (s, _) = self.listener.accept()?;
             match self.serve_client(s, be) {
                 Ok(n) => eprintln!("[lodos-audio] client done bytes={n}"),

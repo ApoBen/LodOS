@@ -633,7 +633,7 @@ fn extract_archive_stream<R: Read>(
 
     // Apply directory mtimes and modes deepest-first so writing children doesn't clobber
     // parent mtimes and read-only parent directories don't block child creation.
-    deferred_dirs.sort_by(|a, b| b.0.components().count().cmp(&a.0.components().count()));
+    deferred_dirs.sort_by_key(|b| std::cmp::Reverse(b.0.components().count()));
     for (dir_path, mode, mtime) in deferred_dirs {
         if let Some(t) = mtime {
             let _ = set_path_mtime_nofollow(&dir_path, t);
