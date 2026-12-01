@@ -15,7 +15,7 @@ L=/data/local/tmp/lodos
 SERIAL=${SERIAL:-${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}}
 LOG=${LOG:-/tmp/lodos-guest-phosh.log}
 # gnome-settings-daemon-common: schemas phosh aborts without (peripherals.touchscreen); wayland-utils: probe
-PKGS="phosh phoc squeekboard gnome-session-bin dbus-user-session gnome-settings-daemon-common wayland-utils"
+PKGS="phosh phoc squeekboard gnome-session-bin dbus-user-session gnome-settings-daemon-common wayland-utils hicolor-icon-theme shared-mime-info librsvg2-common"
 OPT="elogind"
 source orch/env.sh
 : > "$LOG"
