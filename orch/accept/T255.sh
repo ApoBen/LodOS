@@ -19,8 +19,8 @@ gcc -std=c11 -O2 -g -Wall -Wextra -Werror -fPIC -shared -Wl,--version-script=$D/
 ex=$(nm -D --defined-only $W/libvulkan_lodos.so | awk '{print $3}' | sort | tr '\n' ' ')
 echo "exports: $ex"
 [ "$ex" = "vk_icdGetInstanceProcAddr vk_icdGetPhysicalDeviceProcAddr vk_icdNegotiateLoaderICDInterfaceVersion " ] || { echo "export set changed"; exit 1; }
-nm $W/libvulkan_lodos.so | grep -q 'wsi_ahb_swap_create' || { echo "helper not linked"; exit 1; }
+grep -q wsi_ahb_swap_create <<<"$(nm $W/libvulkan_lodos.so)" || { echo "helper not linked"; exit 1; }
 # standalone unit tests still pass
 cc -std=c11 -Wall -Wextra -Werror -D_GNU_SOURCE -pthread -I$D $SRC/tests/test_wsi_ahb_swap.c $D/wsi_ahb_swap.c $D/ahb_wsi_select.c $D/ahb_wsi_client.c $D/ahb_wsi_proto.c -o $W/t
-timeout 60 $W/t 2>&1 | grep -qE 'WSI_AHB_SWAP_TESTS OK [0-9]+' || { echo "swap tests regressed"; exit 1; }
+grep -qE 'WSI_AHB_SWAP_TESTS OK [0-9]+' <<<"$(timeout 60 $W/t 2>&1)" || { echo "swap tests regressed"; exit 1; }
 echo PASS

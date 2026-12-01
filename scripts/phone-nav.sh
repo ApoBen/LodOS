@@ -78,10 +78,13 @@ d=$(imgdiff "$WORK/home.png" "$WORK/top.png"); echo "diff_top=$d"
 gt "$d" 10 && TOP_PANEL=1
 swipe 610 2640 610 1200 300; sleep 2
 
-# OSK toggle: open Console, keyboard should show; Android back hides it
+# OSK toggle: fresh session (top panel can stay open), open Console, keyboard should show; Android back hides it
+adb shell am force-stop $PKG; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 55
 tap 762 418; sleep 15
+echo "osk_file_before_back=$(adb shell run-as $PKG cat files/run/osk-visible 2>/dev/null | tr -d '\r')"
 shot "$WORK/kb_on.png"
 adb shell input keyevent 4; sleep 4
+echo "osk_file_after_back=$(adb shell run-as $PKG cat files/run/osk-visible 2>/dev/null | tr -d '\r')"
 shot "$WORK/kb_off.png"
 d=$(imgdiff "$WORK/kb_on.png" "$WORK/kb_off.png" 0.6 1); echo "diff_osk_bottom=$d"
 o=$(imgdiff "$WORK/kb_off.png" docs/screens/T251-overview.png); echo "diff_osk_vs_overview=$o"
