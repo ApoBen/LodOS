@@ -315,6 +315,7 @@ P5 generalize + github + CI
 (live status: task files frontmatter)
 
 ## OPEN (need user)
+- 2026-12-01 USER DIRECTIVE systemd HYBRID, HIGH PRIORITY: build a hybrid so apps needing systemd run comfortably (shim e.g. docker-systemctl-replacement for packaged units/systemctl + user manager for GNOME 49+ session: real systemd --user if T276 shows it works, else lodos-init D-Bus org.freedesktop.systemd1 subset). Reviewer: when T276 is done, split its VERDICT into small implementation tasks (PC guest first, then rootfs/app integration, then phone) and queue them ahead of other non-blocking work. T274 (Flatpak) now deps T276.
 - 2026-12-01 RESOLVED 9router: local key OK again, ROUTER_OFF removed. 1 upstream gemini key in 9router panel still 401 (user: replace in panel localhost:20128).
 - 2026-11-28 review68: labwc-android (zero-copy ref) is GPL-2.0-only -> default = clean-room reimplement in LodOS (MIT); say if you prefer asking upstream to relicense.
 - 2026-11-28 review66 RESOLVED (coord, user reuse-first rule): zenithblue panvk-kbase-android licensing is explicit in NOTICE.md + LICENSES/: scaffolding MIT, patches keep Mesa license (MIT), vendored kbase UAPI headers GPL-2.0 WITH Linux-syscall-note (userspace OK). All compatible with LodOS GPL-3.0-or-later -> OK to use patches+headers and bundle the built .so; keep NOTICE, record in patches/panvk-kbase/README.md + UPSTREAM.md. (GitHub shows license=null only because there is no single LICENSE file.)
@@ -332,6 +333,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord: user chose systemd hybrid as priority -> OPEN directive; T274 deps T276 so T276 runs first. Phone unplugged by user (phone tasks wait; T254 a5 may burn an attempt).
 - 2026-12-01 coord: user wants systemd (GNOME 49+ needs systemd --user; D3/HARD LIMITS said no real systemd) -> +T276 spike: reuse scan (systemd-shim, docker-systemctl-replacement, turnstile, pmOS/Alpine GNOME49) + systemd --user standalone in proot + gnome-session call list -> verdict doc.
 - 2026-12-01 20:51 coord: runner restarted (user OK) -> REVIEW_EVERY=4 live. T254 a3 FAIL before restart; a4 now gets review93 hint. T196 z.ai a3 cut by restart -> a4 haiku.
 - 2026-12-01 coord: sonnet review93 QA: $0.28/7 turns/34s vs opus ~$0.82/12-19 turns/~110s; claims verified (T270-T275 done, T254 SIGSEGV x3 + concrete hint, max 6). Weaker: spot-checked accept logs, wrong LOG time (21:00), hint landed after a3 started. Verdict OK for routine reviews; hard design reviews -> opus. Runner not restarted (REVIEW_EVERY still 2).
