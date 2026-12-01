@@ -1,0 +1,152 @@
+From ec297a3b0bc8e7a3b6297a1e53166d24d3210231 Mon Sep 17 00:00:00 2001
+From: LodOS <lodos@localhost>
+Date: Wed, 2 Dec 2026 01:39:10 +0300
+Subject: [PATCH] dbus: add StartTransientUnit (scope stub) and SetEnvironment
+
+StartTransientUnit accepts only .scope units, spawns nothing, and emits
+JobRemoved with result 'done'. SetEnvironment stores KEY=VALUE pairs on
+the manager after validating each assignment. Unit tests cover the
+assignment parser and the initial empty environment.
+---
+ src/dbus/manager.rs   | 67 ++++++++++++++++++++++++++++++++++++++++++-
+ tests/manager_test.rs | 23 +++++++++++++++
+ 2 files changed, 89 insertions(+), 1 deletion(-)
+
+diff --git a/src/dbus/manager.rs b/src/dbus/manager.rs
+index af24c75..38ba88d 100644
+--- a/src/dbus/manager.rs
++++ b/src/dbus/manager.rs
+@@ -1,9 +1,11 @@
+ use super::unit::UnitInterface;
+ use crate::supervisor::Supervisor;
+ use crate::unit::{Unit, UnitRegistry, resolve_activation_order};
+-use std::sync::Arc;
++use std::collections::HashMap;
+ use std::sync::atomic::{AtomicU32, Ordering};
++use std::sync::{Arc, Mutex};
+ use tracing::{debug, info, warn};
++use zbus::OwnedVariant;
+ use zbus::interface;
+ use zbus::object_server::SignalEmitter;
+ use zbus::{ObjectPath, OwnedObjectPath};
+@@ -12,6 +14,7 @@ pub struct Manager {
+     next_job_id: AtomicU32,
+     registry: Arc<UnitRegistry>,
+     supervisor: Arc<Supervisor>,
++    environment: Mutex<HashMap<String, String>>,
+ }
+ 
+ impl Manager {
+@@ -20,9 +23,32 @@ impl Manager {
+             next_job_id: AtomicU32::new(1),
+             registry,
+             supervisor,
++            environment: Mutex::new(HashMap::new()),
+         }
+     }
+ 
++    /// Manager environment set via SetEnvironment (not yet applied to spawned units)
++    pub fn environment(&self) -> HashMap<String, String> {
++        self.environment.lock().unwrap().clone()
++    }
++
++    /// Parses a "KEY=VALUE" assignment; the key must be non-empty
++    pub fn parse_assignment(assignment: &str) -> Result<(String, String), String> {
++        match assignment.split_once('=') {
++            Some((key, value)) if !key.is_empty() => Ok((key.to_string(), value.to_string())),
++            _ => Err(format!("Invalid assignment '{}'", assignment)),
++        }
++    }
++
++    /// Allocates the next job id and its object path
++    fn next_job(&self) -> zbus::fdo::Result<(u32, OwnedObjectPath)> {
++        let job_id = self.next_job_id.fetch_add(1, Ordering::SeqCst);
++        let path = format!("/org/freedesktop/systemd1/job/{}", job_id);
++        let path = OwnedObjectPath::try_from(path.as_str())
++            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
++        Ok((job_id, path))
++    }
++
+     /// Pure function that sanitizes unit names into valid D-Bus object paths
+     pub fn sanitize_unit_name(name: &str) -> String {
+         name.replace('.', "_2e")
+@@ -111,6 +137,45 @@ impl Manager {
+         Ok(job_path)
+     }
+ 
++    /// Starts a transient unit. Only ".scope" units are accepted; no process is spawned (stub).
++    async fn start_transient_unit(
++        &self,
++        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
++        name: String,
++        mode: String,
++        _properties: Vec<(String, OwnedVariant)>,
++        _aux: Vec<(String, Vec<(String, OwnedVariant)>)>,
++    ) -> zbus::fdo::Result<OwnedObjectPath> {
++        info!(
++            "StartTransientUnit called: name='{}', mode='{}'",
++            name, mode
++        );
++        if !name.ends_with(".scope") {
++            return Err(zbus::fdo::Error::InvalidArgs(format!(
++                "Transient unit '{}' is not a scope",
++                name
++            )));
++        }
++
++        let (job_id, job_path) = self.next_job()?;
++        if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
++        {
++            warn!("Failed to emit JobRemoved signal: {:?}", e);
++        }
++        Ok(job_path)
++    }
++
++    /// Sets manager environment variables from "KEY=VALUE" assignments
++    async fn set_environment(&self, assignments: Vec<String>) -> zbus::fdo::Result<()> {
++        info!("SetEnvironment called: {} assignment(s)", assignments.len());
++        let parsed = assignments
++            .iter()
++            .map(|a| Self::parse_assignment(a).map_err(zbus::fdo::Error::InvalidArgs))
++            .collect::<zbus::fdo::Result<Vec<_>>>()?;
++        self.environment.lock().unwrap().extend(parsed);
++        Ok(())
++    }
++
+     /// Stops a running unit
+     async fn stop_unit(
+         &self,
+diff --git a/tests/manager_test.rs b/tests/manager_test.rs
+index a855ae0..20ec1b6 100644
+--- a/tests/manager_test.rs
++++ b/tests/manager_test.rs
+@@ -30,3 +30,26 @@ fn test_sanitize_unit_name_escapes_special_characters() {
+         "app_2dglib_2dgnome_2dshell_2eservice"
+     );
+ }
++
++#[test]
++fn test_parse_assignment() {
++    assert_eq!(
++        Manager::parse_assignment("FOO=bar=baz").unwrap(),
++        ("FOO".to_string(), "bar=baz".to_string())
++    );
++    assert_eq!(
++        Manager::parse_assignment("EMPTY=").unwrap(),
++        ("EMPTY".to_string(), String::new())
++    );
++    assert!(Manager::parse_assignment("NOEQUALS").is_err());
++    assert!(Manager::parse_assignment("=value").is_err());
++}
++
++#[test]
++fn test_manager_environment_starts_empty() {
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::new()),
++        Arc::new(Supervisor::new()),
++    );
++    assert!(manager.environment().is_empty());
++}
+-- 
+2.56.1
+
