@@ -311,6 +311,7 @@ P5 generalize + github + CI
 [ ] T272 nodrm build script: RUNPATH $ORIGIN/rt-libs + 2 symlinks, rebuild (PC; deps T270)
 [ ] T273 T260-3 nested phoc LODOS_WLR_AHB=1 -> ZERO_COPY_PRESENT slot= vs off path, frames equal (pcdisplay, carbon; deps T270,T272)
 [ ] T274 SPIKE Flatpak in proot: reuse scan + fake bwrap via FLATPAK_BWRAP on PC guest -> docs/research/flatpak-proot.md VERDICT
+[ ] T275 UPSTREAM tawc: re-verify getcwd bug on tawc main (spike TAWC_COMMIT/TAWC_NO_PATCH), rebase patch, docs/upstream/tawc-issue.md send-ready draft (user adds human text)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -331,6 +332,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord: push check: 744 unpushed commits, privacy scan clean (only fake ghp_ test fixture) -> push awaits user OK. Upstream: none send-ready today (tawc patch stale vs main, phosh/mesa/wlroots unverified on main, bvw #231 no reply) -> +T275.
 - 2026-12-01 coord: +T274 Flatpak-in-proot spike (user asked fake env). Coord briefly overwrote reviewer T272 (id clash) -> restored from HEAD before runner touched it; coord must ls orch/tasks right before picking an id.
 2026-12-01 20:35 review: T268 ok (Arc red px from udmabuf slot; build/ relink not reproducible -> +T272), T269 ok (drain + negative-verified test); T254/T270/T196 running; +T273 T260-3 phoc AHB integration (pcdisplay); queue T267 phone, T271 PC, T272/T273 after T270; no new patches/; R77
 - 2026-12-01 coord: Copilot Student = 200 AI credits/mo (~$2, auto model only) -> NOT a runner implementer. +T271 CI arm64 driver builds. NOTE local master 733 commits ahead of origin: CI only runs after user-approved push.
