@@ -119,8 +119,9 @@ haiku_ok(){ [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; no
   [ "$now" -ge "${r5%.*}" ] && u5=0; [ "$now" -ge "${r7%.*}" ] && u7=0
   # pacing: weekly allowance grows linearly over the week (+5% head start) so Haiku runs all 7 days
   local el=0; [ "${r7%.*}" -gt 0 ] && el=$(( now - (${r7%.*} - 604800) ))
-  # state/haiku_pace_off = <task id>: weekly pacing off until that task is done (user one-off boost)
-  local po=0 pt; pt=$(cat "$S/haiku_pace_off" 2>/dev/null) && [ -n "$pt" ] && [ "$(field "$T/$pt.md" status)" != done ] && po=1
+  # state/haiku_pace_off = <task id>: weekly pacing off for THAT task only (user one-off boost);
+  # $id is run_task's local (bash dynamic scope); unset in lane selection -> paced there
+  local po=0 pt; pt=$(cat "$S/haiku_pace_off" 2>/dev/null) && [ -n "$pt" ] && [ "${id:-}" = "$pt" ] && po=1
   # state/haiku_pace_until = epoch: pacing off for ALL tasks until then (user boost window)
   pt=$(cat "$S/haiku_pace_until" 2>/dev/null) && [ -n "$pt" ] && [ "$now" -lt "$pt" ] && po=1
   awk -v a="$u5" -v b="$u7" -v c="${HAIKU_5H_CAP:-0.85}" -v d="${HAIKU_7D_CAP:-0.60}" -v e="$el" -v po="$po" \
