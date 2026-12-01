@@ -31,3 +31,21 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 - **How tested:** `bash orch/accept/T270.sh` (injects into a temp copy of `build/wlroots-src/render`, checks idempotency, marker, file list, pristine tree unchanged, missing-dir failure; runs T265 as regression). Full wlroots build was not run (another lane owns `build/wlroots-nodrm`).
 - **Known limit:** `render/lodos_ahb` include dir is declared as `lodos_ahb_inc` but not added to `wlr_inc`, because the top-level meson.build defines `wlr_inc` after `subdir('render')`. Sources include siblings by relative path, so compile does not need it.
 - **Upstreamable:** no. It is LodOS host-protocol specific (AHB swap to the LodOS compositor host).
+
+## What
+
+- 0001: `LODOS_WLR_NODRM=1` GLES2 without a DRM fd (SHM render targets, readback, Wayland backend state fixes). Details above.
+- 0002: reverts the layer-shell 0-dimension anchor check (Debian patch).
+- `lodos_ahb` (D34): injected by `scripts/wlr-ahb-inject.sh`, not a patch.
+
+## Why
+
+0001: nested no-DRM output otherwise black or rejected. 0002: phosh 0.46 home surface triggers a protocol error on upstream 0.18.2. `lodos_ahb`: single AHB allocator source (D34).
+
+## Test
+
+0001: applies to the pinned source; the runtime proof is pending a rerun of `orch/accept/T089.sh` and `orch/accept/T164.sh` on the Arc runner. 0002: T192 `scripts/tablet-phosh-gpu.sh` (`PHOSH_ALIVE=1`). `lodos_ahb`: `orch/accept/T270.sh`.
+
+## Upstreamable
+
+0001: yes (general wlroots capabilities; `LODOS_WLR_NODRM` switch is local). 0002: no (phosh client bug). `lodos_ahb`: no (LodOS host protocol).

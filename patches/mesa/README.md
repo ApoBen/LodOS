@@ -13,3 +13,19 @@
 - Reproduce: run `MESA_LOADER_DRIVER_OVERRIDE=zink LIBGL_KOPPER_DRI2=1 EGL_PLATFORM=wayland eglinfo -B -p wayland` against a Wayland compositor that advertises no `zwp_linux_dmabuf_v1` feedback, with a functioning Vulkan ICD.
 - Tested: Mesa 26.2.5 x86_64 Zink build completed. Runtime via `host_zink_norender.sh` enters patched Wayland EGL and reaches Vulkan device selection, but this runner cannot create a Zink pdev (SwiftShader backend also returns no selectable pdev); the frame/screenshot proof remains pending.
 - Upstreamable: yes, candidate. This adds an opt-in path equivalent to the established X11 `LIBGL_KOPPER_DRI2` switch for clients backed by a Vulkan device with no DRM node.
+
+## What
+
+Single patch 0001: honors `LIBGL_KOPPER_DRI2` in Wayland EGL without a DRM render node. Details above.
+
+## Why
+
+Mesa's Wayland DRM path needs render-node feedback; the rootless guest has no `/dev/dri`, so Zink Kopper cannot use its Vulkan WSI.
+
+## Test
+
+Mesa 26.2.5 x86_64 Zink build completes; patched Wayland EGL reaches Vulkan device selection. Frame/screenshot proof is pending (this runner has no selectable Zink pdev). Repro command above.
+
+## Upstreamable
+
+Yes, candidate (UPSTREAM.md row `mesa`): opt-in path equivalent to the existing X11 `LIBGL_KOPPER_DRI2` switch.

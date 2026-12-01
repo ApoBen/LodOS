@@ -185,7 +185,7 @@ impl BufferAllocator for MemfdAllocator {
             libc::syscall(
                 libc::SYS_memfd_create,
                 name.as_ptr().cast::<libc::c_char>(),
-                libc::MFD_CLOEXEC as libc::c_uint,
+                (libc::MFD_CLOEXEC | libc::MFD_ALLOW_SEALING) as libc::c_uint,
             )
         };
         if raw_fd < 0 {
@@ -201,6 +201,12 @@ impl BufferAllocator for MemfdAllocator {
         if rc < 0 {
             return Err(PoolError::AllocFailed(io::Error::last_os_error()));
         }
+        // T273: LODOS_AHB_UDMABUF=1 hands out a udmabuf (real dmabuf) so guest EGL can import it.
+        let fd = if std::env::var("LODOS_AHB_UDMABUF").as_deref() == Ok("1") {
+            udmabuf_from_memfd(fd, size_bytes)?
+        } else {
+            fd
+        };
 
         Ok(AllocatedBuffer {
             fd,
@@ -211,6 +217,41 @@ impl BufferAllocator for MemfdAllocator {
             modifier: 0,
             size_bytes,
         })
+    }
+}
+
+/// Wraps a sealable memfd into a udmabuf fd (`/dev/udmabuf`); memfd pages stay alive via the udmabuf.
+#[cfg(target_os = "linux")]
+fn udmabuf_from_memfd(memfd: OwnedFd, size_bytes: usize) -> Result<OwnedFd, PoolError> {
+    #[repr(C)]
+    struct UdmabufCreate {
+        memfd: u32,
+        flags: u32,
+        offset: u64,
+        size: u64,
+    }
+    const UDMABUF_CREATE: libc::c_ulong = 0x4018_7542; // _IOW('u', 0x42, struct udmabuf_create)
+    let page = 4096usize;
+    let size = size_bytes.div_ceil(page) * page;
+    let err = || PoolError::AllocFailed(io::Error::last_os_error());
+    // SAFETY: plain syscalls on fds we own; struct layout matches linux/udmabuf.h.
+    unsafe {
+        if libc::ftruncate(memfd.as_raw_fd(), size as libc::off_t) < 0
+            || libc::fcntl(memfd.as_raw_fd(), libc::F_ADD_SEALS, libc::F_SEAL_SHRINK) < 0
+        {
+            return Err(err());
+        }
+        let dev = libc::open(b"/dev/udmabuf\0".as_ptr().cast(), libc::O_RDWR | libc::O_CLOEXEC);
+        if dev < 0 {
+            return Err(err());
+        }
+        let dev = OwnedFd::from_raw_fd(dev);
+        let arg = UdmabufCreate { memfd: memfd.as_raw_fd() as u32, flags: 1 /* CLOEXEC */, offset: 0, size: size as u64 };
+        let fd = libc::ioctl(dev.as_raw_fd(), UDMABUF_CREATE, &arg);
+        if fd < 0 {
+            return Err(err());
+        }
+        Ok(OwnedFd::from_raw_fd(fd))
     }
 }
 
