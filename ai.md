@@ -333,6 +333,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord: T276/T274 never started: task text "pc-guest" -> runner pcdisplay lock (held by T254). Rewrote both to use throwaway rootfs copy build/spike-rootfs-<id> via proot directly (systemd must not touch shared pc-rootfs: elogind conflict). Phone replugged 21:18.
 - 2026-12-01 coord: user chose systemd hybrid as priority -> OPEN directive; T274 deps T276 so T276 runs first. Phone unplugged by user (phone tasks wait; T254 a5 may burn an attempt).
 - 2026-12-01 coord: user wants systemd (GNOME 49+ needs systemd --user; D3/HARD LIMITS said no real systemd) -> +T276 spike: reuse scan (systemd-shim, docker-systemctl-replacement, turnstile, pmOS/Alpine GNOME49) + systemd --user standalone in proot + gnome-session call list -> verdict doc.
 - 2026-12-01 20:51 coord: runner restarted (user OK) -> REVIEW_EVERY=4 live. T254 a3 FAIL before restart; a4 now gets review93 hint. T196 z.ai a3 cut by restart -> a4 haiku.
