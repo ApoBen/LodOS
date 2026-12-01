@@ -332,6 +332,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 20:51 coord: runner restarted (user OK) -> REVIEW_EVERY=4 live. T254 a3 FAIL before restart; a4 now gets review93 hint. T196 z.ai a3 cut by restart -> a4 haiku.
 - 2026-12-01 coord: sonnet review93 QA: $0.28/7 turns/34s vs opus ~$0.82/12-19 turns/~110s; claims verified (T270-T275 done, T254 SIGSEGV x3 + concrete hint, max 6). Weaker: spot-checked accept logs, wrong LOG time (21:00), hint landed after a3 started. Verdict OK for routine reviews; hard design reviews -> opus. Runner not restarted (REVIEW_EVERY still 2).
 - 2026-12-01 21:00 review93 (sonnet): T268-T272,T275 done+accept PASS ok; T254 a1/a2 blocked on lodos-wl SIGSEGV (phone, not sdcard change) -> REVIEW hint rebuild lib/bisect, max 6; queue T254+T267 phone, T273 pcdisplay (Arc), T274 pure PC; no new patches/.
 - 2026-12-01 coord (user OK, budget): review.sh --model sonnet (REVIEW_MODEL), REVIEW_EVERY 2->4 (run.sh change needs restart; review.sh live next review).

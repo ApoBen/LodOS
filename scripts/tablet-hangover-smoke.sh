@@ -35,7 +35,7 @@ fi
 
 # 4. Guest: create wineprefix dir then wineboot (timeout 600)
 echo "=== wineboot ==="
-guest 'mkdir -p /root/.wine-lodos && timeout 600 WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine wineboot -i'
+guest 'mkdir -p /root/.wine-lodos && timeout 600 env WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine wineboot -i'
 
 # 5. Guest: wine version + hello.exe
 echo "=== wine version ==="
@@ -43,7 +43,7 @@ WINE_VER=$(guest 'WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine --version')
 echo "WINE_VERSION=$WINE_VER"
 
 echo "=== hello.exe ==="
-HELLO_OUT=$(guest 'timeout 300 WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine /tmp/hello.exe')
+HELLO_OUT=$(guest 'timeout 300 env WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine /tmp/hello.exe')
 echo "$HELLO_OUT"
 
 # 6. Save full log
