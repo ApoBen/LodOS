@@ -18,6 +18,9 @@
 struct wlr_allocator *wlr_lodos_ahb_allocator_create(uint32_t surface_id,
                                                      int width, int height);
 
+/* Slot index of a buffer from this allocator, -1 for any other wlr_buffer. */
+int lodos_ahb_buffer_slot(struct wlr_buffer *buffer);
+
 /* Present `buffer` to the host; acquire_fence_fd is borrowed (-1 if none). */
 bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd);
 

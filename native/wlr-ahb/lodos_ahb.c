@@ -157,12 +157,9 @@ bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd) {
     struct wsi_ahb_swap *s = &b->a->swap;
     /* Consume queued RELEASEs (else the socket fills up); wait boundedly (100 ms)
      * only if this very slot is still host-owned. */
-    for (int wait_ms = 0;; wait_ms = 100) {
+    for (;;) {
         uint32_t slot_id = 0;
         int fence_fd = -1;
-        if (!s->slots[b->idx].host_owned && wait_ms == 0) {
-            wait_ms = 0;
-        }
         int rc = ahb_wsi_client_wait_release(s->sel.client, &slot_id,
                                              s->slots[b->idx].host_owned ? 100 : 0,
                                              &fence_fd, s->slots, s->n);
