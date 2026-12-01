@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 LodOS contributors -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/install_overlay"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F2101418"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:padding="32dp">
+
+    <TextView
+        android:id="@+id/install_overlay_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/install_overlay_title"
+        android:textColor="#FFFFFF"
+        android:textSize="24sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/install_stage_overview"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:lineSpacingExtra="8dp"
+        android:textColor="#CFD8DC"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/install_stage_detail"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:textColor="#FFFFFF"
+        android:textSize="15sp" />
+
+    <ProgressBar
+        android:id="@+id/install_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:importantForAccessibility="yes"
+        android:max="100"
+        android:progress="0" />
+
+    <TextView
+        android:id="@+id/install_percent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="end"
+        android:textColor="#90CAF9"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/install_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:textColor="#EF9A9A"
+        android:textSize="15sp"
+        android:visibility="gone" />
+</LinearLayout>

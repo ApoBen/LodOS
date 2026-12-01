@@ -45,6 +45,8 @@ class SetupActivity : Activity() {
     private lateinit var rootfsStatusView: TextView
     private lateinit var rootfsProgress: ProgressBar
     private lateinit var rootfsErrorView: TextView
+    private lateinit var stageOverviewView: TextView
+    private lateinit var stageDetailView: TextView
     private lateinit var startContainer: LinearLayout
     private lateinit var nativeInfoButton: Button
     private lateinit var backButton: Button
@@ -99,6 +101,8 @@ class SetupActivity : Activity() {
         rootfsStatusView = findViewById(R.id.setup_rootfs_status)
         rootfsProgress = findViewById(R.id.setup_rootfs_progress)
         rootfsErrorView = findViewById(R.id.setup_rootfs_error)
+        stageOverviewView = findViewById(R.id.setup_stage_overview)
+        stageDetailView = findViewById(R.id.setup_stage_detail)
         startContainer = findViewById(R.id.setup_start_container)
         nativeInfoButton = findViewById(R.id.setup_btn_native_info)
         backButton = findViewById(R.id.setup_btn_back)
@@ -288,7 +292,12 @@ class SetupActivity : Activity() {
                 startContainer.visibility = View.GONE
                 backButton.visibility = View.VISIBLE
                 backButton.isEnabled = !state.isBusy
-                rootfsProgress.progress = state.progress
+                val install = installProgress(state)
+                rootfsProgress.progress = install.overallPercent
+                rootfsProgress.contentDescription =
+                    getString(R.string.install_progress_description, install.overallPercent)
+                stageOverviewView.text = InstallStageUi.overview(this, install)
+                stageDetailView.text = InstallStageUi.detail(this, install)
 
                 when (state.rootfsStatus) {
                     RootfsStatus.MISSING -> {
@@ -339,6 +348,19 @@ class SetupActivity : Activity() {
                 primaryButton.setText(R.string.setup_btn_start)
             }
         }
+    }
+
+    private fun installProgress(state: SetupState): InstallProgress = when (state.rootfsStatus) {
+        RootfsStatus.MISSING -> InstallProgress(InstallStage.DOWNLOAD, StageStatus.PENDING, 0)
+        RootfsStatus.DOWNLOADING -> InstallProgress(InstallStage.DOWNLOAD, StageStatus.ACTIVE, state.progress)
+        RootfsStatus.EXTRACTING -> InstallProgress(InstallStage.EXTRACT, StageStatus.ACTIVE, state.progress)
+        RootfsStatus.READY -> InstallProgress(InstallStage.DOWNLOAD, StageStatus.DONE, 100)
+        RootfsStatus.ERROR -> InstallProgress(
+            stage = if (state.archivePath != null) InstallStage.EXTRACT else InstallStage.DOWNLOAD,
+            status = StageStatus.FAILED,
+            percent = 0,
+            detail = getString(R.string.install_stage_failed),
+        )
     }
 
     private fun isRootfsPresentOnDisk(): Boolean {

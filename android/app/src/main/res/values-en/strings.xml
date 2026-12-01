@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 LodOS contributors -->
+<resources>
+    <!-- T283: staged install/first-boot progress (English) -->
+    <string name="install_overlay_title">Installing LodOS</string>
+    <string name="install_stage_download">Downloading system</string>
+    <string name="install_stage_extract">Unpacking files</string>
+    <string name="install_stage_setup">Preparing system</string>
+    <string name="install_stage_desktop">Installing desktop</string>
+    <string name="install_stage_firstboot">First boot</string>
+    <string name="install_stage_download_detail">Downloading the Linux root filesystem</string>
+    <string name="install_stage_extract_detail">Extracting the archive into app storage</string>
+    <string name="install_stage_setup_detail">Preparing the guest system and package lists</string>
+    <string name="install_stage_desktop_detail">Installing desktop components</string>
+    <string name="install_stage_firstboot_detail">Starting the desktop…</string>
+    <string name="install_stage_failed">Installation failed</string>
+    <string name="install_retry">Tap Start to try again.</string>
+    <string name="install_progress_description">Install progress: %1$d%%</string>
+</resources>

@@ -3,12 +3,15 @@
 package org.lodos.app
 
 import android.app.Activity
+import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.PixelCopy
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
@@ -23,6 +26,9 @@ import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.system.Os
 import android.system.OsConstants
+import android.widget.FrameLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
@@ -43,6 +49,11 @@ import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.logs.DaemonLogs
 import org.lodos.app.session.DesktopLaunchPlan
 import org.lodos.app.session.GuestSessionService
+import org.lodos.app.setup.InstallProgress
+import org.lodos.app.setup.InstallProgressStore
+import org.lodos.app.setup.InstallStage
+import org.lodos.app.setup.InstallStageUi
+import org.lodos.app.setup.StageStatus
 
 /**
  * T022 (S2 v0): Fullscreen Wayland SurfaceView host.
@@ -72,6 +83,18 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     @Volatile
     private var clientProc: Process? = null
 
+    // T283: staged install/first-boot overlay so the window is never plain black.
+    private lateinit var installOverlay: View
+    private lateinit var installStageOverview: TextView
+    private lateinit var installStageDetail: TextView
+    private lateinit var installProgressBar: ProgressBar
+    private lateinit var installPercent: TextView
+    private lateinit var installError: TextView
+    @Volatile private var firstFrameSeen = false
+    @Volatile private var installFailed = false
+    @Volatile private var sawActiveProgress = false
+    private var firstBootAtMs = 0L
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Log.i(TAG, "DisplayActivity onCreate")
@@ -100,7 +123,19 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         displaySurface = surfaceView
         surfaceView.holder.addCallback(this)
         surfaceView.setOnTouchListener { view, event -> onTouchEvent(view.width, view.height, event) }
-        setContentView(surfaceView)
+        val root = FrameLayout(this)
+        root.addView(surfaceView, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        installOverlay = layoutInflater.inflate(R.layout.overlay_install_progress, root, false)
+        root.addView(installOverlay, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        installStageOverview = installOverlay.findViewById(R.id.install_stage_overview)
+        installStageDetail = installOverlay.findViewById(R.id.install_stage_detail)
+        installProgressBar = installOverlay.findViewById(R.id.install_progress)
+        installPercent = installOverlay.findViewById(R.id.install_percent)
+        installError = installOverlay.findViewById(R.id.install_error)
+        renderInstall(InstallProgress(InstallStage.SETUP, StageStatus.ACTIVE, 0))
+        setContentView(root)
 
         window.insetsController?.let {
             it.hide(WindowInsets.Type.systemBars())
@@ -117,6 +152,10 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                 registerReceiver(debugImeCommitReceiver, filter)
             }
         }
+
+        // T283: poll the service-written install progress and look for the first real frame.
+        uiHandler.post(installPoll)
+        uiHandler.postDelayed(frameCheck, 1500)
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
@@ -388,6 +427,105 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                 Log.e(TAG, "guest client failed: ${t.javaClass.simpleName}: ${t.message}")
             }
         }, "lodos-guest-wl-client").start()
+    }
+
+    // ---- T283: staged install/first-boot overlay ----
+
+    private val installPoll = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            val stored = InstallProgressStore.read(this@DisplayActivity)
+            if (stored != null) {
+                // Ignore a DONE left over from a previous session until this run has shown activity.
+                if (stored.status != StageStatus.DONE || sawActiveProgress) {
+                    if (stored.status != StageStatus.DONE) sawActiveProgress = true
+                    renderInstall(stored)
+                }
+            }
+            if (installOverlay.visibility == View.VISIBLE) uiHandler.postDelayed(this, 700L)
+        }
+    }
+
+    private fun renderInstall(progress: InstallProgress) {
+        installFailed = progress.status == StageStatus.FAILED
+        if (progress.stage == InstallStage.FIRST_BOOT && progress.status == StageStatus.ACTIVE && firstBootAtMs == 0L) {
+            firstBootAtMs = System.currentTimeMillis()
+        }
+        // FIRST_BOOT has no measurable percent; keep the bar near complete without pretending to be done.
+        val percent = if (progress.stage == InstallStage.FIRST_BOOT && progress.status == StageStatus.ACTIVE) {
+            maxOf(progress.overallPercent, 90)
+        } else progress.overallPercent
+        installStageOverview.text = InstallStageUi.overview(this, progress)
+        installStageDetail.text = InstallStageUi.detail(this, progress)
+        installProgressBar.progress = percent
+        installProgressBar.contentDescription = getString(R.string.install_progress_description, percent)
+        installPercent.text = "$percent%"
+        if (progress.status == StageStatus.FAILED) {
+            installError.visibility = View.VISIBLE
+            installError.text = getString(R.string.install_stage_failed) + ": " + progress.detail + "\n" +
+                getString(R.string.install_retry)
+        } else {
+            installError.visibility = View.GONE
+        }
+        if (progress.status == StageStatus.DONE) hideInstallOverlay()
+    }
+
+    private fun hideInstallOverlay() {
+        firstFrameSeen = true
+        installOverlay.visibility = View.GONE
+        uiHandler.removeCallbacks(installPoll)
+        uiHandler.removeCallbacks(frameCheck)
+    }
+
+    private val frameCheck = object : Runnable {
+        override fun run() {
+            if (firstFrameSeen || isFinishing || isDestroyed || installFailed) return
+            if (installOverlay.visibility != View.VISIBLE) return
+            if (!displaySurface.holder.surface.isValid) {
+                scheduleFrameCheck()
+                return
+            }
+            val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+            try {
+                PixelCopy.request(displaySurface, bitmap, { result ->
+                    if (!isFinishing && !isDestroyed && result == PixelCopy.SUCCESS && hasVisibleContent(bitmap)) {
+                        InstallProgressStore.write(this@DisplayActivity,
+                            InstallProgress(InstallStage.FIRST_BOOT, StageStatus.DONE, 100))
+                        hideInstallOverlay()
+                    } else {
+                        scheduleFrameCheck()
+                    }
+                }, uiHandler)
+            } catch (t: Throwable) {
+                Log.w(TAG, "first-frame probe failed: ${t.javaClass.simpleName}")
+                scheduleFrameCheck()
+            }
+        }
+    }
+
+    private fun scheduleFrameCheck() {
+        if (firstFrameSeen || isFinishing || isDestroyed || installFailed) return
+        // PixelCopy can be unavailable on some compositor surfaces; do not cover the desktop forever.
+        if (firstBootAtMs > 0 && System.currentTimeMillis() - firstBootAtMs > 90_000L) {
+            Log.w(TAG, "first-frame probe timed out; hiding install overlay")
+            hideInstallOverlay()
+            return
+        }
+        uiHandler.postDelayed(frameCheck, 1000L)
+    }
+
+    private fun hasVisibleContent(bitmap: Bitmap): Boolean {
+        var lit = 0
+        for (y in 0 until bitmap.height step 3) {
+            for (x in 0 until bitmap.width step 3) {
+                val c = bitmap.getPixel(x, y)
+                val r = (c shr 16) and 0xFF
+                val g = (c shr 8) and 0xFF
+                val b = c and 0xFF
+                if (r + g + b > 48) lit++
+            }
+        }
+        return lit >= 8
     }
 
     private external fun start(socketPath: String, surface: Surface)

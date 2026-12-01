@@ -26,6 +26,12 @@ import org.lodos.app.lite.LiteMode
 import org.lodos.app.device.AndroidDeviceFacts
 import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.settings.SettingsEnv
+import org.lodos.app.setup.AptStatus
+import org.lodos.app.setup.InstallProgress
+import org.lodos.app.setup.InstallProgressStore
+import org.lodos.app.setup.InstallStage
+import org.lodos.app.setup.InstallStages
+import org.lodos.app.setup.StageStatus
 import org.lodos.app.storage.StorageAccess
 import org.lodos.app.game.AndroidThermalSource
 import org.lodos.app.game.FpsAutoController
@@ -87,6 +93,8 @@ class GuestSessionService : Service() {
     @Volatile private var debugAudioTest = false
     @Volatile private var audioTestProcess: GuestProcess? = null
     @Volatile private var fpsAutoController: FpsAutoController? = null
+    // T283: installer progress shared with DisplayActivity through filesDir/run.
+    @Volatile private var installProgress = InstallProgress()
 
     override fun onCreate() {
         super.onCreate()
@@ -194,6 +202,8 @@ class GuestSessionService : Service() {
         try {
             fpsAutoController?.stop()
             fpsAutoController = null
+            installProgress = InstallProgress(InstallStage.SETUP, StageStatus.ACTIVE, 0)
+            InstallProgressStore.write(this, installProgress)
             installBundledDriver()
             val plan = buildPlan(sdcardGranted)
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
@@ -248,12 +258,84 @@ class GuestSessionService : Service() {
                         ).also { it.start() }
                     }
                     controller.start(step.spec)
+                    publishInstall(installProgress.advance(InstallStage.DESKTOP, 0))
+                    startInstallMonitor()
                 }
             }
         } catch (t: Throwable) {
             Log.e(TAG, "start failed", t)
             controller.fail("desktop start: ${t.message ?: t.javaClass.simpleName}")
             audioBridge.stop()
+        }
+    }
+
+    private fun publishInstall(progress: InstallProgress) {
+        installProgress = progress
+        InstallProgressStore.write(this, progress)
+    }
+
+    /**
+     * T283: follows the guest log for apt `APT::Status-Fd` `pmstatus:` lines (desktop package install),
+     * then advances to FIRST_BOOT once the package work settles.
+     * shortcut: only sees apt output that reaches the guest log; a guest that installs packages
+     * through another status fd keeps the stage indeterminate until the idle timeout.
+     */
+    private fun startInstallMonitor() {
+        val thread = Thread({
+            val startMs = System.currentTimeMillis()
+            var logFile: File? = null
+            var offset = 0L
+            var sawApt = false
+            var lastAptMs = 0L
+            while (!Thread.currentThread().isInterrupted) {
+                val state = controller.state
+                if (state !is SessionState.Starting && state !is SessionState.Running) return@Thread
+                val log = controller.currentLog
+                if (log != null) {
+                    if (log != logFile) {
+                        logFile = log
+                        offset = 0L
+                    }
+                    offset = readAptProgress(log, offset) { apt ->
+                        sawApt = true
+                        lastAptMs = System.currentTimeMillis()
+                        publishInstall(installProgress.advance(
+                            InstallStage.DESKTOP, apt.percent, "${apt.packageName}: ${apt.description}"))
+                    }
+                }
+                val now = System.currentTimeMillis()
+                val settled = sawApt && now - lastAptMs > 4_000L
+                val idle = !sawApt && now - startMs > 20_000L
+                if (settled || idle) {
+                    publishInstall(installProgress.advance(InstallStage.FIRST_BOOT, 0))
+                    return@Thread
+                }
+                try {
+                    Thread.sleep(500L)
+                } catch (e: InterruptedException) {
+                    return@Thread
+                }
+            }
+        }, "lodos-install-monitor").apply { isDaemon = true }
+        thread.start()
+    }
+
+    /** Reads newly appended log bytes, reporting apt pmstatus lines; returns the new read offset. */
+    private fun readAptProgress(log: File, from: Long, onApt: (AptStatus) -> Unit): Long {
+        if (!log.isFile) return from
+        return try {
+            java.io.RandomAccessFile(log, "r").use { raf ->
+                if (raf.length() <= from) return from
+                raf.seek(from)
+                val buf = ByteArray((raf.length() - from).coerceAtMost(256L * 1024L).toInt())
+                val n = raf.read(buf)
+                buf.copyOf(n).toString(Charsets.UTF_8).lineSequence().forEach { line ->
+                    InstallStages.parseAptStatus(line)?.let(onApt)
+                }
+                from + n
+            }
+        } catch (e: Exception) {
+            from
         }
     }
 
@@ -463,6 +545,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             fpsAutoController?.stop()
             fpsAutoController = null
             audioBridge.stop()
+            if (s is SessionState.Failed) publishInstall(installProgress.fail(s.reason))
             return
         }
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(s))
