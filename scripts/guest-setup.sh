@@ -46,4 +46,21 @@ apt-get install -y -q --no-install-recommends \$missing
 apt-get clean
 "
 t2=$(date +%s)
+
+# 3) systemctl shim (T285/T295): same file and path as scripts/install-systemctl-shim.sh.
+# Phone rootfs lives on the device, so push the file instead of calling the host installer.
+SRC="$PWD/third_party/systemctl-replacement/systemctl3.py"
+[ -f "$SRC" ] || scripts/fetch-systemctl-shim.sh
+SERIAL=${SERIAL:-${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}}
+L=/data/local/tmp/lodos
+want=$(sha256sum "$SRC" | awk '{print $1}')
+have=$($R 'sha256sum /usr/local/bin/systemctl 2>/dev/null | awk "{print \$1}"' | tr -d '\r' || true)
+if [ "$have" != "$want" ]; then
+  $R 'test -x /usr/bin/python3 && mkdir -p /usr/local/bin' || { echo "guest has no python3 (PKGS)"; exit 1; }
+  adb -s "$SERIAL" push "$SRC" "$L/rootfs/debian/usr/local/bin/systemctl" >/dev/null
+  $R 'chmod 755 /usr/local/bin/systemctl'
+  echo "systemctl shim installed"
+else
+  echo "systemctl shim up to date"
+fi
 echo "guest-setup done: cfg $((t1-t0))s, pkgs $((t2-t1))s"

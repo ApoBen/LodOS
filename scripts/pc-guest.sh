@@ -17,7 +17,7 @@ RFS=$ROOT/build/pc-rootfs
 TARBALL=$ROOT/build/rootfs/debian-trixie-amd64.tar.xz
 PROOT=$ROOT/build/proot/x86_64/proot
 STATE=$ROOT/build/pc-guest          # proot tmp + /dev/shm backing
-PKGS=${PKGS:-"phoc phosh squeekboard foot wayland-utils weston dbus elogind gnome-settings-daemon-common librsvg2-common gnome-text-editor gnome-calculator wlrctl xwayland xterm x11-apps"}
+PKGS=${PKGS:-"phoc phosh squeekboard foot wayland-utils weston dbus elogind gnome-settings-daemon-common librsvg2-common gnome-text-editor gnome-calculator wlrctl xwayland xterm x11-apps python3-minimal"}
 # D3 systemd-free swap (same as phone scripts/guest-init.sh): elogind Conflicts systemd
 INIT_PKGS="sysvinit-core libpam-elogind dbus-x11"
 DROP_PKGS="systemd systemd-sysv dbus-user-session libpam-systemd"
@@ -102,6 +102,8 @@ for p in $DROP_PKGS; do dpkg -s \$p >/dev/null 2>&1 && drop=\"\$drop \${p}-\"; d
 apt-get install -y -q --no-install-recommends --allow-remove-essential $INIT_PKGS \$missing \$drop
 apt-get clean
 "
+  # systemctl shim (T285/T295): host-side install into the PC rootfs; python3 comes from PKGS. Idempotent.
+  bash "$ROOT/scripts/install-systemctl-shim.sh" "$RFS"
   # Debian ships phosh as /usr/libexec/phosh (not in PATH) -> expose it
   # PATH-level `sh` -> bash (POSIX mode): dash `command -v a b c` only resolves the 1st arg (breaks multi-arg
   # lookups e.g. orch/accept/T036.sh). /bin/sh stays dash, so #!/bin/sh system scripts are unaffected.
