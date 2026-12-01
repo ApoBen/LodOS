@@ -5,7 +5,8 @@
 # implemented in the ICD: bridged image -> readback -> wl_shm) -> vkb_server -> host Intel ICD,
 # presented on lodos-wl headless; PPM dumped after N commits -> docs/screens/T047-wsi.png.
 # No phone needed. Prints: VKB wsi ok frames=<presents> / nonblack=<pixels>
-# env: WSI_FRAMES (vkcube frames, 120), WSI_DUMP_AFTER (compositor commit to dump at, 60)
+# env: WSI_FRAMES (vkcube frames, 120), WSI_DUMP_AFTER (compositor commit to dump at, 60),
+#      WSI_AHB=1 also mirror every present into a host AHB slot (memfd allocator, T261)
 set -euo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 
@@ -22,6 +23,7 @@ HOST_ICD=${HOST_ICD:-/usr/share/vulkan/icd.d/intel_icd.json}
 SOCK=${LODOS_VK_SOCK:-@lodos-vk-wsi}
 FRAMES=${WSI_FRAMES:-120}
 DUMP_AFTER=${WSI_DUMP_AFTER:-60}
+WSI_AHB=${WSI_AHB:-0}
 W=640; H=480
 OUT="$ROOT/build/vk-bridge/host-wsi"
 GEN="$OUT/gen"
@@ -62,6 +64,13 @@ WL="$ROOT/native/lodos-wl/target/release/lodos-wl"
 
 RUN=$(mktemp -d "${TMPDIR:-/tmp}/lodos-wsi.XXXXXX")
 WLSOCK=lodos-wl-wsi
+AHB=""; WL_ENV=()
+if [ "$WSI_AHB" = 1 ]; then
+    AHB="$RUN/ahb.sock"
+    rm -f "$AHB"
+    # Dense host checksums (default is first + every 60th frame) so 60 frames prove the mirror.
+    WL_ENV=(LODOS_AHB_WSI_SOCK="$AHB" LODOS_AHB_WSI_SUM_EVERY=1)
+fi
 srv_pid=""; wl_pid=""
 cleanup() {
     for p in $srv_pid $wl_pid; do
@@ -79,15 +88,21 @@ for _ in $(seq 1 50); do grep -q 'listening' "$OUT/srv.log" 2>/dev/null && break
 grep -q 'listening' "$OUT/srv.log" || { cat "$OUT/srv.log"; exit 1; }
 
 echo "== start lodos-wl headless ${W}x${H} (dump after $DUMP_AFTER commits)"
-LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP="$OUT/fb.ppm" LODOS_WL_DUMP_AFTER=$DUMP_AFTER \
-    "$WL" "$RUN/$WLSOCK" >"$OUT/lodos-wl.log" 2>&1 &
+env LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP="$OUT/fb.ppm" LODOS_WL_DUMP_AFTER=$DUMP_AFTER \
+    "${WL_ENV[@]}" "$WL" "$RUN/$WLSOCK" >"$OUT/lodos-wl.log" 2>&1 &
 wl_pid=$!
 for _ in $(seq 1 50); do [ -S "$RUN/$WLSOCK" ] && break; sleep 0.1; done
 [ -S "$RUN/$WLSOCK" ] || { cat "$OUT/lodos-wl.log" >&2; exit 1; }
+if [ "$WSI_AHB" = 1 ]; then
+    for _ in $(seq 1 100); do [ -S "$AHB" ] && break; sleep 0.05; done
+    [ -S "$AHB" ] || { echo "no AHB socket $AHB" >&2; cat "$OUT/lodos-wl.log" >&2; exit 1; }
+fi
 
 echo "== run vkcube --wsi wayland --c $FRAMES via lodos ICD"
+VK_AHB=()
+[ "$WSI_AHB" = 1 ] && VK_AHB=(LODOS_AHB_WSI_SOCK="$AHB")
 set +e
-env -u DISPLAY -u WAYLAND_SOCKET XDG_RUNTIME_DIR="$RUN" WAYLAND_DISPLAY=$WLSOCK \
+env -u DISPLAY -u WAYLAND_SOCKET XDG_RUNTIME_DIR="$RUN" WAYLAND_DISPLAY=$WLSOCK "${VK_AHB[@]}" \
     VK_DRIVER_FILES="$OUT/lodos_icd.json" VK_LOADER_LAYERS_DISABLE='*' LODOS_VK_SOCK="$SOCK" LODOS_VK_WSI_STATS=1 LODOS_VK_LOG_MISSING=0 \
     timeout 300 vkcube --wsi wayland --c "$FRAMES" --width 512 --height 512 --suppress_popups \
     >"$OUT/vkcube.out" 2>"$OUT/vkcube.err"
@@ -101,6 +116,19 @@ echo "-- lodos-wl log"; tail -5 "$OUT/lodos-wl.log"
 test -s "$OUT/fb.ppm" || { echo "no PPM dump (commits < $DUMP_AFTER?)" >&2; exit 1; }
 frames=$(sed -n 's/.*wsi presents=\([0-9][0-9]*\).*/\1/p' "$OUT/vkcube.err" | tail -1)
 [ -n "$frames" ] || { echo "missing wsi presents stat" >&2; exit 1; }
+
+if [ "$WSI_AHB" = 1 ]; then
+    mir=$(grep -c 'wsi path=ahb_mirror' "$OUT/vkcube.err" || true)
+    sums=$(grep -c '^AHB_WSI_SUM slot=[0-9]* sum=' "$OUT/lodos-wl.log" || true)
+    distinct=$(grep -o 'sum=[0-9a-f]\{16\}' "$OUT/lodos-wl.log" | sort -u | wc -l || true)
+    if [ "$mir" -lt 1 ] || [ "$sums" -lt 30 ] || [ "$distinct" -lt 2 ]; then
+        echo "VKB wsi ahb mirror FAIL mirror=$mir sums=$sums distinct=$distinct" >&2
+        echo "-- vkcube.err"; tail -20 "$OUT/vkcube.err" >&2
+        echo "-- lodos-wl.log"; tail -20 "$OUT/lodos-wl.log" >&2
+        exit 1
+    fi
+    echo "VKB wsi ahb mirror ok sums=$sums distinct=$distinct"
+fi
 
 python3 "$ROOT/scripts/ppm2png.py" "$OUT/fb.ppm" "$PNG"
 nonblack=$(python3 - "$OUT/fb.ppm" <<'EOF'

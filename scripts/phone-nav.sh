@@ -52,13 +52,20 @@ shot docs/screens/T251-overview.png
 d=$(imgdiff "$WORK/files.png" docs/screens/T251-overview.png); echo "diff_overview=$d"
 gt "$d" 10 && OVERVIEW=1
 
-# return to Files via thumbnail, then Android back -> overview again
+# return to Files via thumbnail, then Android back -> overview again (retry once if still Files)
 tap 610 700; sleep 3
 shot "$WORK/files2.png"
 adb shell input keyevent 4; sleep 3
 shot docs/screens/T251-back-overview.png
-d=$(imgdiff "$WORK/files2.png" docs/screens/T251-back-overview.png); echo "diff_back=$d"
-gt "$d" 10 && BACK_OVERVIEW=1
+OV=docs/screens/T251-overview.png
+d_ov=$(imgdiff docs/screens/T251-back-overview.png "$OV"); d_f=$(imgdiff docs/screens/T251-back-overview.png "$WORK/files2.png")
+echo "diff_back_vs_overview=$d_ov diff_back_vs_files=$d_f"
+if gt "$d_ov" 12 && lt "$d_f" 10; then
+  adb shell input keyevent 4; sleep 3
+  shot docs/screens/T251-back-overview.png
+  d_ov=$(imgdiff docs/screens/T251-back-overview.png "$OV"); echo "diff_back_retry_vs_overview=$d_ov"
+fi
+lt "$d_ov" 12 && BACK_OVERVIEW=1
 top=$(adb shell dumpsys activity activities | grep topResumedActivity)
 echo "$top" | grep -q "$PKG/.DisplayActivity" && ACTIVITY_ALIVE=1
 
@@ -81,6 +88,7 @@ swipe 610 2640 610 1200 300; sleep 2
 # OSK toggle: fresh session (top panel can stay open), open Console, keyboard should show; Android back hides it
 adb shell am force-stop $PKG; adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 55
 tap 762 418; sleep 15
+tap 610 1200; sleep 4  # focus terminal -> squeekboard shows
 echo "osk_file_before_back=$(adb shell run-as $PKG cat files/run/osk-visible 2>/dev/null | tr -d '\r')"
 shot "$WORK/kb_on.png"
 adb shell input keyevent 4; sleep 4

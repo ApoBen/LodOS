@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
+/* wlroots allocator backed by AHB-WSI host slots (step T260-1).
+ * Reuses struct wsi_ahb_swap for connect/HELLO/alloc/present/acquire/free;
+ * this file only wraps its slots as wlr_allocator/wlr_buffer. */
+#ifndef WLR_USE_UNSTABLE
+#define WLR_USE_UNSTABLE
+#endif
+#include "lodos_ahb.h"
+
+#include "wsi_ahb_swap.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <wlr/interfaces/wlr_buffer.h>
+
+#define LODOS_AHB_SLOTS 3u
+
+struct lodos_ahb_buffer;
+
+struct lodos_ahb_allocator {
+    struct wlr_allocator base;
+    struct wsi_ahb_swap swap;
+    int width, height;
+    struct lodos_ahb_buffer *bufs[LODOS_AHB_SLOTS];
+    uint32_t next;
+};
+
+struct lodos_ahb_buffer {
+    struct wlr_buffer base;
+    struct lodos_ahb_allocator *a;
+    uint32_t idx;
+};
+
+static void buffer_destroy(struct wlr_buffer *buffer) {
+    struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
+    for (uint32_t i = 0; i < b->a->swap.n; i++) {
+        if (b->a->bufs[i] == b) {
+            b->a->bufs[i] = NULL;
+        }
+    }
+    /* Slot fds stay owned by the swap. */
+    free(b);
+}
+
+static bool buffer_get_dmabuf(struct wlr_buffer *buffer,
+                              struct wlr_dmabuf_attributes *attribs) {
+    struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
+    const struct ahb_wsi_slot *slot = &b->a->swap.slots[b->idx];
+    if (slot->fd < 0) {
+        return false;
+    }
+    memset(attribs, 0, sizeof(*attribs));
+    attribs->width = (int32_t)slot->width;
+    attribs->height = (int32_t)slot->height;
+    attribs->format = slot->drm_fourcc;
+    attribs->modifier = slot->drm_modifier;
+    attribs->n_planes = 1;
+    attribs->fd[0] = slot->fd;
+    attribs->stride[0] = slot->stride_bytes;
+    attribs->offset[0] = 0;
+    return true;
+}
+
+static const struct wlr_buffer_impl buffer_impl = {
+    .destroy = buffer_destroy,
+    .get_dmabuf = buffer_get_dmabuf,
+};
+
+static struct wlr_buffer *allocator_create_buffer(struct wlr_allocator *alloc,
+                                                  int width, int height,
+                                                  const struct wlr_drm_format *format) {
+    struct lodos_ahb_allocator *a = (struct lodos_ahb_allocator *)alloc;
+    (void)format;
+    if (width != a->width || height != a->height || a->next >= a->swap.n) {
+        return NULL;
+    }
+
+    struct lodos_ahb_buffer *b = calloc(1, sizeof(*b));
+    if (!b) {
+        return NULL;
+    }
+    b->a = a;
+    b->idx = a->next;
+    wlr_buffer_init(&b->base, &buffer_impl, width, height);
+    a->bufs[a->next] = b;
+    a->next++;
+    return &b->base;
+}
+
+static void allocator_destroy(struct wlr_allocator *alloc) {
+    struct lodos_ahb_allocator *a = (struct lodos_ahb_allocator *)alloc;
+    wsi_ahb_swap_destroy(&a->swap);
+    free(a);
+}
+
+static const struct wlr_allocator_interface allocator_impl = {
+    .create_buffer = allocator_create_buffer,
+    .destroy = allocator_destroy,
+};
+
+struct wlr_allocator *wlr_lodos_ahb_allocator_create(uint32_t surface_id,
+                                                     int width, int height) {
+    if (width <= 0 || height <= 0) {
+        return NULL;
+    }
+
+    struct lodos_ahb_allocator *a = calloc(1, sizeof(*a));
+    if (!a) {
+        return NULL;
+    }
+    a->width = width;
+    a->height = height;
+
+    if (wsi_ahb_swap_create(&a->swap, surface_id, (uint32_t)width,
+                            (uint32_t)height, LODOS_AHB_SLOTS) != 0 ||
+        !a->swap.zero_copy) {
+        wsi_ahb_swap_destroy(&a->swap);
+        free(a);
+        fprintf(stderr, "LODOS_WLR_AHB fallback\n");
+        return NULL;
+    }
+
+    wlr_allocator_init(&a->base, &allocator_impl, WLR_BUFFER_CAP_DMABUF);
+    return &a->base;
+}
+
+bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd) {
+    if (!buffer) {
+        return false;
+    }
+    struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
+    return wsi_ahb_swap_present(&b->a->swap, b->idx, acquire_fence_fd) == 0;
+}
+
+int lodos_ahb_allocator_wait_release(struct wlr_allocator *alloc,
+                                     int timeout_ms, uint32_t *out_idx) {
+    struct lodos_ahb_allocator *a = (struct lodos_ahb_allocator *)alloc;
+    if (!a || !out_idx) {
+        return -EINVAL;
+    }
+
+    uint32_t idx = 0;
+    int release_fence_fd = -1;
+    int rc = wsi_ahb_swap_acquire(&a->swap, timeout_ms, &idx,
+                                  &release_fence_fd);
+    if (rc < 0) {
+        return rc;
+    }
+
+    rc = wsi_ahb_wait_fence(release_fence_fd, timeout_ms);
+    if (release_fence_fd >= 0) {
+        close(release_fence_fd);
+    }
+    if (rc == 0) {
+        *out_idx = idx;
+    }
+    return rc;
+}
