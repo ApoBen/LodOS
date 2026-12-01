@@ -330,6 +330,11 @@ gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true || true
+# Android back (DisplayActivity) -> OSK hide: state file + command FIFO in /run/lodos (= app filesDir/run)
+mkdir -p /run/lodos
+rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
+( last=x; while :; do v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) || v=""; case "${'$'}v" in *true) n=1;; *) n=0;; esac; if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi; sleep 0.4; done ) &
+( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
 if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
 exec /usr/libexec/phosh --unlocked
 """)

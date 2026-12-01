@@ -15,6 +15,7 @@
 #include <stdarg.h>
 #include <sys/mman.h>
 #include <sys/syscall.h>
+#include <unistd.h>
 
 #include "wsi_ahb_swap.h" /* T255: AHB-WSI negotiation hooked into swapchain create/destroy */
 
@@ -558,6 +559,27 @@ static VkResult wsi_present_one(VkQueue queue, wsi_swapchain *sc, uint32_t idx,
     if (r == VK_SUCCESS) r = icd_vkWaitForFences(d, 1, &im->fence, VK_TRUE, UINT64_MAX); /* syncs shadow */
     im->acquired = 0;
     if (r != VK_SUCCESS) return r;
+
+    /* T259: mirror into an AHB slot when the zero-copy path was negotiated. Any
+     * error disables the mirror for this swapchain (shm present is unaffected). */
+    if (sc->ahb_init && sc->ahb.zero_copy) {
+        uint32_t slot;
+        int rel = -1;
+        int rc = wsi_ahb_swap_acquire(&sc->ahb, 100, &slot, &rel);
+        if (rel >= 0) close(rel);
+        if (rc == 0)
+            rc = wsi_ahb_swap_write(&sc->ahb, slot, im->buf_ptr,
+                                    sc->extent.width * 4, sc->extent.height);
+        if (rc == 0) rc = wsi_ahb_swap_present(&sc->ahb, slot, -1);
+        if (rc == 0) {
+            static int logged; /* once per process */
+            if (!logged) { fprintf(stderr, "[lodos-icd] wsi path=ahb_mirror\n"); logged = 1; }
+        } else {
+            fprintf(stderr, "[lodos-icd] wsi ahb mirror err=%d\n", rc);
+            wsi_ahb_swap_destroy(&sc->ahb);
+            sc->ahb_init = 0;
+        }
+    }
 
     struct wl_display *dpy = sc->surf->display;
     wl.dispatch_queue_pending(dpy, sc->queue);

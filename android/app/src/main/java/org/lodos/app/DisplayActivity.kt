@@ -21,7 +21,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
+import android.system.Os
+import android.system.OsConstants
 import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 import org.lodos.app.guest.GuestLaunch
 import org.lodos.app.guest.GuestPaths
@@ -257,9 +260,34 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         }
     }
 
+    /** Guest /run/lodos == app filesDir/run (GuestSessionService runDir bind). */
+    private fun guestRunDir(): File = File(filesDir, "run")
+
+    private fun oskVisible(): Boolean = try {
+        File(guestRunDir(), "osk-visible").readText().trim() == "1"
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Non-blocking FIFO write on a worker thread; O_NONBLOCK open fails fast (ENXIO) when no reader. */
+    private fun sendGuestCmd(cmd: String) {
+        val path = File(guestRunDir(), "cmd").absolutePath
+        Thread({
+            try {
+                val fd = Os.open(path, OsConstants.O_WRONLY or OsConstants.O_NONBLOCK, 0)
+                FileOutputStream(fd).use { it.write("$cmd\n".toByteArray()) }
+            } catch (e: Exception) {
+                Log.w(TAG, "guest cmd '$cmd' not delivered: ${e.message}")
+            }
+        }, "lodos-guest-cmd").apply { isDaemon = true }.start()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) swipeFromBottom()
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                // OSK visible -> hide it (guest script writes osk-visible); else toggle Phosh overview
+                if (oskVisible()) sendGuestCmd("osk-hide") else swipeFromBottom()
+            }
             return true // never leave LodOS on back
         }
         if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {

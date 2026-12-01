@@ -41,6 +41,36 @@ int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
     }
 
     s->zero_copy = 1;
+
+    /* Map every slot once up front; per-present mapping costs a syscall pair. */
+    for (uint32_t i = 0; i < n; i++) {
+        s->map_size[i] = (size_t)s->slots[i].stride_bytes * s->slots[i].height;
+        s->map[i] = mmap(NULL, s->map_size[i], PROT_READ | PROT_WRITE,
+                         MAP_SHARED, s->slots[i].fd, 0);
+        if (s->map[i] == MAP_FAILED) {
+            int merr = errno;
+            s->map[i] = NULL;
+            for (uint32_t j = 0; j < i; j++) {
+                if (s->map[j]) {
+                    munmap(s->map[j], s->map_size[j]);
+                    s->map[j] = NULL;
+                    s->map_size[j] = 0;
+                }
+            }
+            for (uint32_t j = 0; j < n; j++) {
+                if (s->slots[j].fd >= 0) {
+                    (void)ahb_wsi_client_free(s->sel.client, s->surface_id,
+                                              &s->slots[j]);
+                }
+            }
+            ahb_wsi_select_result_destroy(&s->sel);
+            s->zero_copy = 0;
+            fprintf(stderr, "LODOS_WSI_PATH=shm reason=mmap_failed:%s\n",
+                    strerror(merr));
+            return 0;
+        }
+    }
+
     fprintf(stderr, "LODOS_WSI_PATH=zero_copy slots=%u %ux%u\n", n, w, h);
     return 0;
 }
@@ -103,13 +133,11 @@ int wsi_ahb_swap_write(struct wsi_ahb_swap *s, uint32_t idx,
     const struct ahb_wsi_slot *slot = &s->slots[idx];
     if (slot->host_owned) return -EBUSY;
     if (rows > slot->height) return -EINVAL;
-
-    size_t map_size = (size_t)slot->stride_bytes * slot->height;
-    void *map = mmap(NULL, map_size, PROT_READ | PROT_WRITE, MAP_SHARED, slot->fd, 0);
-    if (map == MAP_FAILED) return -errno;
+    uint8_t *map = (uint8_t *)s->map[idx];
+    if (!map) return -EINVAL;
 
     const uint8_t *src_row = (const uint8_t *)src;
-    uint8_t *dst_row = (uint8_t *)map;
+    uint8_t *dst_row = map;
     for (uint32_t r = 0; r < rows; r++) {
         const uint8_t *src_data = src_row + r * src_stride;
         uint8_t *dst_data = dst_row + r * slot->stride_bytes;
@@ -117,12 +145,19 @@ int wsi_ahb_swap_write(struct wsi_ahb_swap *s, uint32_t idx,
         memcpy(dst_data, src_data, copy_bytes);
     }
 
-    munmap(map, map_size);
     return 0;
 }
 
 void wsi_ahb_swap_destroy(struct wsi_ahb_swap *s) {
     if (!s) return;
+
+    for (uint32_t i = 0; i < s->n; i++) {
+        if (s->map[i]) {
+            munmap(s->map[i], s->map_size[i]);
+            s->map[i] = NULL;
+            s->map_size[i] = 0;
+        }
+    }
 
     if (s->zero_copy && s->sel.client) {
         for (uint32_t i = 0; i < s->n; i++) {
