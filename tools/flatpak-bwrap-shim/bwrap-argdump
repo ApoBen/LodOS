@@ -1,0 +1,10 @@
+#!/bin/bash
+# T274 probe: records the bwrap argv flatpak generates (expanding --args FD), then fails.
+out=/root/bwrap-argv.txt
+args=("$@")
+for ((i=0;i<${#args[@]};i++)); do
+  if [ "${args[i]}" = --args ]; then
+    mapfile -d '' -t extra <&"${args[i+1]}"; printf '%s\n' "${extra[@]}" >> "$out"
+  else printf '%s\n' "${args[i]}" >> "$out"; fi
+done
+exit 99

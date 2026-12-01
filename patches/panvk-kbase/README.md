@@ -57,3 +57,19 @@ None yet (only the kbase series above, applied at build time).
 Wayland/X11 platforms: left disabled (`-Dplatforms=`), same as `scripts/build-turnip-glibc.sh`. The target dev packages are not in the rootfs.
 
 upstreamable: n/a for the series (not LodOS code; license unknown). No LodOS glue patches yet.
+
+## What
+
+No LodOS patches. The build applies the zenithblue kbase series at build time from `third_party/src` (not tracked here); see the sections above.
+
+## Why
+
+glibc aarch64 PanVK with the kbase backend for Mali-G720 (D30, D31).
+
+## Test
+
+Cross build compiles (986/986 targets) and `/dev/mali%d` is present in the `.so` (verified 2026-11-28). Not run on a device yet (T171).
+
+## Upstreamable
+
+n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY until license cleared (UPSTREAM.md row `panvk-kbase`).

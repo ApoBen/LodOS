@@ -16,3 +16,19 @@ Pinned commit: `a49a4075228f4801dadc1eee584aed33fe8ea4ce`.
 - **Why:** tawcroot does not change the kernel cwd on guest entry. A launcher started from a host path outside the rootfs (for example `/`) gives a guest whose `getcwd()` returns ENOENT. Login shells then print `getcwd() failed: No such file or directory`, and `pwd` and Python `os.getcwd()` fail. Reproduce: `(cd / && tawcroot -r ROOTFS -- /bin/sh -c pwd)` before the patch prints the error.
 - **How tested:** `scripts/tawcroot-spike.sh` on PC x86_64 with `build/pc-rootfs`. Before the patch: `TAWCROOT_FAIL pwd` (getcwd ENOENT). After: `TAWCROOT_OK pwd => /`. apt-get, dpkg, python3 ssl, `/proc/self/fd` and the fork/exec loop still pass. The patch was also verified on a clean pin: revert, let the spike apply it, rebuild with `make -C tawcroot tawcroot` (`-Werror` clean), run again.
 - **Upstreamable:** yes. It is a generic fix for guests started with a cwd outside the root, and it does not depend on LodOS. It is a 13-line change. Before submitting upstream, check the tawc CONTRIBUTING rules and the project's test layout (`tawcroot/test.sh`), and add a handler or integration test if upstream requires one.
+
+## What
+
+0001 (pin a49a407) and its rebase for main c031f3d: when the inherited host cwd is outside the guest view, the launcher chdirs to the rootfs before loading the guest.
+
+## Why
+
+Without it, guest shells fail `getcwd()` with ENOENT (`pwd`, Python `os.getcwd()`).
+
+## Test
+
+`scripts/tawcroot-spike.sh`: before the patch `TAWCROOT_FAIL pwd`; after it `TAWCROOT_OK pwd => /`. Details above.
+
+## Upstreamable
+
+Yes (UPSTREAM.md row `tawc`). Issue draft `docs/upstream/tawc-issue.md`, not posted.
