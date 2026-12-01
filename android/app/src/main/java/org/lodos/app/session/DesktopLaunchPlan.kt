@@ -66,6 +66,14 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             // /opt/wlr-lodos adds the nested no-DRM GLES2 output used by the tablet.
             val turnipGpu = deviceEnv["LODOS_GPU_DRIVER"] == "turnip" &&
                 File(filesDir, "rootfs/opt/wlr-lodos/lib").isDirectory
+            val rendererEnv = if (turnipGpu) mapOf(
+                "WLR_RENDERER" to "gles2",
+                "WLR_RENDERER_ALLOW_SOFTWARE" to "1",
+                "GALLIUM_DRIVER" to "zink",
+                "EGL_PLATFORM" to "surfaceless",
+                "LODOS_WLR_NODRM" to "1",
+                "LD_LIBRARY_PATH" to "/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu",
+            ) else mapOf("WLR_RENDERER" to "pixman")
             val spec = GuestSpec(
                 paths = paths,
                 lite = lite,
@@ -77,16 +85,8 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 ) + extraBinds,
                 extraEnv = mapOf(
                     "WLR_BACKENDS" to "wayland",
-                    "WLR_RENDERER" to "pixman",
                     "WLR_NO_HARDWARE_CURSORS" to "1",
-                ) + if (turnipGpu) mapOf(
-                    "WLR_RENDERER" to "gles2",
-                    "WLR_RENDERER_ALLOW_SOFTWARE" to "1",
-                    "GALLIUM_DRIVER" to "zink",
-                    "EGL_PLATFORM" to "surfaceless",
-                    "LODOS_WLR_NODRM" to "1",
-                    "LD_LIBRARY_PATH" to "/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu",
-                ) else emptyMap() + extraEnvOverride,
+                ) + rendererEnv + extraEnvOverride,
                 waylandDisplay = "$GUEST_DISPLAY_DIR/$SOCKET_NAME",
                 lodosInit = true,
                 lodosInitArgs = listOf(
