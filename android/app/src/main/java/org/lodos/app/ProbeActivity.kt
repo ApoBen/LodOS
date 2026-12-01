@@ -236,7 +236,7 @@ class ProbeActivity : Activity() {
                     export DEBIAN_FRONTEND=noninteractive
                     missing=""
                     for p in phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
-                             libglib2.0-bin gnome-settings-daemon-common librsvg2-common xkb-data; do
+                             libglib2.0-bin gnome-settings-daemon-common hicolor-icon-theme shared-mime-info; do
                       dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
                     done
                     for p in systemd systemd-sysv dbus-user-session libpam-systemd; do
@@ -246,7 +246,7 @@ class ProbeActivity : Activity() {
                       apt-get update -q
                       apt-get install -y -q --allow-remove-essential --no-install-recommends \
                         phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
-                        libglib2.0-bin gnome-settings-daemon-common librsvg2-common xkb-data \
+                        libglib2.0-bin gnome-settings-daemon-common hicolor-icon-theme shared-mime-info \
                         systemd- systemd-sysv- dbus-user-session- libpam-systemd-
                       apt-get clean
                     fi
@@ -313,7 +313,7 @@ class ProbeActivity : Activity() {
                     apt-get update -q
                     apt-get install -y -q --no-install-recommends \
                       gnome-shell xwayland xwayland-run dbus-system-bus-common gnome-session-bin mutter-common-bin \
-                      adwaita-icon-theme gsettings-desktop-schemas fonts-cantarell \
+                      adwaita-icon-theme librsvg2-common hicolor-icon-theme shared-mime-info gsettings-desktop-schemas fonts-cantarell \
                       systemd- systemd-sysv- dbus-user-session- libpam-systemd-
                     apt-get clean
                 """.trimIndent(),
