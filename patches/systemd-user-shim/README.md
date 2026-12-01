@@ -17,3 +17,10 @@ What: `Manager.GetUnit` returns `org.freedesktop.systemd1.Error.NoSuchUnit` (new
 Why: gnome-session expects `NoSuchUnit` from GetUnit for absent units; the stub made absent units look present (docs/research/systemd1-shim-smoke.md gaps). Applies on top of 0001.
 Test: `cargo test` in the pinned tree (new `test_unknown_unit_is_not_known`); `scripts/test-systemd-shim.sh` asserts NoSuchUnit for `nope.service` and object path for a known, not-running fixture.
 Upstreamable: yes; NoSuchUnit is the public systemd1 error contract. Open: transient scopes are not tracked, so GetUnit on a scope from StartTransientUnit returns NoSuchUnit; a broken unit file also reads as unknown.
+
+## 0003-systemd1-ResetFailed-UnsetAndSetEnvironment-Version-.patch
+
+What: Adds `Manager.ResetFailed()` (no-op: failed state is not tracked), `Manager.UnsetAndSetEnvironment(as, as)` (unsets names, then sets validated `KEY=VALUE` pairs; nothing changes on an invalid assignment), and the read-only Manager properties `Version` (crate version) and `Features` (empty), served via `org.freedesktop.DBus.Properties.Get/GetAll`. `SetEnvironment` values are now passed to services spawned by `StartUnit`/`RestartUnit` through the new `Supervisor::start_service_with_env`; the unit's own `Environment=` overrides them. `start_service` keeps its signature.
+Why: docs/research/systemd1-shim-smoke.md gaps: ResetFailed, UnsetAndSetEnvironment and Manager properties were untested, and SetEnvironment was stored but never reached units. gnome-session and flatpak call these. Applies on top of 0002.
+Test: `cargo test --release` in the pinned tree (`test_unset_and_set_environment`, `test_reset_failed_is_noop`, `test_manager_env_reaches_unit_and_unit_env_overrides`); `scripts/test-systemd-shim.sh` asserts ResetFailed, UnsetAndSetEnvironment, Properties.Get on Version/Features, and that a fixture unit sees a SetEnvironment variable.
+Upstreamable: yes; these are public systemd1 Manager API members and the manager environment semantics (manager env first, unit Environment= wins) match systemd. Open: `Features` is empty, and ResetFailed has nothing to reset until failure state is tracked.

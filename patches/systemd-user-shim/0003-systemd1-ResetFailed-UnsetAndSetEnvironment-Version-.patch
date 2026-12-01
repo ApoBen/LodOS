@@ -1,0 +1,209 @@
+From 158882111e2b2a64ad698a3cb19383806757508b Mon Sep 17 00:00:00 2001
+From: LodOS <lodos@localhost>
+Date: Wed, 2 Dec 2026 01:51:04 +0300
+Subject: [PATCH] systemd1: ResetFailed, UnsetAndSetEnvironment,
+ Version/Features, apply SetEnvironment to units
+
+---
+ src/dbus/manager.rs       | 49 +++++++++++++++++++++++++++++++++++++--
+ src/supervisor/process.rs | 10 ++++++++
+ tests/manager_test.rs     | 38 ++++++++++++++++++++++++++++++
+ tests/supervisor_test.rs  | 37 +++++++++++++++++++++++++++++
+ 4 files changed, 132 insertions(+), 2 deletions(-)
+
+diff --git a/src/dbus/manager.rs b/src/dbus/manager.rs
+index b984ff6..b6261f0 100644
+--- a/src/dbus/manager.rs
++++ b/src/dbus/manager.rs
+@@ -132,7 +132,10 @@ impl Manager {
+                 match unit {
+                     Unit::Service(service) => {
+                         info!("Starting service '{}'...", service.name());
+-                        if let Err(e) = self.supervisor.start_service(&service) {
++                        if let Err(e) = self
++                            .supervisor
++                            .start_service_with_env(&service, &self.environment())
++                        {
+                             warn!("Error starting service '{}': {}", service.name(), e);
+                             if unit_name == name {
+                                 return Err(zbus::fdo::Error::Failed(e));
+@@ -209,7 +212,7 @@ impl Manager {
+     }
+ 
+     /// Sets manager environment variables from "KEY=VALUE" assignments
+-    async fn set_environment(&self, assignments: Vec<String>) -> zbus::fdo::Result<()> {
++    pub async fn set_environment(&self, assignments: Vec<String>) -> zbus::fdo::Result<()> {
+         info!("SetEnvironment called: {} assignment(s)", assignments.len());
+         let parsed = assignments
+             .iter()
+@@ -219,6 +222,48 @@ impl Manager {
+         Ok(())
+     }
+ 
++    /// Unsets the variables in `names`, then sets `assignments`; nothing changes if an assignment is invalid
++    pub async fn unset_and_set_environment(
++        &self,
++        names: Vec<String>,
++        assignments: Vec<String>,
++    ) -> zbus::fdo::Result<()> {
++        info!(
++            "UnsetAndSetEnvironment called: {} unset, {} set",
++            names.len(),
++            assignments.len()
++        );
++        let parsed = assignments
++            .iter()
++            .map(|a| Self::parse_assignment(a).map_err(zbus::fdo::Error::InvalidArgs))
++            .collect::<zbus::fdo::Result<Vec<_>>>()?;
++        let mut env = self.environment.lock().unwrap();
++        for name in &names {
++            env.remove(name);
++        }
++        env.extend(parsed);
++        Ok(())
++    }
++
++    /// No-op: the shim does not track failed units yet
++    // shortcut: failed state is never recorded, so ResetFailed has nothing to clear; upgrade when Restart=/failure tracking lands
++    pub async fn reset_failed(&self) -> zbus::fdo::Result<()> {
++        info!("ResetFailed called (no-op)");
++        Ok(())
++    }
++
++    /// systemd version string reported by Properties.Get/GetAll
++    #[zbus(property)]
++    async fn version(&self) -> String {
++        env!("CARGO_PKG_VERSION").to_string()
++    }
++
++    /// No optional features are compiled in
++    #[zbus(property)]
++    async fn features(&self) -> String {
++        String::new()
++    }
++
+     /// Stops a running unit
+     async fn stop_unit(
+         &self,
+diff --git a/src/supervisor/process.rs b/src/supervisor/process.rs
+index d240f4c..7ef9dd6 100644
+--- a/src/supervisor/process.rs
++++ b/src/supervisor/process.rs
+@@ -26,6 +26,15 @@ impl Supervisor {
+ 
+     /// Spawns the process defined in the service unit (guaranteed by type to have ExecStart)
+     pub fn start_service(&self, unit: &ServiceUnit) -> Result<u32, String> {
++        self.start_service_with_env(unit, &HashMap::new())
++    }
++
++    /// Like `start_service`, with manager-level variables (SetEnvironment); the unit's own Environment= wins
++    pub fn start_service_with_env(
++        &self,
++        unit: &ServiceUnit,
++        manager_env: &HashMap<String, String>,
++    ) -> Result<u32, String> {
+         let program = &unit.exec_start[0];
+         let args = &unit.exec_start[1..];
+         let name = unit.name();
+@@ -47,6 +56,7 @@ impl Supervisor {
+         let mut cmd = std::process::Command::new(program);
+         cmd.args(args);
+ 
++        cmd.envs(manager_env);
+         for (k, v) in &unit.environment {
+             cmd.env(k, v);
+         }
+diff --git a/tests/manager_test.rs b/tests/manager_test.rs
+index 20c8978..745c801 100644
+--- a/tests/manager_test.rs
++++ b/tests/manager_test.rs
+@@ -63,3 +63,41 @@ fn test_unknown_unit_is_not_known() {
+     );
+     assert!(!manager.is_known_unit("t304-absent.service"));
+ }
++
++#[tokio::test]
++async fn test_unset_and_set_environment() {
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::new()),
++        Arc::new(Supervisor::new()),
++    );
++    manager
++        .set_environment(vec!["A=1".into(), "B=2".into()])
++        .await
++        .unwrap();
++    manager
++        .unset_and_set_environment(vec!["A".into()], vec!["C=3".into()])
++        .await
++        .unwrap();
++    let env = manager.environment();
++    assert!(!env.contains_key("A"));
++    assert_eq!(env["B"], "2");
++    assert_eq!(env["C"], "3");
++
++    // An invalid assignment is rejected before anything is unset
++    assert!(
++        manager
++            .unset_and_set_environment(vec!["B".into()], vec!["=bad".into()])
++            .await
++            .is_err()
++    );
++    assert_eq!(manager.environment()["B"], "2");
++}
++
++#[tokio::test]
++async fn test_reset_failed_is_noop() {
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::new()),
++        Arc::new(Supervisor::new()),
++    );
++    assert!(manager.reset_failed().await.is_ok());
++}
+diff --git a/tests/supervisor_test.rs b/tests/supervisor_test.rs
+index ef865e1..6a6f6e6 100644
+--- a/tests/supervisor_test.rs
++++ b/tests/supervisor_test.rs
+@@ -86,3 +86,40 @@ fn test_supervisor_non_existent_binary_fails() {
+     assert!(result.is_err());
+     assert!(!supervisor.is_running("test-invalid.service"));
+ }
++
++#[test]
++fn test_manager_env_reaches_unit_and_unit_env_overrides() {
++    let dir = std::env::temp_dir().join(format!("t307-env-{}", std::process::id()));
++    std::fs::create_dir_all(&dir).unwrap();
++    let out = dir.join("env.out");
++    let _ = std::fs::remove_file(&out);
++
++    let supervisor = Supervisor::new();
++    let mut unit = sample_service(
++        "t307-env.service",
++        vec!["/bin/sh", "-c", "printf %s \"$A-$B\" > \"$0\"", out.to_str().unwrap()],
++    );
++    unit.environment.insert("B".to_string(), "unit".to_string());
++    let manager_env: HashMap<String, String> =
++        [("A", "manager"), ("B", "manager")]
++            .into_iter()
++            .map(|(k, v)| (k.to_string(), v.to_string()))
++            .collect();
++
++    supervisor
++        .start_service_with_env(&unit, &manager_env)
++        .expect("should start");
++
++    let mut got = String::new();
++    for _ in 0..100 {
++        if let Ok(s) = std::fs::read_to_string(&out)
++            && !s.is_empty()
++        {
++            got = s;
++            break;
++        }
++        std::thread::sleep(std::time::Duration::from_millis(50));
++    }
++    assert_eq!(got, "manager-unit");
++    let _ = std::fs::remove_dir_all(&dir);
++}
+-- 
+2.56.1
+

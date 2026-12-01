@@ -1,6 +1,6 @@
 # systemd1 shim smoke test (T301, T-C)
 
-Target: patched `third_party/src/systemd-user-shim` (branch `lodos/t299-start-transient-setenv`, HEAD `ec297a3`; adds `StartTransientUnit` scope stub + `SetEnvironment`). Release build on host.
+Target: patched `third_party/src/systemd-user-shim` (branch `lodos/t299-start-transient-setenv`, HEAD `1588821` (0001-0003 applied); adds `StartTransientUnit` scope stub + `SetEnvironment`). Release build on host.
 Script: `scripts/test-systemd-shim.sh`. Runs under `dbus-run-session` (private bus, address checked not under `/run/user`). Shim stopped by saved pid; no pattern kills (R78).
 Scope: PC only, host private bus. Guest throwaway rootfs (T-C original spec) not done here.
 
@@ -15,18 +15,22 @@ Scope: PC only, host private bus. Guest throwaway rootfs (T-C original spec) not
 | `GetUnit('lodos-smoke.service')` | unit object path, active | PASS |
 | `StartTransientUnit('lodos-smoke-tr.scope',…)` | job path, no process | PASS |
 | `SetEnvironment(['LODOS_T301=1'])` | empty reply | PASS |
+| `ResetFailed()` (T307, patch 0003, no-op) | empty reply | PASS |
+| `UnsetAndSetEnvironment(['LODOS_T301'], ['LODOS_T307=ok'])` (T307) | empty reply | PASS |
+| `Properties.Get` / `GetAll` Manager `Version`, `Features` (T307) | string | PASS |
+| `SetEnvironment` value reaches a unit spawned by `StartUnit` (T307; fixture writes `$LODOS_T307`) | unit sees `ok` | PASS |
 | `StopUnit('lodos-smoke.service')` | SIGTERM, child exits gracefully, child gone | PASS |
 
 ## Gaps vs gnome-session / flatpak needs (from docs/research/systemd1-dbus-shim.md §table)
 
 Still missing or not verified:
 - `GetUnit` NoSuchUnit for absent units: DONE T304 (patch 0002). Transient scopes are not tracked, so GetUnit on a scope from StartTransientUnit now returns NoSuchUnit (open).
-- `Manager.ResetFailed()` — not tested; add as no-op.
-- `Manager.UnsetAndSetEnvironment` — not tested.
-- `Manager.Get/GetAll` on Manager properties (`Version`, `Features`) — not tested.
-- `Unit.PropertiesChanged` signal on state change — not tested.
-- `Subscribe`/`Unsubscribe` — not tested (no-op ok).
-- `SetEnvironment` stored value: not verified that it reaches spawned units.
+- `Manager.ResetFailed()`: DONE T307 (patch 0003), no-op (failed state not tracked).
+- `Manager.UnsetAndSetEnvironment`: DONE T307 (patch 0003).
+- `Manager.Get/GetAll` on `Version`, `Features`: DONE T307 (patch 0003).
+- `SetEnvironment` stored value reaching spawned units: DONE T307 (patch 0003); unit `Environment=` overrides it.
+- `Unit.PropertiesChanged` signal on state change: not tested.
+- `Subscribe`/`Unsubscribe`: not tested (no-op ok).
 - `JobRemoved` signal emission: code path exists; not asserted by this script.
 
 ## Notes
