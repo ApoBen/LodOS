@@ -144,6 +144,9 @@ EOF
 "${ADB[@]}" shell "chmod 755 $GTH/session.sh"
 
 # 4. Start the session in the guest (PanVK via zink; no DRM, no pixman fallback).
+# The LodOS app's own phoc/phosh hold the abstract wayland socket (other uid): stop our app first (a3 review).
+"${ADB[@]}" shell am force-stop org.lodos.app >/dev/null 2>&1 || true
+sleep 2
 guest "pkill -x phoc 2>/dev/null; pkill -x phosh 2>/dev/null; pkill -x elogind 2>/dev/null; pkill -x dbus-daemon 2>/dev/null; sleep 1; rm -f $GT/phoc.log $GT/dbus.log $GT/sysbus.log $GT/elogind.log; true"
 T0=$(date +%s)
 guest "cd /tmp && $GT/session.sh >$GT/phoc.log 2>&1" &
