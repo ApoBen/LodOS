@@ -1,0 +1,106 @@
+#!/bin/bash
+# T301: smoke test for patched systemd-user-shim (org.freedesktop.systemd1) on a PRIVATE session bus.
+# Runs only under dbus-run-session (never the host bus). Shim is stopped by saved pid only (R78: no pkill by name).
+set -euo pipefail
+export LC_ALL=C
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SHIM_SRC="$ROOT/third_party/src/systemd-user-shim"
+SHIM_BIN="$SHIM_SRC/target/release/systemd-user-shim"
+
+if [ -z "${LODOS_SHIM_PRIVATE:-}" ]; then
+  # Re-exec inside a private bus; the host session bus is never touched.
+  export LODOS_SHIM_PRIVATE=1
+  exec dbus-run-session -- "$0" "$@"
+fi
+
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then echo "FAIL: no private bus"; exit 1; fi
+case "$DBUS_SESSION_BUS_ADDRESS" in *"/run/user/"*) echo "FAIL: bus address points at host /run/user"; exit 1;; esac
+
+(cd "$SHIM_SRC" && cargo build -q --release)
+test -x "$SHIM_BIN" || { echo "FAIL: shim binary missing"; exit 1; }
+
+WORK="$(mktemp -d)"
+SHIM_PID=""
+cleanup() {
+  # Stop only the unit we started and the shim we spawned, by saved pid.
+  if [ -n "$SHIM_PID" ] && kill -0 "$SHIM_PID" 2>/dev/null; then
+    kill -TERM "$SHIM_PID" 2>/dev/null || true
+    wait "$SHIM_PID" 2>/dev/null || true
+  fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+# Unit fixture in a throwaway XDG_CONFIG_HOME (registry checks it first).
+mkdir -p "$WORK/cfg/systemd/user"
+cat > "$WORK/cfg/systemd/user/lodos-smoke.service" <<'EOF'
+[Unit]
+Description=LodOS T301 smoke service
+
+[Service]
+ExecStart=/bin/sleep 300
+EOF
+export XDG_CONFIG_HOME="$WORK/cfg"
+
+"$SHIM_BIN" --debug >"$WORK/shim.log" 2>&1 &
+SHIM_PID=$!
+
+DEST=org.freedesktop.systemd1
+OBJ=/org/freedesktop/systemd1
+MGR=org.freedesktop.systemd1.Manager
+call() { gdbus call --session --dest "$DEST" --object-path "$OBJ" --method "$MGR.$1" "${@:2}"; }
+
+# Wait for the name to be claimed (max ~15s).
+up=0
+for _ in $(seq 1 150); do
+  if gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+       --method org.freedesktop.DBus.NameHasOwner "$DEST" 2>/dev/null | grep -q true; then up=1; break; fi
+  sleep 0.1
+done
+[ "$up" = 1 ] || { echo "FAIL: $DEST not on private bus"; cat "$WORK/shim.log"; exit 1; }
+echo "ok: name claimed on private bus"
+
+fail=0
+check() { # check <label> <haystack> <needle>
+  if grep -qF -- "$3" <<<"$2"; then echo "PASS: $1"; else echo "FAIL: $1 -- got: $2"; fail=1; fi
+}
+
+# 1. GetUnit on an unknown unit: shim returns a stub path (no NoSuchUnit error). StartUnit on unknown: FileNotFound.
+r="$(call GetUnit "'nope.service'" 2>&1 || true)"
+check "GetUnit unknown -> stub object path" "$r" "/org/freedesktop/systemd1/unit/"
+r="$(call StartUnit "'nope.service'" "'replace'" 2>&1 || true)"
+check "StartUnit unknown -> FileNotFound error" "$r" "FileNotFound"
+
+# 2. StartUnit on the fixture service -> job object path.
+r="$(call StartUnit "'lodos-smoke.service'" "'replace'")"
+check "StartUnit lodos-smoke.service -> job path" "$r" "/org/freedesktop/systemd1/job/"
+sleep 1
+svc_pid="$(pgrep -P "$SHIM_PID" -f 'sleep 300' || true)"
+if [ -n "$svc_pid" ]; then echo "PASS: StartUnit spawned child of shim ($svc_pid)"; else echo "FAIL: no child of shim"; fail=1; fi
+
+# 3. GetUnit on the running unit -> object path.
+r="$(call GetUnit "'lodos-smoke.service'")"
+check "GetUnit running unit -> object path" "$r" "/org/freedesktop/systemd1/unit/"
+
+# 4. StartTransientUnit (scope stub, T299 patch).
+r="$(call StartTransientUnit "'lodos-smoke-tr.scope'" "'replace'" "@a(sv) []" "@a(sa(sv)) []")"
+check "StartTransientUnit scope -> job path" "$r" "/org/freedesktop/systemd1/job/"
+
+# 5. SetEnvironment (T299 patch).
+r="$(call SetEnvironment "@as ['LODOS_T301=1']")"
+check "SetEnvironment -> empty reply" "$r" "()"
+
+# 6. StopUnit terminates the child we started.
+call StopUnit "'lodos-smoke.service'" "'replace'" >/dev/null || fail=1
+sleep 1
+if [ -n "$svc_pid" ] && kill -0 "$svc_pid" 2>/dev/null; then
+  echo "FAIL: child $svc_pid still alive after StopUnit"; fail=1
+else
+  echo "PASS: StopUnit reaped child"
+fi
+
+# 7. Shim is still alive after all calls.
+kill -0 "$SHIM_PID" 2>/dev/null || { echo "FAIL: shim died"; cat "$WORK/shim.log"; fail=1; }
+
+[ "$fail" = 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; tail -30 "$WORK/shim.log"; exit 1; }
