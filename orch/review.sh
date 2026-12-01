@@ -7,7 +7,7 @@ if [ -f "$S/claude_limited_until" ] && [ "$now" -lt "$(cat "$S/claude_limited_un
   echo "$(date '+%F %T') REVIEW skipped (claude cooldown)" >> "$L/runner.log"; exit 2; fi
 out="$L/review-$(date +%Y%m%d-%H%M%S).json"
 echo "$(date '+%F %T') REVIEW start" >> "$L/runner.log"
-timeout 45m claude -p "$(cat "$O/review_prompt.md")" --output-format json \
+timeout 45m claude -p "$(cat "$O/review_prompt.md")" --model ${REVIEW_MODEL:-sonnet} --output-format json \
   --dangerously-skip-permissions >"$out" 2>&1
 if grep -qiE 'usage limit|limit reached|rate.?limit|out of (extra )?usage|resets? (at|in)' "$out" \
    && grep -q '"is_error": *true\|"is_error":true' "$out"; then

@@ -332,6 +332,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 21:00 review93 (sonnet): T268-T272,T275 done+accept PASS ok; T254 a1/a2 blocked on lodos-wl SIGSEGV (phone, not sdcard change) -> REVIEW hint rebuild lib/bisect, max 6; queue T254+T267 phone, T273 pcdisplay (Arc), T274 pure PC; no new patches/.
+- 2026-12-01 coord (user OK, budget): review.sh --model sonnet (REVIEW_MODEL), REVIEW_EVERY 2->4 (run.sh change needs restart; review.sh live next review).
 - 2026-12-01 coord (user OK): pushed master to origin (3fba11c..ea884f1).
 - 2026-12-01 coord: push check: 744 unpushed commits, privacy scan clean (only fake ghp_ test fixture) -> push awaits user OK. Upstream: none send-ready today (tawc patch stale vs main, phosh/mesa/wlroots unverified on main, bvw #231 no reply) -> +T275.
 - 2026-12-01 coord: +T274 Flatpak-in-proot spike (user asked fake env). Coord briefly overwrote reviewer T272 (id clash) -> restored from HEAD before runner touched it; coord must ls orch/tasks right before picking an id.
