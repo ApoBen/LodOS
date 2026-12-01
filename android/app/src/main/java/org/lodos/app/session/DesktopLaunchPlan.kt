@@ -38,7 +38,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             deviceEnv: Map<String, String> = emptyMap(),
             extraBinds: List<Pair<String, String>> = emptyList(),
             extraEnvOverride: Map<String, String> = emptyMap(),
-            zeroCopy: Boolean = true,
+            zeroCopy: Boolean = false,
         ): DesktopLaunchPlan {
             val runDir = File(filesDir, "run")
             val displayDir = File(filesDir, DISPLAY_DIR_NAME)

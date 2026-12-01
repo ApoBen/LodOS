@@ -566,6 +566,7 @@ static VkResult wsi_present_one(VkQueue queue, wsi_swapchain *sc, uint32_t idx,
         uint32_t slot;
         int rel = -1;
         int rc = wsi_ahb_swap_acquire(&sc->ahb, 100, &slot, &rel);
+        if (rc == 0 && rel >= 0) rc = wsi_ahb_wait_fence(rel, 100);
         if (rel >= 0) close(rel);
         if (rc == 0)
             rc = wsi_ahb_swap_write(&sc->ahb, slot, im->buf_ptr,

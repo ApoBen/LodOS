@@ -166,6 +166,7 @@ class GuestSessionService : Service() {
             deviceEnv = deviceEnv,
             extraBinds = imeBinds(applicationInfo.nativeLibraryDir, deviceEnv),
             extraEnvOverride = imeGuestEnv(deviceEnv),
+            zeroCopy = settings.zeroCopy,
         )
     }
 

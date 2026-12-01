@@ -6,10 +6,23 @@
 #include "wsi_ahb_swap.h"
 
 #include <errno.h>
+#include <poll.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
+
+int wsi_ahb_wait_fence(int fd, int timeout_ms) {
+    if (fd < 0) return 0;
+    struct pollfd p = { .fd = fd, .events = POLLIN };
+    int rc;
+    do {
+        rc = poll(&p, 1, timeout_ms);
+    } while (rc < 0 && errno == EINTR);
+    if (rc < 0) return -errno;
+    if (rc == 0) return -ETIME;
+    return 0;
+}
 
 int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
                         uint32_t h, uint32_t n) {

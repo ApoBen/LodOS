@@ -15,7 +15,7 @@ class AhbWsiLaunchTest {
     private val files = File(root, "files").apply { mkdirs() }
     private val rootfs = File(files, "rootfs").apply { mkdirs() }
 
-    private fun plan(zeroCopy: Boolean = true) = DesktopLaunchPlan.create(
+    private fun plan(zeroCopy: Boolean = false) = DesktopLaunchPlan.create(
         filesDir = files.absolutePath,
         nativeLibDir = "/native",
         lite = null,
@@ -46,8 +46,15 @@ class AhbWsiLaunchTest {
         assertEquals("0", env["LODOS_ZERO_COPY"])
     }
 
-    @Test fun defaultOmitsZeroCopy() {
+    @Test fun defaultSetsZeroCopyOff() {
         val steps = plan().steps
+        val spec = (steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
+        val env = GuestLaunch.guestEnv(spec)
+        assertEquals("0", env["LODOS_ZERO_COPY"])
+    }
+
+    @Test fun zeroCopyTrueOmitsEnv() {
+        val steps = plan(zeroCopy = true).steps
         val spec = (steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
         val env = GuestLaunch.guestEnv(spec)
         assertFalse(env.containsKey("LODOS_ZERO_COPY"))

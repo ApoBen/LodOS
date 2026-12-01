@@ -481,6 +481,31 @@ static void test_write_padded_stride(void) {
     g_passed++;
 }
 
+static void test_wait_fence_bad_fd(void) {
+    TEST_ASSERT(wsi_ahb_wait_fence(-1, 0) == 0);
+    g_passed++;
+}
+
+static void test_wait_fence_timeout(void) {
+    int p[2];
+    TEST_ASSERT(pipe(p) == 0);
+    TEST_ASSERT(wsi_ahb_wait_fence(p[0], 10) == -ETIME);
+    close(p[0]);
+    close(p[1]);
+    g_passed++;
+}
+
+static void test_wait_fence_ready(void) {
+    int p[2];
+    TEST_ASSERT(pipe(p) == 0);
+    TEST_ASSERT(write(p[1], "x", 1) == 1);
+    TEST_ASSERT(wsi_ahb_wait_fence(p[0], 10) == 0);
+    close(p[0]);
+    close(p[1]);
+    printf("WAIT_FENCE ok\n");
+    g_passed++;
+}
+
 int main(void) {
     test_no_env();
     test_ok();
@@ -491,6 +516,9 @@ int main(void) {
     test_write_roundtrip();
     test_write_guards();
     test_write_padded_stride();
+    test_wait_fence_bad_fd();
+    test_wait_fence_timeout();
+    test_wait_fence_ready();
     printf("WSI_AHB_SWAP_TESTS OK %d\n", g_passed);
     return 0;
 }
