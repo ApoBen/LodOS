@@ -11,11 +11,11 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/development/android}"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/default}"
 PKG=org.lodos.app
 WORK="$ROOT/build/phone-files"; mkdir -p "$WORK" docs/screens
-APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
+APK="$ROOT/android/app/build/outputs/apk/release/app-release.apk"
 SCROLL_FILES=40
 
-(cd android && ./gradlew -q :app:assembleDebug) || { echo "BUILD_FAILED"; exit 1; }
-adb install -r "$APK" >/dev/null || { echo "INSTALL_FAILED"; exit 1; }
+(cd android && ./gradlew -q :app:assembleRelease) || { echo "BUILD_FAILED"; exit 1; }
+adb install -r "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 # $1 goes to the app-uid shell as one single-quoted word (no local expansion); no single quotes inside
 RUN() { adb shell "run-as $PKG sh -c '$1'" | tr -d '\r'; return "${PIPESTATUS[0]}"; }
 
