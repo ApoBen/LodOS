@@ -4,6 +4,7 @@ package org.lodos.app
 
 import android.app.Activity
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
@@ -19,9 +20,11 @@ class BlackActivity : Activity() {
         window.attributes = window.attributes.apply { screenBrightness = 0f }
         setContentView(View(this).apply { setBackgroundColor(Color.BLACK) })
         window.decorView.setBackgroundColor(Color.BLACK)
-        window.insetsController?.let {
-            it.hide(WindowInsets.Type.systemBars())
-            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { // WindowInsetsController is API 30+; minSdk is 29
+            window.insetsController?.let {
+                it.hide(WindowInsets.Type.systemBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
         }
     }
 

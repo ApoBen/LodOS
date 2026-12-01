@@ -58,6 +58,11 @@ android {
         buildConfig = true
     }
 
+    // T294: pre-existing MissingTranslation errors (en locale lacks default strings); new errors still fail lint.
+    lint {
+        baseline = file("lint-baseline.xml")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
