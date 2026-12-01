@@ -110,8 +110,14 @@ val stageAudioDaemon by tasks.registering(Exec::class) {
         relay.copyTo(relayDestination, overwrite = true)
         relayDestination.setExecutable(true, false)
     }
-    doFirst { exec { workingDir(root); commandLine("bash", "scripts/build-audio-relay.sh") } }
 }
+
+val buildAudioRelay by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir.parentFile)
+    commandLine("bash", "scripts/build-audio-relay.sh")
+}
+
+tasks.named("preBuild").configure { dependsOn(stageAudioDaemon, buildAudioRelay) }
 
 tasks.named("preBuild").configure { dependsOn(stageAudioDaemon) }
 
