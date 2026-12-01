@@ -41,20 +41,15 @@ android {
         }
     }
 
+    // Keep the stock ~/.android/debug.keystore for debug AND release: a key change forces an
+    // uninstall on devices and wipes the app rootfs (2026-12-01 incident). Do not add custom keys.
     buildTypes {
         debug {
             isDebuggable = true
-            signingConfig = signingConfigs.create("debug").apply {
-                storeFile = file("${rootProject.buildDir}/debug.keystore")
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
-            }
         }
         release {
             isMinifyEnabled = false
-            // Release build exists but run-as scripts will fail (non-debuggable)
-            // Only use for manual install/verification
+            // non-debuggable: run-as scripts fail; manual verification only
             signingConfig = signingConfigs.getByName("debug")
         }
     }
