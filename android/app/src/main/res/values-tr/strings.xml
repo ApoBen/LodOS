@@ -61,4 +61,19 @@
     <string name="bug_report_share_title">Hata raporunu paylaş</string>
     <string name="bug_report_failed">Hata raporu oluşturulamadı: %1$s</string>
     <string name="bug_report_no_app">Hata raporunu paylaşabilecek uygulama bulunamadı.</string>
+    <!-- T283: aşamalı kurulum/ilk açılış ilerlemesi -->
+    <string name="install_overlay_title">LodOS kuruluyor</string>
+    <string name="install_stage_download">Sistem indiriliyor</string>
+    <string name="install_stage_extract">Dosyalar açılıyor</string>
+    <string name="install_stage_setup">Sistem hazırlanıyor</string>
+    <string name="install_stage_desktop">Masaüstü kuruluyor</string>
+    <string name="install_stage_firstboot">İlk açılış</string>
+    <string name="install_stage_download_detail">Linux kök dosya sistemi indiriliyor</string>
+    <string name="install_stage_extract_detail">Arşiv uygulama depolamasına çıkarılıyor</string>
+    <string name="install_stage_setup_detail">Konuk sistem ve paket listesi hazırlanıyor</string>
+    <string name="install_stage_desktop_detail">Masaüstü bileşenleri kuruluyor</string>
+    <string name="install_stage_firstboot_detail">Masaüstü başlatılıyor…</string>
+    <string name="install_stage_failed">Kurulum başarısız</string>
+    <string name="install_retry">Yeniden denemek için Başlat düğmesine dokunun.</string>
+    <string name="install_progress_description">Kurulum ilerlemesi: %1$d%%</string>
 </resources>

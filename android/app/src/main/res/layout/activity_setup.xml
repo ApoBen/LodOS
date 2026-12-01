@@ -41,6 +41,22 @@
         android:visibility="gone">
 
         <TextView
+            android:id="@+id/setup_stage_overview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:lineSpacingExtra="6dp"
+            android:textColor="#B0BEC5"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/setup_stage_detail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
+
+        <TextView
             android:id="@+id/setup_rootfs_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
