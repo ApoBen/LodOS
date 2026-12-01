@@ -261,7 +261,7 @@ P5 generalize + github + CI
 [x] T189 scripts/phone-guest-panvk.sh DRY_RUN ok (jim build preferred, mali0 bind, vulkaninfo+glesprobe); device-unverified
 [x] T190 opt-in -Plodos.panvkDir asset + BundledDriverInstaller (9 JVM, opt-in APK verified); copies 22MB asset each start -> T193
 [x] T191 tablet wlroots always rebuilt (sha-idempotent), PHOC_RENDERER=zink|pixman, corr upright 1.000 (a1)
-[~] T192 TABLET phosh on zink/Turnip: genuine lockscreen PNG, a1 failed std 7.7>8 -> accept now std>5+bright>2000; wlroots 0002 layer-shell revert (phosh bug)
+[x] T192 TABLET phosh on zink/Turnip: PASS a3 (renderer Turnip Adreno740, std 7.5 bright 4669, phosh ready 4s), docs/screens/T192-tablet-phosh-gpu.png
 [x] T193 installer manifest fast path (lib size+sha256), 13 JVM
 [x] T194 S4 prebuilt: primary Hangover 11.16 debian13 arm64 tar (ARM64EC+FEX), fallback Kron4ek wine 11.22 wow64 + box64; tar unverified -> T195
 [x] T195 scripts/fetch-hangover.sh sha256 = API digest, 4 debs + dxvk-v2.7.1 tar, wine=/usr/bin/wine (a1)
@@ -301,9 +301,11 @@ P5 generalize + github + CI
 [x] T263 ICD AHB mirror waits release fence (wsi_ahb_wait_fence 100ms, 3 pipe tests)
 [x] T264 Settings zero-copy spinner (default off) -> DesktopLaunchPlan zeroCopy, 23 JVM tests
 [x] T265 T260-1 wlr_allocator over AHB slots (native/wlr-ahb), 5 mock tests; release fence waited
-[ ] T266 parity bench: same static busybox host vs guest (cpu1/cpuN/fs/spawn ratio), scripts/parity-bench.sh pc mode
+[x] T266 parity bench pc: cpu1 1.01 cpuN 0.98 fs 0.17 spawn 0.50 (proot syscall cost), docs/parity/pc-20261201.tsv
 [ ] T267 PHONE parity run + docs/PARITY.md (laptop parity table, GPU cite, hard limits; deps T266)
 [ ] T268 T260-2 gles2 renders red into AHB slot (udmabuf mock host, Arc GPU, carbon; deps T265)
+[ ] T254 PHONE Files usable (XDG dirs->sdcard, touch scroll/long-press, new folder) released from demo hold
+[ ] T270 T260-5 scripts/wlr-ahb-inject.sh copies native/wlr-ahb+ICD files into wlroots work tree, 3 build scripts, README (pure PC)
 [ ] T269 wsi_ahb_swap_destroy drains queued RELEASE before FREE (pure C test; from T265 NOTES)
 (live status: task files frontmatter)
 
@@ -325,6 +327,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 19:45 review92: T192 ok (Turnip renderer + PNG metrics), T266 ok (pc tsv, ratios sane); T267 a1 fail (phone, retrying); T254 hold->todo (demo over); +T270 wlroots AHB inject (pure PC); T260-3 integration task deferred until T268 result. No new patches/.
 - 2026-12-01 19:06 coord: T267 a1 lost to z.ai overload -> attempt refunded; run.sh zai branch: overloaded/529 -> cooldown, not fail (needs runner restart).
 - 2026-12-01 18:45 review91: T261 (Arc sums=60 distinct=60) + T265 (5 tests, fence waited) ok. T266 running (zai, pcdisplay). +T268 gles2->AHB slot render via udmabuf (GPU, no display lane) +T269 destroy drain (pure C). Runnable: T268,T269,T267(after T266),T192/T196 tablet. No new patches/.
 - 2026-12-01 coord: user goal = laptop-equivalent experience (lodosai.md); +T266 parity bench script (PC) +T267 phone run + docs/PARITY.md.
