@@ -11,7 +11,7 @@ object SystemdUserShim {
     const val TARGET = "usr/local/bin/systemd-user-shim"
     const val SERVICE = "usr/share/dbus-1/services/org.freedesktop.systemd1.service"
     const val ASSET = "systemd-user-shim"
-    private const val SERVICE_FILE = "[D-BUS Service]\nName=org.freedesktop.systemd1\nExec=/usr/local/bin/systemd-user-shim\n"
+    private const val SERVICE_FILE = "[D-BUS Service]\nName=org.freedesktop.systemd1\nExec=/$TARGET\n"
 
     /** Returns true if the binary was (re)written. Missing asset (source returns null) = no-op. Binary rewritten only when its sha-256 differs; service file always rewritten (cheap). */
     fun install(rootfs: File, source: () -> InputStream?): Boolean {
