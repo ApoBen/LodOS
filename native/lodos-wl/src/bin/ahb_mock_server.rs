@@ -22,7 +22,6 @@ use std::{
 };
 
 use lodos_wl::{
-    ahb_pool::MemfdAllocator,
     ahb_server::{serve, AhbConnection, PresentSink, PresentedFrame},
 };
 
@@ -203,7 +202,9 @@ fn parse_args() -> Result<Config, String> {
     })
 }
 
+#[cfg(target_os = "linux")]
 fn run(cfg: Config) -> Result<(), String> {
+    use lodos_wl::ahb_pool::MemfdAllocator;
     let listener = SeqpacketListener::bind(&cfg.sock_path)
         .map_err(|e| format!("failed to bind {}: {e}", cfg.sock_path.display()))?;
     let presented = Arc::new(AtomicUsize::new(0));
@@ -225,10 +226,13 @@ fn run(cfg: Config) -> Result<(), String> {
         let sink = HexDumpSink {
             presented: Arc::clone(&presented),
         };
-        let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink);
-        let borrowed: BorrowedFd<'_> = client_fd.as_fd();
-        if let Err(e) = serve(borrowed, &mut conn) {
-            return Err(format!("session error: {e}"));
+        #[cfg(target_os = "linux")]
+        {
+            let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink);
+            let borrowed: BorrowedFd<'_> = client_fd.as_fd();
+            if let Err(e) = serve(borrowed, &mut conn) {
+                return Err(format!("session error: {e}"));
+            }
         }
     }
 
@@ -243,8 +247,16 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if let Err(err) = run(cfg) {
-        eprintln!("ahb-mock-server: {err}");
+    #[cfg(target_os = "linux")]
+    {
+        if let Err(err) = run(cfg) {
+            eprintln!("ahb-mock-server: {err}");
+            return ExitCode::FAILURE;
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        eprintln!("ahb-mock-server: not supported on non-Linux targets");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
