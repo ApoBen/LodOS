@@ -344,7 +344,7 @@ P5 generalize + github + CI
 
 [ ] T301 systemd1 shim smoke on private bus (PC)  [ ] T302 aarch64 static build (PC, deps T301)  [ ] T303 app bundle+install shim asset (gradle, deps T302)
 
-[ ] T304 shim NoSuchUnit patch0002 (PC)  [ ] T305 app shim Exec/args verify (gradle)  [ ] T306 phone shim smoke (phone, deps T289,T304,T305)
+[ ] T304 shim NoSuchUnit patch0002 (PC)  [ ] T305 app shim Exec/args verify (gradle)  [ ] T306 phone shim smoke (phone, deps T304,T305)  [ ] T307 shim gaps patch0003 (PC)  [ ] T308 PC phosh session w/ shim (pcdisplay)  [ ] T309 app stage shim into guest (gradle)
 
 ## OPEN (need user)
 - 2026-12-01 USER DIRECTIVE systemd HYBRID, HIGH PRIORITY: build a hybrid so apps needing systemd run comfortably (shim e.g. docker-systemctl-replacement for packaged units/systemctl + user manager for GNOME 49+ session: real systemd --user if T276 shows it works, else lodos-init D-Bus org.freedesktop.systemd1 subset). Reviewer: when T276 is done, split its VERDICT into small implementation tasks (PC guest first, then rootfs/app integration, then phone) and queue them ahead of other non-blocking work. T274 (Flatpak) now deps T276.
@@ -365,6 +365,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 01:50 review: T298-T305 accepts PASS, quality ok (runs ~1min each; shim device-untested). Phone not on adb -> T306 dep on T289 dropped. +T307 PC patch, +T308 PC session consumer test, +T309 gradle wiring. Reuse: systemd-user-shim (already).
 - 12-02 review: T301-T303 PASS, quality ok (gap: dbus Exec no args, GetUnit stub, no device test). +T304 PC patch, +T305 gradle, +T306 phone (after T289). Reuse: systemd-user-shim.
 - 12-02 review: T295-T300 done, accepts PASS, quality ok (shim not device-tested yet). +T301 smoke, +T302 aarch64 build, +T303 app asset. Phone lane: T289 only. Reuse: glaulher/systemd-user-shim (T296).
 - 12-02 review: T295-T297 accepts PASS, quality ok (gaps: python3 in app pkgs unverified -> T300; phone path untested). Reuse: glaulher/systemd-user-shim (GPL-3.0, stale 2025-11). +T298 +T299 (PC chain), +T300 (gradle). Lanes: T289 phone, T298 PC, T300 gradle. R: T299 depends on young upstream.
