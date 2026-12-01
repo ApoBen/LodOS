@@ -121,6 +121,8 @@ haiku_ok(){ [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; no
   local el=0; [ "${r7%.*}" -gt 0 ] && el=$(( now - (${r7%.*} - 604800) ))
   # state/haiku_pace_off = <task id>: weekly pacing off until that task is done (user one-off boost)
   local po=0 pt; pt=$(cat "$S/haiku_pace_off" 2>/dev/null) && [ -n "$pt" ] && [ "$(field "$T/$pt.md" status)" != done ] && po=1
+  # state/haiku_pace_until = epoch: pacing off for ALL tasks until then (user boost window)
+  pt=$(cat "$S/haiku_pace_until" 2>/dev/null) && [ -n "$pt" ] && [ "$now" -lt "$pt" ] && po=1
   awk -v a="$u5" -v b="$u7" -v c="${HAIKU_5H_CAP:-0.85}" -v d="${HAIKU_7D_CAP:-0.60}" -v e="$el" -v po="$po" \
     'BEGIN{p=0.05+d*e/604800; if(p>d||e<=0||po==1||ENVIRON["HAIKU_PACE"]=="0")p=d; exit !(a<c && b<p)}'; }
 
@@ -168,8 +170,11 @@ $prev"
       log "agy-claude quota $AGYC -> off 6h"; return 0
     fi
   elif agy_limited && codex_limited && haiku_ok; then
-    log "RUN $id a$att implementer=haiku ($(cat "$S/claude_util" 2>/dev/null))"
-    ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "${HAIKU_MODEL:-haiku}" \
+    # state/opus_until = epoch: retries (attempt>=2) use Opus until then (user boost window for stuck tasks)
+    local hm=${HAIKU_MODEL:-haiku} ou; ou=$(cat "$S/opus_until" 2>/dev/null)
+    [ "$att" -ge 2 ] && [ -n "$ou" ] && [ "$(date +%s)" -lt "$ou" ] && hm=opus
+    log "RUN $id a$att implementer=haiku model=$hm ($(cat "$S/claude_util" 2>/dev/null))"
+    ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "$hm" \
        --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
     local hrc=$?; claude_util_save "$out"
     if haiku_hit "$out"; then
