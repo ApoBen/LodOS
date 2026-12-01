@@ -61,6 +61,11 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 settingsEnv["LODOS_ZERO_COPY"] = "0"
             }
             settingsEnv.putAll(deviceEnv)
+            // T280: Adreno/Turnip tablets render phoc with GLES2/zink over the glibc Turnip ICD.
+            // The phone (no PanVK installed) keeps the pixman path. The patched wlroots in
+            // /opt/wlr-lodos adds the nested no-DRM GLES2 output used by the tablet.
+            val turnipGpu = deviceEnv["LODOS_GPU_DRIVER"] == "turnip" &&
+                File(filesDir, "rootfs/opt/wlr-lodos/lib").isDirectory
             val spec = GuestSpec(
                 paths = paths,
                 lite = lite,
@@ -74,7 +79,14 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                     "WLR_BACKENDS" to "wayland",
                     "WLR_RENDERER" to "pixman",
                     "WLR_NO_HARDWARE_CURSORS" to "1",
-                ) + extraEnvOverride,
+                ) + if (turnipGpu) mapOf(
+                    "WLR_RENDERER" to "gles2",
+                    "WLR_RENDERER_ALLOW_SOFTWARE" to "1",
+                    "GALLIUM_DRIVER" to "zink",
+                    "EGL_PLATFORM" to "surfaceless",
+                    "LODOS_WLR_NODRM" to "1",
+                    "LD_LIBRARY_PATH" to "/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu",
+                ) else emptyMap() + extraEnvOverride,
                 waylandDisplay = "$GUEST_DISPLAY_DIR/$SOCKET_NAME",
                 lodosInit = true,
                 lodosInitArgs = listOf(

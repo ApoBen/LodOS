@@ -1,39 +1,134 @@
-# T276 systemd-in-proot spike log (throwaway rootfs build/spike-rootfs-t276; host /proc NOT bound)
-## A1 systemd --user standalone (proot -b /dev only, env -i, XDG_RUNTIME_DIR=/run/user/0)
-A1 rc=1
-## A1b debug run (--log-level=debug --log-target=console)
-rc=1, no output at all (log machinery not reached)
-## A1c guest /proc and cgroup visibility
-ls /proc -> empty; /proc/self/mountinfo: No such file; /sys/fs/cgroup: No such file
-## A2 systemctl --user (system systemctl from package)
-not run: user manager never started (A1 rc=1)
-## A3 lodos systemctl.lodos --help (in-repo shim, build/init)
-Usage: systemctl [OPTIONS] COMMAND [UNIT...]
-Commands: start, stop, restart, status, is-active, enable, disable, list-units, daemon-reload
-## A4 docker-systemctl-replacement systemctl3.py (upstream master files/docker/systemctl3.py)
---help: Usage: systemctl3.py [options] command [name...]
---version: systemd 219 / via systemctl.py 1.7.1311
-daemon-reload + unit parse: 174 ERROR lines (initrd, getty, dbus units; no /etc/initrd-release, no /proc/sys)
-  WARNING:systemctl: (1533) found 33 problems
-is-active(before): inactive
-start rc=3: WARNING:systemctl:simple start not active
-status: Loaded (/etc/systemd/system/t276-spike.service), Active: inactive (dead)
-stop rc=0
-no leftover guest processes after run (readlink /proc/*/root check)
-## A5 gnome-session 49.2 systemd-optional patch (Gentoo mirror, 9462 bytes)
-48:+      install_dir: systemd_userunitdir / 'gnome-session@gnome.target.d',
-53:-    install_dir: systemd_userunitdir / 'gnome-session@gnome.target.d',
-92:-systemd_target = [
-96:-  'gnome-session.target',
-106:-  systemd_target += [
-109:+  systemd_target = [
-113:+    'gnome-session.target',
-124:+    systemd_target += [
-131:-  systemd_target,
-135:+    systemd_target,
-179:-    'leader-systemd.c',
-185:+      'leader-systemd.c',
-## A6 repo metadata (gh api)
-gdraheim/docker-systemctl-replacement license=EUPL-1.2 pushed=2026-08-02 archived=false
-chimera-linux/turnstile license=BSD-2-Clause pushed=2025-12-15 archived=false
-systemd/systemd license=GPL-2.0 pushed=2026-12-01
+# T276 systemd-in-proot spike log
+# rootfs: throwaway build/spike-rootfs-t276 (Debian 13 trixie, systemd 257.13, dbus, python3)
+# R78: every guest command via scripts/spike-sandbox.sh (bwrap private pid/mount/ipc/uts/cgroup
+# namespaces, private /proc, no host /proc or /run/user bind, clearenv). No proot used for PC runs.
+
+## S0 sandbox smoke
+$ scripts/spike-sandbox.sh build/spike-rootfs-t276 /bin/sh -c 'id; ls /proc | head -5; ls /sys/fs/cgroup'
+uid=1000 gid=1000 groups=1000,65534(nogroup)
+1 2 4 5 acpi
+ls: cannot access '/sys/fs/cgroup': No such file or directory
+systemd --version -> systemd 257 (257.13-1~deb13u1)
+
+## A1 systemd --user standalone (private /proc present)
+$ mkdir -p /run/systemd/system /tmp/xdg; chmod 700 /tmp/xdg; export XDG_RUNTIME_DIR=/tmp/xdg
+$ unset DBUS_SESSION_BUS_ADDRESS; systemd --user --log-target=console --log-level=debug
+Trying to run as user instance, but the system has not been booted with systemd.
+# with /run/systemd/system created (sd_booted() workaround):
+rc=1, no console output (sandbox has no /dev/console; a regular /dev/console file did not help)
+$ strace -f -o /tmp/sd.strace systemd --user
+statfs("/sys/fs/cgroup/", 0x7ffc4a31eea0) = -1 ENOENT (No such file or directory)
+exit_group(1)
+# syscall is the cgroup2 check; no cgroup => user manager refuses to start.
+
+## A2 cgroup2 attempts in sandbox
+$ mkdir -p /sys/fs/cgroup            # plain ext4 dir
+rc=1; strace: statfs("/sys/fs/cgroup/", {f_type=EXT2_SUPER_MAGIC, ...}) = 0 ... exit_group(1)
+$ mount -t cgroup2 none /sys/fs/cgroup
+mount: /sys/fs/cgroup: must be superuser to use mount.
+rc=32
+# bwrap gives no CAP_SYS_ADMIN; host delegation would still be required.
+# Phone guest: Android has /sys/fs/cgroup but not delegated/writable to the app (same blocker
+# as rootless podman/systemd-in-userns, https://github.com/containers/podman/issues/21008).
+
+## A3 systemctl3.py (docker-systemctl-replacement) - packaged unit, /proc present
+# master 15a2509 (2026-08-02), systemctl.py 1.7.1311, EUPL-1.2
+$ printf 'lodos:x:1000:1000:Spike:/root:/bin/bash\n' >> /etc/passwd   # getpwuid(1000)
+$ /usr/local/bin/systemctl3.py daemon-reload
+dr_rc=0   (stderr warnings only: initrd units, WantedBy=lodos-phosh.target unknown)
+$ /usr/local/bin/systemctl3.py start dbus.service
+start_rc=0
+$ /usr/local/bin/systemctl3.py is-active dbus.service
+active
+$ /usr/local/bin/systemctl3.py status dbus.service | head -4
+dbus.service - D-Bus System Message Bus (lodos)
+    Loaded: loaded (/etc/systemd/system/dbus.service, enabled)
+    Active: active (running)
+$ /usr/local/bin/systemctl3.py stop dbus.service
+stop_rc=0
+# dbus.service is the real packaged/overridden lodos unit, with
+# ExecStartPre=/usr/local/lib/lodos/sysbus-prep and ExecStart=/usr/bin/dbus-daemon --nofork.
+
+## A4 systemctl3.py --user - user unit
+$ cat ~/.config/systemd/user/t276-user.service
+[Unit]
+Description=T276 user spike
+[Service]
+Type=simple
+ExecStart=/bin/sleep 300
+$ /usr/local/bin/systemctl3.py --user start t276-user.service; echo ustart_rc=$?
+ustart_rc=0
+$ /usr/local/bin/systemctl3.py --user is-active t276-user.service; echo uactive_rc=$?
+active
+uactive_rc=0
+$ /usr/local/bin/systemctl3.py --user stop t276-user.service; echo ustop_rc=$?
+ustop_rc=0
+
+## A4b same shim invoked as `systemctl` (PATH drop-in)
+$ ln -sf /opt/dsr/systemctl3.py /usr/local/bin/systemctl
+$ systemctl --version | head -1
+systemd 219
+$ systemctl start t276-spike.service; echo start_rc=$?
+start_rc=0
+$ systemctl is-active t276-spike.service
+active
+$ systemctl --user start t276-user.service; echo ustart_rc=$?
+ustart_rc=0
+$ systemctl --user is-active t276-user.service
+active
+$ systemctl stop t276-spike.service; systemctl --user stop t276-user.service
+cleanup_rc=0
+
+## A5 systemctl3.py D-Bus surface
+$ grep -nE 'org\.freedesktop\.systemd1|dbus|DBus|StartTransientUnit' systemctl3.py
+132:      dbus*
+2413:        if haveType not in ["simple", "exec", "forking", "notify", "oneshot", "dbus", "idle"]:
+# only a Type=dbus unit name, no bus service. 0 hits for org.freedesktop.systemd1;
+# the shim never owns a bus name.
+
+## A6 earlier proot run (pre-R78, kept for the record)
+# proot -b /dev only, no /proc in guest: systemctl3.py start -> rc=3
+# "simple start not active" (it cannot find the main PID). Retested above with /proc => works.
+# The real guest launches already bind -b /proc -b /sys
+# (scripts/phone-guest-lib.sh, scripts/phone-run.sh, scripts/pc-guest.sh), so this is not a
+# blocker there.
+
+## A7 systemd-shim (Ubuntu) source inspection
+$ git clone https://git.launchpad.net/ubuntu/+source/systemd-shim; git log -1
+9d5aea2 2016-03-01
+# src/systemd-shim.c: g_bus_own_name(G_BUS_TYPE_SYSTEM, ...) only.
+# methods: GetUnitFileState, DisableUnitFiles, EnableUnitFiles, Reload, Subscribe,
+#          Unsubscribe, StopUnit, StartUnit, StartTransientUnit  (backed by Upstart)
+# no GetUnit, no ResetFailed, no SetEnvironment/UnsetAndSetEnvironment, no Unit.ActiveState.
+# no session bus, no user manager. Dead 2016; no Upstart on Debian 13 => not testable/usable.
+
+## A8 emulation prototype: org.freedesktop.systemd1 subset on a private session bus
+# /root/t276-api-test.py (~100 lines, PyGObject); server owns org.freedesktop.systemd1 on
+# $DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/t276bus; client uses GDBus.
+$ python3 /root/t276-api-test.py serve & SRV=$! ; sleep 1
+READY org.freedesktop.systemd1
+$ python3 /root/t276-api-test.py call
+GetUnit -> /org/freedesktop/systemd1/unit/gnome_2dsession_2dwayland_40gnome_2etarget
+GetUnit unknown -> GDBus.Error:org.freedesktop.systemd1.NoSuchUnit: nope.target
+CALL ResetFailed ()
+CALL UnsetAndSetEnvironment (['OLD'], ['XDG_SESSION_TYPE=wayland'])
+ActiveState before -> inactive
+ActiveState after -> active
+StopUnit ok
+client_rc=0
+$ kill $SRV   # only the PID we started, inside the private pid ns
+# covers: GetUnit, StartUnit, StopUnit, ResetFailed, SetEnvironment, UnsetAndSetEnvironment,
+# Unit.ActiveState (+ PropertiesChanged). StartTransientUnit was not needed by the client test
+# but is a straight no-op/bookkeeping addition.
+
+## A9 gnome-session 49.0 source (git tag 49.0, git describe -> 49.0)
+# removed builtin service manager in 49.beta; units unsupported without a systemd user manager.
+# leader-systemd.c: GetUnit, Unit.ActiveState, StartUnit(fail), StartUnit(shutdown,
+#                    replace-irreversibly), ResetFailed, PropertiesChanged wait on
+#                    graphical-session-pre.target
+# gsm-util.c: UnsetAndSetEnvironment(as,as) at startup, SetEnvironment(as) on update
+# gnome-session-ctl.c: StartUnit(shutdown), StopUnit(dbus.service)
+# gnome-desktop gnome-systemd.c: StartTransientUnit(name,"fail",{Description,PIDs,CollectMode})
+# gsm-manager.c: sd_notify READY=1 / STATUS=... / STOPPING=1 (units Type=notify)
+# gentoo gnome-session-49.2-Make-systemd-optional.patch: removes init-worker, requires the
+# distro to supply its own leader => build-time only, not a runtime substitute.
