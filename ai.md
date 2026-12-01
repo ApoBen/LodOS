@@ -307,6 +307,7 @@ P5 generalize + github + CI
 [ ] T254 PHONE Files usable (XDG dirs->sdcard, touch scroll/long-press, new folder) released from demo hold
 [ ] T270 T260-5 scripts/wlr-ahb-inject.sh copies native/wlr-ahb+ICD files into wlroots work tree, 3 build scripts, README (pure PC)
 [ ] T269 wsi_ahb_swap_destroy drains queued RELEASE before FREE (pure C test; from T265 NOTES)
+[ ] T271 CI drivers.yml: native arm64 runner (ubuntu-24.04-arm, debian:trixie) builds glibc Turnip + Jim PanVK -> artifacts; scripts native mode
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -327,6 +328,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord: Copilot Student = 200 AI credits/mo (~$2, auto model only) -> NOT a runner implementer. +T271 CI arm64 driver builds. NOTE local master 733 commits ahead of origin: CI only runs after user-approved push.
+- 2026-12-01 20:10 coord (user OK): Haiku on (rm HAIKU_OFF), 7d cap 0.60 + pacing default on (HAIKU_PACE=0 disables); claude_util was stale (real weekly 5%). Needs runner restart.
 - 2026-12-01 19:45 review92: T192 ok (Turnip renderer + PNG metrics), T266 ok (pc tsv, ratios sane); T267 a1 fail (phone, retrying); T254 hold->todo (demo over); +T270 wlroots AHB inject (pure PC); T260-3 integration task deferred until T268 result. No new patches/.
 - 2026-12-01 19:06 coord: T267 a1 lost to z.ai overload -> attempt refunded; run.sh zai branch: overloaded/529 -> cooldown, not fail (needs runner restart).
 - 2026-12-01 18:45 review91: T261 (Arc sums=60 distinct=60) + T265 (5 tests, fence waited) ok. T266 running (zai, pcdisplay). +T268 gles2->AHB slot render via udmabuf (GPU, no display lane) +T269 destroy drain (pure C). Runnable: T268,T269,T267(after T266),T192/T196 tablet. No new patches/.
