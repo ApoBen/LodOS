@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# T281: also prints PHOC_INI_MODE (phoc output mode, follows orientation).
 # T280: real app path on the tablet: current debug APK in the launcher -> phosh desktop on
 # GPU (phoc gles2 -> Mesa zink -> glibc Turnip ICD, direct KGSL). Leaves the desktop visible,
 # prints APP_GL_RENDERER=<string> and saves docs/screens/T280-tablet-app.png. TABLET_SERIAL only.
@@ -13,7 +14,7 @@ source orch/local/env 2>/dev/null || true
 ADB=(adb -s "$TABLET_SERIAL")
 PKG=org.lodos.app
 APK=android/app/build/outputs/apk/debug/app-debug.apk
-PNG=docs/screens/T280-tablet-app.png
+PNG=docs/screens/T281-tablet-landscape.png
 OUT=build/tablet-app-showcase
 mkdir -p "$OUT" docs/screens
 
@@ -106,6 +107,8 @@ ensure_app_runtime
 "${ADB[@]}" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 "${ADB[@]}" shell am force-stop $PKG
 "${ADB[@]}" logcat -c
+# T281: drop the previous run's init.log, else the ready check can match a stale session
+guest_sh "rm -f files/rootfs/tmp/lodos-desk/init.log" >/dev/null
 "${ADB[@]}" shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 
 ready=0; R=
@@ -133,8 +136,11 @@ case "$R" in
   *) echo "renderer is not Turnip/Adreno: $R" >&2; exit 1 ;;
 esac
 
+# T281: phoc output mode as actually written (must match the current orientation)
+echo "PHOC_INI_MODE=$(guest_sh 'grep -h ^mode= files/rootfs/tmp/lodos-desk-*.ini | head -1 | cut -d= -f2')"
+
 sleep 3
-"${ADB[@]}" exec-out screencap -p > "$OUT/T280-tablet-app.png"
-[ -s "$OUT/T280-tablet-app.png" ] || { echo "empty screencap" >&2; exit 1; }
-cp "$OUT/T280-tablet-app.png" "$PNG"
+"${ADB[@]}" exec-out screencap -p > "$OUT/T281-tablet-landscape.png"
+[ -s "$OUT/T281-tablet-landscape.png" ] || { echo "empty screencap" >&2; exit 1; }
+cp "$OUT/T281-tablet-landscape.png" "$PNG"
 echo "APP_DESKTOP_READY=1 PNG=$PNG"

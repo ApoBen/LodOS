@@ -213,3 +213,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }
+
+// T281: JVM tests run under LC_ALL=C in the accept lane; non-ASCII dir names (HomeLinksTest) need a UTF-8 JVM
+tasks.withType<Test>().configureEach { environment("LC_ALL", "C.UTF-8") }

@@ -276,8 +276,9 @@ class GuestSessionService : Service() {
             val dmgr = getSystemService(android.hardware.display.DisplayManager::class.java)
             @Suppress("DEPRECATION")
             dmgr.getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(dm)
-            val w = minOf(dm.widthPixels, dm.heightPixels)
-            val h = maxOf(dm.widthPixels, dm.heightPixels)
+            // T281: current orientation as-is; min/max forced portrait and stretched landscape tablets
+            val w = dm.widthPixels
+            val h = dm.heightPixels
             val profile = org.lodos.app.device.DeviceClass.classify(AndroidDeviceFacts.read(this))
             File(rootfs, "tmp/lodos-desk-phoc.ini").apply {
                 parentFile?.mkdirs()
