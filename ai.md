@@ -301,6 +301,8 @@ P5 generalize + github + CI
 [x] T263 ICD AHB mirror waits release fence (wsi_ahb_wait_fence 100ms, 3 pipe tests)
 [x] T264 Settings zero-copy spinner (default off) -> DesktopLaunchPlan zeroCopy, 23 JVM tests
 [ ] T265 T260-1 wlr_allocator over AHB slots (native/wlr-ahb wraps wsi_ahb_swap; pure C mock test; deps T263)
+[ ] T266 parity bench: same static busybox host vs guest (cpu1/cpuN/fs/spawn ratio), scripts/parity-bench.sh pc mode
+[ ] T267 PHONE parity run + docs/PARITY.md (laptop parity table, GPU cite, hard limits; deps T266)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -321,6 +323,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord: user goal = laptop-equivalent experience (lodosai.md); +T266 parity bench script (PC) +T267 phone run + docs/PARITY.md.
 - 2026-12-01 18:40 review90: T260/T263/T264 ok (accept PASS; fence wait + setting diff read; design doc licensing sane). +T265 wlr AHB allocator (pure C, headers sanity-checked). T261 running (pcdisplay). Tablet T192/T196 todo (offline); phone holds kept. No new patches/.
 - 2026-12-01 18:25 coord: 9router re-enabled (rm ROUTER_OFF); run.sh router branch: 503/high demand -> 10min model cooldown, not a failed attempt (runner restarted 18:26, active; R74 fix live too). lodos-phone keeper restarted.
 - 2026-12-01 18:25 review89: T259/T262 ok (accept PASS, mirror code read; code landed in T262 commit R67); fixed T255 accept SIGPIPE (nm|grep -q -> herestring); +T263 release-fence wait (pure C) +T264 zero-copy setting default off (gradle); T260 running (pcdisplay), T261 next; phone holds kept (T248/T250/T251/T254, coord decides); tablet offline; no new patches/.
