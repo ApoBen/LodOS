@@ -339,6 +339,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord: user wants installer-style staged progress (Windows/macOS-like) instead of black screen during first run -> +T283 (5 stages, apt Status-Fd percent, DisplayActivity overlay until first frame).
 - 2026-12-01 23:30 coord: build.gradle.kts broken by T254 a5 revert (create("debug") duplicate + missing debug.keystore) -> coord fixed: stock ~/.android/debug.keystore for debug+release (tablet install uses it, SHA256 1E:56..). Never add custom signing keys (R79). Phone app uninstalled (user OK), restore via phone-app-desktop-test.sh running.
 - 2026-12-01 23:20 coord: phone app crash on launch = lodos-wl SIGSEGV null keymap (xkbcommon new_from_names) because app rootfs (XKB data) wiped by 22:52 reinstall -> +T282 fallback keymap, never crash. Installed APK = release (key K_release), debug APK 23:03 key mismatch -> restore needs uninstall (user OK pending). Runner STOPPED by coord 23:16 to stop T254 cycling the phone app. T254.md says status done (agent-written, not runner) -> reviewer verify.
 - 2026-12-01 coord: tablet desktop stretched ~2.5x: GuestSessionService forces portrait mode (min/max) on landscape tablet -> +T281 (deps T280) follow real orientation + JVM test + PHOC_INI_MODE check. User: keep Haiku pacing bypass -> haiku_pace_off=T281.
