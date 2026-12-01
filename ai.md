@@ -342,6 +342,8 @@ P5 generalize + github + CI
 [x] T295 systemctl shim wired (guest-setup/pc-guest)  [x] T296 systemd1 shim research VERDICT reuse glaulher/systemd-user-shim  [x] T297 app shim install+test
 [ ] T298 clone/pin/test systemd-user-shim (PC)  [ ] T299 patch StartTransientUnit+SetEnvironment (PC, deps T298)  [ ] T300 app guest python3 pkg + test (gradle)  [ ] T289 phone zero-copy
 
+[ ] T301 systemd1 shim smoke on private bus (PC)  [ ] T302 aarch64 static build (PC, deps T301)  [ ] T303 app bundle+install shim asset (gradle, deps T302)
+
 ## OPEN (need user)
 - 2026-12-01 USER DIRECTIVE systemd HYBRID, HIGH PRIORITY: build a hybrid so apps needing systemd run comfortably (shim e.g. docker-systemctl-replacement for packaged units/systemctl + user manager for GNOME 49+ session: real systemd --user if T276 shows it works, else lodos-init D-Bus org.freedesktop.systemd1 subset). Reviewer: when T276 is done, split its VERDICT into small implementation tasks (PC guest first, then rootfs/app integration, then phone) and queue them ahead of other non-blocking work. T274 (Flatpak) now deps T276.
 - 2026-12-01 RESOLVED 9router: local key OK again, ROUTER_OFF removed. 1 upstream gemini key in 9router panel still 401 (user: replace in panel localhost:20128).
@@ -361,6 +363,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 review: T295-T300 done, accepts PASS, quality ok (shim not device-tested yet). +T301 smoke, +T302 aarch64 build, +T303 app asset. Phone lane: T289 only. Reuse: glaulher/systemd-user-shim (T296).
 - 12-02 review: T295-T297 accepts PASS, quality ok (gaps: python3 in app pkgs unverified -> T300; phone path untested). Reuse: glaulher/systemd-user-shim (GPL-3.0, stale 2025-11). +T298 +T299 (PC chain), +T300 (gradle). Lanes: T289 phone, T298 PC, T300 gradle. R: T299 depends on young upstream.
 - 12-02 01:40 review: T291-T294 accepts PASS, quality ok. Systemd HYBRID directive: T285 shim shipped but unwired -> +T295 wire (PC), +T296 systemd1 D-Bus reuse research (PC), +T297 app step (gradle). Lanes: phone T288/T289, PC T295/T296, gradle T297. T274 next = host-side spawner (after T296). T196 parked (tablet off).
 - 12-02 01:30 review: T290,T292 accepts PASS, quality ok. Lanes: T288 phone(T289 queued behind), T291 PC; +T293 rotation research (PC), +T294 lint (gradle). T196 unpark still pending (tablet/wine smoke; needs T290 build check by user/tablet).
