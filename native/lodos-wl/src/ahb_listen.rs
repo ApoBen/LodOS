@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicUsize, Ordering},
-        Arc,
+        Arc, OnceLock,
     },
     thread::{self, JoinHandle},
 };
@@ -31,6 +31,19 @@ static CONN_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
 /// Count of presented frames for AHB_WSI_PRESENT debug logging.
 static PRESENTED_COUNT: AtomicUsize = AtomicUsize::new(0);
+
+/// Checksum log cadence in frames (LODOS_AHB_WSI_SUM_EVERY, default 60 = T257).
+fn sum_interval_from(value: Option<&str>) -> usize {
+    value
+        .and_then(|v| v.parse().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or(60)
+}
+
+fn sum_interval() -> usize {
+    static EVERY: OnceLock<usize> = OnceLock::new();
+    *EVERY.get_or_init(|| sum_interval_from(env::var("LODOS_AHB_WSI_SUM_EVERY").ok().as_deref()))
+}
 
 /// FNV-1a 64-bit checksum over a presented AHB buffer slot's pixel data (T257).
 pub fn slot_checksum(buf: &crate::ahb_pool::AllocatedBuffer) -> std::io::Result<u64> {
@@ -87,8 +100,8 @@ impl PresentSink for ImmediateReleaseSink {
             eprintln!("AHB_WSI_PRESENT slot={} frame={}", slot_id, frame_num);
         }
 
-        // T257: checksum first presented frame of the process and every 60th frame
-        if frame_num == 0 || frame_num % 60 == 0 {
+        // T257: checksum first presented frame of the process and every 60th (env-overridable) frame
+        if frame_num % sum_interval() == 0 {
             match slot_checksum(frame.buffer) {
                 Ok(sum) => eprintln!("AHB_WSI_SUM slot={} sum={:016x}", slot_id, sum),
                 Err(e) => eprintln!("AHB_WSI_SUM slot={} err={}", slot_id, e),
@@ -350,6 +363,14 @@ mod tests {
         if let Ok(v) = old {
             let _ = std::env::set_var("LODOS_AHB_WSI_SOCK", v);
         }
+    }
+
+    #[test]
+    fn sum_interval_parsing() {
+        assert_eq!(sum_interval_from(None), 60);
+        assert_eq!(sum_interval_from(Some("1")), 1);
+        assert_eq!(sum_interval_from(Some("0")), 60);
+        assert_eq!(sum_interval_from(Some("nope")), 60);
     }
 
     #[test]
