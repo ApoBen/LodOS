@@ -326,6 +326,10 @@ P5 generalize + github + CI
 [x] T285 systemd shim ship+sandbox selftest (pure PC, T276 verdict)
 [ ] T286 upstream hygiene: patches READMEs What/Why/Test/Upstreamable + UPSTREAM.md rows (pure docs)
 [ ] T287 gradle health: testDebugUnitTest+assembleDebug green (gradle lane)
+[ ] T288 PHONE ArtCraft install+run (phone)
+[ ] T289 PHONE zero-copy present AHB->PanVK, FPS on/off (phone, opus retries)
+[ ] T290 wine anon-copy patch + apply-check + README/UPSTREAM (pure PC, carbon, deps T279)
+[ ] T291 native cargo test+clippy health (pure PC)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -356,6 +360,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 review: T267/T273/T279/T282/T283/T286/T287 done, accepts ok. Queue: T284,T274 running; +T290 wine patch (then unpark T196 w/ attempts reset after build), +T291 native health. Phone lane: T288 then T289.
 - 12-02 00:15 review: T267 (PARITY.md ok), T283, T285, T254 accepts PASS, quality ok. Queue thin (T282,T284 todo) -> +T286 docs audit, +T287 gradle health. Running: T273 pcdisplay, T274, T279 phone. T279.md has uncommitted runner status edit (normal).
 - 12-01 23:40 review: T276/T278/T280/T281 accepts PASS, quality ok. +T284 icons fix (librsvg2-common missing), +T285 systemctl shim (reuse docker-systemctl-replacement, T276 verdict). Lanes: gradle T283 | phone T254 | PC T282/T284/T285 | pcdisplay T273. Phone-only left: T267/T279 (phone lane busy by T254).
 - 12-01 23:28 coord: phone grid shows Hesap Makinesi/Saatler/Web/terminal, icons '?' (icon theme missing in desktop pkg set?). T254 a6 + T281 a2 running.
