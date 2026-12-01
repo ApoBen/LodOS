@@ -170,6 +170,7 @@ LodOS uses a minimal Debian 13 (`trixie`) rootfs:
   ```bash
   bash scripts/pc-guest.sh setup
   ```
+- **systemctl shim** (T285/T295): non-systemd guests get `/usr/local/bin/systemctl` from `scripts/install-systemctl-shim.sh <rootfs-dir>` (vendored `docker-systemctl-replacement` `systemctl3.py`, needs `python3` in the guest). It is installed by `scripts/pc-guest.sh setup` (host rootfs) and by `scripts/guest-setup.sh` (pushed to the phone rootfs, skipped when the sha matches). `scripts/make-rootfs-release.sh` does not install it: the base Debian tarball has no `python3`, so the shim is added at guest setup or first run. Test: `bash scripts/selftest-systemctl-shim.sh`.
 - **Phone `adb` spike rootfs & setup** (non-APK testing under `/data/local/tmp/lodos`):
   - `scripts/phone-rootfs.sh`: pushes and unpacks the rootfs on the device.
   - `scripts/guest-setup.sh`: configures `apt`/`dpkg` for `proot` (`APT::Sandbox::User "root"`, `force-unsafe-io`, Android `aid_inet` groups, DNS, `policy-rc.d`) and installs `PKGS` (default: `dbus procps python3-minimal libpython3-stdlib`).
