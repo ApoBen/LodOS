@@ -33,3 +33,11 @@ Pinned upstream: `https://github.com/glaulher/systemd-user-shim` @ `de32c7883fbc
 - Source: third_party clone at `ec297a3` (pinned `de32c78` + patch 0001 StartTransientUnit/SetEnvironment). Script refuses to build if patch 0001 is missing.
 - Result: `ELF 64-bit LSB executable, ARM aarch64, statically linked`, 6.77 MB, build ~23 s.
 - Run under qemu-aarch64: not run (qemu-aarch64 not installed). Guest smoke test still pending (T-C).
+
+## Bus selection / Exec args (T305)
+
+- Upstream `src/lib.rs`: only CLI flag is `-d/--debug` (optional). No bus flag, no `--user`.
+- Bus: `zbus::connection::Builder::session()` -> reads `DBUS_SESSION_BUS_ADDRESS` (fallback `$XDG_RUNTIME_DIR/bus`). dbus-daemon sets it for D-Bus-activated services.
+- Therefore `Exec=/usr/local/bin/systemd-user-shim` with no args is correct. Absolute path satisfies D-Bus activation. No change to SERVICE_FILE.
+- Test `SystemdUserShimTest` asserts the Exec line. `orch/accept/T305.sh` PASS (4/4 tests, 0 failures).
+- Not verified on a live guest bus (needs T-C smoke test).
