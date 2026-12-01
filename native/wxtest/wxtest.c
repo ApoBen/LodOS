@@ -41,6 +41,7 @@ static int file_cow(int fd, int *ret) {
   void *p = mmap(NULL, PAGE, PROT_READ | PROT_WRITE, MAP_PRIVATE, fd, 0);
   if (p == MAP_FAILED) return errno;
   memcpy(p, code, sizeof code);
+  __builtin___clear_cache((char *)p, (char *)p + PAGE);  // icache sync before running new code
   if (mprotect(p, PAGE, PROT_READ | PROT_EXEC)) return errno;
   *ret = ((fn_t)p)();
   return 0;
@@ -61,6 +62,7 @@ static int anon(int rwx, int *ret) {
   void *p = mmap(NULL, PAGE, prot, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED) return errno;
   memcpy(p, code, sizeof code);
+  __builtin___clear_cache((char *)p, (char *)p + PAGE);
   if (!rwx && mprotect(p, PAGE, PROT_READ | PROT_EXEC)) return errno;
   *ret = ((fn_t)p)();
   return 0;
