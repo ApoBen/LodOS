@@ -10,3 +10,10 @@ What: Adds `org.freedesktop.systemd1.Manager.StartTransientUnit` as a stub that 
 Why: Both methods are part of the systemd1 Manager interface that session clients use but the shim lacked (docs/research/systemd1-dbus-shim.md §5, T-B). Not yet reproduced against a real GNOME/Flatpak session; that is T-C.
 Test: `cargo test` in the pinned tree: existing tests pass, plus `test_parse_assignment` (split on first `=`, empty value allowed, rejects missing or empty key) and `test_manager_environment_starts_empty`.
 Upstreamable: yes; the methods are part of the public systemd1 Manager API and the Open items before upstreaming: applying the manager environment to spawned services, and tracking transient scopes so `GetUnit` reports them.
+
+## 0002-getunit-return-nosuchunit-for-unknown-units.patch
+
+What: `Manager.GetUnit` returns `org.freedesktop.systemd1.Error.NoSuchUnit` (new `SystemdError` D-Bus error enum) when the unit has no unit file in the search path and is not supervised. Known units still get an object path. `LoadUnit` keeps the stub object path. Shared export logic moved to `Manager::export_unit`.
+Why: gnome-session expects `NoSuchUnit` from GetUnit for absent units; the stub made absent units look present (docs/research/systemd1-shim-smoke.md gaps). Applies on top of 0001.
+Test: `cargo test` in the pinned tree (new `test_unknown_unit_is_not_known`); `scripts/test-systemd-shim.sh` asserts NoSuchUnit for `nope.service` and object path for a known, not-running fixture.
+Upstreamable: yes; NoSuchUnit is the public systemd1 error contract. Open: transient scopes are not tracked, so GetUnit on a scope from StartTransientUnit returns NoSuchUnit; a broken unit file also reads as unknown.

@@ -1,0 +1,155 @@
+From 96cbac53f9eedf5ca489088313655e1f4b4294fc Mon Sep 17 00:00:00 2001
+From: LodOS <lodos@localhost>
+Date: Wed, 2 Dec 2026 01:45:57 +0300
+Subject: [PATCH] GetUnit: return org.freedesktop.systemd1.Error.NoSuchUnit for
+ unknown units
+
+LoadUnit keeps the stub object path. Known = unit file in search path or supervised.
+---
+ src/dbus/manager.rs   | 79 ++++++++++++++++++++++++++++++-------------
+ tests/manager_test.rs | 10 ++++++
+ 2 files changed, 65 insertions(+), 24 deletions(-)
+
+diff --git a/src/dbus/manager.rs b/src/dbus/manager.rs
+index 38ba88d..b984ff6 100644
+--- a/src/dbus/manager.rs
++++ b/src/dbus/manager.rs
+@@ -10,6 +10,15 @@ use zbus::interface;
+ use zbus::object_server::SignalEmitter;
+ use zbus::{ObjectPath, OwnedObjectPath};
+ 
++/// systemd1 error names; NoSuchUnit is what real systemd returns for unknown units
++#[derive(Debug, zbus::DBusError)]
++#[zbus(prefix = "org.freedesktop.systemd1.Error")]
++pub enum SystemdError {
++    #[zbus(error)]
++    ZBus(zbus::Error),
++    NoSuchUnit(String),
++}
++
+ pub struct Manager {
+     next_job_id: AtomicU32,
+     registry: Arc<UnitRegistry>,
+@@ -49,6 +58,40 @@ impl Manager {
+         Ok((job_id, path))
+     }
+ 
++    /// A unit is known when it has a unit file in the search path or is currently supervised
++    pub fn is_known_unit(&self, name: &str) -> bool {
++        self.supervisor.is_running(name) || self.registry.find_unit(name).is_some()
++    }
++
++    /// Exports the unit object at its path (shared by GetUnit and LoadUnit)
++    async fn export_unit(
++        &self,
++        conn: &zbus::Connection,
++        name: String,
++    ) -> zbus::fdo::Result<OwnedObjectPath> {
++        let sanitized = Self::sanitize_unit_name(&name);
++        let unit_path_str = format!("/org/freedesktop/systemd1/unit/{}", sanitized);
++        let unit_path = OwnedObjectPath::try_from(unit_path_str.as_str())
++            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
++
++        let description = self
++            .registry
++            .find_unit(&name)
++            .map(|u| u.description().to_string())
++            .unwrap_or_else(|| name.clone());
++        let is_target = name.ends_with(".target");
++
++        let unit_iface =
++            UnitInterface::new(name, description, Arc::clone(&self.supervisor), is_target);
++
++        let _ = conn
++            .object_server()
++            .at(unit_path.as_ref(), unit_iface)
++            .await;
++
++        Ok(unit_path)
++    }
++
+     /// Pure function that sanitizes unit names into valid D-Bus object paths
+     pub fn sanitize_unit_name(name: &str) -> String {
+         name.replace('.', "_2e")
+@@ -214,12 +257,12 @@ impl Manager {
+         self.start_unit(emitter, name, mode).await
+     }
+ 
+-    /// Returns the D-Bus object path for a unit (e.g. /org/freedesktop/systemd1/unit/...)
++    /// Returns the D-Bus object path for a known unit; NoSuchUnit otherwise
+     async fn get_unit(
+         &self,
+         #[zbus(connection)] conn: &zbus::Connection,
+         name: String,
+-    ) -> zbus::fdo::Result<OwnedObjectPath> {
++    ) -> Result<OwnedObjectPath, SystemdError> {
+         let is_active = self.supervisor.is_running(&name);
+         let pid = self.supervisor.get_pid(&name);
+         let total_active = self.supervisor.running_units().len();
+@@ -228,27 +271,15 @@ impl Manager {
+             name, is_active, pid, total_active
+         );
+ 
+-        let sanitized = Self::sanitize_unit_name(&name);
+-        let unit_path_str = format!("/org/freedesktop/systemd1/unit/{}", sanitized);
+-        let unit_path = OwnedObjectPath::try_from(unit_path_str.as_str())
+-            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
+-
+-        let description = self
+-            .registry
+-            .find_unit(&name)
+-            .map(|u| u.description().to_string())
+-            .unwrap_or_else(|| name.clone());
+-        let is_target = name.ends_with(".target");
+-
+-        let unit_iface =
+-            UnitInterface::new(name, description, Arc::clone(&self.supervisor), is_target);
+-
+-        let _ = conn
+-            .object_server()
+-            .at(unit_path.as_ref(), unit_iface)
+-            .await;
+-
+-        Ok(unit_path)
++        if !self.is_known_unit(&name) {
++            return Err(SystemdError::NoSuchUnit(format!(
++                "Unit {} not loaded.",
++                name
++            )));
++        }
++        self.export_unit(conn, name)
++            .await
++            .map_err(|e| SystemdError::ZBus(zbus::Error::from(e)))
+     }
+ 
+     /// Loads a unit
+@@ -258,7 +289,7 @@ impl Manager {
+         name: String,
+     ) -> zbus::fdo::Result<OwnedObjectPath> {
+         info!("LoadUnit called: name='{}'", name);
+-        self.get_unit(conn, name).await
++        self.export_unit(conn, name).await
+     }
+ 
+     /// Called by clients (such as GNOME) to subscribe to signal events
+diff --git a/tests/manager_test.rs b/tests/manager_test.rs
+index 20ec1b6..20c8978 100644
+--- a/tests/manager_test.rs
++++ b/tests/manager_test.rs
+@@ -53,3 +53,13 @@ fn test_manager_environment_starts_empty() {
+     );
+     assert!(manager.environment().is_empty());
+ }
++
++#[test]
++fn test_unknown_unit_is_not_known() {
++    // GetUnit maps this to org.freedesktop.systemd1.Error.NoSuchUnit
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::new()),
++        Arc::new(Supervisor::new()),
++    );
++    assert!(!manager.is_known_unit("t304-absent.service"));
++}
+-- 
+2.56.1
+

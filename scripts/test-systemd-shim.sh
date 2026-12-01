@@ -66,9 +66,12 @@ check() { # check <label> <haystack> <needle>
   if grep -qF -- "$3" <<<"$2"; then echo "PASS: $1"; else echo "FAIL: $1 -- got: $2"; fail=1; fi
 }
 
-# 1. GetUnit on an unknown unit: shim returns a stub path (no NoSuchUnit error). StartUnit on unknown: FileNotFound.
+# 1. GetUnit on an unknown unit -> NoSuchUnit (T304). StartUnit on unknown: FileNotFound.
 r="$(call GetUnit "'nope.service'" 2>&1 || true)"
-check "GetUnit unknown -> stub object path" "$r" "/org/freedesktop/systemd1/unit/"
+check "GetUnit unknown -> NoSuchUnit" "$r" "org.freedesktop.systemd1.Error.NoSuchUnit"
+# GetUnit on a known fixture that is not running yet -> object path (not NoSuchUnit)
+r="$(call GetUnit "'lodos-smoke.service'")"
+check "GetUnit known-not-running -> object path" "$r" "/org/freedesktop/systemd1/unit/"
 r="$(call StartUnit "'nope.service'" "'replace'" 2>&1 || true)"
 check "StartUnit unknown -> FileNotFound error" "$r" "FileNotFound"
 
