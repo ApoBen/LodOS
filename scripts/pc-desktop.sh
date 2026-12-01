@@ -12,6 +12,8 @@
 #   init-phosh: T045 guest boots via /sbin/lodos-init (scripts/pc-guest-init.sh units: dbus -> elogind ->
 #          session bus -> phoc -> phosh) -> docs/screens/T045-init-phosh.png, then SIGTERM lodos-init and
 #          check every guest proc exited (no orphans); lodos-init log -> build/T045-init-phosh.log
+#   shim-phosh: T308 phosh session with systemd1 shim (dbus-activated, RUST_LOG from LODOS_GUEST_RUST_LOG,
+#          session dbus-monitor from LODOS_DBUS_MONITOR (guest path)) -> docs/screens/T308-shim-phosh.png, build/T308-shim-phosh.log
 #   apps: T050 app smoke on the init-phosh boot: unlock, then per app (foot, gnome-text-editor, gnome-calculator)
 #          launch from the app grid search, wait mapped (guest wlrctl foreign-toplevel app_ids), PNG
 #          docs/screens/T050-<app>.png, close (wlrctl toplevel close), verify gone; prints `APP <name> ok`;
@@ -46,6 +48,8 @@ case "$MODE" in
          PHOSH_LOG=$ROOT/build/T050-apps.log;;
   xwayland) PNG=docs/screens/T065-xterm.png; CLIENT=phosh; SETTLE=${PC_DESKTOP_WAIT:-8}
          PHOSH_LOG=$ROOT/build/T065-xwayland.log;;
+  shim-phosh) PNG=docs/screens/T308-shim-phosh.png; CLIENT=phosh; SETTLE=${PC_DESKTOP_WAIT:-8}
+         PHOSH_LOG=$ROOT/build/T308-shim-phosh.log;;
   osk) PNG=; CLIENT=phosh; SETTLE=${PC_DESKTOP_WAIT:-8}
          PHOSH_LOG=$ROOT/build/T147-osk.log;;
   *) log "unknown mode $MODE"; exit 2;;
@@ -136,6 +140,9 @@ printf '[core]\nxwayland=%s\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$XWAYLAND"
 
 GENV=()
 [ "$MODE" = phosh-home ] && GENV=(LODOS_PHOSH_NOAUTH=1)
+# T308: passthrough to the guest env (pc-guest.sh uses env -i)
+[ -n "${LODOS_DBUS_MONITOR:-}" ] && GENV+=(LODOS_DBUS_MONITOR=$LODOS_DBUS_MONITOR)
+[ -n "${LODOS_GUEST_RUST_LOG:-}" ] && GENV+=(RUST_LOG=$LODOS_GUEST_RUST_LOG)
 if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ] || [ "$MODE" = osk ]; then
   if [ "$MODE" = osk ]; then
     LODOS_OSK=squeekboard bash scripts/pc-guest-init.sh

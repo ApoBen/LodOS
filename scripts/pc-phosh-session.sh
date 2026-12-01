@@ -35,6 +35,9 @@ fi
 
 export GSETTINGS_BACKEND=memory XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh
 echo "LODOS starting phoc -E phosh"
-dbus-run-session -- phoc -C "$INI" -E /usr/libexec/phosh 2>&1
+# T308: LODOS_DBUS_MONITOR=<file> records every session-bus message (systemd1 calls) for docs/research/systemd1-shim-consumers.md
+MON=
+[ -n "${LODOS_DBUS_MONITOR:-}" ] && MON="dbus-monitor --session >$LODOS_DBUS_MONITOR 2>&1 & sleep 0.5;"
+dbus-run-session -- sh -c "$MON exec phoc -C \"\$1\" -E /usr/libexec/phosh" sh "$INI" 2>&1
 echo "LODOS phoc exited rc=$?"
 echo "== elogind =="; cat $L/elogind.log; echo "== sysbus =="; cat $L/sysbus.log

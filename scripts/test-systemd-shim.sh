@@ -41,6 +41,11 @@ Description=LodOS T301 smoke service
 [Service]
 ExecStart=/bin/sleep 300
 EOF
+# Env fixture (T307): writes $LODOS_T307 as seen by the spawned process. Unquoted heredoc: \$ stays literal.
+cat > "$WORK/cfg/systemd/user/lodos-env.service" <<EOF
+[Service]
+ExecStart=/bin/sh -c 'printf %s "\$LODOS_T307" > $WORK/env.out; exec sleep 300'
+EOF
 export XDG_CONFIG_HOME="$WORK/cfg"
 
 "$SHIM_BIN" --debug >"$WORK/shim.log" 2>&1 &
@@ -93,6 +98,31 @@ check "StartTransientUnit scope -> job path" "$r" "/org/freedesktop/systemd1/job
 # 5. SetEnvironment (T299 patch).
 r="$(call SetEnvironment "@as ['LODOS_T301=1']")"
 check "SetEnvironment -> empty reply" "$r" "()"
+
+# 5b. ResetFailed, UnsetAndSetEnvironment, Manager properties (T307, patch 0003).
+r="$(call ResetFailed)"
+check "ResetFailed -> empty reply" "$r" "()"
+r="$(call UnsetAndSetEnvironment "@as ['LODOS_T301']" "@as ['LODOS_T307=ok']")"
+check "UnsetAndSetEnvironment -> empty reply" "$r" "()"
+prop() { gdbus call --session --dest "$DEST" --object-path "$OBJ" --method org.freedesktop.DBus.Properties.Get "$MGR" "$1"; }
+r="$(prop Version)"
+check "Properties.Get Version -> string" "$r" "(<'"
+r="$(prop Features)"
+check "Properties.Get Features -> string" "$r" "(<'"
+r="$(gdbus call --session --dest "$DEST" --object-path "$OBJ" --method org.freedesktop.DBus.Properties.GetAll "$MGR")"
+check "Properties.GetAll has Version" "$r" "'Version'"
+
+# 5c. SetEnvironment value reaches a unit spawned by StartUnit (T307 patch 0003).
+r="$(call StartUnit "'lodos-env.service'" "'replace'")"
+check "StartUnit env fixture -> job path" "$r" "/org/freedesktop/systemd1/job/"
+got=""
+for _ in $(seq 1 30); do
+  got="$(cat "$WORK/env.out" 2>/dev/null || true)"
+  [ -n "$got" ] && break
+  sleep 0.1
+done
+if [ "$got" = "ok" ]; then echo "PASS: manager env reached spawned unit"; else echo "FAIL: spawned unit saw LODOS_T307='$got' (want ok)"; fail=1; fi
+call StopUnit "'lodos-env.service'" "'replace'" >/dev/null || fail=1
 
 # 6. StopUnit terminates the child we started.
 call StopUnit "'lodos-smoke.service'" "'replace'" >/dev/null || fail=1
