@@ -26,7 +26,8 @@ struct lodos_ahb_allocator {
     struct wsi_ahb_swap swap;
     int width, height;
     struct lodos_ahb_buffer *bufs[LODOS_AHB_SLOTS];
-    uint32_t next;
+    uint32_t live;   /* buffers alive; wlroots buffers may outlive the allocator */
+    bool destroyed;
 };
 
 struct lodos_ahb_buffer {
@@ -35,15 +36,22 @@ struct lodos_ahb_buffer {
     uint32_t idx;
 };
 
+static void allocator_free(struct lodos_ahb_allocator *a) {
+    wsi_ahb_swap_destroy(&a->swap);
+    free(a);
+}
+
 static void buffer_destroy(struct wlr_buffer *buffer) {
     struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
-    for (uint32_t i = 0; i < b->a->swap.n; i++) {
-        if (b->a->bufs[i] == b) {
-            b->a->bufs[i] = NULL;
-        }
+    struct lodos_ahb_allocator *a = b->a;
+    if (a->bufs[b->idx] == b) {
+        a->bufs[b->idx] = NULL;
     }
     /* Slot fds stay owned by the swap. */
     free(b);
+    if (--a->live == 0 && a->destroyed) {
+        allocator_free(a);
+    }
 }
 
 static bool buffer_get_dmabuf(struct wlr_buffer *buffer,
@@ -75,7 +83,11 @@ static struct wlr_buffer *allocator_create_buffer(struct wlr_allocator *alloc,
                                                   const struct wlr_drm_format *format) {
     struct lodos_ahb_allocator *a = (struct lodos_ahb_allocator *)alloc;
     (void)format;
-    if (width != a->width || height != a->height || a->next >= a->swap.n) {
+    uint32_t idx = 0;
+    while (idx < a->swap.n && a->bufs[idx] != NULL) {
+        idx++;
+    }
+    if (width != a->width || height != a->height || idx >= a->swap.n) {
         return NULL;
     }
 
@@ -84,17 +96,19 @@ static struct wlr_buffer *allocator_create_buffer(struct wlr_allocator *alloc,
         return NULL;
     }
     b->a = a;
-    b->idx = a->next;
+    b->idx = idx;
     wlr_buffer_init(&b->base, &buffer_impl, width, height);
-    a->bufs[a->next] = b;
-    a->next++;
+    a->bufs[idx] = b;
+    a->live++;
     return &b->base;
 }
 
 static void allocator_destroy(struct wlr_allocator *alloc) {
     struct lodos_ahb_allocator *a = (struct lodos_ahb_allocator *)alloc;
-    wsi_ahb_swap_destroy(&a->swap);
-    free(a);
+    a->destroyed = true;
+    if (a->live == 0) {
+        allocator_free(a);
+    }
 }
 
 static const struct wlr_allocator_interface allocator_impl = {
@@ -128,12 +142,39 @@ struct wlr_allocator *wlr_lodos_ahb_allocator_create(uint32_t surface_id,
     return &a->base;
 }
 
+int lodos_ahb_buffer_slot(struct wlr_buffer *buffer) {
+    if (!buffer || buffer->impl != &buffer_impl) {
+        return -1;
+    }
+    return (int)((struct lodos_ahb_buffer *)buffer)->idx;
+}
+
 bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd) {
-    if (!buffer) {
+    if (lodos_ahb_buffer_slot(buffer) < 0) {
         return false;
     }
     struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
-    return wsi_ahb_swap_present(&b->a->swap, b->idx, acquire_fence_fd) == 0;
+    struct wsi_ahb_swap *s = &b->a->swap;
+    /* Consume queued RELEASEs (else the socket fills up); wait boundedly (100 ms)
+     * only if this very slot is still host-owned. */
+    for (int wait_ms = 0;; wait_ms = 100) {
+        uint32_t slot_id = 0;
+        int fence_fd = -1;
+        if (!s->slots[b->idx].host_owned && wait_ms == 0) {
+            wait_ms = 0;
+        }
+        int rc = ahb_wsi_client_wait_release(s->sel.client, &slot_id,
+                                             s->slots[b->idx].host_owned ? 100 : 0,
+                                             &fence_fd, s->slots, s->n);
+        if (fence_fd >= 0) {
+            wsi_ahb_wait_fence(fence_fd, 100);
+            close(fence_fd);
+        }
+        if (rc != 0) {
+            break;
+        }
+    }
+    return wsi_ahb_swap_present(s, b->idx, acquire_fence_fd) == 0;
 }
 
 int lodos_ahb_allocator_wait_release(struct wlr_allocator *alloc,

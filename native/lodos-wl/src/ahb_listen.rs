@@ -46,43 +46,65 @@ fn sum_interval() -> usize {
     *EVERY.get_or_init(|| sum_interval_from(env::var("LODOS_AHB_WSI_SUM_EVERY").ok().as_deref()))
 }
 
-/// FNV-1a 64-bit checksum over a presented AHB buffer slot's pixel data (T257).
-pub fn slot_checksum(buf: &crate::ahb_pool::AllocatedBuffer) -> std::io::Result<u64> {
-    let total_bytes = (buf.stride_bytes as usize)
+/// Reads a slot as tight `width*4` rows via mmap (works for memfd and udmabuf; udmabuf has no pread).
+pub fn read_slot(buf: &crate::ahb_pool::AllocatedBuffer) -> io::Result<Vec<u8>> {
+    let stride = buf.stride_bytes as usize;
+    let row = (buf.width as usize * 4).min(stride);
+    let len = stride
         .checked_mul(buf.height as usize)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "slot size overflow"))?;
-    let mut frame = vec![0u8; total_bytes];
-    let fd = buf.as_fd().as_raw_fd();
-    let mut done = 0usize;
-    while done < frame.len() {
-        let n = unsafe {
-            libc::pread(
-                fd,
-                frame[done..].as_mut_ptr().cast::<libc::c_void>(),
-                frame.len() - done,
-                done as libc::off_t,
-            )
-        };
-        if n < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        if n == 0 {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "slot buffer read EOF"));
-        }
-        done += n as usize;
+    if len == 0 {
+        return Ok(Vec::new());
     }
+    // SAFETY: read-only shared mapping of an fd we own; unmapped before return.
+    let p = unsafe {
+        libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ, libc::MAP_SHARED, buf.as_fd().as_raw_fd(), 0)
+    };
+    if p == libc::MAP_FAILED {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: `p` maps `len` readable bytes.
+    let src = unsafe { std::slice::from_raw_parts(p as *const u8, len) };
+    let mut out = Vec::with_capacity(row * buf.height as usize);
+    for y in 0..buf.height as usize {
+        out.extend_from_slice(&src[y * stride..y * stride + row]);
+    }
+    unsafe { libc::munmap(p, len) };
+    Ok(out)
+}
 
+/// FNV-1a 64-bit checksum over a presented AHB buffer slot's pixel data (T257).
+pub fn slot_checksum(buf: &crate::ahb_pool::AllocatedBuffer) -> std::io::Result<u64> {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for row in 0..buf.height as usize {
-        let row_off = row * buf.stride_bytes as usize;
-        let row_bytes = (buf.width as usize * 4).min(buf.stride_bytes as usize);
-        for i in 0..row_bytes {
-            let b = frame[row_off + i];
-            hash ^= u64::from(b);
-            hash = hash.wrapping_mul(0x100000001b3);
-        }
+    for b in read_slot(buf)? {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x100000001b3);
     }
     Ok(hash)
+}
+
+/// T273: last presented slot (width, height, tight RGBA) re-drawn by headless recomposite.
+#[cfg(feature = "headless")]
+pub static AHB_OVERLAY: std::sync::Mutex<Option<(u32, u32, Vec<u8>)>> = std::sync::Mutex::new(None);
+/// T273: headless framebuffer that presented slots are drawn into (set before `run_listener`).
+#[cfg(feature = "headless")]
+pub static AHB_FB: OnceLock<Arc<std::sync::Mutex<crate::Framebuffer>>> = OnceLock::new();
+
+/// Draws a presented slot into the headless framebuffer at (0,0).
+/// shortcut: assumes one fullscreen nested output (design phase 1); upgrade with surface_id -> layer lookup.
+#[cfg(feature = "headless")]
+fn composite_headless(buf: &crate::ahb_pool::AllocatedBuffer) {
+    let Some(fb) = AHB_FB.get() else { return };
+    let px = match read_slot(buf) {
+        Ok(px) => px,
+        Err(e) => return eprintln!("AHB_WSI_COMPOSITE err={e}"),
+    };
+    if let Ok(mut fb) = fb.lock() {
+        fb.blit(0, 0, buf.width, buf.height, &px, true);
+    }
+    if let Ok(mut ov) = AHB_OVERLAY.lock() {
+        *ov = Some((buf.width, buf.height, px));
+    }
 }
 
 /// Simple sink that counts presented slots and releases immediately (T220-4 wiring).
@@ -109,7 +131,10 @@ impl PresentSink for ImmediateReleaseSink {
             }
         }
 
-        // Release immediately, no real composition (PC headless test for now)
+        #[cfg(feature = "headless")]
+        composite_headless(frame.buffer);
+
+        // Release immediately (headless copies synchronously above)
         self.slot_counter.fetch_add(1, Ordering::Relaxed);
         Ok(None)
     }
