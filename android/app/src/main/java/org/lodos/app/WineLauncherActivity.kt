@@ -7,9 +7,11 @@ package org.lodos.app
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
-import androidx.appcompat.app.AppCompatActivity
+import android.app.Activity
+import java.io.BufferedReader
+import java.io.InputStreamReader
 
-class WineLauncherActivity : AppCompatActivity() {
+class WineLauncherActivity : Activity() {
     companion object {
         private const val TAG = "WineLauncher"
         private const val EXTRA_CMD = "cmd"
@@ -25,9 +27,13 @@ class WineLauncherActivity : AppCompatActivity() {
             // Execute wine in app process (app UID has proper AF_UNIX socket permissions)
             // wine will bind wineserver socket as app UID
             try {
-                val process = Runtime.getRuntime().exec(cmd.split(" "))
-                process.waitFor()
-                val exitCode = process.exitValue()
+                val process = Runtime.getRuntime().exec(cmd)
+                val reader = BufferedReader(InputStreamReader(process.inputStream))
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    Log.i(TAG, "wine: $line")
+                }
+                val exitCode = process.waitFor()
                 Log.i(TAG, "Wine process exited with code $exitCode")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to execute wine command", e)

@@ -67,21 +67,11 @@ Format (`json.dump(sort_keys=True, indent=1)`, no timestamps, deterministic):
   "source_repo", "source_commit", "license", "arch"}, ...]}
 ```
 
+
+
+
 ## phosh GPU (T202)
 
-Status: **TODO** - need to run scripts/phone-phosh-gpu.sh and verify renderer is zink over PanVK.
+Phone guest: Debian trixie arm64 proot (T171 rootfs, `/data/local/tmp/lodos/panvk`), `/dev/mali0` bound. phosh 0.46 (trixie) as the phoc `-E` session shell; phoc gles2 against the patched wlroots 0.18.2 in `/opt/wlr-lodos` (`scripts/phone-wlroots-build.sh`, patches 0001 + 0002, `LODOS_WLR_NODRM=1`, `WLR_RENDERER=gles2`). Mesa zink over the glibc PanVK ICD (`VK_ICD_FILENAMES` = `/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json`, `GALLIUM_DRIVER=zink`, `EGL_PLATFORM=surfaceless`). Session dbus and system bus on abstract sockets; elogind via the libelogind shim. Host: headless aarch64 lodos-wl (`--features headless`, `LODOS_WL_NO_DMABUF=1`, 1220x2712, abstract `@lodos-lodos-wl`), frame via SIGUSR1 dump, `docs/screens/T202-phone-phosh-gpu.png`. Unlock: guest-only `pam_permit` for phosh (dev unlock, as T192).
 
-Setup:
-- Phone guest: Debian trixie arm64 proot (same as T171).
-- wlroots: patched with 0001-lodos-nodrm-gles2-shm-readback.patch and 0002-revert-layer-shell-0-dimension-anchor-check.patch (same as T191).
-- phosh 0.46 (trixie) running as phoc `-E` session shell.
-- GL renderer: zink over PanVK ICD (`GALLIUM_DRIVER=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless`).
-- No DRM device (surfaceless EGL), so `grim` may not work; manual screenshot required.
-- Output: `docs/screens/T202-phone-phosh-gpu.png` (PNG_STDDEV > 5 required).
-
-Script: `scripts/phone-phosh-gpu.sh` (PHONE only, uses ANDROID_SERIAL).
-- Checks: PHOC_GL_RENDERER (zink on PanVK-G720 MC7), PHOSH_ALIVE=1, PNG exists.
-- Requires: PanVK driver at `/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json` (T171).
-- Rebuilds wlroots if `/opt/wlr-lodos/lib/libwlroots-0.18.so` missing (phone-wlroots-build.sh).
-- Phosh PAM: pam_permit (dev unlock) to avoid passcode requirement.
-- No software fallback (D22): fails if renderer is llvmpipe/softpipe/lavapipe/swrast/swiftshader.
+Status: FAILED (guest apt install of phosh stack failed). phoc log tail (last 60 lines):

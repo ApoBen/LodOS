@@ -26,6 +26,13 @@ for deb in "${DEBS[@]}"; do
 done
 "${ADB[@]}" shell "mkdir -p $RFS/tmp" >/dev/null
 
+# 2b. Stage proot into app-private dir: run-as (runas_app domain) cannot exec from /data/local/tmp
+APP_DIR=/data/data/org.lodos.app/files
+APP_RFS=$APP_DIR/rootfs
+for f in libproot.so libproot-loader.so; do
+  "${ADB[@]}" shell "run-as org.lodos.app sh -c 'cat > $APP_DIR/$f && chmod 700 $APP_DIR/$f && mkdir -p $APP_DIR/tmp $APP_DIR/shm'" < "build/proot/arm64/$f"
+done
+
 # 3. Guest: install hangover debs (skip if wine --version already ok)
 WINE_OK=0
 guest 'wine --version >/dev/null 2>&1' && WINE_OK=1 || true
@@ -33,17 +40,30 @@ if [ "$WINE_OK" -eq 0 ]; then
   guest 'export DEBIAN_FRONTEND=noninteractive; cd /tmp && apt-get update -q && apt-get install -y ./hangover*.deb'
 fi
 
+# 3b. Copy the installed rootfs into app-private dir: runas_app cannot read/exec /data/local/tmp rootfs
+"${ADB[@]}" shell "cd $RFS && toybox tar -cf - ." | "${ADB[@]}" shell "run-as org.lodos.app sh -c 'rm -rf $APP_RFS && mkdir -p $APP_RFS && cd $APP_RFS && tar -xf -'"
+
+# Run a command inside the guest as the app user (runas_app domain: AF_UNIX bind to app files works;
+# shell domain bind is denied). env -i sets PATH: proot does not inherit one from run-as.
+app_guest() {
+  local cmd=$1 q
+  q=$(printf '%s' "$cmd" | sed "s/'/'\\\\''/g")
+  "${ADB[@]}" shell "run-as org.lodos.app env PROOT_LOADER=$APP_DIR/libproot-loader.so PROOT_TMP_DIR=$APP_DIR/tmp $APP_DIR/libproot.so -0 -r $APP_RFS --link2symlink --sysvipc --kill-on-exit -b /dev -b $APP_DIR/shm:/dev/shm -b /proc -b /sys -b /dev/kgsl-3d0 -w /root /usr/bin/env -i HOME=/root PATH=/usr/local/bin:/usr/bin:/bin TERM=xterm /bin/sh -c '$q'" | tr -d '\r'
+}
+
 # 4. Guest: create wineprefix dir then wineboot (timeout 600)
+# wineserver refuses a /tmp/.wine-<uid> that other users can access
 echo "=== wineboot ==="
-guest 'mkdir -p /root/.wine-lodos && timeout 600 env WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine wineboot -i'
+app_guest "mkdir -p /root/.wine-lodos /tmp/.wine-0 && chmod 700 /tmp/.wine-0"
+app_guest "timeout 600 env WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine wineboot -i" || true
 
 # 5. Guest: wine version + hello.exe
 echo "=== wine version ==="
-WINE_VER=$(guest 'WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine --version')
+WINE_VER=$(app_guest "WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine --version")
 echo "WINE_VERSION=$WINE_VER"
 
 echo "=== hello.exe ==="
-HELLO_OUT=$(guest 'timeout 300 env WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine /tmp/hello.exe')
+HELLO_OUT=$(app_guest "timeout 300 env WINEPREFIX=/root/.wine-lodos WINEDEBUG=-all HODLL64=libarm64ecfex.dll wine /tmp/hello.exe")
 echo "$HELLO_OUT"
 
 # 6. Save full log
