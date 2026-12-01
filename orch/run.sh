@@ -4,7 +4,7 @@ set -u
 R=/mnt/SSD/LodOS; O=$R/orch; T=$O/tasks; S=$O/state; L=$O/logs
 AGY=$HOME/.gemini/bin/agy
 PHONE=${ANDROID_SERIAL:-}
-REVIEW_EVERY=${REVIEW_EVERY:-2}
+REVIEW_EVERY=${REVIEW_EVERY:-4}
 mkdir -p "$S" "$L"
 exec 9>"$S/lock"; flock -n 9 || { echo "runner already running"; exit 0; }
 cd "$R" || exit 1
