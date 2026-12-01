@@ -1,0 +1,39 @@
+# T274 flatpak-in-proot spike: raw output (trimmed). Guest: Debian 13 rootfs copy build/spike-rootfs-t274.
+# Earlier steps (verbatim excerpts from the same session, before the recorder below):
+# install cc.spek.Spek under proot, real bwrap moved away: triggers failed (no bwrap):
+F: Error running trigger desktop-database.trigger: Failed to execute child process "bwrap" (No such file or directory)
+F: Error running trigger gtk-icon-cache.trigger: Failed to execute child process "bwrap" (No such file or directory)
+F: Error running trigger mime-database.trigger: Failed to execute child process "bwrap" (No such file or directory)
+# flatpak run with a logging FLATPAK_BWRAP (exit 99, argv dumped): flatpak runs ldconfig through bwrap first:
+INVOKED --args 24 ldconfig -X -C /run/ld-so-cache-dir/<hash>.Xp6sfo
+error: ldconfig failed, exit status 25344
+# first shim version: missing "--" support in proot and wrong proc/dev mapping
+proot warning: can't sanitize binding "/--proc": No such file or directory
+proot error: unknown option '--'.
+# shim: unsupported bwrap option --disable-userns / --dir (fixed in shim)
+# guest /tmp is a per-run tmpfs of the sandbox: dumps must go to /root
+### 1. install flatpak in guest under proot (phone-like: bwrap moved away)
+/usr/bin/bwrap.real
+Flatpak 1.16.6
+remote-add rc=0
+Spek	cc.spek.Spek	0.8.5	stable
+### 2. install smallest runnable app (cc.spek.Spek, runtime org.freedesktop.Platform 25.08) under proot
+Skipping: cc.spek.Spek/x86_64/stable is already installed
+install rc=0
+### 3. flatpak run with shim under nested proot (outer proot -> shim proot): fork hang repro, 40s limit
+
+(flatpak run:5): GLib-WARNING **: 21:45:50.051: getpwuid_r(): failed due to unknown user id (0)
+A
+outer_rc=124 (124 = killed by timeout)
+### 4. same app and shim WITHOUT outer proot (sandbox only)
+
+(flatpak run:3): GLib-WARNING **: 21:46:50.066: getpwuid_r(): failed due to unknown user id (1000)
+A
+B
+spek
+C
+rc=0
+### 5. spek binary launched through the sandbox, no DISPLAY (expected GTK init error)
+21:46:50: Error: Unable to initialize GTK+, is DISPLAY set properly?
+### 6. shim selftest
+SHIM_SELFTEST=ok
