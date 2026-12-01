@@ -351,6 +351,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 00:55 coord: T274 Flatpak VERDICT partial: install+remote+app OK under proot, shim works w/o outer proot, nested proot fork-hangs -> next: host-side spawner (DroidDeck BwrapSpawner pattern). Runner restarted 00:52 with opus_task (killed T288/T290/T291 attempts; phone unplugged by user).
 - 12-02 00:47 coord: user: rotating mid-session garbles output/edges (output mode fixed at start, activity rotates) -> +T292 lock DisplayActivity orientation (minimal); live rotation = later task.
 - 12-02 00:40 coord: LOG archived (186 old lines -> docs/ai-log-archive.md, ai.md 108KB->61KB); 9 coord lines wrongly inserted into OPEN moved back to LOG.
 - 12-02 00:33 coord: T289 boost (user ok): haiku_pace_off=T289, new state/opus_task=T289 (run.sh: that task's retries use opus). Runner restart queued after T274/T284 finish.
