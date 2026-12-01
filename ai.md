@@ -338,6 +338,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 23:12 coord: user: LodOS won't open on phone. Cause: app reinstalled fresh 22:52 during T254 a5 (data+rootfs wiped) and phone-files.sh now builds RELEASE (non-debuggable -> run-as scripts break); T254 test also cycling the app now. T254 REVIEW: back to debug APK, never uninstall/pm clear, restore rootfs at end.
 - 2026-12-01 coord: user never saw LodOS on tablet (T192 was shell-only, screen dimmed; tablet APK from 11-28) -> +T280 tablet showcase: latest APK, launcher -> Turnip desktop, screen left ON + screencap.
 - 2026-12-01 22:55 coord: T202 DONE (a4 haiku) PHONE phosh on zink/PanVK-G720 MC7, GNOME_ABOUT_GPU same, PNG docs/screens/T202 sent to user (guest clock UTC: 19:31 vs 22:31 -> TZ not set, minor). haiku pacing bypass auto-ended. review94 (sonnet) good: +T278 bwrap pid/user-ns sandbox (coord re-ran accept: kill -9 -1 inside, host canary alive, PASS) + unparked T276 behind it. Runner gap: ending attempt re-created parked T276.md via setf+add -A.
 - 2026-12-01 23:00 review94: T202 DONE (real PanVK+zink phosh on phone, accept PASS verified); T277 done (wine W^X verdict: anon-copy patch); T196 stays parked until T279 confirms execmod. Unparked T276 behind new T278 (bwrap pid-ns sandbox, fixes R78). Queue: T254 doing(phone/pcdisplay), T267 phone, T273 pcdisplay, T278 pure PC, T279 phone, T276 PC. No gradle task queued (none needed); no new patches/.
