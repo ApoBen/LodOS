@@ -296,13 +296,15 @@ P5 generalize + github + CI
 [x] T258 e2e pixel match guest GUEST_SUM == host AHB_WSI_SUM on lodos-wl (zai a4; impl loosened mock grep in accept, equivalent, review ok)
 [x] T259 wsi_present_one mirrors frame into AHB slot, shm kept; review89: release fence closed w/o wait -> T263 (opencode deepseek a3)
 [x] T260 docs/design/wlr-ahb-target.md: bridge=stubs, labwc-android GPL-2.0 ref-only, tinywl-ANativeWindow GPL-3.0 allocator pattern; patch 0003 plan ~610 lines, 5 steps
-[ ] T261 GPU e2e: vkcube via ICD mirrors into AHB slots (host_wsi.sh WSI_AHB=1, N>=30 sums, D>=2 distinct; pcdisplay; deps T259)
+[x] T261 GPU e2e vkcube via ICD mirrors into AHB slots on Arc: sums=60 distinct=60 (+LODOS_AHB_WSI_SUM_EVERY)
 [x] T262 wsi_ahb_swap slots mapped once at create + padded stride test, 9 tests (opencode a1)
 [x] T263 ICD AHB mirror waits release fence (wsi_ahb_wait_fence 100ms, 3 pipe tests)
 [x] T264 Settings zero-copy spinner (default off) -> DesktopLaunchPlan zeroCopy, 23 JVM tests
-[ ] T265 T260-1 wlr_allocator over AHB slots (native/wlr-ahb wraps wsi_ahb_swap; pure C mock test; deps T263)
+[x] T265 T260-1 wlr_allocator over AHB slots (native/wlr-ahb), 5 mock tests; release fence waited
 [ ] T266 parity bench: same static busybox host vs guest (cpu1/cpuN/fs/spawn ratio), scripts/parity-bench.sh pc mode
 [ ] T267 PHONE parity run + docs/PARITY.md (laptop parity table, GPU cite, hard limits; deps T266)
+[ ] T268 T260-2 gles2 renders red into AHB slot (udmabuf mock host, Arc GPU, carbon; deps T265)
+[ ] T269 wsi_ahb_swap_destroy drains queued RELEASE before FREE (pure C test; from T265 NOTES)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -323,6 +325,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 18:45 review91: T261 (Arc sums=60 distinct=60) + T265 (5 tests, fence waited) ok. T266 running (zai, pcdisplay). +T268 gles2->AHB slot render via udmabuf (GPU, no display lane) +T269 destroy drain (pure C). Runnable: T268,T269,T267(after T266),T192/T196 tablet. No new patches/.
 - 2026-12-01 coord: user goal = laptop-equivalent experience (lodosai.md); +T266 parity bench script (PC) +T267 phone run + docs/PARITY.md.
 - 2026-12-01 18:40 review90: T260/T263/T264 ok (accept PASS; fence wait + setting diff read; design doc licensing sane). +T265 wlr AHB allocator (pure C, headers sanity-checked). T261 running (pcdisplay). Tablet T192/T196 todo (offline); phone holds kept. No new patches/.
 - 2026-12-01 18:25 coord: 9router re-enabled (rm ROUTER_OFF); run.sh router branch: 503/high demand -> 10min model cooldown, not a failed attempt (runner restarted 18:26, active; R74 fix live too). lodos-phone keeper restarted.
