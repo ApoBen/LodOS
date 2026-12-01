@@ -9,6 +9,8 @@ import java.io.InputStream
 object SystemctlShim {
     const val TARGET = "usr/local/bin/systemctl"
     const val ASSET = "systemctl3.py"
+    /** The shim's interpreter; must match scripts/guest-setup.sh PKGS. */
+    val REQUIRED_PACKAGES = listOf("python3-minimal", "libpython3-stdlib")
 
     /** Overwrites on every start: a single small file, so no sha check (shortcut: re-copies each start, upgrade to sha compare if it grows). */
     fun install(rootfs: File, source: () -> InputStream) {
