@@ -34,12 +34,15 @@ enum mock_mode {
     MOCK_CLOSE_ON_ALLOC = 1,
     MOCK_WITHHOLD_RELEASE = 2,
     MOCK_PADDED_STRIDE = 3,
+    MOCK_RELEASE_FENCE = 4, /* each PRESENT gets a RELEASE carrying a fence fd */
 };
 
 struct mock_args {
     int lfd;      /* listening fd, mock accepts on it */
     int sock_fd;  /* accepted conn (-1 once closed) */
     enum mock_mode mode;
+    int releases_sent;  /* bumped after each RELEASE is queued (atomic) */
+    int frees_seen;     /* FREE_SLOT msgs read by the host */
 };
 
 static int make_memfd(size_t sz) {
@@ -100,7 +103,16 @@ static void *mock_server_thread(void *arg) {
         } else if (req.opcode == AHB_OP_PRESENT) {
             /* Host-side present: immediately release the slot back, unless
              * the test asks us to withhold the release. */
-            if (ma->mode != MOCK_WITHHOLD_RELEASE) {
+            if (ma->mode == MOCK_RELEASE_FENCE) {
+                int fence = make_memfd(4);
+                struct lodos_ahb_msg rep = ahb_wsi_msg_init(AHB_OP_RELEASE, req.req_id);
+                rep.surface_id = req.surface_id;
+                rep.slot_id = req.slot_id;
+                rep.flags = AHB_WSI_FLAG_HAS_FD;
+                TEST_ASSERT(ahb_wsi_send_msg(ma->sock_fd, &rep, &fence, 1) == 0);
+                close(fence);
+                __atomic_fetch_add(&ma->releases_sent, 1, __ATOMIC_RELEASE);
+            } else if (ma->mode != MOCK_WITHHOLD_RELEASE) {
                 struct lodos_ahb_msg rep = ahb_wsi_msg_init(AHB_OP_RELEASE, req.req_id);
                 rep.surface_id = req.surface_id;
                 rep.slot_id = req.slot_id;
@@ -108,6 +120,7 @@ static void *mock_server_thread(void *arg) {
                 (void)ahb_wsi_send_msg(ma->sock_fd, &rep, NULL, 0);
             }
         } else if (req.opcode == AHB_OP_FREE_SLOT) {
+            ma->frees_seen++;
             if (req.slot_id < AHB_WSI_CLIENT_MAX_SLOTS &&
                 slot_memfds[req.slot_id] >= 0) {
                 close(slot_memfds[req.slot_id]);
@@ -481,6 +494,43 @@ static void test_write_padded_stride(void) {
     g_passed++;
 }
 
+static void test_destroy_drains_release(void) {
+    char dir[128], path[160];
+    int lfd = setup_listen(8, dir, sizeof(dir), path, sizeof(path));
+
+    struct mock_args ma = { .lfd = lfd, .sock_fd = -1, .mode = MOCK_RELEASE_FENCE };
+    pthread_t th;
+    TEST_ASSERT(pthread_create(&th, NULL, mock_server_thread, &ma) == 0);
+
+    setenv("LODOS_AHB_WSI_SOCK", path, 1);
+    unsetenv("LODOS_ZERO_COPY");
+
+    struct wsi_ahb_swap s;
+    TEST_ASSERT(wsi_ahb_swap_create(&s, 23u, 64u, 32u, 3u) == 0);
+    TEST_ASSERT(s.zero_copy == 1);
+
+    for (uint32_t i = 0; i < 3u; i++) {
+        TEST_ASSERT(wsi_ahb_swap_present(&s, i, -1) == 0);
+    }
+
+    /* Wait until the host has queued all 3 RELEASEs (with fence fds); never read them. */
+    for (int i = 0; i < 5000 && __atomic_load_n(&ma.releases_sent, __ATOMIC_ACQUIRE) < 3; i++) {
+        usleep(1000);
+    }
+    TEST_ASSERT(__atomic_load_n(&ma.releases_sent, __ATOMIC_ACQUIRE) == 3);
+
+    wsi_ahb_swap_destroy(&s);
+    TEST_ASSERT(pthread_join(th, NULL) == 0);
+    TEST_ASSERT(ma.frees_seen == 3);
+
+    unsetenv("LODOS_AHB_WSI_SOCK");
+    close(lfd);
+    unlink(path);
+    rmdir(dir);
+    printf("DESTROY_DRAIN ok\n");
+    g_passed++;
+}
+
 static void test_wait_fence_bad_fd(void) {
     TEST_ASSERT(wsi_ahb_wait_fence(-1, 0) == 0);
     g_passed++;
@@ -516,6 +566,7 @@ int main(void) {
     test_write_roundtrip();
     test_write_guards();
     test_write_padded_stride();
+    test_destroy_drains_release();
     test_wait_fence_bad_fd();
     test_wait_fence_timeout();
     test_wait_fence_ready();
