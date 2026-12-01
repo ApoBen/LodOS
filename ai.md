@@ -339,6 +339,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 23:40 coord: phone app RESTORED (debug, stock key): rootfs 13.7 + desktop pkgs, phosh app grid visible (user saw black screen during pkg install -> T283). T254.md agent-written status done -> reset todo (accept never passed). Runner restarted.
 - 2026-12-01 coord: user wants installer-style staged progress (Windows/macOS-like) instead of black screen during first run -> +T283 (5 stages, apt Status-Fd percent, DisplayActivity overlay until first frame).
 - 2026-12-01 23:30 coord: build.gradle.kts broken by T254 a5 revert (create("debug") duplicate + missing debug.keystore) -> coord fixed: stock ~/.android/debug.keystore for debug+release (tablet install uses it, SHA256 1E:56..). Never add custom signing keys (R79). Phone app uninstalled (user OK), restore via phone-app-desktop-test.sh running.
 - 2026-12-01 23:20 coord: phone app crash on launch = lodos-wl SIGSEGV null keymap (xkbcommon new_from_names) because app rootfs (XKB data) wiped by 22:52 reinstall -> +T282 fallback keymap, never crash. Installed APK = release (key K_release), debug APK 23:03 key mismatch -> restore needs uninstall (user OK pending). Runner STOPPED by coord 23:16 to stop T254 cycling the phone app. T254.md says status done (agent-written, not runner) -> reviewer verify.
