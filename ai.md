@@ -339,6 +339,7 @@ P5 generalize + github + CI
 - 2026-11-27 GitHub: PUBLIC repo https://github.com/ApoBen/LodOS (remote origin, branch master). Before making it public: DONE 2026-11-27: noreply author, serial -> $ANDROID_SERIAL, personal notes removed, LICENSE + README, pre-commit privacy hook.
 - 2026-11-28 USER: Grok OFF (orch/GROK_OFF) - may bill credits; do not re-enable without user OK.
 - 2026-11-27 22:05 USER: gemini weekly quota ~4% -> orch/AGY_OFF set, codex implements. Remove orch/AGY_OFF when gemini weekly quota resets.
+- 12-02 00:33 coord: T289 boost (user ok): haiku_pace_off=T289, new state/opus_task=T289 (run.sh: that task's retries use opus). Runner restart queued after T274/T284 finish.
 - 12-02 00:28 coord: +T289 PHONE zero-copy present (wlroots 0003 on phone guest, AHB import into PanVK is the risk, FPS on/off). 5h resets 01:00; after 01:00 weekly pacing blocks haiku (u7 .15 > p~.08).
 - 12-02 00:21 coord: T273 DONE a3 (opus): accept unchanged, ZERO_COPY_PRESENT>=3 on PC, on/off frames equal. Next: phone AHB zero-copy task (review). claude 5h 0.84 -> haiku about to pause; T274 running, T282 running, T288 queued.
 - 12-02 00:20 coord: +T288 PHONE ArtCraft (Rust native, arm64 apt repo) install+run+renderer check (user ask).

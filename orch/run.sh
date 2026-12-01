@@ -172,7 +172,8 @@ $prev"
   elif agy_limited && codex_limited && haiku_ok; then
     # state/opus_until = epoch: retries (attempt>=2) use Opus until then (user boost window for stuck tasks)
     local hm=${HAIKU_MODEL:-haiku} ou; ou=$(cat "$S/opus_until" 2>/dev/null)
-    [ "$att" -ge 2 ] && [ -n "$ou" ] && [ "$(date +%s)" -lt "$ou" ] && hm=opus
+    # state/opus_task = <task id>: that task's retries always use Opus (user-approved per task)
+    [ "$att" -ge 2 ] && { { [ -n "$ou" ] && [ "$(date +%s)" -lt "$ou" ]; } || [ "$id" = "$(cat "$S/opus_task" 2>/dev/null)" ]; } && hm=opus
     log "RUN $id a$att implementer=haiku model=$hm ($(cat "$S/claude_util" 2>/dev/null))"
     ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "$hm" \
        --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
