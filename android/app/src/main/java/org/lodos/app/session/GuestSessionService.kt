@@ -346,6 +346,11 @@ class GuestSessionService : Service() {
         runCatching {
             org.lodos.app.guest.SystemctlShim.install(rootfs) { assets.open(org.lodos.app.guest.SystemctlShim.ASSET) }
         }.onFailure { Log.w(TAG, "systemctl shim install failed", it) }
+        runCatching {
+            org.lodos.app.guest.SystemdUserShim.install(rootfs) {
+                try { assets.open(org.lodos.app.guest.SystemdUserShim.ASSET) } catch (_: java.io.FileNotFoundException) { null }
+            }
+        }.onFailure { Log.w(TAG, "systemd-user-shim install failed", it) }
         val wallpaper = File(rootfs, "usr/share/backgrounds/lodos-default.svg")
         wallpaper.parentFile?.mkdirs()
         wallpaper.writeText("""<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400">
