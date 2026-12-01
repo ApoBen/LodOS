@@ -42,6 +42,14 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.create("debug").apply {
+                storeFile = null
+                storePassword = null
+                keyAlias = null
+                keyPassword = null
+            }
+        }
         release {
             isMinifyEnabled = false
         }
