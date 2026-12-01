@@ -42,14 +42,20 @@ android {
     }
 
     buildTypes {
-        release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.create("release").apply {
-                storeFile = file("${rootProject.buildDir}/release.keystore")
+        debug {
+            isDebuggable = true
+            signingConfig = signingConfigs.create("debug").apply {
+                storeFile = file("${rootProject.buildDir}/debug.keystore")
                 storePassword = "android"
                 keyAlias = "androiddebugkey"
                 keyPassword = "android"
             }
+        }
+        release {
+            isMinifyEnabled = false
+            // Release build exists but run-as scripts will fail (non-debuggable)
+            // Only use for manual install/verification
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -203,10 +209,6 @@ val stagePanvkAssets by tasks.registering(Sync::class) {
 
 android.sourceSets.getByName("main").assets.srcDir(panvkAssetsOut)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
-    dependsOn(stagePanvkAssets)
-}
-// lint tasks use panvkAssets output - declare explicit dependency for all lint-related tasks
-tasks.matching { it.name.contains("Lint") || it.name.contains("lint") }.configureEach {
     dependsOn(stagePanvkAssets)
 }
 
