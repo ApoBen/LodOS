@@ -64,9 +64,9 @@ echo "$top" | grep -q "$PKG/.DisplayActivity" && ACTIVITY_ALIVE=1
 
 # close Files from overview: swipe its thumbnail up
 shot "$WORK/overview2.png"
-swipe 610 700 610 100 300; sleep 3
+swipe 610 700 610 100 400; sleep 3
 shot "$WORK/closed.png"
-d=$(imgdiff "$WORK/overview2.png" "$WORK/closed.png"); echo "diff_close=$d"
+d=$(imgdiff "$WORK/overview2.png" "$WORK/closed.png" 0.08 0.45); echo "diff_close=$d"
 gt "$d" 10 && FILES_CLOSED=1
 # back to home from overview (toggle)
 adb shell input keyevent 4; sleep 3

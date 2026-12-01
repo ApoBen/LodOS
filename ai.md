@@ -50,6 +50,7 @@ D28 Adreno guest GPU = glibc Turnip w/ KGSL kmd loaded in guest (Winlator-style)
 D29 Android IME bridge = guest input-method-v2 client (lodos-ime, Rust, later) <-> app over <filesDir>/run/ime.sock line protocol (docs/design/ime-bridge.md, T148); commit unicode, not keycodes
 D10 own repo of custom builds (mesa/zink, bridge, box64, fex, wine, dxvk)
 
+D34 wlroots AHB target (patch 0003) reuses ICD wsi_ahb_swap/ahb_wsi_client (no 2nd protocol client); allocator src lives in native/wlr-ahb, copied into wlroots tree by build scripts (T265)
 D33 S4 Windows runtime = Hangover ARM64EC prebuilt (FEX libarm64ecfex) primary, box64+x86_64 wine fallback (T194); D7 order revised for wine path; reuse upstream debs, no own wine build
 D32 shippable kbase candidate = JimVulkan/mali-panvk@58f2c55 (MIT, G720/CSF, no GPL UAPI headers; T182); build its full Mesa 27 tree directly instead of porting to our pin (T184); zenithblue stays local-only reference
 D31 kbase src w/o LICENSE: build locally for private device tests only (third_party gitignored, never committed/in APK) until license cleared (review69); APK loads Mali driver from <filesDir>/gpu/panvk, not bundled (T183)
@@ -294,11 +295,12 @@ P5 generalize + github + CI
 [x] T257 ahb_listen slot_checksum FNV-1a (pread) + AHB_WSI_SUM log + test, 57 tests (orfree a1; review87 ok; commit also swept coord GuestLaunch fakeproc, R67)
 [x] T258 e2e pixel match guest GUEST_SUM == host AHB_WSI_SUM on lodos-wl (zai a4; impl loosened mock grep in accept, equivalent, review ok)
 [x] T259 wsi_present_one mirrors frame into AHB slot, shm kept; review89: release fence closed w/o wait -> T263 (opencode deepseek a3)
-[~] T260 RESEARCH T220-7 wlroots render into AHB slots, start from Xtr126/wlroots-android-bridge (GPL-3.0) -> docs/design/wlr-ahb-target.md (carbon, docs)
+[x] T260 docs/design/wlr-ahb-target.md: bridge=stubs, labwc-android GPL-2.0 ref-only, tinywl-ANativeWindow GPL-3.0 allocator pattern; patch 0003 plan ~610 lines, 5 steps
 [ ] T261 GPU e2e: vkcube via ICD mirrors into AHB slots (host_wsi.sh WSI_AHB=1, N>=30 sums, D>=2 distinct; pcdisplay; deps T259)
 [x] T262 wsi_ahb_swap slots mapped once at create + padded stride test, 9 tests (opencode a1)
-[ ] T263 ICD AHB mirror waits host release fence (poll helper wsi_ahb_wait_fence + 3 pipe tests; pure C; deps T259,T262)
-[ ] T264 Settings zero-copy spinner (default off) -> DesktopLaunchPlan zeroCopy, JVM tests (gradle)
+[x] T263 ICD AHB mirror waits release fence (wsi_ahb_wait_fence 100ms, 3 pipe tests)
+[x] T264 Settings zero-copy spinner (default off) -> DesktopLaunchPlan zeroCopy, 23 JVM tests
+[ ] T265 T260-1 wlr_allocator over AHB slots (native/wlr-ahb wraps wsi_ahb_swap; pure C mock test; deps T263)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -319,7 +321,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
-- 2026-12-01 18:25 coord: 9router re-enabled (rm ROUTER_OFF); run.sh router branch: 503/high demand -> 10min model cooldown, not a failed attempt (active after runner restart).
+- 2026-12-01 18:40 review90: T260/T263/T264 ok (accept PASS; fence wait + setting diff read; design doc licensing sane). +T265 wlr AHB allocator (pure C, headers sanity-checked). T261 running (pcdisplay). Tablet T192/T196 todo (offline); phone holds kept. No new patches/.
+- 2026-12-01 18:25 coord: 9router re-enabled (rm ROUTER_OFF); run.sh router branch: 503/high demand -> 10min model cooldown, not a failed attempt (runner restarted 18:26, active; R74 fix live too). lodos-phone keeper restarted.
 - 2026-12-01 18:25 review89: T259/T262 ok (accept PASS, mirror code read; code landed in T262 commit R67); fixed T255 accept SIGPIPE (nm|grep -q -> herestring); +T263 release-fence wait (pure C) +T264 zero-copy setting default off (gradle); T260 running (pcdisplay), T261 next; phone holds kept (T248/T250/T251/T254, coord decides); tablet offline; no new patches/.
 - 2026-11-30 11:55 review88: T255+T258 verified (hook present; e2e compare real). T259 running (zai). +T261 vkcube AHB mirror GPU e2e (pcdisplay), +T262 persistent slot mmaps + padded stride test (pure C). Runnable: T260,T262,(T192/T196 tablet), T261 after T259.
 - 2026-11-30 review87: T256/T257 ok (accept PASS, code spot-checked); T255+T258 running; new T259 (ICD AHB mirror present) + T260 (wlroots AHB target research, reuse wlroots-android-bridge); phone tasks still hold; tablet T192/T196 todo
