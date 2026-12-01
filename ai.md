@@ -330,6 +330,10 @@ P5 generalize + github + CI
 [ ] T289 PHONE zero-copy present AHB->PanVK, FPS on/off (phone, opus retries)
 [ ] T290 wine anon-copy patch + apply-check + README/UPSTREAM (pure PC, carbon, deps T279)
 [ ] T291 native cargo test+clippy health (pure PC)
+[x] T290 wine anon-copy patch+README+UPSTREAM (a2) accept PASS
+[x] T292 DisplayActivity orientation lock (phone portrait/tablet locked) JVM test, accept PASS
+[ ] T293 RESEARCH live rotation design (pure PC, carbon)
+[ ] T294 gradle lintDebug fatal errors only (gradle lane)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -351,6 +355,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 01:30 review: T290,T292 accepts PASS, quality ok. Lanes: T288 phone(T289 queued behind), T291 PC; +T293 rotation research (PC), +T294 lint (gradle). T196 unpark still pending (tablet/wine smoke; needs T290 build check by user/tablet).
 - 12-02 00:55 coord: T274 Flatpak VERDICT partial: install+remote+app OK under proot, shim works w/o outer proot, nested proot fork-hangs -> next: host-side spawner (DroidDeck BwrapSpawner pattern). Runner restarted 00:52 with opus_task (killed T288/T290/T291 attempts; phone unplugged by user).
 - 12-02 00:47 coord: user: rotating mid-session garbles output/edges (output mode fixed at start, activity rotates) -> +T292 lock DisplayActivity orientation (minimal); live rotation = later task.
 - 12-02 00:40 coord: LOG archived (186 old lines -> docs/ai-log-archive.md, ai.md 108KB->61KB); 9 coord lines wrongly inserted into OPEN moved back to LOG.
