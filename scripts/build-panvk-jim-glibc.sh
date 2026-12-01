@@ -22,6 +22,9 @@ STATE="$ROOT/build/pc-panvk-jim-glibc"
 REPO=https://github.com/JimVulkan/mali-panvk.git
 COMMIT=58f2c55854bd48b18df756edb11f187af9cd2fde
 CROSS="$ROOT/scripts/cross/aarch64-linux-gnu.ini"
+NATIVE=0
+# Native build on an arm64 host (CI arm runner) or when forced: plain host toolchain, no rootfs/proot.
+if [ "$(uname -m)" = aarch64 ] || [ "${LODOS_NATIVE:-0}" = 1 ]; then NATIVE=1; fi
 PATCH_DIR="$ROOT/patches/mali-panvk"
 
 # Clone (if needed) and check out an exact commit; verify HEAD.
@@ -68,75 +71,93 @@ else
     echo "Mesa tree already prepared ($want_id)"
 fi
 
-[ -x "$RFS/bin/sh" ] || { echo "PC rootfs missing; run scripts/pc-guest.sh setup first" >&2; exit 1; }
-[ -x "$PROOT" ] || bash "$ROOT/scripts/build-proot-pc.sh"
-mkdir -p "$BUILD" "$STATE/tmp" "$STATE/shm"
-chmod 1777 "$STATE/shm"
+if [ "$NATIVE" = 1 ]; then
+    # CLC compilers (mesa_clc, vtn_bindgen2, panfrost_compile) are built by this same meson tree.
+    export PATH="/usr/lib/llvm-19/bin:$PATH"
+    out="$ROOT/build/panvk-jim-glibc-meson"
+    opts="--prefix=/usr --libdir=lib/aarch64-linux-gnu/lodos --buildtype=release
+        -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled
+        -Dgbm=disabled -Dllvm=enabled -Dmesa-clc=enabled -Dprecomp-compiler=enabled -Dspirv-tools=enabled
+        -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
+        -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled"
+    if [ ! -f "$out/build.ninja" ]; then
+        meson setup "$out" "$SRC" $opts
+    else
+        meson setup --reconfigure "$out" "$SRC" $opts
+    fi
+    ninja -C "$out" src/panfrost/vulkan/libvulkan_panfrost.so
+else
+    [ -x "$RFS/bin/sh" ] || { echo "PC rootfs missing; run scripts/pc-guest.sh setup first" >&2; exit 1; }
+    [ -x "$PROOT" ] || bash "$ROOT/scripts/build-proot-pc.sh"
+    mkdir -p "$BUILD" "$STATE/tmp" "$STATE/shm"
+    chmod 1777 "$STATE/shm"
 
-# Debian's multiarch packages provide target headers/libraries and the GCC cross toolchain.
-PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
-    -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
-    /usr/bin/env DEBIAN_FRONTEND=noninteractive /bin/bash -ec '
-        dpkg --add-architecture arm64
-        apt-get update -q
-        apt-get install -y -q --no-install-recommends \
-          crossbuild-essential-arm64 pkg-config meson ninja-build python3-mako python3-yaml \
-          libdrm-dev:arm64 libexpat1-dev:arm64 zlib1g-dev:arm64 libzstd-dev:arm64
-        apt-get clean
-    '
+    # Debian's multiarch packages provide target headers/libraries and the GCC cross toolchain.
+    PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
+        -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
+        /usr/bin/env DEBIAN_FRONTEND=noninteractive /bin/bash -ec '
+            dpkg --add-architecture arm64
+            apt-get update -q
+            apt-get install -y -q --no-install-recommends \
+              crossbuild-essential-arm64 pkg-config meson ninja-build python3-mako python3-yaml \
+              libdrm-dev:arm64 libexpat1-dev:arm64 zlib1g-dev:arm64 libzstd-dev:arm64
+            apt-get clean
+        '
 
-# PanVK's CLC shaders need mesa_clc/vtn_bindgen2 built for the BUILD machine (x86_64), from the
-# SAME tree (Mesa 27 compiler sources). Built natively once; the cross build uses them via
-# -Dmesa-clc=system. panfrost_compile is built natively too, for -Dprecomp-compiler=system.
-CLC_BUILD="$ROOT/build/panvk-jim-clc-native"
-CLC_BIN="$CLC_BUILD/src/compiler/clc/mesa_clc"
-VTN_BIN="$CLC_BUILD/src/compiler/spirv/vtn_bindgen2"
-PANC_BIN="$CLC_BUILD/src/panfrost/clc/panfrost_compile"
-if [ ! -x "$CLC_BIN" ] || [ ! -x "$VTN_BIN" ] || [ ! -x "$PANC_BIN" ]; then
-PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
-    -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
-    /usr/bin/env ROOT="$ROOT" DEBIAN_FRONTEND=noninteractive PATH=/usr/lib/llvm-19/bin:/usr/local/bin:/usr/bin:/bin /bin/bash -ec '
-        apt-get install -y -q --no-install-recommends llvm-19-dev libclang-cpp-dev \
-          libclang-common-19-dev libclang-19-dev libllvmspirvlib-19-dev bison flex ninja-build
-        apt-get clean
-        root=$ROOT
-        src=$root/third_party/src/mali-panvk
-        out=$root/build/panvk-jim-clc-native
-        if [ ! -f "$out/build.ninja" ]; then
-          meson setup "$out" "$src" --buildtype=release \
-            -Dvulkan-drivers=panfrost  -Dgallium-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled \
-            -Dgbm=disabled -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled \
-            -Dlmsensors=disabled -Dlibunwind=disabled -Dllvm=enabled -Dmesa-clc=enabled -Dprecomp-compiler=enabled \
-            -Dinstall-mesa-clc=true -Dspirv-tools=enabled
-        fi
-        ninja -C "$out" src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/panfrost/clc/panfrost_compile
-    '
+    # PanVK's CLC shaders need mesa_clc/vtn_bindgen2 built for the BUILD machine (x86_64), from the
+    # SAME tree (Mesa 27 compiler sources). Built natively once; the cross build uses them via
+    # -Dmesa-clc=system. panfrost_compile is built natively too, for -Dprecomp-compiler=system.
+    CLC_BUILD="$ROOT/build/panvk-jim-clc-native"
+    CLC_BIN="$CLC_BUILD/src/compiler/clc/mesa_clc"
+    VTN_BIN="$CLC_BUILD/src/compiler/spirv/vtn_bindgen2"
+    PANC_BIN="$CLC_BUILD/src/panfrost/clc/panfrost_compile"
+    if [ ! -x "$CLC_BIN" ] || [ ! -x "$VTN_BIN" ] || [ ! -x "$PANC_BIN" ]; then
+    PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
+        -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
+        /usr/bin/env ROOT="$ROOT" DEBIAN_FRONTEND=noninteractive PATH=/usr/lib/llvm-19/bin:/usr/local/bin:/usr/bin:/bin /bin/bash -ec '
+            apt-get install -y -q --no-install-recommends llvm-19-dev libclang-cpp-dev \
+              libclang-common-19-dev libclang-19-dev libllvmspirvlib-19-dev bison flex ninja-build
+            apt-get clean
+            root=$ROOT
+            src=$root/third_party/src/mali-panvk
+            out=$root/build/panvk-jim-clc-native
+            if [ ! -f "$out/build.ninja" ]; then
+              meson setup "$out" "$src" --buildtype=release \
+                -Dvulkan-drivers=panfrost  -Dgallium-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled \
+                -Dgbm=disabled -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled \
+                -Dlmsensors=disabled -Dlibunwind=disabled -Dllvm=enabled -Dmesa-clc=enabled -Dprecomp-compiler=enabled \
+                -Dinstall-mesa-clc=true -Dspirv-tools=enabled
+            fi
+            ninja -C "$out" src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/panfrost/clc/panfrost_compile
+        '
+    fi
+
+    # Platforms are empty (no Wayland/X11 target dev packages in this rootfs); PanVK still builds the
+    # Vulkan ICD. Zink/GL are not built: the target needs only Vulkan.
+    PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
+        -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
+        /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" /bin/bash -ec '
+            root=$ROOT
+            src=$root/third_party/src/mali-panvk
+            out=$root/build/panvk-jim-glibc-meson
+            cross=$root/scripts/cross/aarch64-linux-gnu.ini
+            export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
+            export PKG_CONFIG_SYSROOT_DIR=/
+            export PATH="$CLC_DIRS:/usr/local/bin:/usr/bin:/bin"
+            opts="--prefix=/usr --libdir=lib/aarch64-linux-gnu/lodos --buildtype=release
+                -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=
+                -Dmesa-clc=system -Dprecomp-compiler=system -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=disabled
+                -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
+                -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled"
+            if [ ! -f "$out/build.ninja" ]; then
+              meson setup "$out" "$src" --cross-file "$cross" $opts
+            else
+              meson setup --reconfigure "$out" "$src" --cross-file "$cross" $opts
+            fi
+            ninja -C "$out" src/panfrost/vulkan/libvulkan_panfrost.so
+        '
+
 fi
-
-# Platforms are empty (no Wayland/X11 target dev packages in this rootfs); PanVK still builds the
-# Vulkan ICD. Zink/GL are not built: the target needs only Vulkan.
-PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
-    -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
-    /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" /bin/bash -ec '
-        root=$ROOT
-        src=$root/third_party/src/mali-panvk
-        out=$root/build/panvk-jim-glibc-meson
-        cross=$root/scripts/cross/aarch64-linux-gnu.ini
-        export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
-        export PKG_CONFIG_SYSROOT_DIR=/
-        export PATH="$CLC_DIRS:/usr/local/bin:/usr/bin:/bin"
-        opts="--prefix=/usr --libdir=lib/aarch64-linux-gnu/lodos --buildtype=release
-            -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=
-            -Dmesa-clc=system -Dprecomp-compiler=system -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=disabled
-            -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
-            -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled"
-        if [ ! -f "$out/build.ninja" ]; then
-          meson setup "$out" "$src" --cross-file "$cross" $opts
-        else
-          meson setup --reconfigure "$out" "$src" --cross-file "$cross" $opts
-        fi
-        ninja -C "$out" src/panfrost/vulkan/libvulkan_panfrost.so
-    '
 
 LIB="$ROOT/build/panvk-jim-glibc-meson/src/panfrost/vulkan/libvulkan_panfrost.so"
 [ -s "$LIB" ] || { echo "PanVK library not produced: $LIB" >&2; exit 1; }

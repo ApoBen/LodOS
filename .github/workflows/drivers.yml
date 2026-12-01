@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Native arm64 builds of the guest GPU drivers (no proot, no cross toolchain).
+name: Drivers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  turnip:
+    name: glibc Turnip (Mesa)
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends \
+            meson ninja-build python3-mako glslang-tools bison flex pkg-config \
+            libdrm-dev libexpat1-dev zlib1g-dev libzstd-dev python3-yaml python3-packaging \
+            git ca-certificates build-essential
+
+      - name: Build Turnip
+        run: bash scripts/build-turnip-glibc.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: turnip-glibc-arm64
+          path: |
+            build/turnip-glibc/libvulkan_freedreno.so
+            build/turnip-glibc/freedreno_icd.json
+          if-no-files-found: error
+
+  panvk:
+    name: glibc PanVK (JimVulkan mali-panvk)
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends \
+            meson ninja-build python3-mako glslang-tools bison flex pkg-config \
+            libdrm-dev libexpat1-dev zlib1g-dev libzstd-dev python3-yaml python3-packaging \
+            git ca-certificates build-essential \
+            llvm-19-dev libclang-cpp-dev libclang-common-19-dev libclang-19-dev \
+            libllvmspirvlib-19-dev
+
+      - name: Build PanVK
+        run: bash scripts/build-panvk-jim-glibc.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panvk-jim-glibc-arm64
+          path: |
+            build/panvk-jim-glibc/libvulkan_panfrost.so
+            build/panvk-jim-glibc/panfrost_icd.aarch64.json
+          if-no-files-found: error
