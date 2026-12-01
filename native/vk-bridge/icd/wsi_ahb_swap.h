@@ -41,6 +41,10 @@ int  wsi_ahb_swap_present(struct wsi_ahb_swap *s, uint32_t idx,
 int  wsi_ahb_swap_acquire(struct wsi_ahb_swap *s, int timeout_ms,
                           uint32_t *out_idx, int *out_release_fence_fd);
 
+/* Wait up to timeout_ms for fence `fd` to become readable. fd < 0 is treated as
+ * already signalled. Does NOT close fd. Returns 0, -ETIME on timeout, -errno. */
+int wsi_ahb_wait_fence(int fd, int timeout_ms);
+
 /* Copy `rows` rows from `src` (with `src_stride` byte pitch) into the host
  * slot `idx`. Returns 0 on success, -ENOTSUP if shm path active, -EINVAL for
  * invalid args or if the slot was not mapped at create time, -EBUSY if slot

@@ -302,7 +302,7 @@ P5 generalize + github + CI
 (live status: task files frontmatter)
 
 ## OPEN (need user)
-- 2026-11-29 review: 9router gemini key rejected (401 ACCESS_TOKEN_TYPE_UNSUPPORTED, orch/local/9router.key) -> orch/ROUTER_OFF set; refresh key/login then rm orch/ROUTER_OFF?
+- 2026-12-01 RESOLVED 9router: local key OK again, ROUTER_OFF removed. 1 upstream gemini key in 9router panel still 401 (user: replace in panel localhost:20128).
 - 2026-11-28 review68: labwc-android (zero-copy ref) is GPL-2.0-only -> default = clean-room reimplement in LodOS (MIT); say if you prefer asking upstream to relicense.
 - 2026-11-28 review66 RESOLVED (coord, user reuse-first rule): zenithblue panvk-kbase-android licensing is explicit in NOTICE.md + LICENSES/: scaffolding MIT, patches keep Mesa license (MIT), vendored kbase UAPI headers GPL-2.0 WITH Linux-syscall-note (userspace OK). All compatible with LodOS GPL-3.0-or-later -> OK to use patches+headers and bundle the built .so; keep NOTICE, record in patches/panvk-kbase/README.md + UPSTREAM.md. (GitHub shows license=null only because there is no single LICENSE file.)
 - 2026-11-28 USER APPROVED keyboard plan (backlog, do NOT reorder current queue; order a -> b -> c): (a) squeekboard in phosh auto-shows on text-input-v3 focus (GTK apps, LibreOffice, Firefox; Chromium needs --enable-wayland-ime) -> verify on phone + Turkish layout; (b) Android IME bridge (Gboard/Samsung): DisplayActivity onCreateInputConnection + show/hide driven by guest text-input focus, commitText -> guest (unicode incl. ğşıİ via virtual-keyboard/text-input, not raw keycodes), setting to choose squeekboard vs Android keyboard; (c) physical BT/USB keyboard path exists (KeyEvent->lodos-wl wl_keyboard), verify tr xkb layout on tablet.
@@ -319,6 +319,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 18:25 coord: 9router re-enabled (rm ROUTER_OFF); run.sh router branch: 503/high demand -> 10min model cooldown, not a failed attempt (active after runner restart).
 - 2026-12-01 18:25 review89: T259/T262 ok (accept PASS, mirror code read; code landed in T262 commit R67); fixed T255 accept SIGPIPE (nm|grep -q -> herestring); +T263 release-fence wait (pure C) +T264 zero-copy setting default off (gradle); T260 running (pcdisplay), T261 next; phone holds kept (T248/T250/T251/T254, coord decides); tablet offline; no new patches/.
 - 2026-11-30 11:55 review88: T255+T258 verified (hook present; e2e compare real). T259 running (zai). +T261 vkcube AHB mirror GPU e2e (pcdisplay), +T262 persistent slot mmaps + padded stride test (pure C). Runnable: T260,T262,(T192/T196 tablet), T261 after T259.
 - 2026-11-30 review87: T256/T257 ok (accept PASS, code spot-checked); T255+T258 running; new T259 (ICD AHB mirror present) + T260 (wlroots AHB target research, reuse wlroots-android-bridge); phone tasks still hold; tablet T192/T196 todo
