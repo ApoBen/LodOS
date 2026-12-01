@@ -306,7 +306,7 @@ P5 generalize + github + CI
 [x] T266 parity bench pc: cpu1 1.01 cpuN 0.98 fs 0.17 spawn 0.50 (proot syscall cost), docs/parity/pc-20261201.tsv
 [ ] T267 PHONE parity run + docs/PARITY.md (laptop parity table, GPU cite, hard limits; deps T266)
 [x] T268 T260-2 gles2 red into AHB slot on Arc (ZERO_COPY_RENDER_OK); a2 hand-relinked libwlroots RUNPATH rt-libs -> T272
-[ ] T254 PHONE Files usable (XDG dirs->sdcard, touch scroll/long-press, new folder) released from demo hold
+[~] T254 PHONE Files usable (XDG dirs->sdcard, touch scroll/long-press, new folder) released from demo hold
 [ ] T270 T260-5 scripts/wlr-ahb-inject.sh copies native/wlr-ahb+ICD files into wlroots work tree, 3 build scripts, README (pure PC)
 [x] T269 wsi_ahb_swap_destroy drains queued RELEASE before FREE (test fails w/o drain)
 [ ] T271 CI drivers.yml: native arm64 runner (ubuntu-24.04-arm, debian:trixie) builds glibc Turnip + Jim PanVK -> artifacts; scripts native mode
@@ -315,9 +315,15 @@ P5 generalize + github + CI
 [ ] T274 SPIKE Flatpak in proot: reuse scan + fake bwrap via FLATPAK_BWRAP on PC guest -> docs/research/flatpak-proot.md VERDICT [PARKED, deps T276]
 [ ] T275 UPSTREAM tawc: re-verify getcwd bug on tawc main (spike TAWC_COMMIT/TAWC_NO_PATCH), rebase patch, docs/upstream/tawc-issue.md send-ready draft (user adds human text)
 [x] T277 research wine W^X/SELinux: docs/research/wine-android-wx.md VERDICT patch hangover wine map_image_into_view anon-copy fallback (conflicts D33 reuse-debs -> decide after T279)
-[ ] T276 SPIKE systemd hybrid (unparked, deps T278; must use sandbox)
-[ ] T278 PC scripts/spike-sandbox.sh bwrap pid/mount ns for guest spikes (R78 fix)
+[x] T276 systemd spike: real --user dies on cgroup2; VERDICT shim (docker-systemctl-replacement + small systemd1 D-Bus subset) -> T285 (opencode)
+[x] T278 scripts/spike-sandbox.sh bwrap ns for guest spikes (R78 fix)
 [ ] T279 PHONE wxtest: execmod confirm at app uid (deps T277)
+[x] T280 tablet app showcase: GPU desktop via real app path, Turnip zink PNG (opencode)
+[x] T281 tablet landscape mode fix, JVM test (haiku)
+[ ] T282 lodos-wl no SIGSEGV w/o XKB data (pure PC)
+[~] T283 staged install progress UX (gradle)
+[ ] T284 icons '?' -> librsvg2-common in desktop pkg lists (pure PC, grep accept)
+[ ] T285 systemd shim ship+sandbox selftest (pure PC, T276 verdict)
 (live status: task files frontmatter)
 
 ## OPEN (need user)
@@ -339,6 +345,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-01 23:40 review: T276/T278/T280/T281 accepts PASS, quality ok. +T284 icons fix (librsvg2-common missing), +T285 systemctl shim (reuse docker-systemctl-replacement, T276 verdict). Lanes: gradle T283 | phone T254 | PC T282/T284/T285 | pcdisplay T273. Phone-only left: T267/T279 (phone lane busy by T254).
+- 12-01 23:28 coord: phone grid shows Hesap Makinesi/Saatler/Web/terminal, icons '?' (icon theme missing in desktop pkg set?). T254 a6 + T281 a2 running.
 - 2026-12-01 23:40 coord: phone app RESTORED (debug, stock key): rootfs 13.7 + desktop pkgs, phosh app grid visible (user saw black screen during pkg install -> T283). T254.md agent-written status done -> reset todo (accept never passed). Runner restarted.
 - 2026-12-01 coord: user wants installer-style staged progress (Windows/macOS-like) instead of black screen during first run -> +T283 (5 stages, apt Status-Fd percent, DisplayActivity overlay until first frame).
 - 2026-12-01 23:30 coord: build.gradle.kts broken by T254 a5 revert (create("debug") duplicate + missing debug.keystore) -> coord fixed: stock ~/.android/debug.keystore for debug+release (tablet install uses it, SHA256 1E:56..). Never add custom signing keys (R79). Phone app uninstalled (user OK), restore via phone-app-desktop-test.sh running.
@@ -552,4 +560,3 @@ P5 generalize + github + CI
 - 2026-11-30 12:02 coord: user black screen on LodOS open = phone keeper's BlackActivity (dim overlay) sat on top of LodOS task; keeper restore force-stopped LodOS. Fix: BlackActivity own taskAffinity, keeper restore taps instead of force-stop. lodos-phone.service stopped for demo today (enabled, restarts on boot; now harmless).
 - 2026-12-01 18:14 coord: user asked: install ponytail (DietrichGebert/ponytail, MIT, 202k stars; hooks audited: local node only, no network; writes ~/.config/ponytail config). Installed Claude Code plugin ponytail@ponytail 5.3.3 (user scope) + OpenCode plugin @dietrichgebert/ponytail. Active from next session start (this coord session + running Haiku agent not affected).
 - 2026-12-01 22:55 coord: T254 a5 reverted: switched to release APK (non-debuggable) broke run-as scripts; user lost app access. Reverted to debug APK with build/ keystore. T254 a4 already passed accept (HOME_DIRS=47 SDCARD_LINK=1 SCROLL=1 LONGPRESS_MENU=1 CRASH=0). T254 done.
-- 12-01 23:28 coord: phone grid shows Hesap Makinesi/Saatler/Web/terminal, icons '?' (icon theme missing in desktop pkg set?). T254 a6 + T281 a2 running.
