@@ -48,5 +48,6 @@ while [ $i -lt $n ]; do
     *) cmd=("${args[@]:i}"); break ;;
   esac
 done
+[ -n "${PROOT_NO_SECCOMP:-}" ] && envs+=("PROOT_NO_SECCOMP=$PROOT_NO_SECCOMP")
 [ ${#cmd[@]} -gt 0 ] || { echo "shim: no command" >&2; exit 2; }
 exec env -i "${envs[@]}" "$PROOT" -0 -r / "${binds[@]}" -w "$cwd" "${cmd[@]}"
