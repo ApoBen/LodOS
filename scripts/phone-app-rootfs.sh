@@ -11,7 +11,7 @@ source orch/env.sh
 SERIAL=${SERIAL:-${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}}
 A="adb -s $SERIAL"
 PKG=org.lodos.app
-APK=android/app/build/outputs/apk/release/app-release.apk
+APK=android/app/build/outputs/apk/debug/app-debug.apk
 L=/data/local/tmp/lodos
 REMOTE_TGZ=$L/debian-trixie-arm64.tar.gz
 ROOTFS=${ROOTFS:-rootfs}
@@ -19,7 +19,7 @@ ROOTFS=${ROOTFS:-rootfs}
 
 # 1. Stage jniLibs & build APK
 bash scripts/stage-jnilibs.sh
-(cd android && ./gradlew --no-daemon --console=plain -q assembleRelease </dev/null)
+(cd android && ./gradlew --no-daemon --console=plain -q assembleDebug </dev/null)
 [ -f "$APK" ] || { echo "no apk at $APK"; exit 1; }
 
 if ! out=$($A install -r "$APK" 2>&1); then
