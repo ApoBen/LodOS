@@ -334,6 +334,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord: T274 + R78 hard rules; T274/T276 proot cmd no longer binds host /proc,/sys.
 - 2026-12-01 22:15 coord: INCIDENT 22:06 desktop session died = T276 a2 (haiku) ran `pkill -f "systemd --user"` in proot w/ -b /proc -> killed HOST user systemd -> all apps closed, user rebooted. T276 -> status user + HARD RULES (no pattern kill, no host /proc,/run/user, no host session bus). a3 running at 22:09; coord kill denied by permission classifier -> asked user. R78: proot gives no PID/bus isolation; implementer kill-by-name hits host.
 - 2026-12-01 22:02 coord (user OK): Haiku weekly pacing bypass for T202 via state/haiku_pace_off=<id> (auto-ends when that task done; run.sh haiku_ok, self-checked). Runner restarted: T202 a1 + T276 a2 on haiku. 7d cap 0.60 unchanged.
 - 2026-12-01 coord: user asks phone GPU desktop today -> T202 reopened (todo, a0, max4, +GNOME_ABOUT_GPU line); runs on phone lane after T254.
