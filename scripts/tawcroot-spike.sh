@@ -11,6 +11,7 @@
 #   TAWC_COMMIT=<sha>  test another tawc commit (default: the a49a407 pin)
 #   TAWC_NO_PATCH=1    skip patches/tawc/*.patch (check whether upstream still has the bug)
 set -euo pipefail
+export LC_ALL=C   # tawc Makefile greps readelf output in English ("Type:")
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 TAWC_URL=https://github.com/wmww/tawc.git
@@ -37,9 +38,15 @@ fi
 
 # 1b. LodOS patches on top of the pin (patches/tawc/*.patch, T179). Idempotent: a patch whose
 # reverse applies is already in the tree and is skipped.
+PIN_OLD=a49a4075228f4801dadc1eee584aed33fe8ea4ce
 for p in "$ROOT"/patches/tawc/*.patch; do
   [ -e "$p" ] || continue
   [ -n "${TAWC_NO_PATCH:-}" ] && continue
+  # *-main.patch targets tawc main (not the old pin); other patches target the old pin.
+  case "$p" in
+    *-main.patch) [ "$TAWC_COMMIT" != "$PIN_OLD" ] || continue ;;
+    *) [ "$TAWC_COMMIT" = "$PIN_OLD" ] || continue ;;
+  esac
   if git -C "$SRC" apply --check --reverse "$p" 2>/dev/null; then continue; fi
   log "applying $(basename "$p")"
   git -C "$SRC" apply "$p" || { log "patch failed: $p"; exit 1; }
@@ -81,7 +88,8 @@ check() { # $1=tag $2=runner-fn $3=label $4=guest cmd string
   local tag=$1 fn=$2 label=$3 cmd=$4 out rc=0
   out=$($fn /bin/sh -c "$cmd" 2>&1) || rc=$?
   local summary; summary=$(tr '\n' ' ' <<<"$out" | tr -d '\r' | cut -c1-120)
-  if [ $rc -eq 0 ]; then
+  # shells print "getcwd() failed" on stderr but may still exit 0: that is the bug, not OK
+  if [ $rc -eq 0 ] && ! grep -q 'getcwd' <<<"$out"; then
     echo "${tag}_OK $label => ${summary}"
   else
     echo "${tag}_FAIL $label $(tail -1 <<<"$out" | tr -d '\r' | cut -c1-160) (rc=$rc)"

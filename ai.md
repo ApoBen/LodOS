@@ -332,6 +332,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-01 coord (user OK): pushed master to origin (3fba11c..ea884f1).
 - 2026-12-01 coord: push check: 744 unpushed commits, privacy scan clean (only fake ghp_ test fixture) -> push awaits user OK. Upstream: none send-ready today (tawc patch stale vs main, phosh/mesa/wlroots unverified on main, bvw #231 no reply) -> +T275.
 - 2026-12-01 coord: +T274 Flatpak-in-proot spike (user asked fake env). Coord briefly overwrote reviewer T272 (id clash) -> restored from HEAD before runner touched it; coord must ls orch/tasks right before picking an id.
 2026-12-01 20:35 review: T268 ok (Arc red px from udmabuf slot; build/ relink not reproducible -> +T272), T269 ok (drain + negative-verified test); T254/T270/T196 running; +T273 T260-3 phoc AHB integration (pcdisplay); queue T267 phone, T271 PC, T272/T273 after T270; no new patches/; R77
