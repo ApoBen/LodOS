@@ -1,0 +1,39 @@
+# T276 systemd-in-proot spike log (throwaway rootfs build/spike-rootfs-t276; host /proc NOT bound)
+## A1 systemd --user standalone (proot -b /dev only, env -i, XDG_RUNTIME_DIR=/run/user/0)
+A1 rc=1
+## A1b debug run (--log-level=debug --log-target=console)
+rc=1, no output at all (log machinery not reached)
+## A1c guest /proc and cgroup visibility
+ls /proc -> empty; /proc/self/mountinfo: No such file; /sys/fs/cgroup: No such file
+## A2 systemctl --user (system systemctl from package)
+not run: user manager never started (A1 rc=1)
+## A3 lodos systemctl.lodos --help (in-repo shim, build/init)
+Usage: systemctl [OPTIONS] COMMAND [UNIT...]
+Commands: start, stop, restart, status, is-active, enable, disable, list-units, daemon-reload
+## A4 docker-systemctl-replacement systemctl3.py (upstream master files/docker/systemctl3.py)
+--help: Usage: systemctl3.py [options] command [name...]
+--version: systemd 219 / via systemctl.py 1.7.1311
+daemon-reload + unit parse: 174 ERROR lines (initrd, getty, dbus units; no /etc/initrd-release, no /proc/sys)
+  WARNING:systemctl: (1533) found 33 problems
+is-active(before): inactive
+start rc=3: WARNING:systemctl:simple start not active
+status: Loaded (/etc/systemd/system/t276-spike.service), Active: inactive (dead)
+stop rc=0
+no leftover guest processes after run (readlink /proc/*/root check)
+## A5 gnome-session 49.2 systemd-optional patch (Gentoo mirror, 9462 bytes)
+48:+      install_dir: systemd_userunitdir / 'gnome-session@gnome.target.d',
+53:-    install_dir: systemd_userunitdir / 'gnome-session@gnome.target.d',
+92:-systemd_target = [
+96:-  'gnome-session.target',
+106:-  systemd_target += [
+109:+  systemd_target = [
+113:+    'gnome-session.target',
+124:+    systemd_target += [
+131:-  systemd_target,
+135:+    systemd_target,
+179:-    'leader-systemd.c',
+185:+      'leader-systemd.c',
+## A6 repo metadata (gh api)
+gdraheim/docker-systemctl-replacement license=EUPL-1.2 pushed=2026-08-02 archived=false
+chimera-linux/turnstile license=BSD-2-Clause pushed=2025-12-15 archived=false
+systemd/systemd license=GPL-2.0 pushed=2026-12-01
