@@ -492,6 +492,11 @@ impl App {
         let frame_num = {
             let Ok(mut fb) = hb.fb.lock() else { return };
             fb.clear([0, 0, 0, 255]);
+            if let Ok(ov) = crate::ahb_listen::AHB_OVERLAY.lock() {
+                if let Some((w, h, px)) = ov.as_ref() {
+                    fb.blit(0, 0, *w, *h, px, true);
+                }
+            }
             for layer in &self.layers {
                 if let Some(px) = &layer.pixels {
                     fb.blit(
@@ -1211,6 +1216,10 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         #[cfg(unix)]
         {
             use crate::ahb_listen::run_listener;
+            #[cfg(feature = "headless")]
+            if let Some(hb) = &headless {
+                let _ = crate::ahb_listen::AHB_FB.set(Arc::clone(&hb.fb));
+            }
             let _ = run_listener();
         }
 

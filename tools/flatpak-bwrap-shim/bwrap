@@ -1,0 +1,52 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# T274 spike: bwrap-compatible shim for flatpak on a host without user namespaces.
+# Translates the bwrap subset flatpak uses into proot binds (-b), physical
+# symlinks/dirs, env and cwd. NO isolation: no namespaces, no seccomp, no
+# read-only enforcement. Use only inside a sandboxed spike rootfs.
+# usage: FLATPAK_BWRAP=/usr/local/bin/bwrap LODOS_PROOT=/usr/local/bin/proot ... (flatpak run ...)
+# shortcut: proot -r / (guest root visible), no ro-bind, no tmpfs isolation, symlinks under bound paths skipped, upgrade = real userns or Landlock/bwrap-capable kernel
+set -u
+PROOT=${LODOS_PROOT:-/usr/local/bin/proot-t274}
+args=()
+while [ $# -gt 0 ]; do
+  if [ "$1" = --args ]; then mapfile -d '' -t x <&"$2"; args+=("${x[@]}"); shift 2
+  else args+=("$1"); shift; fi
+done
+binds=(); envs=(); cwd=/; cmd=()
+fdpath() { readlink "/proc/self/fd/$1"; }
+i=0; n=${#args[@]}
+while [ $i -lt $n ]; do
+  a=${args[i]}
+  case $a in
+    --ro-bind|--bind|--ro-bind-try|--bind-try|--dev-bind|--dev-bind-try)
+      src=${args[i+1]}; dst=${args[i+2]}; i=$((i+3))
+      [ -e "$src" ] || { [ "$a" = --ro-bind-try ] || [ "$a" = --bind-try ] || [ "$a" = --dev-bind-try ] || { echo "shim: no source $src" >&2; exit 1; }; continue; }
+      [ -d "$src" ] && mkdir -p "$dst" || { mkdir -p "$(dirname "$dst")"; [ -e "$dst" ] || : > "$dst"; }
+      binds+=(-b "$src:$dst") ;;
+    --ro-bind-fd|--bind-fd)
+      src=$(fdpath "${args[i+1]}"); dst=${args[i+2]}; i=$((i+3))
+      [ -d "$src" ] && mkdir -p "$dst"; binds+=(-b "$src:$dst") ;;
+    --proc|--dev|--tmpfs)
+      dst=${args[i+1]}; i=$((i+2)); mkdir -p "$dst"
+      [ "$a" = --tmpfs ] || binds+=(-b "/${a#--}:$dst") ;;
+    --dir) mkdir -p "${args[i+1]}"; i=$((i+2)) ;;
+    --remount-ro|--exec-label|--file-label|--cap-add) i=$((i+2)) ;;
+    --symlink)
+      src=${args[i+1]}; dst=${args[i+2]}; i=$((i+3))
+      mkdir -p "$(dirname "$dst")"; ln -sfn "$src" "$dst" 2>/dev/null || true ;;
+    --ro-bind-data|--bind-data|--file)
+      fd=${args[i+1]}; dst=${args[i+2]}; i=$((i+3))
+      mkdir -p "$(dirname "$dst")"; cat <&"$fd" > "$dst" ;;
+    --setenv) envs+=("${args[i+1]}=${args[i+2]}"); i=$((i+3)) ;;
+    --chdir) cwd=${args[i+1]}; i=$((i+2)) ;;
+    --lock-file|--cap-drop|--seccomp|--userns|--sync-fd|--info-fd|--json-status-fd|--hostname|--perms|--size|--uid|--gid|--unsetenv)
+      i=$((i+2)) ;;
+    --unshare-*|--die-with-parent|--new-session|--as-pid-1|--clearenv|--unshare-all|--share-net|--disable-userns|--assert-userns-disabled) i=$((i+1)) ;;
+    --) cmd=("${args[@]:i+1}"); break ;;
+    -*) echo "shim: unsupported bwrap option $a" >&2; exit 2 ;;
+    *) cmd=("${args[@]:i}"); break ;;
+  esac
+done
+[ ${#cmd[@]} -gt 0 ] || { echo "shim: no command" >&2; exit 2; }
+exec env -i "${envs[@]}" "$PROOT" -0 -r / "${binds[@]}" -w "$cwd" "${cmd[@]}"
