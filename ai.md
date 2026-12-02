@@ -50,6 +50,7 @@ D28 Adreno guest GPU = glibc Turnip w/ KGSL kmd loaded in guest (Winlator-style)
 D29 Android IME bridge = guest input-method-v2 client (lodos-ime, Rust, later) <-> app over <filesDir>/run/ime.sock line protocol (docs/design/ime-bridge.md, T148); commit unicode, not keycodes
 D10 own repo of custom builds (mesa/zink, bridge, box64, fex, wine, dxvk)
 
+D35 game mode P0 = game presents directly to lodos-wl (kiosk, no phoc/phosh), lodos-game.target in guest, LAUNCH intent backend; gamescope/cage optional spikes (T314 docs/research/game-mode.md)
 D34 wlroots AHB target (patch 0003) reuses ICD wsi_ahb_swap/ahb_wsi_client (no 2nd protocol client); allocator src lives in native/wlr-ahb, copied into wlroots tree by build scripts (T265)
 D33 S4 Windows runtime = Hangover ARM64EC prebuilt (FEX libarm64ecfex) primary, box64+x86_64 wine fallback (T194); D7 order revised for wine path; reuse upstream debs, no own wine build
 D32 shippable kbase candidate = JimVulkan/mali-panvk@58f2c55 (MIT, G720/CSF, no GPL UAPI headers; T182); build its full Mesa 27 tree directly instead of porting to our pin (T184); zenithblue stays local-only reference
@@ -354,6 +355,7 @@ P5 generalize + github + CI
 
 [x] T302-T309 shim chain done (T308 patch0004 StartUnit target w/o unit->FileNotFound)  [ ] T306 PHONE shim smoke (phone off adb)  [ ] T310 scope tracking patch0005 (PC)  [ ] T311 unit loading Wants= patch0006 (PC, carbon, deps T310)  [ ] T312 app shim bus env wiring test (gradle)
 [x] T306 T310 T311 T312 shim phone smoke/scopes/target Wants/app env  [ ] T317 shim JobRemoved+oneshot 0007 (PC)  [ ] T318 PHONE shim in real app session  [ ] T319 shim upstream PR draft (docs, deps T317)
+[x] T314 T315 T317 T318 game-mode research/launcher UI/shim jobs/phone app shim  [~] T316 T319 T322  [ ] T313 T320 T321  [ ] T323 lodos-wl game globals+kiosk (codex)  [ ] T324 GameLaunchRequest+GameSessionPlan (gradle,codex)  [ ] T325 lodos-game-run wrapper+units (PC,agy)
 
 ## OPEN (need user)
 - 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
@@ -377,6 +379,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-12-02 review: T314/T315/T317/T318 ok; +T323 +T324 +T325 (game-mode tasks 1,4+6,5)
 - 12-02 13:05 coord: +T321 PC app matrix/startup, +T322 proot overhead research (both agy, free lanes). USER: minimal Claude -> run.sh (next start) Claude implementer only impl=haiku/opus-lead, REVIEW_EVERY 6; review_prompt opus-lead only after cheaper fails.
 - 12-02 12:55 coord: +T320 phone app startup profiling (impl agy). User order: smooth UI > basic apps fast > parity/proot > GNOME49/Flatpak/game center last.
 - 12-02 12:45 coord: USER: game center later. T315 current a2 finishes, retries deps T313. Order now: T316 -> T313 -> proot bypass research -> game mode.
