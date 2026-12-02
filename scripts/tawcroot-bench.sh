@@ -34,6 +34,9 @@ compat() {
   local p=FAIL t=FAIL
   run_guest proot "$@" >/dev/null 2>&1 && p=PASS
   run_guest tawc "$@" >/dev/null 2>&1 && t=PASS
+  if [ "$label" = id-uid ]; then
+    [ "$(run_guest proot "$@" 2>/dev/null)" = 0 ] || p=FAIL
+  fi
   echo "COMPAT $label proot=$p tawc=$t"
 }
 

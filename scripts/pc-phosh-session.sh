@@ -36,6 +36,8 @@ fi
 export GSETTINGS_BACKEND=memory XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh
 # T329: fast GTK4/GLib startup on software-rendered sessions (override via LODOS_GSK_RENDERER)
 export GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo} GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local
+# WebKitGTK's sandbox cannot start under the rootless proot guest.
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
 echo "LODOS starting phoc -E phosh"
 # T308: LODOS_DBUS_MONITOR=<file> records every session-bus message (systemd1 calls) for docs/research/systemd1-shim-consumers.md
 MON=
