@@ -19,4 +19,9 @@ class GameProfileFormTest {
     @Test fun defaultProfileWildcardIsAccepted() {
         assertEquals(GameProfile.DEFAULT, GameProfileForm.fromProfile(GameProfile.DEFAULT).toProfile().getOrThrow())
     }
+
+    @Test fun preservesThermalAutoAndAutoFps() {
+        val profile = GameProfile("game.exe", 60, GameProfile.FG_BALANCED, thermalAuto = true, compatPresetId = "hades", sharpness = 0.5f, upscaleMode = GameProfile.UPSCALE_FSR, frameGen = true, autoFps = true)
+        assertEquals(profile, GameProfileForm.fromProfile(profile).toProfile().getOrThrow())
+    }
 }

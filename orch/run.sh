@@ -78,8 +78,8 @@ AGY_COOLDOWN=${AGY_COOLDOWN:-10800}
 CODEX_COOLDOWN=${CODEX_COOLDOWN:-18000}
 CODEX=$HOME/.local/bin/codex
 # touch orch/AGY_OFF / orch/CODEX_OFF to disable an implementer manually
-agy_limited(){ [ -f "$O/AGY_OFF" ] || { [ -f "$S/agy_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/agy_limited_until")" ]; }; }
-codex_limited(){ [ -f "$O/CODEX_OFF" ] || [ ! -x "$CODEX" ] || { [ -f "$S/codex_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/codex_limited_until")" ]; }; }
+agy_limited(){ [ -n "${AGY_SKIP:-}" ] || [ -f "$O/AGY_OFF" ] || { [ -f "$S/agy_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/agy_limited_until")" ]; }; }
+codex_limited(){ [ -n "${CODEX_SKIP:-}" ] || [ -f "$O/CODEX_OFF" ] || [ ! -x "$CODEX" ] || { [ -f "$S/codex_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/codex_limited_until")" ]; }; }
 GROK_COOLDOWN=${GROK_COOLDOWN:-18000}
 GROK=$HOME/.local/bin/grok
 grok_limited(){ [ -f "$O/GROK_OFF" ] || [ ! -x "$GROK" ] || { [ -f "$S/grok_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/grok_limited_until")" ]; }; }
@@ -113,7 +113,7 @@ try:
 except Exception: sys.exit(1)' > "$S/claude_util.tmp" && mv "$S/claude_util.tmp" "$S/claude_util"; rm -f "$S/claude_util.tmp"; }
 haiku_hit(){ grep '"rate_limit_event"' "$1" | tail -1 | grep -q '"status":"rejected"' \
   || grep '"type":"result"' "$1" | tail -1 | grep -qiE '"is_error":true.*(usage limit|limit reached|out of (extra )?usage)'; }
-haiku_ok(){ [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
+haiku_ok(){ [ -n "${HAIKU_SKIP:-}" ] && return 1; [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
   [ -f "$S/haiku_limited_until" ] && [ "$now" -lt "$(cat "$S/haiku_limited_until")" ] && return 1
   [ -s "$S/claude_util" ] && read -r u5 r5 u7 r7 < "$S/claude_util"
   [ "$now" -ge "${r5%.*}" ] && u5=0; [ "$now" -ge "${r7%.*}" ] && u7=0
@@ -159,6 +159,16 @@ $(tail -40 "$L/$id.accept.log")"
 $prev"
   out="$L/$id.a$att.json"
   local AGYC="" ot; ot=$(cat "$S/opus_task" 2>/dev/null)
+  # impl: <agy|codex|haiku|free|opus-lead> = best-fit implementer chosen by reviewer (user 12-02).
+  # Honored on attempts 1-2 (opus-lead always); unavailable or a3+ -> normal chain. Skips are dynamic-scope locals.
+  local impl AGY_SKIP="" CODEX_SKIP="" HAIKU_SKIP=""; impl=$(field "$f" impl)
+  [ "$impl" = opus-lead ] && ot=$id
+  if [ "$att" -lt 3 ]; then case "$impl" in
+    codex) codex_limited || AGY_SKIP=1 ;;
+    haiku) haiku_ok && { AGY_SKIP=1; CODEX_SKIP=1; } ;;
+    free)  { oc_pick >/dev/null || zai_ok || ! router_limited; } && { AGY_SKIP=1; CODEX_SKIP=1; HAIKU_SKIP=1; } ;;
+  esac; fi
+  [ -n "$impl" ] && log "ROUTE $id a$att impl=$impl skip=${AGY_SKIP:+agy}${CODEX_SKIP:+,codex}${HAIKU_SKIP:+,haiku}"
   if [ "$id" = "$ot" ]; then :   # opus_task: Claude Opus lead (haiku branch) even when agy/codex are up
   elif [ "$att" -ge "$max" ] && agyc_ok "$AGYC_SONNET"; then AGYC=$AGYC_SONNET; fi
   if [ -n "$AGYC" ]; then
@@ -338,6 +348,9 @@ reap(){ local id; for id in "${!PIDS[@]}"; do
 while true; do
   reap; checklist
   started=0
+  if [ -f "$S/restart_request" ]; then
+    [ "${#PIDS[@]}" -eq 0 ] && { rm -f "$S/restart_request"; log "graceful restart"; exec "$0"; }
+    sleep 30; continue; fi
   while [ "${#PIDS[@]}" -lt "$LANES" ] && f=$(next_task); do lane "$f"; started=1; sleep 5; done
   if [ "$(cat "$S/since_review" 2>/dev/null || echo 0)" -ge "$REVIEW_EVERY" ] && [ "$(date +%s)" -ge "${NEXT_REVIEW_TRY:-0}" ]; then
     NEXT_REVIEW_TRY=$(( $(date +%s) + 900 ))   # failed/limited review retried at most every 15 min

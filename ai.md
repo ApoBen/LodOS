@@ -354,6 +354,7 @@ P5 generalize + github + CI
 [x] T306 T310 T311 T312 shim phone smoke/scopes/target Wants/app env  [ ] T317 shim JobRemoved+oneshot 0007 (PC)  [ ] T318 PHONE shim in real app session  [ ] T319 shim upstream PR draft (docs, deps T317)
 
 ## OPEN (need user)
+- 2026-12-02 USER PRIORITY: game center (launcher UI T315 + game-mode backend from docs/research/game-mode.md) is LATER. First: GPU clients (T316), perf parity (T313), then proot overhead reduction/bypass research. Reviewer: do not queue game-mode/launcher tasks until those are done; T315 retries wait (deps T313).
 - 2026-12-02 USER: game launcher UI = T315 (runner agent, spec docs/game-launcher/ai.md). Backend = T314 + follow-ups (contract: intent org.lodos.app.game.LAUNCH extras exe,args,name).
 - 2026-12-01 USER DIRECTIVE systemd HYBRID, HIGH PRIORITY: build a hybrid so apps needing systemd run comfortably (shim e.g. docker-systemctl-replacement for packaged units/systemctl + user manager for GNOME 49+ session: real systemd --user if T276 shows it works, else lodos-init D-Bus org.freedesktop.systemd1 subset). Reviewer: when T276 is done, split its VERDICT into small implementation tasks (PC guest first, then rootfs/app integration, then phone) and queue them ahead of other non-blocking work. T274 (Flatpak) now deps T276.
 - 2026-12-01 RESOLVED 9router: local key OK again, ROUTER_OFF removed. 1 upstream gemini key in 9router panel still 401 (user: replace in panel localhost:20128).
@@ -373,6 +374,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 12:45 coord: USER: game center later. T315 current a2 finishes, retries deps T313. Order now: T316 -> T313 -> proot bypass research -> game mode.
+- 12-02 12:40 coord: USER best-fit model per task (not fallback order). run.sh: task field impl: agy|codex|haiku|free|opus-lead honored a1-a2 (dynamic AGY/CODEX/HAIKU_SKIP), graceful restart via touch state/restart_request. review_prompt sets impl per task type. NOT restarted (user): active from next runner start.
 - 12-02 12:25 coord: USER cheapest-first: run.sh model a1-a2 neon-high, a3+ carbon, last attempt agy Sonnet (no agy Opus); review_prompt: task files always neon. T313-T316 -> neon. Restarted (T314 a3 lost attempts to restarts -> on Sonnet now).
 - 12-02 12:30 review: T306,T310,T311,T312 accepts PASS, quality ok (T311 also fixed 0005 series order; gaps: oneshot not awaited, no JobRemoved, app wiring not device-tested). +T317 PC shim 0007, +T318 phone app-session shim check, +T319 upstream PR draft. Lanes: phone T316/T318, gradle T315, pcdisplay T314, PC T317. Reuse: systemd-user-shim + docker-systemctl-replacement (semantics).
 - 12-02 12:20 coord: T289 result: zero-copy path OK (zink/PanVK, no fallback) but FPS 14=14, clients are llvmpipe (no linux-dmabuf in NODRM phoc). +T316 (opus_task, opus-lead) linux-dmabuf for GPU clients; T313 now deps T316.

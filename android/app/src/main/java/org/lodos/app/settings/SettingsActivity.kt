@@ -43,7 +43,7 @@ class SettingsActivity : Activity() {
             setPadding(padding, padding, padding, padding)
         }
         layout.addView(Button(this).apply {
-            text = "Game profiles"
+            text = getString(R.string.launcher_open_button)
             setOnClickListener { startActivity(android.content.Intent(this@SettingsActivity, org.lodos.app.game.GameProfilesActivity::class.java)) }
         })
         val current = store.read()
