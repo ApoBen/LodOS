@@ -178,6 +178,41 @@ class BundledDriverInstallerTest {
         assertTrue(opened.contains(GuestGpuEnv.PANVK_LIB))
     }
 
+    @Test fun describeNoneWhenMissingOrIncomplete() {
+        val t = target()
+        assertEquals("GPU_DRIVER source=none sha256=? path=${t.path}", BundledDriverInstaller.describe(t))
+        t.mkdirs()
+        File(t, GuestGpuEnv.PANVK_LIB).writeBytes(elf(128))
+        assertEquals("GPU_DRIVER source=none sha256=? path=${t.path}", BundledDriverInstaller.describe(t))
+        File(t, GuestGpuEnv.PANVK_LIB).delete()
+        File(t, GuestGpuEnv.PANVK_ICD_JSON).writeText(icdJson)
+        assertEquals("GPU_DRIVER source=none sha256=? path=${t.path}", BundledDriverInstaller.describe(t))
+    }
+
+    @Test fun describeBundledReportsSourceAndSha12() {
+        val t = target()
+        val lib = elf(240).also { it[64] = 0x5a }
+        installer(withManifest(lib), t).install()
+        assertEquals(
+            "GPU_DRIVER source=bundled sha256=${sha256Hex(lib).take(12)} path=${t.path}",
+            BundledDriverInstaller.describe(t),
+        )
+    }
+
+    @Test fun describeUserMarkedAndLegacyUnmarkedReportUserAndSha12() {
+        val t = target()
+        t.mkdirs()
+        val lib = elf(160).also { it[42] = 0x33 }
+        File(t, GuestGpuEnv.PANVK_LIB).writeBytes(lib)
+        File(t, GuestGpuEnv.PANVK_ICD_JSON).writeText(icdJson)
+        val expected = "GPU_DRIVER source=user sha256=${sha256Hex(lib).take(12)} path=${t.path}"
+        // Legacy unmarked dir (no .source file) counts as user-owned.
+        assertEquals(expected, BundledDriverInstaller.describe(t))
+        // Explicit source=user marker reports the same.
+        File(t, BundledDriverInstaller.MARKER).writeText("source=user\n")
+        assertEquals(expected, BundledDriverInstaller.describe(t))
+    }
+
     /** Size of the ICD json after DriverImport rewrites library_path to the guest path. */
     private fun icdJsonRewrittenSize(): Int =
         (DriverImport.validateIcd(icdJson) as DriverImport.Result.Ok).value.toByteArray(Charsets.UTF_8).size

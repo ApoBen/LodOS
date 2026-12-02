@@ -21,6 +21,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import org.lodos.app.R
+import org.lodos.app.device.BundledDriverInstaller
 import org.lodos.app.device.DriverImport
 import org.lodos.app.input.KeyboardLayout
 import org.lodos.app.input.KeyboardMode
@@ -138,6 +139,10 @@ class SettingsActivity : Activity() {
             setOnClickListener { pickDocument(REQ_PICK_LIB, getString(R.string.gpu_pick_lib)) }
         })
         parent.addView(Button(this).apply {
+            text = getString(R.string.gpu_reset_bundled_button)
+            setOnClickListener { resetToBundledDriver() }
+        })
+        parent.addView(Button(this).apply {
             text = getString(R.string.gpu_remove_button)
             setOnClickListener {
                 pendingLib = null
@@ -148,6 +153,35 @@ class SettingsActivity : Activity() {
         })
         gpuStatus = TextView(this).also { parent.addView(it) }
         refreshGpuStatus()
+    }
+
+    private fun resetToBundledDriver() {
+        pendingLib = null
+        gpuMessage = getString(R.string.gpu_reset_in_progress)
+        refreshGpuStatus()
+        Thread {
+            val outcome = try {
+                val names = assets.list(BundledDriverInstaller.ASSET_DIR)?.toList().orEmpty()
+                panvk.resetToBundled(names) { name ->
+                    assets.open("${BundledDriverInstaller.ASSET_DIR}/$name")
+                }
+            } catch (e: IOException) {
+                BundledDriverInstaller.Outcome.Rejected(e.message ?: "I/O error")
+            }
+            val message = when (outcome) {
+                is BundledDriverInstaller.Outcome.Installed,
+                BundledDriverInstaller.Outcome.Unchanged,
+                -> getString(R.string.gpu_reset_ok)
+                BundledDriverInstaller.Outcome.NoBundle -> getString(R.string.gpu_reset_no_bundle)
+                BundledDriverInstaller.Outcome.UserDriver -> getString(R.string.gpu_reset_failed, "user driver still present")
+                is BundledDriverInstaller.Outcome.Rejected -> getString(R.string.gpu_reset_failed, outcome.reason)
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                gpuMessage = message
+                refreshGpuStatus()
+            }
+        }.start()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -168,7 +202,8 @@ class SettingsActivity : Activity() {
 
     private fun refreshGpuStatus() {
         val state = if (panvk.isInstalled()) {
-            getString(R.string.gpu_status_installed, PanvkDriverFiles.formatSize(panvk.installedBytes()))
+            val detail = "${PanvkDriverFiles.formatSize(panvk.installedBytes())} (${panvk.driverSource()})"
+            getString(R.string.gpu_status_installed, detail)
         } else {
             getString(R.string.gpu_status_missing)
         }

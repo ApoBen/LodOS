@@ -57,6 +57,11 @@
     <string name="gpu_install_ok">Sürücü kuruldu. Kullanmak için konuk oturumunu yeniden başlatın.</string>
     <string name="gpu_install_failed">Kurulum başarısız: %1$s</string>
     <string name="gpu_removed">Sürücü kaldırıldı.</string>
+    <string name="gpu_reset_bundled_button">Paketli sürücüye sıfırla</string>
+    <string name="gpu_reset_in_progress">Paketli sürücüye sıfırlanıyor…</string>
+    <string name="gpu_reset_ok">Paketli sürücüye sıfırlandı. Kullanmak için konuk oturumunu yeniden başlatın.</string>
+    <string name="gpu_reset_no_bundle">Sürücü kaldırıldı. Bu derlemede paketli sürücü bulunmuyor.</string>
+    <string name="gpu_reset_failed">Sıfırlama başarısız: %1$s</string>
     <string name="bug_report_button">Hata raporu / Bug report</string>
     <string name="bug_report_share_title">Hata raporunu paylaş</string>
     <string name="bug_report_failed">Hata raporu oluşturulamadı: %1$s</string>

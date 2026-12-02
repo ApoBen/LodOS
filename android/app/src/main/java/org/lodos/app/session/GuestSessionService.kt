@@ -255,18 +255,20 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         )
     }
 
-    /** T190: installs the opt-in bundled PanVK driver (no-op in default builds). Runs on the worker thread. */
+    /** T190/T383: installs the bundled PanVK driver if present and logs the active driver source. Runs on the worker thread. */
     private fun installBundledDriver() {
+        val targetDir = File(filesDir, "gpu/panvk")
         val outcome = try {
             org.lodos.app.device.BundledDriverInstaller(
                 assetNames = assets.list(org.lodos.app.device.BundledDriverInstaller.ASSET_DIR)?.toList().orEmpty(),
                 openAsset = { name -> assets.open("${org.lodos.app.device.BundledDriverInstaller.ASSET_DIR}/$name") },
-                targetDir = File(filesDir, "gpu/panvk"),
+                targetDir = targetDir,
             ).install()
         } catch (e: java.io.IOException) {
             org.lodos.app.device.BundledDriverInstaller.Outcome.Rejected(e.message ?: "I/O error")
         }
         Log.i(TAG, "bundled PanVK driver: $outcome")
+        Log.i(TAG, org.lodos.app.device.BundledDriverInstaller.describe(targetDir))
     }
 
     private fun runDesktop(

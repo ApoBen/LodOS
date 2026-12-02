@@ -4,6 +4,7 @@ package org.lodos.app.settings
 
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import org.lodos.app.device.BundledDriverInstaller
 import org.lodos.app.device.GuestGpuEnv
@@ -38,6 +39,31 @@ class PanvkDriverFiles(filesDir: File) {
     /** Records who owns the files in [dir] (T190: `source=user` keeps a bundled install from overwriting them). */
     fun markSource(source: String) {
         writeAtomic(File(dir, BundledDriverInstaller.MARKER)) { it.write("source=$source\n".toByteArray(Charsets.UTF_8)) }
+    }
+
+    /** Active driver owner (`bundled`, `user`, or `none`). */
+    fun driverSource(): String {
+        if (!isInstalled()) return BundledDriverInstaller.SOURCE_NONE
+        return when (BundledDriverInstaller.readMarkerKey(File(dir, BundledDriverInstaller.MARKER), "source")) {
+            BundledDriverInstaller.SOURCE_BUNDLED -> BundledDriverInstaller.SOURCE_BUNDLED
+            else -> BundledDriverInstaller.SOURCE_USER
+        }
+    }
+
+    /**
+     * T383: deletes `<filesDir>/gpu/panvk` (and nothing outside it), then runs
+     * [BundledDriverInstaller] to reinstall the bundled driver from the provided asset source.
+     */
+    fun resetToBundled(
+        assetNames: List<String>,
+        openAsset: (String) -> InputStream,
+    ): BundledDriverInstaller.Outcome {
+        if (dir.exists()) dir.deleteRecursively()
+        return BundledDriverInstaller(
+            assetNames = assetNames,
+            openAsset = openAsset,
+            targetDir = dir,
+        ).install()
     }
 
     fun remove() {
