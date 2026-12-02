@@ -360,6 +360,7 @@ P5 generalize + github + CI
 [x] T319 T322 T324 T325 done (review: ok)  [ ] T323 game globals now deps T313 (user: game mode later)
 [x] T326 proot 0001 ioctl arg filter  [ ] T327 PHONE ioctl bench (deps T326)  [x] T328 tawcroot build script (accept path bug was reviewer's)  [x] T321 PC app matrix: GSK cairo -50% cold, 4 core apps missing
 [ ] T329 PC session env GSK cairo/a11y/gvfs (pcdisplay, agy)  [ ] T330 app session env same + JVM test (gradle, codex)  [ ] T331 PC core apps 0 MISSING (pcdisplay, deps T329)  [ ] T332 RESEARCH tawcroot vs proot PC compat+timing (PC, agy)
+[x] T329 T330 T331 T332 (PC env, app env, 7/7 PC apps OK, tawcroot PC viable opt-in)  [ ] T333 PC nautilus 7.2s root cause (pcdisplay, agy)  [ ] T334 app Tracker3/LocalSearch3 mask + JVM test (gradle, codex)  [ ] T335 proot 0002 PROOT_FAST_FSTAT opt-in + bench (PC, codex)
 
 ## OPEN (need user)
 - 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
@@ -383,6 +384,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-12-02 14:10 review: T329-T332 PASS, quality ok (nautilus still 7.2s cold, not dbus/tracker/gvfs). Phone off adb -> all 4 phone tasks wait. +T333 nautilus stall (pcdisplay), +T334 app tracker mask (gradle), +T335 proot fstat sysexit opt-in (PC, D36 Track1 #2). Reuse: proot-overhead.md, termux/proot src.
 - 12-02 14:00 coord: Codex free plan = MONTHLY quota (used 6%, ~1%/task). orch/codex-reserve.sh via transient timer lodos-codex-reserve (5 min, lost on reboot): CODEX_OFF when used>=12% w/o phone, <=20% with phone (orch/state/codex_caps). Then free models take PC work.
 - 12-02 14:00 coord: agy gemini QUOTA 13:50 (3h). Codex took over (T329,T330,T332 done in ~2min each, T331 running). USER: Claude = coordinator/review only -> orch/HAIKU_OFF set (no Claude implementer; chain agy -> codex -> free models). Coordinator removes it only when clearly necessary.
 - 12-02 13:55 coord: phone unplugged. T316 a1 (opus-lead) FAIL: wlroots 0004 linux-dmabuf v3 OK, but Debian Mesa 25 EGL needs DRM render node -> wl_shm fallback; patched Mesa 26 test pending. Opus cost 5h .22->.52 -> opus_task cleared, T316 impl agy (minimal Claude). T323 game globals parked (review ignored priority). T321: GTK GL llvmpipe init/shader JIT +0.4-1s cold top cause; proot ptrace 2nd.
