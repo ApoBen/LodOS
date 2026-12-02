@@ -197,3 +197,19 @@ APP_SESSION_GPU: RENDERER=GskGLRenderer CRASH=0
 `GuestSessionService` started the real app-owned desktop session with `LODOS_GPU_DRIVER=panvk`, `VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json`, and `WLR_RENDERER=pixman`. The phosh session startup script enabled `MESA_VK_WSI_DEBUG=sw`, zink, and GTK4 `GSK_RENDERER=ngl`; `GSK_DEBUG=renderer` reported `Using renderer 'GskGLRenderer' for surface 'GdkWaylandToplevel'`. PanVK emitted its non-conformance warning, and the editor stayed alive through capture without crashing. Screenshot: `docs/screens/T357-app-gpu.png`.
 
 The APK was rebuilt with the T343 driver bundled, but the app preserved an existing unmarked driver directory as user-owned (`BundledDriverInstaller.Outcome.UserDriver`). The session therefore used the previously installed PanVK library rather than replacing it with this APK's T343 bundle. The desktop-package probe also hit a transient DNS failure; the existing editor binary was present and launched.
+# 120 Hz + power T353
+
+Phone: POCO X7 Pro (1220x2712), LodOS APK rebuilt and installed from T359 code.
+
+```text
+REFRESH_HZ=60
+SCROLL_FPS=0
+IDLE_FRAMES_60S=0
+MA_IDLE=60
+MA_SCROLL=0
+MA_ANDROID_IDLE=0
+```
+
+The display advertises 60/90/120 Hz modes and the Activity selects mode 3 (120 Hz). SurfaceFlinger reported active mode 1 / 60 Hz during the idle sample; a scroll sample did not complete. The reusable phone Files script reached the phosh lock screen, so its swipe did not scroll Nautilus. `SCROLL_FPS=0` means not measured. After clearing logcat and waiting 60 seconds, no `lodos-wl: present #...` milestone appeared; the current log only emits a milestone every 120 presents, so `IDLE_FRAMES_60S=0` is zero observed milestones, not an exact present counter.
+
+Battery `current_now` and `uevent` are denied to Android shell UID. `dumpsys battery` charge counter rose from 1,958,000 to 1,959,000 over 60 seconds while USB powered, a net charge rate of about +60 mA (`MA_IDLE`), not device drain. `MA_SCROLL=0` and `MA_ANDROID_IDLE=0` mean unavailable; the Android home baseline could not be taken within the allowed package scope. The keeper dimmed the display during the 60-second interval, so brightness was not fixed. No valid scroll/idle power A/B conclusion can be drawn yet.

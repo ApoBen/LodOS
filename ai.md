@@ -532,3 +532,4 @@ P5 generalize + github + CI
 - 12-02 21:25 user switched Codex account; codex_limited_until removed.
 - 12-02 21:20 coord (user): stopped zai T371 a1 (weak model), attempts reset, impl codex (new account).
 - 12-02 21:22 coord: CODEX_OFF was set by codex-reserve (old acct 100%); refreshed with tiny codex exec (new acct 29%), removed CODEX_OFF; T371 a2 now on codex.
+- 12-02 21:40 user killed stale phone shell test sessions (2x proot/phoc/glmark2 from ~18:45, lodos-wl). Runner gap: phone GPU tasks don't clean up their sessions. App session confirmed -i 1000:1000.
