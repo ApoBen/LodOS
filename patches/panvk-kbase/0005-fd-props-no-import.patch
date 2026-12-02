@@ -1,0 +1,18 @@
+From: LodOS port
+Subject: [PATCH] panvk: avoid transient fd import for kbase properties
+
+Source: https://github.com/yo-www/panvk-patches/commit/c8e8b8ca1bb85d9550bb9ec34a932ae91d90ffd7
+Patch: patches/kbase-common/014-fd-props-no-import.patch
+License: MIT, as a Mesa-derived change to an MIT-licensed Mesa source file; see pinned repository NOTICE.md.
+
+diff --git a/src/panfrost/vulkan/panvk_device_memory.c b/src/panfrost/vulkan/panvk_device_memory.c
+--- a/src/panfrost/vulkan/panvk_device_memory.c
++++ b/src/panfrost/vulkan/panvk_device_memory.c
+@@ -487,7 +487,7 @@ panvk_GetMemoryFdPropertiesKHR(VkDevice _device,
+     */
+    if (phys_dev->kbase_node_path[0]) {
+-      if (fd < 0 || lseek(fd, 0, SEEK_END) < 0)
++      if (fd < 0 || lseek(fd, 0, SEEK_CUR) < 0)
+          return VK_ERROR_INVALID_EXTERNAL_HANDLE;
+ 
+       /* Matches kbase_kmod_bo_import_fd(..., kmod_flags=0, external): */
