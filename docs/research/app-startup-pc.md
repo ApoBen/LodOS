@@ -315,3 +315,11 @@ RUNNER=proot APP=file-roller STATUS=OK COLD_MS=124 WARM_MS=117
 
 SUMMARY tawcroot_ok=10/11 proot_ok=11/11 nautilus_cold_ms=142
 VERDICT=proot-stays: tawcroot -i 1000:1000 cuts Nautilus cold startup from 32232 ms to 142 ms and is faster on several apps, but Epiphany produced no window in all three tawcroot runs while proot mapped all 11 apps on the same rootfs.
+
+
+## T368 tawcroot epiphany
+
+ROOT_CAUSE=Trace shows Epiphany's main process receives a fatal libportal critical after its session D-Bus connection closes; SIGTRAP follows. A tentative tawcroot hypothesis is rejected unshare(CLONE_FS) in syscalls_control.c:handle_unshare, but allowing it did not change the failure, so this is not confirmed.
+
+RUNNER=tawcroot APP=epiphany STATUS=CRASH COLD_MS=- WARM_MS=- (1-run diagnostic; SIGTRAP)
+SUMMARY tawcroot_ok=0/1 (isolated diagnostic; full matrix not completed)
