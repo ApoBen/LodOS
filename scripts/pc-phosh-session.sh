@@ -34,6 +34,8 @@ if [ "${LODOS_PHOSH_NOAUTH:-0}" = 1 ]; then
 fi
 
 export GSETTINGS_BACKEND=memory XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh
+# T329: fast GTK4/GLib startup on software-rendered sessions (override via LODOS_GSK_RENDERER)
+export GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo} GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local
 echo "LODOS starting phoc -E phosh"
 # T308: LODOS_DBUS_MONITOR=<file> records every session-bus message (systemd1 calls) for docs/research/systemd1-shim-consumers.md
 MON=

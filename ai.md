@@ -383,6 +383,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 13:55 coord: phone unplugged. T316 a1 (opus-lead) FAIL: wlroots 0004 linux-dmabuf v3 OK, but Debian Mesa 25 EGL needs DRM render node -> wl_shm fallback; patched Mesa 26 test pending. Opus cost 5h .22->.52 -> opus_task cleared, T316 impl agy (minimal Claude). T323 game globals parked (review ignored priority). T321: GTK GL llvmpipe init/shader JIT +0.4-1s cold top cause; proot ptrace 2nd.
 2026-12-02 13:55 review: T321,T326 PASS ok; T328 blocked by reviewer accept bug (relative path after cd /) -> fixed, rerun PASS, done. T316 a1 phone dropped (todo). Phone off adb -> +T329 PC env (pcdisplay), +T330 app env (gradle), +T331 PC core apps (deps T329), +T332 tawcroot PC bench (PC). Reuse: T321 doc fixes, tawcroot (T328).
 2026-12-02 13:30 review: T319/T322/T324/T325 accepts PASS, quality ok (T325: lodos-init never exits on unit exit -> game-mode follow-up later). T323 deps T313 (user order). +T326 proot ioctl filter (reuse localdesktop), +T327 phone bench, +T328 tawcroot arm64. T316 opus-lead running (phone+pcdisplay held -> T320/T321 wait).
 2026-12-02 review: T314/T315/T317/T318 ok; +T323 +T324 +T325 (game-mode tasks 1,4+6,5)

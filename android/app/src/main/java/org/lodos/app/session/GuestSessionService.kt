@@ -54,6 +54,63 @@ class GuestSessionService : Service() {
         private const val EXTRA_DEBUG_EXTERNAL_DISPLAY = "debug_external_display"
         private const val TAG = "LodOS.Session"
 
+        // T330: skip GTK4 llvmpipe GL init + a11y/gvfs D-Bus waits; GPU mode may set LODOS_GSK_RENDERER=ngl.
+        // Emits: export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}
+        internal const val SESSION_GTK_ENV =
+            "export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GSK_RENDERER=\${LODOS_GSK_RENDERER:-cairo}"
+
+        internal fun mobileShellScript(favs: String): String = """#!/bin/sh
+set -e
+gsettings set org.gnome.desktop.screensaver lock-enabled false
+gsettings set org.gnome.desktop.session idle-delay 0
+gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg'
+gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
+# D-Bus-activated apps (Nautilus, Console...) inherit the bus env, not ours -> export display/TZ/LANG
+# libadwaita reads dark mode from the settings portal (absent here); force it via its env knob
+export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+$SESSION_GTK_ENV
+dbus-update-activation-environment --all 2>/dev/null || true
+gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
+gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
+gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
+gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
+gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true || true
+# Android back (DisplayActivity) -> OSK hide: state file + command FIFO in /run/lodos (= app filesDir/run)
+mkdir -p /run/lodos
+rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
+( last=x; while :; do v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) || v=""; case "${'$'}v" in *true) n=1;; *) n=0;; esac; if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi; sleep 0.4; done ) &
+( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
+if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
+exec /usr/libexec/phosh --unlocked
+"""
+
+        /** T248: GNOME Shell session = rootful Xwayland (client of phoc) + gnome-shell --nested on it. */
+        internal fun gnomeShellScript(favs: String): String = """#!/bin/sh
+export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome XDG_SESSION_TYPE=wayland
+export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+# WebKit (Epiphany): bwrap sandbox cannot run under proot/Android (no /proc/sys/kernel/overflowuid); no dmabuf GPU path
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
+$SESSION_GTK_ENV
+dbus-update-activation-environment --all 2>/dev/null || true
+gsettings set org.gnome.desktop.screensaver lock-enabled false || true
+gsettings set org.gnome.desktop.session idle-delay 0 || true
+gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg' || true
+gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
+gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
+gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
+gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
+gsettings set org.gnome.shell favorite-apps "$favs" || true
+gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' || true
+rm -f /tmp/.X11-unix/X7
+# no login1 under proot (elogind cannot read the Android cgroup2 mount; setuid dbus helper cannot activate it):
+# gnome-shell falls back to its dummy login manager when there is no systemd runtime dir
+rm -rf /run/systemd
+WAYLAND_DISPLAY=wayland-0 Xwayland :7 -geometry 1220x2712 -noreset >/tmp/lodos-gs-xwayland.log 2>&1 &
+for n in $(seq 100); do [ -S /tmp/.X11-unix/X7 ] && break; sleep 0.1; done
+exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-shell --nested --wayland --no-x11 --wayland-display=gs-0 >/tmp/lodos-gnome-shell.log 2>&1
+"""
+
         fun start(ctx: Context, sdcardGranted: Boolean = false) {
             val i = Intent(ctx, GuestSessionService::class.java).setAction(ACTION_START)
                 .putExtra(EXTRA_SDCARD_GRANTED, sdcardGranted)
@@ -414,30 +471,7 @@ class GuestSessionService : Service() {
         }.onFailure { Log.w(TAG, "fastfetch setup failed", it) }
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
-        script.writeText(if (gnomeMode) gnomeShellScript(favs) else """#!/bin/sh
-set -e
-gsettings set org.gnome.desktop.screensaver lock-enabled false
-gsettings set org.gnome.desktop.session idle-delay 0
-gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg'
-gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
-# D-Bus-activated apps (Nautilus, Console...) inherit the bus env, not ours -> export display/TZ/LANG
-# libadwaita reads dark mode from the settings portal (absent here); force it via its env knob
-export ADW_DEBUG_COLOR_SCHEME=prefer-dark
-export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
-dbus-update-activation-environment --all 2>/dev/null || true
-gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
-gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
-gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
-gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
-gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true || true
-# Android back (DisplayActivity) -> OSK hide: state file + command FIFO in /run/lodos (= app filesDir/run)
-mkdir -p /run/lodos
-rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
-( last=x; while :; do v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) || v=""; case "${'$'}v" in *true) n=1;; *) n=0;; esac; if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi; sleep 0.4; done ) &
-( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
-if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
-exec /usr/libexec/phosh --unlocked
-""")
+        script.writeText(if (gnomeMode) gnomeShellScript(favs) else mobileShellScript(favs))
         script.setExecutable(true, false)
         script.setReadable(true, false)
         val unit = File(rootfs, "etc/systemd/system/lodos-phosh.service")
@@ -449,31 +483,6 @@ exec /usr/libexec/phosh --unlocked
             unit.writeText(text)
         }
     }
-
-    /** T248: GNOME Shell session = rootful Xwayland (client of phoc) + gnome-shell --nested on it. */
-    private fun gnomeShellScript(favs: String): String = """#!/bin/sh
-export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome XDG_SESSION_TYPE=wayland
-export ADW_DEBUG_COLOR_SCHEME=prefer-dark
-# WebKit (Epiphany): bwrap sandbox cannot run under proot/Android (no /proc/sys/kernel/overflowuid); no dmabuf GPU path
-export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
-dbus-update-activation-environment --all 2>/dev/null || true
-gsettings set org.gnome.desktop.screensaver lock-enabled false || true
-gsettings set org.gnome.desktop.session idle-delay 0 || true
-gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg' || true
-gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
-gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
-gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
-gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
-gsettings set org.gnome.shell favorite-apps "$favs" || true
-gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' || true
-rm -f /tmp/.X11-unix/X7
-# no login1 under proot (elogind cannot read the Android cgroup2 mount; setuid dbus helper cannot activate it):
-# gnome-shell falls back to its dummy login manager when there is no systemd runtime dir
-rm -rf /run/systemd
-WAYLAND_DISPLAY=wayland-0 Xwayland :7 -geometry 1220x2712 -noreset >/tmp/lodos-gs-xwayland.log 2>&1 &
-for n in $(seq 100); do [ -S /tmp/.X11-unix/X7 ] && break; sleep 0.1; done
-exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-shell --nested --wayland --no-x11 --wayland-display=gs-0 >/tmp/lodos-gnome-shell.log 2>&1
-"""
 
     private fun runAudioTest() {
         try {
