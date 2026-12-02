@@ -59,7 +59,7 @@ cat > "$OUT/client.sh" <<'EOS'
 unset EGL_PLATFORM
 # Debian Mesa 25.0.7 EGL has no render node -> swrast/wl_shm; the patched Mesa 26.2.5 (patches/mesa/0001, LIBGL_KOPPER_DRI2) uses zink/kopper Vulkan WSI -> dma-buf.
 export GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
-export EGL_PLATFORM=wayland LIBGL_KOPPER_DRI2=1 LD_LIBRARY_PATH=/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib/dri
+export EGL_PLATFORM=wayland LIBGL_KOPPER_DRI2=1 LD_LIBRARY_PATH=/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
 [ -z "$GPU_CLIENT_ENV" ] || export $GPU_CLIENT_ENV
 gm() { # $1 tag; wayland-debug lines ([ <ts>] ...) are counted, glmark2 output passes through
   WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b build:duration=10.0 2>&1 | tee /tmp/lodos-t316/wl_$1.log | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
