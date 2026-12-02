@@ -533,3 +533,5 @@ P5 generalize + github + CI
 - 12-02 21:20 coord (user): stopped zai T371 a1 (weak model), attempts reset, impl codex (new account).
 - 12-02 21:22 coord: CODEX_OFF was set by codex-reserve (old acct 100%); refreshed with tiny codex exec (new acct 29%), removed CODEX_OFF; T371 a2 now on codex.
 - 12-02 21:40 user killed stale phone shell test sessions (2x proot/phoc/glmark2 from ~18:45, lodos-wl). Runner gap: phone GPU tasks don't clean up their sessions. App session confirmed -i 1000:1000.
+- 12-02 22:03 T371 DONE real: MangoHud on phone (PanVK Mali-G720 MC7, Mesa 26.3, Zink glmark2 31 FPS, CPU 42%, RAM 7.6G; GPU load/temp unreadable rootless = 0). Copied to Desktop for outreach.
+- 12-02 22:13 user: cancel ArtCraft -> T288 parked; +T381 purge anicraft from phone guest (after T353).
