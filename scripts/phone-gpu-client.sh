@@ -10,12 +10,9 @@ export LC_ALL=C
 MODE=gpu; AHB=${LODOS_WLR_AHB:-1}
 source "$(dirname "$0")/phone-guest-lib.sh"
 
-# This runner is also the acceptance entry point. Provision the shared PanVK
-# guest when it has not been created yet, instead of failing later in proot.
-if ! "${ADB[@]}" shell "test -s $PROOT_DIR/libproot.so && test -x $RFS/bin/sh && test -s $RFS/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json" >/dev/null 2>&1; then
-  echo 'PanVK guest missing or incomplete; provisioning it first'
-  bash scripts/phone-guest-panvk.sh
-fi
+# This runner is also the acceptance entry point. Keep the guest on the kbase
+# PanVK build, which supports dma-buf-backed BO export (the jim build does not).
+PANVK_BUILD=${PANVK_BUILD:-build/panvk-kbase-glibc} bash scripts/phone-guest-panvk.sh
 
 W=${PHONE_PHOC_W:-720}; H=${PHONE_PHOC_H:-1600}
 HOST=/data/local/tmp/lodos/phone-phosh; RUN=$HOST/run        # bound into the guest as /run/host-xdg
@@ -66,7 +63,8 @@ cat > "$OUT/client.sh" <<'EOS'
 unset EGL_PLATFORM
 # Debian Mesa 25.0.7 EGL has no render node -> swrast/wl_shm; the patched Mesa 26.2.5 (patches/mesa/0001, LIBGL_KOPPER_DRI2) uses zink/kopper Vulkan WSI -> dma-buf.
 export GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
-export EGL_PLATFORM=wayland LIBGL_KOPPER_DRI2=1 LD_LIBRARY_PATH=/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
+export EGL_PLATFORM=wayland LIBGL_KOPPER_DRI2=1
+export LD_LIBRARY_PATH=/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
 [ -z "$GPU_CLIENT_ENV" ] || export $GPU_CLIENT_ENV
 gm() { # $1 tag; wayland-debug lines ([ <ts>] ...) are counted, glmark2 output passes through
   WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b build:duration=10.0 2>&1 | tee /tmp/lodos-t316/wl_$1.log | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
@@ -84,7 +82,7 @@ echo \$\$ > $GT/phoc.pid
 export XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl
 export WLR_BACKENDS=wayland WLR_NO_HARDWARE_CURSORS=1 WLR_RENDERER=gles2 LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1
 export LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
-export GPU_CLIENT_ENV='${GPU_CLIENT_ENV:-}' GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless
+export GPU_CLIENT_ENV='${GPU_CLIENT_ENV:-}' GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless PANVK_KBASE_DMA_HEAP=/dev/dma_heap/$HEAP
 export LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so
 export LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1
 exec phoc -C $GT/phoc.ini -E $GT/client.sh
