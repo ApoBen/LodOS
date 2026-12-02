@@ -104,6 +104,12 @@ apt-get clean
 "
   # systemctl shim (T285/T295): host-side install into the PC rootfs; python3 comes from PKGS. Idempotent.
   bash "$ROOT/scripts/install-systemctl-shim.sh" "$RFS"
+  # game-mode wrapper + units (T325): host-side install into the PC rootfs (mirrors scripts/guest-setup.sh).
+  install -D -m 755 "$ROOT/scripts/guest/lodos-game-run" "$RFS/usr/local/bin/lodos-game-run"
+  install -D -m 644 "$ROOT/scripts/guest/lodos-game.target" "$RFS/etc/systemd/system/lodos-game.target"
+  install -D -m 644 "$ROOT/scripts/guest/lodos-game.service" "$RFS/etc/systemd/system/lodos-game.service"
+  mkdir -p "$RFS/etc/systemd/system/lodos-game.target.wants"
+  ln -sfn /etc/systemd/system/lodos-game.service "$RFS/etc/systemd/system/lodos-game.target.wants/lodos-game.service"
   # Debian ships phosh as /usr/libexec/phosh (not in PATH) -> expose it
   # PATH-level `sh` -> bash (POSIX mode): dash `command -v a b c` only resolves the 1st arg (breaks multi-arg
   # lookups e.g. orch/accept/T036.sh). /bin/sh stays dash, so #!/bin/sh system scripts are unaffected.

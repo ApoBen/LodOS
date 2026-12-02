@@ -63,4 +63,23 @@ if [ "$have" != "$want" ]; then
 else
   echo "systemctl shim up to date"
 fi
+
+# 4) game-mode wrapper + units (T325): idempotent sha256 push, same pattern as step 3.
+$R 'mkdir -p /usr/local/bin /etc/systemd/system/lodos-game.target.wants'
+for spec in \
+  "scripts/guest/lodos-game-run:/usr/local/bin/lodos-game-run:755" \
+  "scripts/guest/lodos-game.target:/etc/systemd/system/lodos-game.target:644" \
+  "scripts/guest/lodos-game.service:/etc/systemd/system/lodos-game.service:644"; do
+  IFS=: read -r src dst mode <<< "$spec"
+  want=$(sha256sum "$PWD/$src" | awk '{print $1}')
+  have=$($R "sha256sum '$dst' 2>/dev/null | awk '{print \$1}'" | tr -d '\r' || true)
+  if [ "$have" != "$want" ]; then
+    adb -s "$SERIAL" push "$PWD/$src" "$L/rootfs/debian$dst" >/dev/null
+    $R "chmod $mode '$dst'"
+    echo "installed $dst"
+  else
+    echo "$dst up to date"
+  fi
+done
+$R 'ln -sfn /etc/systemd/system/lodos-game.service /etc/systemd/system/lodos-game.target.wants/lodos-game.service'
 echo "guest-setup done: cfg $((t1-t0))s, pkgs $((t2-t1))s"
