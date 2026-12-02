@@ -55,6 +55,7 @@ jobs:
           apt-get install -y -q --no-install-recommends \
             meson ninja-build python3-mako glslang-tools bison flex pkg-config \
             libdrm-dev libexpat1-dev zlib1g-dev libzstd-dev python3-yaml python3-packaging \
+            libwayland-dev libwayland-bin wayland-protocols \
             git ca-certificates build-essential \
             llvm-19-dev libclang-cpp-dev libclang-common-19-dev libclang-19-dev \
             libllvmspirvlib-19-dev
