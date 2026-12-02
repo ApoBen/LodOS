@@ -103,3 +103,40 @@ BT: #4 dri_st_framebuffer_validate (libgallium-26.2.5.so)
 ```
 
 **Diagnosis:** The SIGSEGV happens in `/opt/mesa-lodos/lib/libgallium-26.2.5.so` inside `zink_kopper_displaytarget_create` (inlined `kopper_CreateSurface`, `src/gallium/drivers/zink/zink_kopper.c:111`), which invokes `VKSCR(CreateWaylandSurfaceKHR)` via a NULL function pointer (`blr x4` -> `pc=0x0`). The root cause is not Mesa EGL or `MESA_VK_WSI_DEBUG=sw`, but the PanVK ICD itself: `scripts/build-panvk-kbase-glibc.sh` (and `scripts/build-panvk-jim-glibc.sh`) compiles `libvulkan_panfrost.so` with `-Dplatforms=` (empty), so PanVK does not implement or advertise `VK_KHR_wayland_surface` (`vulkaninfo --summary` lists only 18 instance extensions with `VK_KHR_surface`/`VK_EXT_headless_surface`/`VK_KHR_display`, and both `vkcube --wsi wayland` runs fail with `vkEnumerateInstanceExtensionProperties failed to find the VK_KHR_wayland_surface extension`). `eglinfo -B` passes because it initializes Wayland/surfaceless EGL without binding a `wl_surface` swapchain, whereas `glmark2-es2-wayland` triggers `kopper_CreateSurface` on first `eglMakeCurrent`. **Suggested fix:** rebuild `build/panvk-kbase-glibc` (and `panvk-jim-glibc`) with `-Dplatforms=wayland` (installing `libwayland-dev:arm64` and `wayland-protocols` in the PC cross rootfs so Mesa's Vulkan Wayland WSI — both dmabuf and `MESA_VK_WSI_DEBUG=sw` — is compiled into `libvulkan_panfrost.so`), and optionally guard `VKSCR(CreateWaylandSurfaceKHR)` against NULL in Zink so missing WSI extensions fail cleanly instead of crashing.
+
+after T343: Rebuilt `build/panvk-kbase-glibc/libvulkan_panfrost.so` (`-Dplatforms=wayland`, `NEEDED: libwayland-client.so.0`; `vulkaninfo --summary` now reports 19 instance extensions including `VK_KHR_wayland_surface`) resolves the T340 `zink_kopper_displaytarget_create` NULL-pointer segfault completely: `STEP_e` (`glmark2-es2-wayland`) now passes with `GL_RENDERER: zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))` at 16 FPS (score 15) and zero crashes. However, a **new** PanVK driver crash now surfaces earlier in steps `b` and `c` (`vkcube --wsi wayland --c 60`, both default dmabuf and `MESA_VK_WSI_DEBUG=sw`):
+
+```text
+after T343:
+STEP_a=ok rc=0
+RENDERER_a=Mali-G720 MC7
+STEP_b=crash rc=134
+RENDERER_b=Mali-G720 MC7, type: IntegratedGpu
+STEP_c=crash rc=134
+RENDERER_c=Mali-G720 MC7, type: IntegratedGpu
+STEP_d=ok rc=0
+RENDERER_d=zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))
+STEP_e=ok rc=0
+RENDERER_e=zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))
+FIRST_CRASH=b
+BT: #0 ?? (libc.so.6)
+BT: #1 raise (libc.so.6)
+BT: #2 abort (libc.so.6)
+BT: #3 ?? (libc.so.6)
+BT: #4 ?? (executable)
+BT: #5 ?? (executable)
+BT: #6 ?? (libffi.so.8)
+BT: #7 ?? (libffi.so.8)
+BT: #8 ?? (libwayland-client.so.0)
+BT: #9 ?? (libwayland-client.so.0)
+BT: #10 wl_display_dispatch_queue_pending (libwayland-client.so.0)
+BT: #11 ?? (executable)
+BT: #12 ?? (libc.so.6)
+BT: #13 __libc_start_main (libc.so.6)
+BT: #14 ?? (executable)
+```
+
+after T343 diagnosis: `vkcube` aborts (`SIGABRT`, `rc=134`) on `vkcube: ./cube/cube.c:820: demo_flush_init_cmd: Assertion '!err' failed` (frames `#4`–`#5` in stripped `/usr/bin/vkcube`, invoked from Wayland `xdg_toplevel` configure dispatch at `#10 wl_display_dispatch_queue_pending`) after PanVK's kbase backend logs Mali CSF fatal errors and times out waiting on subqueue 0 (`VK_ERROR_DEVICE_LOST`):
+- Under `phoc` (720x1600): `kbase: CSF group 0/2 CSI 0 fatal error: status 0x0000ff49 (exception 0x49 = CS_FATAL_EXCEPTION_TYPE_CS_INVALID_INSTRUCTION), sideband 0x0000005fff2d6000` (identical for both `STEP_b` dmabuf and `STEP_c` sw-WSI).
+- Directly against headless `lodos-wl` (500x500, sw-WSI): passes `demo_flush_init_cmd` and aborts at `cube.c:1327: demo_draw` with `status 0x7dc002c3 (exception 0xC3 = CS_FAULT_EXCEPTION_TYPE_TRANSLATION_FAULT_L3), sideband 0x0000005ffd08ff80`.
+- Root cause isolated to PanVK Transaction Elimination CRC on Mali-G720 (`PAN_ARCH >= 11`): `panvk_should_checksum()` (`src/panfrost/vulkan/panvk_image.c:436`) enables CRC on WSI/2D color images and `panvk_vX_cmd_buffer.c:1283` (`cmd_invalidate_crc`) emits `PAN_ARCH >= 11` CSF instructions (`cs_load32_to` / `cs_and32` / `cs_store32`) against the CRC header VA (Zink/glmark2 avoids this because its swapchain images set `VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT` or explicit DRM modifiers, so `panvk_should_checksum` returns `false`). Diagnostic verification in the same `phoc` session: setting `PANVK_DEBUG=no_crc` eliminates all CSF faults and makes both `vkcube --wsi wayland --c 60` (`STEP_b` dmabuf and `STEP_c` sw-WSI) exit `0` with 60 frames presented (`ZERO_COPY_PRESENT`). Driver/Mesa build was not changed in T345; follow-up fix is to disable CRC by default on kbase/arch12 in PanVK (or fix `cmd_invalidate_crc` / WSI CRC layout in `panvk-kbase`).
