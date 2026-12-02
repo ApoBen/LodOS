@@ -1,0 +1,86 @@
+--- a/src/panfrost/lib/kmod/kbase_kmod.c
++++ b/src/panfrost/lib/kmod/kbase_kmod.c
+@@ -52,6 +52,7 @@
+ #include <poll.h>
++#include <stdio.h>
+ #include <sys/mman.h>
+ #include <unistd.h>
+ 
+@@ -65,6 +66,21 @@
+ /* Forward declaration — the full definition is at the end of this file. */
+ const struct pan_kmod_ops kbase_kmod_ops;
+ 
++static bool
++kbase_faultlog_enabled(void)
++{
++   const char *value = getenv("PANVK_KBASE_FAULTLOG");
++   return value && value[0];
++}
++
++static void
++kbase_log_bo(const char *op, const struct pan_kmod_bo *bo, uint64_t va)
++{
++   if (kbase_faultlog_enabled())
++      fprintf(stderr, "KBASE_BO op=%s va=0x%llx size=0x%llx flags=0x%x\n",
++              op, (unsigned long long)va, (unsigned long long)bo->size,
++              bo->flags);
++}
++
+ /* -------------------------------------------------------------------------
+  * Internal device / BO / VM objects
+  * ---------------------------------------------------------------------- */
+@@ -638,6 +654,17 @@
+                 group_handle, payload->status, payload->status & 0xff,
+                 (uint64_t)payload->sideband);
++      if (kbase_faultlog_enabled()) {
++         const uint8_t *raw = (const uint8_t *)payload;
++         fprintf(stderr,
++                 "KBASE_FAULT exception=0x%x sideband=0x%llx fault_va=0x0 fault_info=0x0 raw=",
++                 payload->status & 0xff,
++                 (unsigned long long)payload->sideband);
++         for (size_t i = 0; i < sizeof(*payload); i++)
++            fprintf(stderr, "%02x", raw[i]);
++         fputc('\n', stderr);
++      }
+       break;
+    }
+@@ -647,6 +674,17 @@
+          payload->sideband, payload->has_extra, payload->trace_id0,
+          payload->trace_id1, payload->trace_task);
++      if (kbase_faultlog_enabled()) {
++         const uint8_t *raw = (const uint8_t *)payload;
++         fprintf(stderr,
++                 "KBASE_FAULT exception=0x%x sideband=0x%llx fault_va=0x0 fault_info=0x0 raw=",
++                 payload->status & 0xff,
++                 (unsigned long long)payload->sideband);
++         for (size_t i = 0; i < sizeof(*payload); i++)
++            fprintf(stderr, "%02x", raw[i]);
++         fputc('\n', stderr);
++      }
+       break;
+    }
+@@ -1535,6 +1573,7 @@
+    mesa_logi("kbase_kmod_bo_alloc_dmabuf: succeeded for %d, bo_size=%lu, handle=%u", kbase_bo->dmabuf_fd, bo_size, handle);
++   kbase_log_bo("import", &kbase_bo->base, kbase_bo->gpu_va);
+    mesa_logi("kbase: import flags=0x%llx -> va=0x%llx pages=%llu outflags=0x%llx",
+              (unsigned long long)import_flags,
+@@ -1702,6 +1741,7 @@
+    pan_kmod_bo_init(&kbase_bo->base, dev, exclusive_vm,
+                     va_pages * page_size, kmod_flags, handle);
++   kbase_log_bo("alloc", &kbase_bo->base, kbase_bo->gpu_va);
+    return &kbase_bo->base;
+@@ -1710,6 +1750,8 @@
+    struct kbase_kmod_bo *kbase_bo =
+       container_of(bo, struct kbase_kmod_bo, base);
+ 
++   kbase_log_bo("free", bo, kbase_bo->gpu_va);
++
+    pan_kmod_bo_cleanup(bo);
+@@ -1808,6 +1850,8 @@
+ {
+    struct kbase_kmod_bo *kbase_bo =
+       container_of(bo, struct kbase_kmod_bo, base);
++   kbase_log_bo((bo->flags & PAN_KMOD_BO_FLAG_IMPORTED) ? "import" : "alloc",
++                bo, kbase_bo->gpu_va);
+ 
+    if (!kbase_bo->cpu_ptr) {

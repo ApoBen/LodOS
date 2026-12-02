@@ -43,6 +43,14 @@ The script applies `patches/panvk-kbase/*.patch` after the series (sorted order,
 - **Test**: `scripts/build-panvk-kbase-glibc.sh` cross-build passed. The attempt 8 phone run used a library whose SHA-256 matched the rebuilt artifact, but still hit CSF `0xc1` and `VK_ERROR_DEVICE_LOST`; the patch's effect on this T316 workload is not verified.
 - **Upstreamable**: yes; the 32-bit temporary truncates an address passed to a 64-bit CS call, independent of kbase.
 
+### `0004-kbase-faultlog.patch`
+
+- **Upstream**: `https://github.com/zenithblue-oss/panvk-kbase-android`, pinned commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (kbase backend; license status remains unknown, LOCAL-ONLY).
+- **What**: when `PANVK_KBASE_FAULTLOG` is nonempty, log BO alloc/import/mmap/free records to stderr. On fatal CSF group and queue errors, log the exception, sideband, unavailable VA/info as zero, and raw payload bytes.
+- **Why**: capture userspace BO address ownership and CSF fatal details on rootless devices where dmesg is unavailable. Reproduce by setting `PANVK_KBASE_FAULTLOG=1` while running the workload that raises the CSF fatal.
+- **Test**: `bash scripts/build-panvk-kbase-glibc.sh` (cross-build); `python3 scripts/check-patch-docs.py` (patch documentation check).
+- **Upstreamable**: no; diagnostic output and the environment switch are LodOS-specific.
+
 ## Reuse scan (2026-11-28, `gh`)
 
 - `theonuverse/panvk-kbase-termux` (MIT): only `LICENSE` and a README ("Documentation incoming"). Nothing to reuse yet.
