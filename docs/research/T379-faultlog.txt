@@ -1,0 +1,205 @@
+[Vulkan Loader] DRIVER:         Searching for driver manifest files
+[Vulkan Loader] DRIVER:            In following locations:
+[Vulkan Loader] DRIVER:               /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+[Vulkan Loader] DRIVER:            Found the following files:
+[Vulkan Loader] DRIVER:               /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+[Vulkan Loader] DRIVER:         Found ICD manifest file /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json, version 1.0.0
+[Vulkan Loader] DEBUG | DRIVER: Searching for ICD drivers named /opt/lodos-gpu/panvk/libvulkan_panfrost.so
+[Vulkan Loader] DRIVER:         Searching for driver manifest files
+[Vulkan Loader] DRIVER:            In following locations:
+[Vulkan Loader] DRIVER:               /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+[Vulkan Loader] DRIVER:            Found the following files:
+[Vulkan Loader] DRIVER:               /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+[Vulkan Loader] DRIVER:         Found ICD manifest file /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json, version 1.0.0
+[Vulkan Loader] DEBUG | DRIVER: Searching for ICD drivers named /opt/lodos-gpu/panvk/libvulkan_panfrost.so
+[Vulkan Loader] DRIVER:         Searching for driver manifest files
+[Vulkan Loader] DRIVER:            In following locations:
+[Vulkan Loader] DRIVER:               /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+[Vulkan Loader] DRIVER:            Found the following files:
+[Vulkan Loader] DRIVER:               /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+[Vulkan Loader] DRIVER:         Found ICD manifest file /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json, version 1.0.0
+[Vulkan Loader] DEBUG | DRIVER: Searching for ICD drivers named /opt/lodos-gpu/panvk/libvulkan_panfrost.so
+[Vulkan Loader] DRIVER:         Searching for driver manifest files
+[Vulkan Loader] DRIVER:            In following locations:
+[Vulkan Loader] DRIVER:               /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+[Vulkan Loader] DRIVER:            Found the following files:
+[Vulkan Loader] DRIVER:               /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+[Vulkan Loader] DRIVER:         Found ICD manifest file /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json, version 1.0.0
+[Vulkan Loader] DEBUG | DRIVER: Searching for ICD drivers named /opt/lodos-gpu/panvk/libvulkan_panfrost.so
+WARNING: panvk is not a conformant Vulkan implementation, testing use only.
+[Vulkan Loader] INFO | DRIVER:  linux_read_sorted_physical_devices:
+[Vulkan Loader] INFO | DRIVER:       Original order:
+[Vulkan Loader] INFO | DRIVER:             [0] Mali-G720 MC7
+[Vulkan Loader] INFO | DRIVER:       Sorted order:
+[Vulkan Loader] INFO | DRIVER:             [0] Mali-G720 MC7  
+[Vulkan Loader] DRIVER:         vkCreateDevice layer callstack setup to:
+[Vulkan Loader] DRIVER:            <Application>
+[Vulkan Loader] DRIVER:              ||
+[Vulkan Loader] DRIVER:            <Loader>
+[Vulkan Loader] DRIVER:              ||
+[Vulkan Loader] DRIVER:            <Device>
+[Vulkan Loader] DRIVER:                Using "Mali-G720 MC7" with driver: "/opt/lodos-gpu/panvk/libvulkan_panfrost.so"
+KBASE_BO op=alloc va=0x5fffffd000 size=0x1000 flags=0x40
+KBASE_BO op=alloc va=0x5fffffd000 size=0x1000 flags=0x40
+KBASE_BO op=alloc va=0x5fffff5000 size=0x8000 flags=0x40
+KBASE_BO op=alloc va=0x5fffff5000 size=0x8000 flags=0x40
+KBASE_BO op=alloc va=0x5fffff1000 size=0x4000 flags=0x0
+KBASE_BO op=alloc va=0x5fffff1000 size=0x4000 flags=0x0
+KBASE_BO op=alloc va=0x5ffffef000 size=0x2000 flags=0x40
+KBASE_BO op=alloc va=0x5ffffef000 size=0x2000 flags=0x40
+KBASE_BO op=alloc va=0x5ffffdf000 size=0x10000 flags=0x0
+KBASE_BO op=alloc va=0x5ffffdf000 size=0x10000 flags=0x0
+KBASE_BO op=alloc va=0x5ffffcc000 size=0x10000 flags=0x0
+KBASE_BO op=alloc va=0x5ffffcc000 size=0x10000 flags=0x0
+KBASE_BO op=alloc va=0x5ffffb9000 size=0x10000 flags=0x0
+KBASE_BO op=alloc va=0x5ffffb9000 size=0x10000 flags=0x0
+KBASE_BO op=alloc va=0x5ffffa5000 size=0x11000 flags=0x40
+KBASE_BO op=alloc va=0x5ffffa5000 size=0x11000 flags=0x40
+KBASE_BO op=alloc va=0x5ffffa1000 size=0x4000 flags=0x40
+KBASE_BO op=alloc va=0x5ffffa1000 size=0x4000 flags=0x40
+KBASE_BO op=alloc va=0x5ffffa0000 size=0x1000 flags=0x100
+KBASE_BO op=alloc va=0x5ffffa0000 size=0x1000 flags=0x100
+KBASE_BO op=alloc va=0x5ffff9f000 size=0x1000 flags=0x100
+KBASE_BO op=alloc va=0x5ffff9f000 size=0x1000 flags=0x100
+KBASE_BO op=alloc va=0x5ffff1f000 size=0x80000 flags=0x4
+KBASE_BO op=alloc va=0x5fff400000 size=0xa00000 flags=0x0
+KBASE_BO op=alloc va=0x5fff400000 size=0xa00000 flags=0x0
+KBASE_BO op=alloc va=0x5fff200000 size=0x200000 flags=0x0
+KBASE_BO op=alloc va=0x5fff000000 size=0x200000 flags=0x0
+KBASE_BO op=alloc va=0x5fff000000 size=0x200000 flags=0x0
+KBASE_BO op=alloc va=0x800000001000 size=0x4000 flags=0x41
+KBASE_BO op=alloc va=0x800000001000 size=0x4000 flags=0x41
+KBASE_BO op=alloc va=0x5fffe0b000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5fffe0b000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeff0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeff0000 size=0x10000 flags=0x40
+MESA: info: kbase_kmod_bo_alloc_dmabuf: succeeded for 10, bo_size=4096, handle=20
+KBASE_BO op=import va=0x41000 size=0x1000 flags=0x0
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1 outflags=0x4540f
+KBASE_BO op=free va=0x41000 size=0x1000 flags=0x8
+MESA: error: kbase: KBASE_IOCTL_MEM_FREE failed: Invalid argument
+MESA: info: kbase_kmod_bo_alloc_dmabuf: succeeded for 10, bo_size=4608000, handle=21
+KBASE_BO op=import va=0x41000 size=0x465000 flags=0x0
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1125 outflags=0x4540f
+[2621753.383] {mesa vk display queue}  -> zwp_linux_dmabuf_v1#18.create_params(new id zwp_linux_buffer_params_v1#23)
+[2621753.795] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#23.add(fd 11, 0, 0, 2880, 16777215, 4294967295)
+[2621754.041] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#23.create_immed(new id wl_buffer#24, 720, 1600, 875713089, 0)
+[2621754.431] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#23.destroy()
+MESA: info: kbase_kmod_bo_alloc_dmabuf: succeeded for 13, bo_size=4608000, handle=22
+KBASE_BO op=import va=0x41000 size=0x465000 flags=0x0
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1125 outflags=0x4540f
+[2621758.629] {mesa vk display queue}  -> zwp_linux_dmabuf_v1#18.create_params(new id zwp_linux_buffer_params_v1#25)
+[2621758.976] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#25.add(fd 14, 0, 0, 2880, 16777215, 4294967295)
+[2621759.201] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#25.create_immed(new id wl_buffer#26, 720, 1600, 875713089, 0)
+[2621759.764] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#25.destroy()
+MESA: info: kbase_kmod_bo_alloc_dmabuf: succeeded for 16, bo_size=4608000, handle=23
+KBASE_BO op=import va=0x41000 size=0x465000 flags=0x0
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1125 outflags=0x4540f
+[2621763.091] {mesa vk display queue}  -> zwp_linux_dmabuf_v1#18.create_params(new id zwp_linux_buffer_params_v1#27)
+[2621763.915] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#27.add(fd 17, 0, 0, 2880, 16777215, 4294967295)
+[2621764.307] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#27.create_immed(new id wl_buffer#28, 720, 1600, 875713089, 0)
+[2621765.009] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#27.destroy()
+MESA: info: kbase_kmod_bo_alloc_dmabuf: succeeded for 19, bo_size=4608000, handle=24
+KBASE_BO op=import va=0x41000 size=0x465000 flags=0x0
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1125 outflags=0x4540f
+[2621767.941] {mesa vk display queue}  -> zwp_linux_dmabuf_v1#18.create_params(new id zwp_linux_buffer_params_v1#29)
+[2621768.449] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#29.add(fd 20, 0, 0, 2880, 16777215, 4294967295)
+[2621768.530] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#29.create_immed(new id wl_buffer#30, 720, 1600, 875713089, 0)
+[2621768.955] {mesa vk display queue}  -> zwp_linux_buffer_params_v1#29.destroy()
+KBASE_BO op=alloc va=0x5ffd200000 size=0x4f4000 flags=0x0
+=======================================================
+    glmark2 2023.01
+=======================================================
+    OpenGL Information
+    GL_VENDOR:      Mesa
+    GL_RENDERER:    zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))
+    GL_VERSION:     OpenGL ES 2.0 Mesa 26.2.5
+    Surface Config: buf=32 r=8 g=8 b=8 a=8 depth=32 stencil=0 samples=0
+    Surface Size:   720x1600 fullscreen
+=======================================================
+KBASE_BO op=alloc va=0x5ffefe0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefe0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefd0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefd0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefc0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefc0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefb0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefb0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefa0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffefa0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef90000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef90000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef80000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef80000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef70000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef70000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef60000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef60000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef50000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef50000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef40000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef40000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef30000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef30000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef20000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef20000 size=0x10000 flags=0x40
+MESA: error: kbase: CSF group 0 fatal error: status 0x00c003c1 (exception 0xc1), sideband 0x0000000000041000
+KBASE_FAULT exception=0xc1 sideband=0x41000 fault_va=0x0 fault_info=0x0 raw=0010040000000000c103c0000000000000000000000000000000000000000000
+MESA: error: kbase: CSF group 1 fatal error: status 0x00c003c1 (exception 0xc1), sideband 0x0000000000041000
+KBASE_FAULT exception=0xc1 sideband=0x41000 fault_va=0x0 fault_info=0x0 raw=0010040000000000c103c0000000000000000000000000000000000000000000
+MESA: error: kbase: CSF group 2 fatal error: status 0x00c003c1 (exception 0xc1), sideband 0x0000000000041000
+KBASE_FAULT exception=0xc1 sideband=0x41000 fault_va=0x0 fault_info=0x0 raw=0010040000000000c103c0000000000000000000000000000000000000000000
+MESA: error: kbase: timeout on subqueue 0: seqno 3, ls_copy 0, target 4, marks pre/post-call/post-wait 0x0/0x0/0x0, stream progress 0x0, insert 768, extract 576, active 0, error 0x0, ring[0..3] 0x1c00000000000003/0x1c00000900000008/0x1c00000100000000/0x1c00000200000001
+MESA: error: kbase: last job on subqueue 0: ring offset 576, entry 160/192 bytes, stream 0x5ffef60000/336, flush 16777185, extract offset 576
+MESA: error: kbase: last ring[0..15] 0x1c00000000000003/0x1c00000900000008/0x1c00000100000000/0x1c00000200000001/0x1c0000080000fff0/0x220000000000000c/0x17a005ffffa1380/0x17c006000000000/0x30007c0000000000/0x27e000000ffffe1/0x24007e0000000233/0x300000000010000/0x17c005ffef60000/0x27e000000000150/0x20007c7e00000000/0x17c005ffff9f000
+MESA: error: kbase: extract line ring[0..7] 0x1c00000000000003/0x1c00000900000008/0x1c00000100000000/0x1c00000200000001/0x1c0000080000fff0/0x220000000000000c/0x17a005ffffa1380/0x17c006000000000
+MESA: error: kbase: queue syncobj 0: seqno 4, error 0x0, pad 0x0
+MESA: error: kbase: queue syncobj 1: seqno 3, error 0x0, pad 0x0
+MESA: error: kbase: queue syncobj 2: seqno 3, error 0x0, pad 0x0
+MESA: error: kbase: timeout snapshot subqueue 0: seqno 3, ls_copy 0, target 4, marks 0x0/0x0/0x0, insert 768, extract 576, active 0, error 0x0, jobs 4
+MESA: error: kbase: timeout snapshot subqueue 0 stream progress 0x0
+MESA: error: kbase: timeout snapshot subqueue 0 last job: ring offset 576, entry 160/192 bytes, stream 0x5ffef60000/336, flush 16777185
+MESA: error: kbase: subqueue 0 extract ring[0..7] @576 0x1c00000000000003/0x1c00000900000008/0x1c00000100000000/0x1c00000200000001/0x1c0000080000fff0/0x220000000000000c/0x17a005ffffa1380/0x17c006000000000
+MESA: error: kbase: subqueue 0 last-job ring[0..7] @576 0x1c00000000000003/0x1c00000900000008/0x1c00000100000000/0x1c00000200000001/0x1c0000080000fff0/0x220000000000000c/0x17a005ffffa1380/0x17c006000000000
+MESA: error: kbase: timeout snapshot subqueue 1: seqno 3, ls_copy 0, target 5, marks 0x0/0x0/0x0, insert 960, extract 688, active 0, error 0x0, jobs 5
+MESA: error: kbase: timeout snapshot subqueue 1 stream progress 0x0
+MESA: error: kbase: timeout snapshot subqueue 1 last job: ring offset 768, entry 160/192 bytes, stream 0x5ffef50000/304, flush 16777185
+MESA: error: kbase: subqueue 1 extract ring[0..7] @640 0x30007c0000000000/0x27e000000ffffe0/0x24007e0000000233/0x300000000010000/0x17c005ffefa0000/0x27e000000000380/0x20007c7e00000000/0x17c005ffff9f040
+MESA: error: kbase: subqueue 1 last-job ring[0..7] @768 0x1c00000000000003/0x1c00000900000008/0x1c00000100000000/0x1c00000200000001/0x1c0000080000fff0/0x2200000000000002/0x17a005ffffa25c0/0x17c006000000000
+MESA: error: kbase: timeout snapshot subqueue 2: seqno 4, ls_copy 0, target 5, marks 0x0/0x0/0x0, insert 960, extract 768, active 0, error 0x0, jobs 5
+MESA: error: kbase: timeout snapshot subqueue 2 stream progress 0x0
+MESA: error: kbase: timeout snapshot subqueue 2 last job: ring offset 768, entry 144/192 bytes, stream 0x5ffefd0000/720, flush 16777185
+MESA: error: kbase: subqueue 2 extract ring[0..7] @768 0x1c00000000000003/0x1c00000900000008/0x1c00000100000000/0x1c00000200000001/0x1c0000080000fff0/0x2200000000000001/0x17a005ffffa3780/0x27e000000ffffe1
+MESA: error: kbase: subqueue 2 last-job ring[0..7] @768 0x1c00000000000003/0x1c00000900000008/0x1c00000100000000/0x1c00000200000001/0x1c0000080000fff0/0x2200000000000001/0x17a005ffffa3780/0x27e000000ffffe1
+MESA: error: ZINK: vkQueueWaitIdle failed (VK_ERROR_DEVICE_LOST)
+KBASE_BO op=alloc va=0x5ffd000000 size=0x200000 flags=0x0
+KBASE_BO op=alloc va=0x5ffd000000 size=0x200000 flags=0x0
+[build] duration=10.0:KBASE_BO op=alloc va=0x5ffef10000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef10000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef00000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffef00000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeef0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeef0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeee0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeee0000 size=0x10000 flags=0x40
+MESA: error: ZINK: vkQueueSubmit failed (VK_ERROR_DEVICE_LOST)
+KBASE_BO op=alloc va=0x5ffeed0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeed0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeec0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeec0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeeb0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeeb0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeea0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffeea0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffee90000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffee90000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffee80000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffee80000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffee70000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffee70000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffe9f0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffe9f0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffe9e0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffe9e0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffe9d0000 size=0x10000 flags=0x40
+KBASE_BO op=alloc va=0x5ffe9d0000 size=0x10000 flags=0x40
