@@ -375,7 +375,8 @@ P5 generalize + github + CI
 
 [ ] T343 PanVK build WSI platform on (PC, codex)  [ ] T344 PC apps as uid 1000, nautilus <1.5s (pcdisplay, agy)  [ ] T345 phone ladder rerun b/c/e ok (phone, agy, deps T343)  [ ] T346 app fc-cache stamp step + JVM test (gradle, codex)  [~] T339 now deps T345
 [ ] T352 PanVK +csf-v11/038 crc munmap (a3 running, accept PASS)  [ ] T345 now deps T352  [ ] T355 proot 0002 keep getdents64 filter (PC, codex)  [ ] T356 app env MOZ/SAL (gradle, codex)  [ ] T353 120Hz vsync (phone, deps T345)  [ ] T354 RESEARCH Steam/Proton ARM64 (PC, agy)  T316 deps +T351
-[x] T360 tawcroot phosh ok (tawc 0002 SCM_CREDENTIALS), PC apps tawc 5-20% faster  [x] T361 VERDICT fix-needed NEED_MMAP free  [x] T362  [ ] T363 PanVK kbase 0002 NEED_MMAP MEM_FREE (PC, codex)  [ ] T364 PC tawcroot full basic-apps matrix (pcdisplay, agy)  [ ] T365 phone tawcroot A/B (phone, agy, deps T364)
+[x] T360 tawcroot phosh ok (tawc 0002 SCM_CREDENTIALS), PC apps tawc 5-20% faster  [x] T361 VERDICT fix-needed NEED_MMAP free  [x] T362  [x] T363 PanVK kbase 0002 NEED_MMAP MEM_FREE (built; phone verify via T316)  [x] T364 tawcroot 11/11 apps OK but fake-root -> Nautilus +7s, VERDICT proot-stays  [ ] T365 phone tawcroot A/B (phone, deps T364,T366)
+[ ] T366 tawc 0003 tawcroot -i UID:GID (PC C, codex)  [ ] T367 PC tawcroot uid1000 matrix rerun (pcdisplay, agy, deps T366)
 
 [x] T339 (phone GPU sw-WSI 31 vs SW 10 FPS, phoc pixman) T343 (PanVK -Dplatforms=wayland) T344 (uid1000 nautilus 7s->0.18s) T346 (fc-cache stamp)  [~] T347  [ ] T345 T348 T316(deps +T351) T313  [ ] T349 PHONE APK session GPU e2e (deps T345,T347)  [ ] T350 PC basic apps firefox/libreoffice/papers/file-roller (pcdisplay, agy)  [ ] T351 RESEARCH T316 zero-copy plan onn-native-gpu (PC, agy)
 [x] T345 GPU ladder a-e ok (zink/PanVK G720) [x] T351 zero-copy plan=adapt onn-native-gpu [x] T352 038 crc munmap [x] T355 [x] T356 | [~] T316 a4 DMABUF=0 (client binds wl_shm only) [ ] T358 DIAG Mesa WSI shm choice+patch (codex PC) [ ] T359 120Hz code half (codex gradle) [ ] T353 phone measure (deps T359) [ ] T348 T357 phone [ ] T354 research
@@ -404,6 +405,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 2026-12-02 19:25 review: T363/T364 ok (accept PASS). Phone unplugged; all todo phone-bound -> +T366 tawcroot -i (codex PC) +T367 PC matrix rerun (agy pcdisplay); T365 deps +T366.
 2026-12-02 19:15 review: T360/T361/T362 PASS ok (T360 root cause tawcroot fwd virtual-root SCM_CREDENTIALS -> EINVAL; patch tawc 0002 + UPSTREAM candidate row). Phone off adb -> +T363 kbase NEED_MMAP free (PC codex, T361 verdict), +T364 tawcroot full app matrix (pcdisplay agy), +T365 phone tawcroot A/B (deps T364). Reuse: existing tawcroot/pc-app-matrix harness.
 2026-12-02 19:00 review: T348/T354/T358/T359 PASS ok (T358 root cause panvk_wsi.c kbase_dmabuf needed DRI3 opt-in -> sw WSI -> wl_shm). T316 a5 lost to device drop -> max 9 + REVIEW. Phone off. +T361 (T351 plan step1 audit, PC agy), +T362 reconnect retry (free).
 2026-12-02 18:30 review: T347/T349/T350 PASS ok (11/11 PC apps). T345 blocked = PanVK 038 crc munmap missing -> T352 (accept fixed, PASS now). T347 enabled fast-fstat vs T337 UNSAFE -> +T355 (PC codex). +T356 app env MOZ/SAL (gradle codex).
