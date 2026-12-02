@@ -38,7 +38,7 @@ if not apps: print('NO_INSTALLED_APPS=1'); sys.exit(1)
 print('INSTALLED='+' '.join(n for n,_ in apps))
 # Get rootfs font cache warm-up and diagnostics using the app's bundled proot.
 base="/data/user/0/org.lodos.app"; root=base+'/files/rootfs'; run=base+'/files/run'; shm=base+'/files/shm'; proot_tmp=base+'/cache/proot-tmp'
-checks={'base':{},'cairo':{'GSK_RENDERER':'cairo'},'ngl':{'GSK_RENDERER':'ngl'},'a11y_off':{'GTK_A11Y':'none','NO_AT_BRIDGE':'1'},'gio_local':{'GIO_USE_VFS':'local'},'tracker_off':{'TRACKER_DISABLE':'1'}}
+checks={'base':{},'cairo':{'GSK_RENDERER':'cairo'},'ngl':{'GSK_RENDERER':'ngl'},'a11y_off':{'GTK_A11Y':'none','NO_AT_BRIDGE':'1'},'gio_local':{'GIO_USE_VFS':'local'},'tracker_off':{'TRACKER_DISABLE':'1'},'no_portals':{'GDK_DEBUG':'no-portals','GTK_USE_PORTAL':'0'}}
 pat_xdg=re.compile(r'xdg_wm_base[#@]\d+\.get_xdg_surface\(new id xdg_surface[#@](\d+),\s*wl_surface[#@](\d+)')
 pat_tl=re.compile(r'xdg_surface[#@](\d+)\.get_toplevel\('); pat_ack=re.compile(r'xdg_surface[#@](\d+)\.ack_configure\(')
 pat_attach=re.compile(r'wl_surface[#@](\d+)\.attach\(wl_buffer[#@]\d+'); pat_commit=re.compile(r'wl_surface[#@](\d+)\.commit\(')

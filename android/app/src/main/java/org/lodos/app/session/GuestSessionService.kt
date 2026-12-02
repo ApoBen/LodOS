@@ -55,9 +55,9 @@ class GuestSessionService : Service() {
         private const val TAG = "LodOS.Session"
 
         // T330: skip GTK4 llvmpipe GL init + a11y/gvfs D-Bus waits; GPU mode may set LODOS_GSK_RENDERER=ngl.
-        // Emits: export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}
+        // Emits: export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}
         internal const val SESSION_GTK_ENV =
-            "export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GSK_RENDERER=\${LODOS_GSK_RENDERER:-cairo}"
+            "export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=\${LODOS_GSK_RENDERER:-cairo}"
 
         internal fun mobileShellScript(favs: String): String = """#!/bin/sh
 set -e
