@@ -14,6 +14,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC="$ROOT/third_party/src/panvk-kbase"
+WORK="$ROOT/build/panvk-kbase-src/src"
 BUILD="$ROOT/build/panvk-kbase-glibc"
 RFS="$ROOT/build/pc-rootfs"
 PROOT="$ROOT/build/proot/x86_64/proot"
@@ -93,32 +94,45 @@ apply_one() { # repo patch
     git -C "$1" apply "$2" 2>/dev/null || git -C "$1" apply --recount "$2" || { echo "PATCH-DRIFT: $2 does not apply" >&2; exit 1; }
 }
 
-# Rebuild the Mesa tree (pinned commit + series) only when the series identity changes.
-want_id=$(series_id)
-if [ "$(cat "$SRC/.lodos-series-id" 2>/dev/null || true)" != "$want_id" ]; then
+# Keep the upstream Mesa clone clean and stage the patched source tree under build/.
+if [ -f "$SRC/.lodos-series-id" ]; then
     git -C "$SRC" reset -q --hard "$COMMIT"
     git -C "$SRC" clean -fdxq
+fi
+if [ ! -e "$WORK/.git" ]; then
+    rm -rf "$WORK"
+    mkdir -p "$(dirname "$WORK")"
+    git -C "$SRC" worktree prune
+    git -C "$SRC" worktree add -q -f --detach "$WORK" "$COMMIT"
+fi
+
+# Rebuild the Mesa worktree (pinned commit + series) when series identity or script changes.
+want_id=$(series_id)
+if [ "$(cat "$WORK/.lodos-series-id" 2>/dev/null || true)" != "$want_id" ] || [ "$0" -nt "$WORK/.lodos-series-id" ]; then
+    git -C "$WORK" checkout -q -f --detach "$COMMIT"
+    git -C "$WORK" reset -q --hard "$COMMIT"
+    git -C "$WORK" clean -fdxq
     shopt -s nullglob
     for fam in $ZB_SERIES; do
         for p in "$ZB_SRC/patches/$fam"/*.patch; do
-            apply_one "$SRC" "$p"
+            apply_one "$WORK" "$p"
             echo "applied [$fam] $(basename "$p")"
         done
         if [ -d "$ZB_SRC/patches/$fam/files" ]; then
-            (cd "$ZB_SRC/patches/$fam/files" && find . -type f ! -name README -print0 | tar --null -cf - -T -) | (cd "$SRC" && tar -xf -)
+            (cd "$ZB_SRC/patches/$fam/files" && find . -type f ! -name README -print0 | tar --null -cf - -T -) | (cd "$WORK" && tar -xf -)
             echo "copied [$fam] files/"
         fi
     done
     for rel in $ZB_EXTRA; do
-        apply_one "$SRC" "$ZB_SRC/patches/$rel"
+        apply_one "$WORK" "$ZB_SRC/patches/$rel"
         echo "applied [extra] $rel"
     done
     for p in "$PATCH_DIR"/*.patch; do
-        apply_one "$SRC" "$p"
+        apply_one "$WORK" "$p"
         echo "applied lodos $(basename "$p")"
     done
     shopt -u nullglob
-    echo "$want_id" > "$SRC/.lodos-series-id"
+    echo "$want_id" > "$WORK/.lodos-series-id"
 else
     echo "Mesa tree already prepared (series $want_id)"
 fi
@@ -158,8 +172,11 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
           libclang-common-19-dev libclang-19-dev libllvmspirvlib-19-dev bison flex ninja-build
         apt-get clean
         root=$ROOT
-        src=$root/third_party/src/panvk-kbase
+        src=$root/build/panvk-kbase-src/src
         out=$root/build/panvk-kbase-clc-native
+        if [ -f "$out/meson-info/meson-info.json" ] && ! grep -Fq "\"source\": \"$src\"" "$out/meson-info/meson-info.json"; then
+          rm -rf "$out"
+        fi
         if [ ! -f "$out/build.ninja" ]; then
           meson setup "$out" "$src" --buildtype=release \
             -Dvulkan-drivers= -Dgallium-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled \
@@ -177,7 +194,7 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
     -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
     /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" KMDS_OPT="${MESON_KMDS[*]:-}" /bin/bash -ec '
         root=$ROOT
-        src=$root/third_party/src/panvk-kbase
+        src=$root/build/panvk-kbase-src/src
         out=$root/build/panvk-kbase-glibc
         cross=$root/scripts/cross/aarch64-linux-gnu.ini
         export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig:/usr/share/pkgconfig
@@ -188,6 +205,10 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
             -Dmesa-clc=system -Dprecomp-compiler=system -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=disabled
             -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
             -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled $KMDS_OPT"
+        if [ -f "$out/meson-info/meson-info.json" ] && ! grep -Fq "\"source\": \"$src\"" "$out/meson-info/meson-info.json"; then
+          rm -rf "$out"
+          mkdir -p "$out"
+        fi
         if [ ! -f "$out/build.ninja" ]; then
           meson setup "$out" "$src" --cross-file "$cross" $opts
         else
