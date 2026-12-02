@@ -156,3 +156,8 @@ COMPAT_apt_get_update=ok (tawcroot apt-get update -qq returned 0)
 COMPAT_box64=fail:box64 is absent from app rootfs
 
 VERDICT: proot-stays — app startup measurements are not available for tawcroot, Phosh did not survive its Wayland connection, and PanVK/Box64 could not be checked on this installed rootfs. Tawcroot's successful apt update and one live GTK app process are not enough evidence to select it as the desktop backend.
+
+## PC tawcroot session T360
+ROOT_CAUSE: The PC reproduction reached the host Wayland socket (lodos-wl logged a client connection and new xdg_toplevel), and Phosh logged `Phosh ready`; Wayland AF_UNIX path translation and initial connection therefore worked. Phosh's D-Bus calls repeatedly failed with `Error sending credentials: Invalid argument`, while phoc reported output test failures. Evidence points to tawcroot's virtual identity/SCM_CREDENTIALS handling; this run did not isolate the exact failing syscall or validate a fix. App startup timings were not collected because the session did not provide a valid configured output.
+
+App timing comparison: unavailable in this reproduction. Do not interpret the session as a successful tawcroot app-start measurement.
