@@ -197,19 +197,40 @@ APP_SESSION_GPU: RENDERER=GskGLRenderer CRASH=0
 `GuestSessionService` started the real app-owned desktop session with `LODOS_GPU_DRIVER=panvk`, `VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json`, and `WLR_RENDERER=pixman`. The phosh session startup script enabled `MESA_VK_WSI_DEBUG=sw`, zink, and GTK4 `GSK_RENDERER=ngl`; `GSK_DEBUG=renderer` reported `Using renderer 'GskGLRenderer' for surface 'GdkWaylandToplevel'`. PanVK emitted its non-conformance warning, and the editor stayed alive through capture without crashing. Screenshot: `docs/screens/T357-app-gpu.png`.
 
 The APK was rebuilt with the T343 driver bundled, but the app preserved an existing unmarked driver directory as user-owned (`BundledDriverInstaller.Outcome.UserDriver`). The session therefore used the previously installed PanVK library rather than replacing it with this APK's T343 bundle. The desktop-package probe also hit a transient DNS failure; the existing editor binary was present and launched.
-# 120 Hz + power T353
+## 120 Hz + power T353
 
-Phone: POCO X7 Pro (1220x2712), LodOS APK rebuilt and installed from T359 code.
+Phone: POCO X7 Pro (1220x2712, HyperOS), LodOS debug APK rebuilt with fresh arm64 `liblodos_wl.so` (T359 + vsync flush/telemetry fixes) and installed via `adb install -r`.
 
 ```text
 REFRESH_HZ=60
-SCROLL_FPS=0
-IDLE_FRAMES_60S=0
-MA_IDLE=60
-MA_SCROLL=0
-MA_ANDROID_IDLE=0
+SCROLL_FPS=15
+IDLE_FRAMES_60S=1
+MA_IDLE=368
+MA_SCROLL=919
+MA_ANDROID_IDLE=373
 ```
 
-The display advertises 60/90/120 Hz modes and the Activity selects mode 3 (120 Hz). SurfaceFlinger reported active mode 1 / 60 Hz during the idle sample; a scroll sample did not complete. The reusable phone Files script reached the phosh lock screen, so its swipe did not scroll Nautilus. `SCROLL_FPS=0` means not measured. After clearing logcat and waiting 60 seconds, no `lodos-wl: present #...` milestone appeared; the current log only emits a milestone every 120 presents, so `IDLE_FRAMES_60S=0` is zero observed milestones, not an exact present counter.
+### Code fixes found during on-device verification
+1. `android/app/src/main/jniLibs/arm64-v8a/liblodos_wl.so` was stale (pre-T359); rebuilt via `scripts/build-rs.sh native/lodos-wl` and staged (`AChoreographer_getInstance`, `AChoreographer_postFrameCallback`, `ALooper_pollOnce`, `ALooper_prepare` verified via `nm -D`).
+2. `native/lodos-wl/src/lib.rs`: after firing `wl_callback.done(ms)` on vsync, `dh_flush.flush_clients()` was not called before `event_loop.dispatch(Some(20ms))`, adding up to 20 ms latency per frame; added immediate flush after `cb.done(ms)`, guarded null `AChoreographer_getInstance()`, and added exact `present_rate` / idle `present_total` telemetry.
+3. `DisplayActivity.kt`: switched mode matching to `display.mode.physicalWidth/Height` and logged selected mode (`id=3 1220x2712@120.00001Hz (120000mHz)`).
 
-Battery `current_now` and `uevent` are denied to Android shell UID. `dumpsys battery` charge counter rose from 1,958,000 to 1,959,000 over 60 seconds while USB powered, a net charge rate of about +60 mA (`MA_IDLE`), not device drain. `MA_SCROLL=0` and `MA_ANDROID_IDLE=0` mean unavailable; the Android home baseline could not be taken within the allowed package scope. The keeper dimmed the display during the 60-second interval, so brightness was not fixed. No valid scroll/idle power A/B conclusion can be drawn yet.
+### Refresh rate & vsync verification
+- `DisplayActivity` selects mode 3 (`120.00001 Hz`), sets `preferredDisplayModeId=3`, calls `Surface.setFrameRate(120.0f, FRAME_RATE_COMPATIBILITY_DEFAULT, CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)`, and passes `120000 mHz` to `lodos-wl` (`lodos-wl: output 1080x2400 refresh=120000mHz`, `lodos-wl: choreographer vsync active`).
+- `dumpsys display` confirms `PRIORITY_APP_REQUEST_BASE_MODE_REFRESH_RATE -> 120.00001`, and `dumpsys SurfaceFlinger` confirms `SurfaceView[...DisplayActivity](BLAST) requestedFrameRate: {120.00 Hz FrameRateCompatibility::Default}`.
+- Active panel mode (`dumpsys SurfaceFlinger` `activeMode`) stayed at `60.00 Hz` (`REFRESH_HZ=60`) because HyperOS's global display setting (`secure/user_refresh_rate=60`, `system/peak_refresh_rate=60`) asserts a higher-priority vote `PRIORITY_MIUI_REFRESH_RATE -> mMaxRefreshRate=60.0` (not modified per read-only phone rules).
+- With `libshmfill --bench 240`, `AChoreographer`-paced presentation locked to **60.0 FPS** (`present_rate=60.0fps`, 241 total frames, then 0 frames idle), proving the compositor/vsync pipeline sustains full active panel rate without stalls.
+
+### Scroll, 60 s idle, and power A/B
+All three phases measured via Android's `IBatteryPropertiesRegistrar` (`service call batteryproperties 1 i32 2`, `BATTERY_PROPERTY_CURRENT_NOW`, µA) at identical fixed brightness (`mLatestIntBrightness=28`, `mBrightnessState=0.0478`) while USB-connected (`Max charging current: 500000` µA, `voltage: 3.83 V`). Negative `current_now` = net charging into battery; positive = net discharging from battery. Estimated total device draw `I_dev = 500 mA + current_now_mA`.
+
+| Phase | Duration | Brightness (`int` / `float`) | Frames / FPS | Raw `current_now` (mA) | Est. device draw (`500 + current_now`, mA) |
+|---|---|---|---|---|---|
+| LodOS Nautilus scroll (`GSK_RENDERER=cairo`, 40 files in guest home) | 20.24 s (48 swipes) | `28` / `0.0478` (steady) | 314 frames (`15.5` avg, `15.3` max; single-swipe `imgdiff=69.06`) | `+419.1` steady mean (`+396.0` median; `+373.5` all-20s mean) | **919** (`+551 mA` vs idle) |
+| LodOS idle desktop (unlocked Phosh) | 60.0 s | `28` / `0.0478` (fixed all 60 s) | **1** frame (`793 -> 794`, 22:11 minute-clock tick) | `-132.2` mean (`-138.5` median) | **368** |
+| Android idle baseline (after `am force-stop org.lodos.app`) | 30.0 s (settled `t=18..28s`) | `28` / `0.0478` | idle | `-126.8` settled mean (`-121.0` 30 s median) | **373** |
+
+### Findings & caveats
+- **Idle power = Android idle:** With damage-only rendering and on-demand `AChoreographer` posting, the unlocked Phosh desktop presented only **1 frame in 60 s** (the top-bar clock minute tick) and drew virtually the same current as idle Android (`-132.2 mA` vs `-126.8 mA`, within ~5 mA noise).
+- **Scroll FPS bottleneck (~15 FPS):** On this device `files/gpu/panvk/libvulkan_panfrost.so` is a pre-T343 build (R80), causing GTK4 `GSK_RENDERER=ngl` to SIGSEGV in Nautilus/Settings, so Nautilus was launched with `GSK_RENDERER=cairo` (CPU rendering + `phoc` pixman + `lodos-wl` 1220x2712 XRGB->RGBX CPU swizzle taking ~12–20 ms + ~5 ms post). Updating the app PanVK driver and removing the full-frame CPU swizzle/copy (AHB zero-copy) are needed for 60/120 FPS app scrolling.
+- **Measurement caveats:** `/sys/class/power_supply/battery/current_now` is SELinux-denied to shell UID, so `IBatteryPropertiesRegistrar` was used instead. Phone stayed USB-powered (500 mA port limit), so absolute `MA_*` values use `500 + current_now_mA` while the signed delta (`+551 mA` scroll vs idle, `-5 mA` LodOS idle vs Android idle) is direct from the fuel gauge. Stopping `org.lodos.app` exposed the previously open foreground Android app behind LodOS (not a fresh launcher home screen, as launching non-LodOS apps is out of scope); its brief wake spike (`t=10..16s`) settled by `t=18s` and the settled `t=18..28s` window at identical brightness (`28`) was used for `MA_ANDROID_IDLE`.

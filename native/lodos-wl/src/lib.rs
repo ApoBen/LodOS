@@ -324,6 +324,10 @@ struct WinPresenter {
     last_frame: Option<FrameCache>,
     frames_posted: u64,
     total_post_us: u64,
+    last_present_at: Option<Instant>,
+    last_logged_total: u64,
+    rate_window_start: Option<Instant>,
+    rate_window_frames: u64,
 }
 
 unsafe impl Send for WinPresenter {}
@@ -339,6 +343,10 @@ impl WinPresenter {
             last_frame: None,
             frames_posted: 0,
             total_post_us: 0,
+            last_present_at: None,
+            last_logged_total: 0,
+            rate_window_start: None,
+            rate_window_frames: 0,
         }
     }
 
@@ -368,6 +376,21 @@ impl WinPresenter {
         self.last_frame = Some(frame);
         let post_us = self.post_cached_frame();
         let n = self.frames_posted;
+        let now = Instant::now();
+        self.last_present_at = Some(now);
+        let win_start = *self.rate_window_start.get_or_insert(now);
+        self.rate_window_frames += 1;
+        let dt = now.duration_since(win_start);
+        if dt >= Duration::from_secs(1) {
+            let fps = self.rate_window_frames as f64 / dt.as_secs_f64();
+            log_msg(&format!(
+                "lodos-wl: present_rate={fps:.1}fps frames={} total={n}",
+                self.rate_window_frames
+            ));
+            self.last_logged_total = n;
+            self.rate_window_start = Some(now);
+            self.rate_window_frames = 0;
+        }
         if n == 1 || n.is_multiple_of(120) {
             if let Some(f) = &self.last_frame {
                 let avg_us = self.total_post_us.checked_div(n).unwrap_or(0);
@@ -375,6 +398,21 @@ impl WinPresenter {
                     "lodos-wl: present #{n} {}x{} fmt={shm_fmt:?} src_stride={src_stride} conv={convert_us}us post={post_us}us avg_post={avg_us}us",
                     f.width, f.height
                 ));
+                self.last_logged_total = n;
+            }
+        }
+    }
+
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    fn flush_idle_stats(&mut self) {
+        if self.frames_posted != self.last_logged_total {
+            if let Some(t) = self.last_present_at {
+                if t.elapsed() >= Duration::from_secs(2) {
+                    log_msg(&format!("lodos-wl: present_total={}", self.frames_posted));
+                    self.last_logged_total = self.frames_posted;
+                    self.rate_window_start = None;
+                    self.rate_window_frames = 0;
+                }
             }
         }
     }
@@ -515,13 +553,15 @@ struct App {
     vsync_ready: Arc<AtomicBool>,
     #[cfg(target_os = "android")]
     vsync_scheduled: bool,
+    #[cfg(target_os = "android")]
+    vsync_logged: bool,
 }
 
 #[cfg(target_os = "android")]
 #[link(name = "android")]
 unsafe extern "C" {
     fn ALooper_prepare(opts: i32) -> *mut c_void;
-    fn ALooper_pollAll(
+    fn ALooper_pollOnce(
         timeout_millis: i32,
         out_fd: *mut i32,
         out_events: *mut i32,
@@ -544,15 +584,16 @@ extern "C" fn choreographer_frame(_frame_time_nanos: i64, data: *mut c_void) {
 }
 
 #[cfg(target_os = "android")]
-fn post_choreographer_frame(ready: &Arc<AtomicBool>) {
+fn post_choreographer_frame(ready: &Arc<AtomicBool>) -> bool {
     let choreographer = unsafe { AChoreographer_getInstance() };
     if choreographer.is_null() {
-        return;
+        return false;
     }
     let cookie = Box::into_raw(Box::new(Arc::clone(ready))).cast::<c_void>();
     unsafe {
         AChoreographer_postFrameCallback(choreographer, choreographer_frame, cookie);
     }
+    true
 }
 
 impl App {
@@ -988,10 +1029,16 @@ impl CompositorHandler for App {
         if !frame_cbs.is_empty() {
             #[cfg(target_os = "android")]
             {
-                self.pending_frame_callbacks.extend(frame_cbs);
-                if !self.vsync_scheduled {
+                if self.vsync_scheduled {
+                    self.pending_frame_callbacks.extend(frame_cbs);
+                } else if post_choreographer_frame(&self.vsync_ready) {
                     self.vsync_scheduled = true;
-                    post_choreographer_frame(&self.vsync_ready);
+                    self.pending_frame_callbacks.extend(frame_cbs);
+                } else {
+                    let ms = self.timestamp_ms();
+                    for cb in frame_cbs {
+                        cb.done(ms);
+                    }
                 }
                 return;
             }
@@ -1316,6 +1363,10 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             size: output_size.into(),
             refresh: normalize_refresh(refresh_millihz),
         };
+        log_msg(&format!(
+            "lodos-wl: output {}x{} refresh={}mHz",
+            output_size.0, output_size.1, mode.refresh
+        ));
         output.create_global::<App>(&dh);
         output.change_current_state(
             Some(mode),
@@ -1474,6 +1525,8 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             vsync_ready: Arc::new(AtomicBool::new(false)),
             #[cfg(target_os = "android")]
             vsync_scheduled: false,
+            #[cfg(target_os = "android")]
+            vsync_logged: false,
         };
 
         Ok((event_loop, dh, app, stop_flag))
@@ -1505,13 +1558,23 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         #[cfg(target_os = "android")]
         {
             unsafe {
-                let _ = ALooper_pollAll(0, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+                let _ = ALooper_pollOnce(0, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
             }
             if app.vsync_ready.swap(false, Ordering::AcqRel) {
                 app.vsync_scheduled = false;
+                if !app.vsync_logged {
+                    app.vsync_logged = true;
+                    log_msg("lodos-wl: choreographer vsync active");
+                }
                 let ms = app.timestamp_ms();
                 for cb in std::mem::take(&mut app.pending_frame_callbacks) {
                     cb.done(ms);
+                }
+                let _ = dh_flush.flush_clients();
+            }
+            if let Some(p) = &app.presenter {
+                if let Ok(mut guard) = p.lock() {
+                    guard.flush_idle_stats();
                 }
             }
         }

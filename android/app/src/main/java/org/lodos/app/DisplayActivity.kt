@@ -115,15 +115,18 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
             setTurnScreenOn(true)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val display = windowManager.defaultDisplay
+        val curMode = display.mode
         val selectedMode = DisplayModePicker.pick(
-            windowManager.defaultDisplay.supportedModes.map { DisplayModePicker.Mode(it.physicalWidth, it.physicalHeight, it.refreshRate, it.modeId) },
-            windowManager.defaultDisplay.width,
-            windowManager.defaultDisplay.height,
+            display.supportedModes.map { DisplayModePicker.Mode(it.physicalWidth, it.physicalHeight, it.refreshRate, it.modeId) },
+            curMode?.physicalWidth ?: display.width,
+            curMode?.physicalHeight ?: display.height,
         )
         if (selectedMode != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) window.attributes = window.attributes.apply { preferredDisplayModeId = selectedMode.modeId }
             chosenModeHz = selectedMode.hz
             chosenRefreshMilliHz = (selectedMode.hz * 1000f).toInt()
+            Log.i(TAG, "display mode: id=${selectedMode.modeId} ${selectedMode.width}x${selectedMode.height}@${selectedMode.hz}Hz (${chosenRefreshMilliHz}mHz)")
         }
 
         val surfaceView = object : SurfaceView(this) {
