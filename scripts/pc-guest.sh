@@ -17,7 +17,7 @@ RFS=$ROOT/build/pc-rootfs
 TARBALL=$ROOT/build/rootfs/debian-trixie-amd64.tar.xz
 PROOT=$ROOT/build/proot/x86_64/proot
 STATE=$ROOT/build/pc-guest          # proot tmp + /dev/shm backing
-PKGS=${PKGS:-"phoc phosh squeekboard foot wayland-utils weston dbus elogind gnome-settings-daemon-common librsvg2-common gnome-text-editor gnome-calculator wlrctl xwayland xterm x11-apps python3-minimal"}
+PKGS=${PKGS:-"phoc phosh squeekboard foot wayland-utils weston dbus elogind gnome-settings-daemon-common librsvg2-common gnome-text-editor gnome-calculator wlrctl xwayland xterm x11-apps python3-minimal gnome-session-bin"}
 # D3 systemd-free swap (same as phone scripts/guest-init.sh): elogind Conflicts systemd
 INIT_PKGS="sysvinit-core libpam-elogind dbus-x11"
 DROP_PKGS="systemd systemd-sysv dbus-user-session libpam-systemd"

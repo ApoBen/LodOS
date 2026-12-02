@@ -5,7 +5,8 @@
 # (static x86_64 musl build, dbus-activated org.freedesktop.systemd1 service). Runs the existing
 # scripts/pc-desktop.sh shim-phosh mode (lodos-wl headless + nested phoc + phosh), with shim DEBUG logging
 # and a session-bus dbus-monitor. out:
-#   build/T308-shim-phosh.log      guest stderr (shim DEBUG, dbus activation, phoc/phosh)
+#   build/T308-shim-phosh.log      guest stderr (shim DEBUG, dbus activation, phoc/phosh); copied to
+#                                  build/systemd-shim-session.log
 #   build/T308-dbus-monitor.log    every session-bus message (systemd1 method calls)
 #   docs/screens/T308-shim-phosh.png
 # PASS = phosh session comes up AND the shim handled >=1 systemd1 call (shim log). Prints SHIM_SESSION=PASS|FAIL.
@@ -31,10 +32,12 @@ rm -f "$RFS/tmp/lodos-desk/dbus-monitor.log"
 
 LODOS_DBUS_MONITOR=/tmp/lodos-desk/dbus-monitor.log \
 LODOS_GUEST_RUST_LOG='systemd_user_shim=debug,zbus=info' \
+  LODOS_GNOME_SESSION=1 \
   timeout 500 bash scripts/pc-desktop.sh shim-phosh >"$ROOT/build/T308-pc-desktop.out" 2>&1
 rc=$?
 cp -f "$RFS/tmp/lodos-desk/dbus-monitor.log" "$MON" 2>/dev/null || : >"$MON"
 [ -s "$LOG" ] || cp -f "$ROOT/build/pc-desktop/guest.log" "$LOG" 2>/dev/null || : >"$LOG"
+cp -f "$LOG" "$ROOT/build/systemd-shim-session.log"
 log "pc-desktop rc=$rc (log $LOG, monitor $MON)"
 [ "$rc" -eq 0 ] || { tail -20 "$ROOT/build/T308-pc-desktop.out" >&2; fail "phosh session did not come up (rc=$rc)"; }
 [ -s docs/screens/T308-shim-phosh.png ] || fail "no screenshot"

@@ -38,6 +38,9 @@ echo "LODOS starting phoc -E phosh"
 # T308: LODOS_DBUS_MONITOR=<file> records every session-bus message (systemd1 calls) for docs/research/systemd1-shim-consumers.md
 MON=
 [ -n "${LODOS_DBUS_MONITOR:-}" ] && MON="dbus-monitor --session >$LODOS_DBUS_MONITOR 2>&1 & sleep 0.5;"
-dbus-run-session -- sh -c "$MON exec phoc -C \"\$1\" -E /usr/libexec/phosh" sh "$INI" 2>&1
+# T308: LODOS_GNOME_SESSION=1 starts phosh via gnome-session (as the stock phosh-session does) so its systemd1 calls reach the shim
+CLIENT=/usr/libexec/phosh
+[ "${LODOS_GNOME_SESSION:-0}" = 1 ] && CLIENT="bash -lc 'exec gnome-session --disable-acceleration-check --session=phosh'"
+dbus-run-session -- sh -c "$MON exec phoc -C \"\$1\" -E \"\$2\"" sh "$INI" "$CLIENT" 2>&1
 echo "LODOS phoc exited rc=$?"
 echo "== elogind =="; cat $L/elogind.log; echo "== sysbus =="; cat $L/sysbus.log

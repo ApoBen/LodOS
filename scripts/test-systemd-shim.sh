@@ -79,6 +79,9 @@ r="$(call GetUnit "'lodos-smoke.service'")"
 check "GetUnit known-not-running -> object path" "$r" "/org/freedesktop/systemd1/unit/"
 r="$(call StartUnit "'nope.service'" "'replace'" 2>&1 || true)"
 check "StartUnit unknown -> FileNotFound error" "$r" "FileNotFound"
+# T308: gnome-session starts its session target; an unknown target must fail (not fake success)
+r="$(call StartUnit "'nope.target'" "'fail'" 2>&1 || true)"
+check "StartUnit unknown target -> FileNotFound error" "$r" "FileNotFound"
 
 # 2. StartUnit on the fixture service -> job object path.
 r="$(call StartUnit "'lodos-smoke.service'" "'replace'")"
