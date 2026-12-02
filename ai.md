@@ -535,3 +535,4 @@ P5 generalize + github + CI
 - 12-02 21:40 user killed stale phone shell test sessions (2x proot/phoc/glmark2 from ~18:45, lodos-wl). Runner gap: phone GPU tasks don't clean up their sessions. App session confirmed -i 1000:1000.
 - 12-02 22:03 T371 DONE real: MangoHud on phone (PanVK Mali-G720 MC7, Mesa 26.3, Zink glmark2 31 FPS, CPU 42%, RAM 7.6G; GPU load/temp unreadable rootless = 0). Copied to Desktop for outreach.
 - 12-02 22:13 user: cancel ArtCraft -> T288 parked; +T381 purge anicraft from phone guest (after T353).
+- 12-02 22:22 T353 DONE: app session SCROLL_FPS=15 (harness 30-45), idle 1 frame/60s, idle 368mA ~= Android idle 373mA, scroll 919mA; REFRESH 60 because HyperOS user setting peak_refresh_rate=60. +T382 app-session smoothness (codex, deps T381). T381 accept quoting fixed (anicraft already gone).
