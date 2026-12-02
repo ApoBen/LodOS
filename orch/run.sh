@@ -30,7 +30,7 @@ task_res(){ local f=$1 a; a=$(field "$f" accept)
   { [ "$(field "$f" needs_tablet)" = yes ] || grep -qs 'TABLET_SERIAL' "$R/$a"; } && { echo tablet; true; } || { grep -qs 'adb' "$R/$a" && echo phone; }
   grep -qs 'gradlew' "$R/$a" && echo gradle
   if ! haiku_ok && ! gemini_ok && ! oc_pick >/dev/null && router_limited && local_ok && local_eligible "$f"; then echo pcdisplay; fi   # local LLM uses the Arc GPU (only when haiku+router unavailable)
-  grep -qsE 'lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland' "$R/$a" "$f" && echo pcdisplay
+  { [ "$(field "$f" needs_phone)" = yes ] || [ "$(field "$f" needs_tablet)" = yes ]; } || { grep -qsE 'lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland' "$R/$a" "$f" && echo pcdisplay; }
   true; }
 res_busy(){ local r; for r in $(task_res "$1" | sort -u); do grep -qsx "$r" "$RUN_D"/* && return 0; done; return 1; }
 
