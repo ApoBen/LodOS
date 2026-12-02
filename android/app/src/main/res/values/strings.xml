@@ -57,6 +57,11 @@
     <string name="gpu_install_ok">Driver installed. Restart the guest session to use it.</string>
     <string name="gpu_install_failed">Install failed: %1$s</string>
     <string name="gpu_removed">Driver removed.</string>
+    <string name="gpu_reset_bundled_button">Reset to bundled driver</string>
+    <string name="gpu_reset_in_progress">Resetting to bundled driver…</string>
+    <string name="gpu_reset_ok">Reset to bundled driver. Restart the guest session to use it.</string>
+    <string name="gpu_reset_no_bundle">Driver removed. No bundled driver is included in this build.</string>
+    <string name="gpu_reset_failed">Reset failed: %1$s</string>
     <string name="bug_report_button">Hata raporu / Bug report</string>
     <string name="bug_report_share_title">Share bug report</string>
     <string name="bug_report_failed">Bug report failed: %1$s</string>

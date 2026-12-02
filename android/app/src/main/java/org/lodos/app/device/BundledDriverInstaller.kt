@@ -50,7 +50,54 @@ class BundledDriverInstaller(
         const val MANIFEST = "manifest.txt"
         const val SOURCE_USER = "user"
         const val SOURCE_BUNDLED = "bundled"
+        const val SOURCE_NONE = "none"
         private const val KEY_SHA = "sha256"
+
+        /**
+         * Pure helper describing the active PanVK driver in [targetDir]:
+         * `GPU_DRIVER source=bundled|user|none sha256=<first 12 hex or ?> path=<dir>`
+         */
+        fun describe(targetDir: File): String {
+            val lib = File(targetDir, GuestGpuEnv.PANVK_LIB)
+            val icd = File(targetDir, GuestGpuEnv.PANVK_ICD_JSON)
+            val path = targetDir.path
+            if (!lib.isFile || !icd.isFile) {
+                return "GPU_DRIVER source=$SOURCE_NONE sha256=? path=$path"
+            }
+            val source = when (readMarkerKey(File(targetDir, MARKER), "source")) {
+                SOURCE_BUNDLED -> SOURCE_BUNDLED
+                else -> SOURCE_USER
+            }
+            val sha = sha256Prefix12(lib) ?: "?"
+            return "GPU_DRIVER source=$source sha256=$sha path=$path"
+        }
+
+        internal fun readMarkerKey(markerFile: File, key: String): String? {
+            if (!markerFile.isFile) return null
+            return try {
+                markerFile.readLines().firstOrNull { it.startsWith("$key=") }?.removePrefix("$key=")?.trim()
+            } catch (_: IOException) {
+                null
+            }
+        }
+
+        private fun sha256Prefix12(file: File): String? = try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(64 * 1024)
+            file.inputStream().use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    digest.update(buf, 0, n)
+                }
+            }
+            hex(digest.digest()).take(12)
+        } catch (_: IOException) {
+            null
+        }
+
+        private fun hex(bytes: ByteArray): String =
+            bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 
     /** Parsed `manifest.txt`: expected library size and sha256 (hex, lowercase). */
@@ -154,13 +201,7 @@ class BundledDriverInstaller(
         readMarker("source") == SOURCE_BUNDLED && libFile.isFile && icdFile.isFile &&
             libFile.length() == libSize && icdFile.length() == icdSize
 
-    private fun readMarker(key: String): String? {
-        if (!markerFile.isFile) return null
-        return markerFile.readLines().firstOrNull { it.startsWith("$key=") }?.removePrefix("$key=")?.trim()
-    }
-
-    private fun hex(bytes: ByteArray): String =
-        bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+    private fun readMarker(key: String): String? = readMarkerKey(markerFile, key)
 
     private fun readHeader(file: File): ByteArray {
         val want = DriverImport.LIB_HEADER_BYTES

@@ -193,23 +193,41 @@ if (!skipNative) {
     tasks.named("preBuild").configure { dependsOn(stageTurnip) }
 }
 
-// T190: opt-in bundled PanVK driver. -Plodos.panvkDir=<dir with libvulkan_panfrost.so + one *icd*.json>
-// copies both into assets/panvk/ (installed to <filesDir>/gpu/panvk on first run). Unset = no driver in the APK.
+// T190/T383: bundled PanVK driver. -Plodos.panvkDir=<dir with libvulkan_panfrost.so + one *icd*.json>
+// overrides the source; when unset, ../build/panvk-kbase-glibc is used if it contains both files.
+// Missing dir = no driver in the APK.
 val panvkDirProperty: String? = providers.gradleProperty("lodos.panvkDir").orNull
+val defaultPanvkDir: File = rootProject.projectDir.parentFile.resolve("build/panvk-kbase-glibc")
+val hasDefaultPanvk: Boolean = defaultPanvkDir.resolve("libvulkan_panfrost.so").isFile &&
+    defaultPanvkDir.listFiles { f -> f.isFile && f.name.contains("icd") && f.name.endsWith(".json") }?.size == 1
+val panvkSrcDir: File? = when {
+    panvkDirProperty != null -> File(panvkDirProperty)
+    hasDefaultPanvk -> defaultPanvkDir
+    else -> null
+}
 val panvkAssetsOut = layout.buildDirectory.dir("generated/lodosPanvk")
 val stagePanvkAssets by tasks.registering(Sync::class) {
     into(panvkAssetsOut)
-    if (panvkDirProperty != null) {
-        val src = File(panvkDirProperty)
+    if (panvkSrcDir != null) {
+        val src = panvkSrcDir
         doFirst {
             check(src.resolve("libvulkan_panfrost.so").isFile) { "lodos.panvkDir: libvulkan_panfrost.so missing in $src" }
             check(src.listFiles { f -> f.isFile && f.name.contains("icd") && f.name.endsWith(".json") }?.size == 1) {
                 "lodos.panvkDir: need exactly one *icd*.json in $src"
             }
         }
-        from(src) {
-            include("libvulkan_panfrost.so", "*icd*.json")
-            into("panvk")
+        val libSrc = src.resolve("libvulkan_panfrost.so")
+        val icdSrcs = src.listFiles { f -> f.isFile && f.name.contains("icd") && f.name.endsWith(".json") }.orEmpty()
+        if (libSrc.isFile && icdSrcs.size == 1) {
+            from(listOf(libSrc, icdSrcs.single())) {
+                into("panvk")
+            }
+        } else {
+            from(src) {
+                include("libvulkan_panfrost.so", "*icd*.json")
+                includeEmptyDirs = false
+                into("panvk")
+            }
         }
         // T193: manifest.txt lets the installer skip copying the 22 MB lib on every start.
         doLast {
