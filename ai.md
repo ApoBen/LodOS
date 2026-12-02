@@ -82,6 +82,7 @@ R68 reviewer-written tasks can duplicate existing features (T204 vs T040 bugrepo
 R86 CLOSED (T355: getdents64 kept filtered, L2S_VISIBLE_ON=0, SAFE_FOR_SESSION)
 R85 T339 deps (T345) were added while a2 ran -> it passed without T345; harmless (used T343 build). Runner does not re-check deps of running tasks.
 R87 T316 a7: AHB zero-copy OK (3 frames) then Mali CSF exception 0xc1 stalls glmark2 -> T375 research; T316 a8 = last attempt.
+R89 agy CLI dropped neon/carbon model ids 12-02 ~23:00 (only gemini-4-hydrogen-{low,medium,high,xhigh}) -> instant FAIL burned T316 a11/T382/T384; run.sh maps neon->hydrogen-high, carbon->hydrogen-xhigh (AGY_EASY/AGY_HARD). Task files keep logical names.
 R88 T316 a8-a9: 0003 provoking-vertex 64-bit fix did not stop 0xc1 (sideband 0x6e000) -> no more blind driver patches; need fault VA->BO map (T379) first.
 
 ## PHASES
@@ -396,6 +397,7 @@ P5 generalize + github + CI
 [x] T377 kbase fork diff (VERDICT port-1 yo-www 014)  [x] T378 0004 faultlog  [x] T357 app GPU GskGL (used legacy driver dir)  [!] T371 reopened (hollow PASS: wallpaper PNG)  [ ] T379 fault capture (phone)  [ ] T380 port yo-www 014 as 0005 (PC, codex)  [ ] T376 CI (PC, codex)  [~] T353 120Hz
 
 [x] T380 0005 fd-props (SEEK_CUR; 014 already in pinned series) [x] T371 MangoHud a4 real (fps/frametime/gpu_name/cpu/ram; gpu/temps n/a) [x] T353 120Hz code ok, HyperOS caps 60Hz, app scroll 15 FPS [x] T381 anicraft purged | [ ] T382 PHONE app scroll >=30 (codex) [ ] T379 PHONE fault capture [ ] T316 deps T379 [ ] T383 APP GPU_DRIVER log+reset+default panvkDir (gradle codex) [ ] T384 RESEARCH smooth shm present reuse (PC agy) [~] T376 CI
+[x] T376 CI fixed [x] T379 0xc1 = 0002 stored mmap cookie (VA 0x41000) [x] T383 GPU_DRIVER log+reset | T316 a10 removed 0002 -> no fault but glmark2 hangs after 1 frame -> [ ] T385 PHONE hang+import VA diag (agy) [ ] T386 stall auto-capture in gpu-client script (PC agy) [ ] T384 (reset, infra) [ ] T382 (reset, deps +T384) [ ] T316 deps T385 max13
 
 ## OPEN (need user)
 - 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
@@ -419,6 +421,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-12-02 23:15 review: run.sh FIX agy model ids (R89; restart_request pending). T376/T379/T383 PASS ok. T382/T384 infra-blocked -> reset. T316 a11 accept (no 0002): no 0xc1, hang after 1 commit, imports va=0x41000 -> +T385 diag (phone), +T386 stall capture (PC); T316 deps T385.
 2026-12-02 22:25 review: T380/T371/T353/T381 PASS ok (T371 a4 real overlay; T381 accept quoting fix legit). T382 model carbon->neon. +T383 driver source log/reset (gradle), +T384 reuse research smooth shm (PC) to feed T382; reuse: PC apps already <0.5s (T350), bottleneck=phone present.
 2026-12-02 21:35 review: T377/T378/T357 ok; T371 PASS hollow (wallpaper PNG, no overlay) -> reopened max6 + stricter accept; T379 accept rejects FAULT_VA=0; +T380 port yo-www fd-props fix (T316 deps).
 2026-12-02 21:10 review: T373/T374/T375 PASS ok (T374 no-gain -> D43). T316 blocked a9 (CSF 0xc1 after 3 ZC frames) -> todo deps T379, max 11. Reuse: gh 'panvk kbase' -> zenithblue HEAD newer than pinned cf70e02, g925/Basalt/slim forks -> T377 diff. +T378 faultlog patch (codex), +T379 phone capture.
@@ -542,3 +545,4 @@ P5 generalize + github + CI
 - 12-02 22:22 T353 DONE: app session SCROLL_FPS=15 (harness 30-45), idle 1 frame/60s, idle 368mA ~= Android idle 373mA, scroll 919mA; REFRESH 60 because HyperOS user setting peak_refresh_rate=60. +T382 app-session smoothness (codex, deps T381). T381 accept quoting fixed (anicraft already gone).
 - 12-02 22:40 posted correction comment on zenithblue#64 (patch 0002 causes 0xC1; user approved). T379 root cause: 0002 stores mmap cookie instead of gpu_mapping.
 - 12-02 22:55 user refreshed agy briefly (~1 task); agy_limited_until removed. Weekly agy reset ~01:55.
+- 12-02 23:12 agy model ids changed: only gemini-4-hydrogen-{low,medium,high,xhigh} available; neon/carbon unknown -> T382/T384 burned attempts in seconds. agy paused 3h (agy_limited_until). Reset T382/T384 to todo a0, T316 todo max13. TODO run.sh: agy model fallback to hydrogen (needs restart).

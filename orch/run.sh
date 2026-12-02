@@ -317,7 +317,9 @@ $prev"
     return 0
   else
     log "RUN $id a$att model=$model"
-    timeout 3h "$AGY" -p "$prompt" --model "$model" --output-format json \
+    # agy 12-02 dropped neon/carbon ids (only Gemini 4 Hydrogen); task files keep logical names
+    local am; case $model in gemini-4-carbon-*) am=${AGY_HARD:-gemini-4-hydrogen-xhigh};; *) am=${AGY_EASY:-gemini-4-hydrogen-high};; esac
+    timeout 3h "$AGY" -p "$prompt" --model "$am" --output-format json \
        --dangerously-skip-permissions --add-dir "$R" >"$out" 2>&1
     st=$(agy_status "$out"); log "AGY $id a$att -> $st"
     if [ "$st" = QUOTA ]; then
