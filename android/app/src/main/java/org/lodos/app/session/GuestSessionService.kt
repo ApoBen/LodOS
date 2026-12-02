@@ -70,6 +70,11 @@ gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/b
 export ADW_DEBUG_COLOR_SCHEME=prefer-dark
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 $SESSION_GTK_ENV
+# PanVK uses Mesa's wl_shm WSI path (no dma-buf export). Disable with LODOS_PANVK_SW_WSI=0.
+if [ "\${LODOS_GPU_DRIVER:-}" = panvk ] && [ "\${LODOS_PANVK_SW_WSI:-1}" != 0 ] && [ -r /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json ]; then
+  export MESA_VK_WSI_DEBUG=sw
+  [ -n "\${LODOS_GSK_RENDERER:-}" ] || export GSK_RENDERER=ngl
+fi
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true

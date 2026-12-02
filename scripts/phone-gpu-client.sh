@@ -127,6 +127,14 @@ NREQ=$(sed -n 's/.*T316_DMABUFREQ_GPU=\([0-9]*\).*/\1/p' "$OUT/phoc.log" | tail 
 echo "CLIENT_RENDERER=${R:-unknown}"
 echo "DMABUF=$([ "${NREQ:-0}" -gt 0 ] && echo 1 || echo 0)"
 echo "DMABUF_REQUESTS=${NREQ:-0}"
+if [ "${NREQ:-0}" -gt 0 ]; then
+  echo "WSI=dmabuf"
+elif grep -q 'T316_CLIENT_DONE' "$OUT/phoc.log" && [ "${CRASH:-1}" = 0 ] && [ -n "${R:-}" ]; then
+  # Mesa's sw WSI path presents wl_shm buffers and never creates linux-dmabuf params.
+  echo "WSI=sw"
+else
+  echo "WSI=unknown"
+fi
 echo "FPS_GPU=${FG:-0}"
 echo "FPS_SW=${FS:-0}"
 echo "ZC_COUNT=$(grep -c 'ZERO_COPY_PRESENT slot=' "$OUT/phoc.log" || true)"
