@@ -1,0 +1,77 @@
+diff --git a/render/wlr_renderer.c b/render/wlr_renderer.c
+index 4ebfd89..7734575 100644
+--- a/render/wlr_renderer.c
++++ b/render/wlr_renderer.c
+@@ -84,8 +84,12 @@ bool wlr_renderer_init_wl_display(struct wlr_renderer *r,
+ 
+ 	bool nodrm = getenv("LODOS_WLR_NODRM") != NULL &&
+ 		strcmp(getenv("LODOS_WLR_NODRM"), "1") == 0;
+-	if (!nodrm &&
+-			wlr_renderer_get_texture_formats(r, WLR_BUFFER_CAP_DMABUF) != NULL &&
++	if (nodrm) {
++		/* v3 global without a DRM device; NULL (no formats / LODOS_WLR_DMABUF=0) is not fatal. */
++		if (wlr_renderer_get_texture_formats(r, WLR_BUFFER_CAP_DMABUF) != NULL) {
++			wlr_linux_dmabuf_v1_create_with_renderer(wl_display, 4, r);
++		}
++	} else if (wlr_renderer_get_texture_formats(r, WLR_BUFFER_CAP_DMABUF) != NULL &&
+ 			wlr_renderer_get_drm_fd(r) >= 0 &&
+ 			wlr_linux_dmabuf_v1_create_with_renderer(wl_display, 4, r) == NULL) {
+ 		return false;
+diff --git a/types/wlr_linux_dmabuf_v1.c b/types/wlr_linux_dmabuf_v1.c
+index 6d96aaa..21c58fa 100644
+--- a/types/wlr_linux_dmabuf_v1.c
++++ b/types/wlr_linux_dmabuf_v1.c
+@@ -890,14 +890,18 @@ static bool set_default_feedback(struct wlr_linux_dmabuf_v1 *linux_dmabuf,
+ 		return false;
+ 	}
+ 
++	const char *lodos_nodrm = getenv("LODOS_WLR_NODRM");
++	bool nodev = lodos_nodrm != NULL && lodos_nodrm[0] == '1' && lodos_nodrm[1] == '\0';
+ 	drmDevice *device = NULL;
+-	if (drmGetDeviceFromDevId(feedback->main_device, 0, &device) != 0) {
++	if (!nodev && drmGetDeviceFromDevId(feedback->main_device, 0, &device) != 0) {
+ 		wlr_log_errno(WLR_ERROR, "drmGetDeviceFromDevId failed");
+ 		goto error_compiled;
+ 	}
+ 
+ 	int main_device_fd = -1;
+-	if (device->available_nodes & (1 << DRM_NODE_RENDER)) {
++	if (nodev) {
++		/* no DRM device: skip prime import checks */
++	} else if (device->available_nodes & (1 << DRM_NODE_RENDER)) {
+ 		const char *name = device->nodes[DRM_NODE_RENDER];
+ 		main_device_fd = open(name, O_RDWR | O_CLOEXEC);
+ 		drmFreeDevice(&device);
+@@ -991,10 +995,30 @@ error_linux_dmabuf:
+ 
+ struct wlr_linux_dmabuf_v1 *wlr_linux_dmabuf_v1_create_with_renderer(struct wl_display *display,
+ 		uint32_t version, struct wlr_renderer *renderer) {
+-	/* SHM-only no-DRM compositors have no valid DMA-BUF feedback table. */
+ 	const char *nodrm = getenv("LODOS_WLR_NODRM");
+ 	if (nodrm != NULL && nodrm[0] == '1' && nodrm[1] == '\0') {
+-		return NULL;
++		/* No DRM device (PanVK-kbase has no render node): advertise v3 (format/modifier
++		 * events, no feedback) from the renderer's EGL dmabuf formats, if any. */
++		const char *off = getenv("LODOS_WLR_DMABUF");
++		const struct wlr_drm_format_set *fmts =
++			wlr_renderer_get_texture_formats(renderer, WLR_BUFFER_CAP_DMABUF);
++		if ((off != NULL && off[0] == '0') || fmts == NULL || fmts->len == 0) {
++			return NULL;
++		}
++		struct wlr_linux_dmabuf_feedback_v1 fb = {0};
++		struct wlr_linux_dmabuf_feedback_v1_tranche *t =
++			wlr_linux_dmabuf_feedback_add_tranche(&fb);
++		if (t == NULL || !wlr_drm_format_set_copy(&t->formats, fmts)) {
++			wlr_linux_dmabuf_feedback_v1_finish(&fb);
++			return NULL;
++		}
++		struct wlr_linux_dmabuf_v1 *ld = wlr_linux_dmabuf_v1_create(display,
++			version < 3 ? version : 3, &fb);
++		wlr_linux_dmabuf_feedback_v1_finish(&fb);
++		if (ld != NULL) {
++			wlr_log(WLR_ERROR, "LODOS_NODRM linux-dmabuf v3 global (%zu formats)", fmts->len);
++		}
++		return ld;
+ 	}
+ 	const struct wlr_linux_dmabuf_feedback_v1_init_options options = {
+ 		.main_renderer = renderer,

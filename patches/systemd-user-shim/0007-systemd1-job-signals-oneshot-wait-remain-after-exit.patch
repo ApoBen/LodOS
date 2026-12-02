@@ -1,0 +1,975 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LodOS <lodos@localhost>
+Date: Wed, 2 Dec 2026 13:08:00 +0300
+Subject: [PATCH] systemd1: emit JobNew/JobRemoved for all jobs; await Type=oneshot and support RemainAfterExit
+
+Add the org.freedesktop.systemd1.Manager.JobNew(u, o, s) signal and emit
+JobNew followed by JobRemoved(u, o, s, s) for every StartUnit, StopUnit,
+and StartTransientUnit job (RestartUnit delegates to StartUnit). When an
+existing unit fails to activate, StartUnit emits JobRemoved with result
+"failed" instead of dropping the job silently; missing root units still
+return FileNotFound without creating a job.
+
+Run activation and stop work off the D-Bus executor (dedicated thread +
+oneshot channel, avoiding any Tokio-runtime assumption inside zbus's
+default-rt) so awaiting Type=oneshot ExecStart to completion does not
+stall D-Bus I/O. Type=oneshot services now wait for child exit before
+JobRemoved is emitted (exit 0 -> "done", non-zero -> "failed"). Parse
+RemainAfterExit= in [Service] and track cleanly exited RemainAfterExit=yes
+units in Supervisor so Unit.ActiveState/SubState report active/exited and
+ListUnits lists them until StopUnit (which runs ExecStop if present).
+---
+ src/dbus/manager.rs       | 121 ++++++++++++++----
+ src/dbus/unit.rs          |   4 +-
+ src/supervisor/process.rs | 107 +++++++++++++++-
+ src/unit/model.rs         |   1 +
+ src/unit/parser.rs        |   8 ++
+ tests/manager_test.rs     | 315 ++++++++++++++++++++++++++++++++++++++++++++++
+ tests/supervisor_test.rs  |  99 +++++++++++++++
+ tests/unit_test.rs        |  29 +++++
+ 8 files changed, 654 insertions(+), 30 deletions(-)
+
+diff --git a/src/dbus/manager.rs b/src/dbus/manager.rs
+index 77cffed..0e180c3 100644
+--- a/src/dbus/manager.rs
++++ b/src/dbus/manager.rs
+@@ -19,6 +19,21 @@ pub enum SystemdError {
+     NoSuchUnit(String),
+ }
+ 
++/// Runs a blocking closure on a dedicated OS thread without assuming a Tokio runtime
++/// (zbus's default-rt dispatches interface methods on its own executor).
++async fn run_blocking<F, T>(f: F) -> zbus::fdo::Result<T>
++where
++    F: FnOnce() -> T + Send + 'static,
++    T: Send + 'static,
++{
++    let (tx, rx) = tokio::sync::oneshot::channel();
++    std::thread::spawn(move || {
++        let _ = tx.send(f());
++    });
++    rx.await
++        .map_err(|_| zbus::fdo::Error::Failed("Worker thread terminated unexpectedly".to_string()))
++}
++
+ pub struct Manager {
+     next_job_id: AtomicU32,
+     registry: Arc<UnitRegistry>,
+@@ -51,12 +66,28 @@ impl Manager {
+     /// `.wants/`/`.requires/` dirs) are started through the supervisor in dependency order,
+     /// targets with a unit file are marked active. Errors mirror StartUnit's D-Bus errors.
+     pub fn activate(&self, name: &str) -> zbus::fdo::Result<()> {
+-        let plan = resolve_activation_order(name, |dep| self.registry.find_unit(dep));
++        let env = self.environment();
++        Self::activate_with(
++            &self.registry,
++            &self.supervisor,
++            &self.active_targets,
++            &env,
++            name,
++        )
++    }
++
++    fn activate_with(
++        registry: &UnitRegistry,
++        supervisor: &Supervisor,
++        active_targets: &Mutex<HashSet<String>>,
++        env: &HashMap<String, String>,
++        name: &str,
++    ) -> zbus::fdo::Result<()> {
++        let plan = resolve_activation_order(name, |dep| registry.find_unit(dep));
+         info!("Activation plan for '{}': {:?}", name, plan);
+ 
+         // Hard dependencies of the requested unit: their failure fails the job (systemd: "dependency")
+-        let root_requires: Vec<String> = self
+-            .registry
++        let root_requires: Vec<String> = registry
+             .find_unit(name)
+             .map(|u| u.requires().to_vec())
+             .unwrap_or_default();
+@@ -65,7 +96,7 @@ impl Manager {
+ 
+         for unit_name in plan {
+             let is_root = unit_name == name;
+-            if let Some(unit) = self.registry.find_unit(&unit_name) {
++            if let Some(unit) = registry.find_unit(&unit_name) {
+                 debug!(
+                     "Processing unit '{}' ('{}')",
+                     unit.name(),
+@@ -80,8 +111,8 @@ impl Manager {
+                             | ServiceType::Dbus
+                             | ServiceType::Notify => {
+                                 info!("Starting service '{}'...", service.name());
+-                                self.supervisor
+-                                    .start_service_with_env(&service, &self.environment())
++                                supervisor
++                                    .start_service_with_env(&service, env)
+                                     .map(|_| ())
+                             }
+                             ServiceType::Unknown(t) => Err(format!(
+@@ -109,7 +140,7 @@ impl Manager {
+                     }
+                     Unit::Target(target) => {
+                         info!("Target '{}' reached successfully", target.name());
+-                        self.active_targets
++                        active_targets
+                             .lock()
+                             .unwrap()
+                             .insert(target.name().to_string());
+@@ -208,7 +239,7 @@ impl Manager {
+ 
+     /// A unit is known when it has a unit file in the search path, is supervised, or is a tracked transient scope
+     pub fn is_known_unit(&self, name: &str) -> bool {
+-        self.supervisor.is_running(name)
++        self.supervisor.is_active(name)
+             || self.registry.find_unit(name).is_some()
+             || self.transient.lock().unwrap().contains_key(name)
+             || self.is_target_active(name)
+@@ -309,16 +340,40 @@ impl Manager {
+     ) -> zbus::fdo::Result<OwnedObjectPath> {
+         info!("StartUnit called: name='{}', mode='{}'", name, mode);
+ 
+-        let job_id = self.next_job_id.fetch_add(1, Ordering::SeqCst);
+-        let job_path_str = format!("/org/freedesktop/systemd1/job/{}", job_id);
+-        let job_path = OwnedObjectPath::try_from(job_path_str.as_str())
+-            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
++        if self.registry.find_unit(&name).is_none() {
++            warn!("Unit '{}' not found", name);
++            return Err(zbus::fdo::Error::FileNotFound(format!(
++                "Unit '{}' not found",
++                name
++            )));
++        }
+ 
+-        // Resolve the activation plan (Wants, Requires, After, Before) and start it
+-        self.activate(&name)?;
++        let (job_id, job_path) = self.next_job()?;
++        if let Err(e) = Self::job_new(&emitter, job_id, job_path.as_ref(), &name).await {
++            warn!("Failed to emit JobNew signal: {:?}", e);
++        }
+ 
+-        // Emit JobRemoved signal indicating the job completed ("done")
+-        if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
++        // Resolve the activation plan (Wants, Requires, After, Before) and run it
++        // off the D-Bus executor so Type=oneshot ExecStart waits do not stall D-Bus I/O.
++        let registry = Arc::clone(&self.registry);
++        let supervisor = Arc::clone(&self.supervisor);
++        let active_targets = Arc::clone(&self.active_targets);
++        let env = self.environment();
++        let unit_name = name.clone();
++        let activation = run_blocking(move || {
++            Self::activate_with(&registry, &supervisor, &active_targets, &env, &unit_name)
++        })
++        .await?;
++
++        let result = match activation {
++            Ok(()) => "done",
++            Err(e) => {
++                warn!("Activation job {} for '{}' failed: {}", job_id, name, e);
++                "failed"
++            }
++        };
++
++        if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, result).await
+         {
+             warn!("Failed to emit JobRemoved signal: {:?}", e);
+         }
+@@ -347,8 +402,11 @@ impl Manager {
+             )));
+         }
+ 
+-        self.add_transient_unit(&name, &name);
+         let (job_id, job_path) = self.next_job()?;
++        if let Err(e) = Self::job_new(&emitter, job_id, job_path.as_ref(), &name).await {
++            warn!("Failed to emit JobNew signal: {:?}", e);
++        }
++        self.add_transient_unit(&name, &name);
+         if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
+         {
+             warn!("Failed to emit JobRemoved signal: {:?}", e);
+@@ -418,12 +476,15 @@ impl Manager {
+     ) -> zbus::fdo::Result<OwnedObjectPath> {
+         info!("StopUnit called: name='{}', mode='{}'", name, mode);
+ 
+-        let job_id = self.next_job_id.fetch_add(1, Ordering::SeqCst);
+-        let job_path_str = format!("/org/freedesktop/systemd1/job/{}", job_id);
+-        let job_path = OwnedObjectPath::try_from(job_path_str.as_str())
+-            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
++        let (job_id, job_path) = self.next_job()?;
++        if let Err(e) = Self::job_new(&emitter, job_id, job_path.as_ref(), &name).await {
++            warn!("Failed to emit JobNew signal: {:?}", e);
++        }
+ 
+-        if let Err(e) = self.supervisor.stop_unit(&name) {
++        let supervisor = Arc::clone(&self.supervisor);
++        let unit_name = name.clone();
++        let stop_res = run_blocking(move || supervisor.stop_unit(&unit_name)).await?;
++        if let Err(e) = stop_res {
+             warn!("Error stopping unit '{}': {}", name, e);
+         }
+         if self.remove_transient_unit(&name) {
+@@ -497,6 +558,9 @@ impl Manager {
+                 no_job.clone(),
+             )?);
+         }
++        for name in self.supervisor.exited_units() {
++            units.push(self.list_units_entry(&name, &name, "exited", no_job.clone())?);
++        }
+         let mut targets: Vec<String> = self
+             .active_targets
+             .lock()
+@@ -519,7 +583,9 @@ impl Manager {
+         mode: String,
+     ) -> zbus::fdo::Result<OwnedObjectPath> {
+         info!("RestartUnit called: name='{}', mode='{}'", name, mode);
+-        let _ = self.supervisor.stop_unit(&name);
++        let supervisor = Arc::clone(&self.supervisor);
++        let unit_name = name.clone();
++        let _ = run_blocking(move || supervisor.stop_unit(&unit_name)).await;
+         self.start_unit(emitter, name, mode).await
+     }
+ 
+@@ -570,6 +636,15 @@ impl Manager {
+         Ok(())
+     }
+ 
++    /// Signal emitted when a new job is enqueued
++    #[zbus(signal)]
++    async fn job_new(
++        emitter: &SignalEmitter<'_>,
++        id: u32,
++        job: ObjectPath<'_>,
++        unit: &str,
++    ) -> zbus::Result<()>;
++
+     /// Signal emitted when an activation job finishes
+     #[zbus(signal)]
+     async fn job_removed(
+diff --git a/src/dbus/unit.rs b/src/dbus/unit.rs
+index 60a1faa..57baf82 100644
+--- a/src/dbus/unit.rs
++++ b/src/dbus/unit.rs
+@@ -66,7 +66,7 @@ impl UnitInterface {
+ 
+     #[zbus(property)]
+     pub fn active_state(&self) -> &str {
+-        if self.target_reached() || self.is_transient || self.supervisor.is_running(&self.name) {
++        if self.target_reached() || self.is_transient || self.supervisor.is_active(&self.name) {
+             "active"
+         } else {
+             "inactive"
+@@ -81,6 +81,8 @@ impl UnitInterface {
+             "dead"
+         } else if self.is_transient || self.supervisor.is_running(&self.name) {
+             "running"
++        } else if self.supervisor.is_exited(&self.name) {
++            "exited"
+         } else {
+             "dead"
+         }
+diff --git a/src/supervisor/process.rs b/src/supervisor/process.rs
+index 7ef9dd6..b2dc733 100644
+--- a/src/supervisor/process.rs
++++ b/src/supervisor/process.rs
+@@ -15,12 +15,15 @@ pub struct RunningProcess {
+ #[derive(Clone)]
+ pub struct Supervisor {
+     processes: Arc<Mutex<HashMap<String, RunningProcess>>>,
++    /// Services that exited cleanly with RemainAfterExit=yes: name -> optional ExecStop
++    exited_units: Arc<Mutex<HashMap<String, Option<Vec<String>>>>>,
+ }
+ 
+ impl Supervisor {
+     pub fn new() -> Self {
+         Self {
+             processes: Arc::new(Mutex::new(HashMap::new())),
++            exited_units: Arc::new(Mutex::new(HashMap::new())),
+         }
+     }
+ 
+@@ -50,6 +53,10 @@ impl Supervisor {
+                 }
+             }
+         }
++        if self.is_exited(name) {
++            info!("Unit '{}' is already active (RemainAfterExit)", name);
++            return Ok(0);
++        }
+ 
+         info!("Starting service '{}': {} {:?}", name, program, args);
+ 
+@@ -80,34 +87,85 @@ impl Supervisor {
+             exec_stop: unit.exec_stop.clone(),
+         };
+ 
+-        if unit.service_type != ServiceType::Oneshot {
++        {
+             let mut procs = self.processes.lock().unwrap();
+             procs.insert(name.to_string(), running);
+         }
+ 
++        if unit.service_type == ServiceType::Oneshot {
++            let wait_result = child.wait();
++            let was_tracked = {
++                let mut procs = self.processes.lock().unwrap();
++                if procs.get(name).is_some_and(|p| p.pid == pid) {
++                    procs.remove(name);
++                    true
++                } else {
++                    false
++                }
++            };
++            return match wait_result {
++                Ok(status) if status.success() => {
++                    info!(
++                        "Oneshot service '{}' (PID {}) completed with status: {}",
++                        name, pid, status
++                    );
++                    if was_tracked && unit.remain_after_exit {
++                        self.exited_units
++                            .lock()
++                            .unwrap()
++                            .insert(name.to_string(), unit.exec_stop.clone());
++                    }
++                    Ok(pid)
++                }
++                Ok(status) => {
++                    let err_msg = format!(
++                        "Oneshot service '{}' (PID {}) failed with status: {}",
++                        name, pid, status
++                    );
++                    warn!("{}", err_msg);
++                    Err(err_msg)
++                }
++                Err(e) => {
++                    let err_msg = format!(
++                        "Error waiting for oneshot service '{}' (PID {}): {}",
++                        name, pid, e
++                    );
++                    error!("{}", err_msg);
++                    Err(err_msg)
++                }
++            };
++        }
++
+         let procs_clone = Arc::clone(&self.processes);
++        let exited_clone = Arc::clone(&self.exited_units);
+         let unit_name = name.to_string();
+-        let is_oneshot = unit.service_type == ServiceType::Oneshot;
++        let remain_after_exit = unit.remain_after_exit;
++        let exec_stop = unit.exec_stop.clone();
+ 
+         std::thread::spawn(move || {
+-            match child.wait() {
++            let succeeded = match child.wait() {
+                 Ok(status) => {
+                     info!(
+                         "Service '{}' (PID {}) exited with status: {}",
+                         unit_name, pid, status
+                     );
++                    status.success()
+                 }
+                 Err(e) => {
+                     error!(
+                         "Error waiting for service '{}' (PID {}): {}",
+                         unit_name, pid, e
+                     );
++                    false
+                 }
+-            }
++            };
+ 
+-            if !is_oneshot {
+-                let mut procs = procs_clone.lock().unwrap();
++            let mut procs = procs_clone.lock().unwrap();
++            if procs.get(&unit_name).is_some_and(|p| p.pid == pid) {
+                 procs.remove(&unit_name);
++                if remain_after_exit && succeeded {
++                    exited_clone.lock().unwrap().insert(unit_name, exec_stop);
++                }
+             }
+         });
+ 
+@@ -120,10 +178,29 @@ impl Supervisor {
+             let mut procs = self.processes.lock().unwrap();
+             procs.remove(name)
+         };
++        let exited = {
++            let mut exited_map = self.exited_units.lock().unwrap();
++            exited_map.remove(name)
++        };
+ 
+         let process = match running {
+             Some(p) => p,
+             None => {
++                if let Some(exec_stop) = exited {
++                    if let Some(ref stop_cmd) = exec_stop
++                        && !stop_cmd.is_empty()
++                    {
++                        info!(
++                            "Executing ExecStop for exited unit '{}': {:?}",
++                            name, stop_cmd
++                        );
++                        let _ = std::process::Command::new(&stop_cmd[0])
++                            .args(&stop_cmd[1..])
++                            .status();
++                    }
++                    info!("Exited unit '{}' (RemainAfterExit) stopped", name);
++                    return Ok(());
++                }
+                 info!("Unit '{}' was not active or has already terminated", name);
+                 return Ok(());
+             }
+@@ -191,6 +268,14 @@ impl Supervisor {
+         procs.values().cloned().collect()
+     }
+ 
++    /// Returns names of units kept active via RemainAfterExit=yes, sorted
++    pub fn exited_units(&self) -> Vec<String> {
++        let exited = self.exited_units.lock().unwrap();
++        let mut names: Vec<String> = exited.keys().cloned().collect();
++        names.sort();
++        names
++    }
++
+     /// Checks if a unit is currently running
+     pub fn is_running(&self, name: &str) -> bool {
+         let procs = self.processes.lock().unwrap();
+@@ -201,6 +286,16 @@ impl Supervisor {
+         }
+     }
+ 
++    /// Checks if a unit exited cleanly and remains active (RemainAfterExit=yes)
++    pub fn is_exited(&self, name: &str) -> bool {
++        self.exited_units.lock().unwrap().contains_key(name)
++    }
++
++    /// Checks if a unit is active (either running or RemainAfterExit exited)
++    pub fn is_active(&self, name: &str) -> bool {
++        self.is_running(name) || self.is_exited(name)
++    }
++
+     /// Returns the PID of an active unit
+     pub fn get_pid(&self, name: &str) -> Option<u32> {
+         let procs = self.processes.lock().unwrap();
+diff --git a/src/unit/model.rs b/src/unit/model.rs
+index 0414361..aef3b1f 100644
+--- a/src/unit/model.rs
++++ b/src/unit/model.rs
+@@ -105,6 +105,7 @@ pub struct ServiceUnit {
+     pub exec_start: Vec<String>,
+     pub exec_stop: Option<Vec<String>>,
+     pub service_type: ServiceType,
++    pub remain_after_exit: bool,
+     pub environment: HashMap<String, String>,
+ }
+ 
+diff --git a/src/unit/parser.rs b/src/unit/parser.rs
+index 9134ccc..fdd18fb 100644
+--- a/src/unit/parser.rs
++++ b/src/unit/parser.rs
+@@ -22,6 +22,7 @@ impl Unit {
+         let mut exec_start = None;
+         let mut exec_stop = None;
+         let mut service_type = ServiceType::Simple;
++        let mut remain_after_exit = false;
+         let mut environment = HashMap::new();
+ 
+         for line in content.lines() {
+@@ -73,6 +74,12 @@ impl Unit {
+                             other => ServiceType::Unknown(other.to_string()),
+                         };
+                     }
++                    ("Service", "RemainAfterExit") => {
++                        remain_after_exit = matches!(
++                            expanded_value.to_lowercase().as_str(),
++                            "yes" | "true" | "1" | "y" | "t" | "on"
++                        );
++                    }
+                     ("Service", "ExecStart") => {
+                         let clean_cmd = expanded_value.strip_prefix('-').unwrap_or(&expanded_value);
+                         if let Some(tokens) = shlex::split(clean_cmd).filter(|t| !t.is_empty()) {
+@@ -132,6 +139,7 @@ impl Unit {
+                 exec_start,
+                 exec_stop,
+                 service_type,
++                remain_after_exit,
+                 environment,
+             }))
+         } else {
+diff --git a/tests/manager_test.rs b/tests/manager_test.rs
+index fbb40a5..1e401f0 100644
+--- a/tests/manager_test.rs
++++ b/tests/manager_test.rs
+@@ -223,3 +223,318 @@ fn test_target_unit_interface_follows_active_set() {
+     assert_eq!(iface.active_state(), "active");
+     assert_eq!(iface.sub_state(), "active");
+ }
++
++#[test]
++fn test_oneshot_unit_interface_remain_after_exit_states() {
++    let dir = unit_dir(
++        "oneshot-state",
++        &[
++            (
++                "t317-remain.service",
++                "[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/true\n",
++            ),
++            (
++                "t317-noremain.service",
++                "[Service]\nType=oneshot\nExecStart=/bin/true\n",
++            ),
++        ],
++    );
++    let supervisor = Arc::new(Supervisor::new());
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::with_search_paths(
++            vec![dir.clone()],
++        )),
++        Arc::clone(&supervisor),
++    );
++    let remain_iface = UnitInterface::new(
++        "t317-remain.service".to_string(),
++        "Remain".to_string(),
++        Arc::clone(&supervisor),
++        false,
++    );
++    let noremain_iface = UnitInterface::new(
++        "t317-noremain.service".to_string(),
++        "NoRemain".to_string(),
++        Arc::clone(&supervisor),
++        false,
++    );
++
++    manager.activate("t317-remain.service").expect("remain ok");
++    assert_eq!(remain_iface.active_state(), "active");
++    assert_eq!(remain_iface.sub_state(), "exited");
++    supervisor.stop_unit("t317-remain.service").unwrap();
++    assert_eq!(remain_iface.active_state(), "inactive");
++    assert_eq!(remain_iface.sub_state(), "dead");
++
++    manager
++        .activate("t317-noremain.service")
++        .expect("noremain ok");
++    assert_eq!(noremain_iface.active_state(), "inactive");
++    assert_eq!(noremain_iface.sub_state(), "dead");
++
++    let _ = std::fs::remove_dir_all(&dir);
++}
++
++struct PrivateBus {
++    child: std::process::Child,
++    dir: std::path::PathBuf,
++    address: String,
++}
++
++impl PrivateBus {
++    fn start(tag: &str) -> Self {
++        use std::io::{BufRead, BufReader};
++        use std::process::{Command, Stdio};
++
++        let dir = std::env::temp_dir().join(format!("lodos-shim-bus-{}-{}", tag, std::process::id()));
++        let _ = std::fs::remove_dir_all(&dir);
++        std::fs::create_dir_all(&dir).expect("create bus dir");
++        let sock = dir.join("bus");
++        let mut child = Command::new("dbus-daemon")
++            .args([
++                "--session",
++                "--nofork",
++                "--nopidfile",
++                &format!("--address=unix:path={}", sock.display()),
++                "--print-address=1",
++            ])
++            .stdout(Stdio::piped())
++            .stderr(Stdio::null())
++            .spawn()
++            .expect("spawn private dbus-daemon");
++        let stdout = child.stdout.take().expect("dbus-daemon stdout");
++        let mut line = String::new();
++        BufReader::new(stdout)
++            .read_line(&mut line)
++            .expect("read private bus address");
++        let address = line.trim().to_string();
++        assert!(
++            !address.is_empty() && !address.contains("/run/user/"),
++            "unexpected bus address: {}",
++            address
++        );
++        Self {
++            child,
++            dir,
++            address,
++        }
++    }
++}
++
++impl Drop for PrivateBus {
++    fn drop(&mut self) {
++        let _ = self.child.kill();
++        let _ = self.child.wait();
++        let _ = std::fs::remove_dir_all(&self.dir);
++    }
++}
++
++async fn next_signal(stream: &mut zbus::proxy::SignalStream<'_>) -> zbus::Message {
++    use zbus::export::futures_core::Stream;
++    tokio::time::timeout(
++        std::time::Duration::from_secs(5),
++        std::future::poll_fn(|cx| std::pin::Pin::new(&mut *stream).poll_next(cx)),
++    )
++    .await
++    .expect("timed out waiting for D-Bus signal")
++    .expect("signal stream ended unexpectedly")
++}
++
++#[tokio::test]
++async fn test_dbus_job_signals_order_and_oneshot_lifecycle() {
++    let bus = PrivateBus::start("t317");
++    let marker = bus.dir.join("oneshot.marker");
++    let units = unit_dir(
++        "t317-dbus",
++        &[
++            (
++                "t317-ok.service",
++                &format!(
++                    "[Service]\nType=oneshot\nExecStart=/bin/sh -c 'sleep 0.15; touch {}'\n",
++                    marker.display()
++                ),
++            ),
++            (
++                "t317-remain.service",
++                "[Service]\nType=oneshot\nRemainAfterExit=yes\nExecStart=/bin/true\n",
++            ),
++            (
++                "t317-fail.service",
++                "[Service]\nType=oneshot\nExecStart=/bin/false\n",
++            ),
++        ],
++    );
++
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::with_search_paths(
++            vec![units.clone()],
++        )),
++        Arc::new(Supervisor::new()),
++    );
++
++    let _server = zbus::connection::Builder::address(bus.address.as_str())
++        .name("org.freedesktop.systemd1")
++        .serve_at("/org/freedesktop/systemd1", manager)
++        .build()
++        .await
++        .expect("serve Manager on private bus");
++
++    let client = zbus::connection::Builder::address(bus.address.as_str())
++        .build()
++        .await
++        .expect("client connect to private bus");
++
++    let proxy = zbus::Proxy::new(
++        &client,
++        "org.freedesktop.systemd1",
++        "/org/freedesktop/systemd1",
++        "org.freedesktop.systemd1.Manager",
++    )
++    .await
++    .expect("manager proxy");
++
++    let mut signals = proxy
++        .receive_all_signals()
++        .await
++        .expect("subscribe to manager signals");
++
++    // 1. Type=oneshot exiting 0 (RemainAfterExit=no): JobNew -> wait for exit -> JobRemoved("done")
++    let job_path: zbus::OwnedObjectPath = proxy
++        .call("StartUnit", &("t317-ok.service", "replace"))
++        .await
++        .expect("StartUnit ok oneshot");
++    let sig_new = next_signal(&mut signals).await;
++    assert_eq!(sig_new.header().member().map(|m| m.as_str()), Some("JobNew"));
++    let (new_id, new_path, new_unit): (u32, zbus::OwnedObjectPath, String) =
++        sig_new.body().deserialize().unwrap();
++    assert_eq!(new_path, job_path);
++    assert_eq!(new_unit, "t317-ok.service");
++
++    let sig_rem = next_signal(&mut signals).await;
++    assert_eq!(
++        sig_rem.header().member().map(|m| m.as_str()),
++        Some("JobRemoved")
++    );
++    let (rem_id, rem_path, rem_unit, rem_res): (u32, zbus::OwnedObjectPath, String, String) =
++        sig_rem.body().deserialize().unwrap();
++    assert_eq!(rem_id, new_id);
++    assert_eq!(rem_path, job_path);
++    assert_eq!(rem_unit, "t317-ok.service");
++    assert_eq!(rem_res, "done");
++    assert!(marker.exists(), "oneshot must complete before JobRemoved");
++
++    let unit_path: zbus::OwnedObjectPath = proxy
++        .call("GetUnit", &("t317-ok.service",))
++        .await
++        .expect("GetUnit ok oneshot");
++    let unit_proxy = zbus::Proxy::new(
++        &client,
++        "org.freedesktop.systemd1",
++        unit_path,
++        "org.freedesktop.systemd1.Unit",
++    )
++    .await
++    .unwrap();
++    let state: String = unit_proxy.get_property("ActiveState").await.unwrap();
++    assert_eq!(state, "inactive");
++
++    // 2. Type=oneshot with RemainAfterExit=yes: active/exited after StartUnit, inactive after StopUnit
++    let job_path: zbus::OwnedObjectPath = proxy
++        .call("StartUnit", &("t317-remain.service", "replace"))
++        .await
++        .expect("StartUnit remain oneshot");
++    let sig_new = next_signal(&mut signals).await;
++    let sig_rem = next_signal(&mut signals).await;
++    assert_eq!(sig_new.header().member().map(|m| m.as_str()), Some("JobNew"));
++    assert_eq!(
++        sig_rem.header().member().map(|m| m.as_str()),
++        Some("JobRemoved")
++    );
++    let (_, rem_path, _, rem_res): (u32, zbus::OwnedObjectPath, String, String) =
++        sig_rem.body().deserialize().unwrap();
++    assert_eq!(rem_path, job_path);
++    assert_eq!(rem_res, "done");
++
++    let remain_path: zbus::OwnedObjectPath = proxy
++        .call("GetUnit", &("t317-remain.service",))
++        .await
++        .unwrap();
++    let remain_proxy: zbus::Proxy<'_> = zbus::proxy::Builder::new(&client)
++        .destination("org.freedesktop.systemd1")
++        .path(remain_path)
++        .interface("org.freedesktop.systemd1.Unit")
++        .cache_properties(zbus::proxy::CacheProperties::No)
++        .build()
++        .await
++        .unwrap();
++    let state: String = remain_proxy.get_property("ActiveState").await.unwrap();
++    let sub: String = remain_proxy.get_property("SubState").await.unwrap();
++    assert_eq!(state, "active");
++    assert_eq!(sub, "exited");
++
++    let stop_job: zbus::OwnedObjectPath = proxy
++        .call("StopUnit", &("t317-remain.service", "replace"))
++        .await
++        .expect("StopUnit remain oneshot");
++    let sig_new = next_signal(&mut signals).await;
++    let sig_rem = next_signal(&mut signals).await;
++    assert_eq!(sig_new.header().member().map(|m| m.as_str()), Some("JobNew"));
++    assert_eq!(
++        sig_rem.header().member().map(|m| m.as_str()),
++        Some("JobRemoved")
++    );
++    let (_, rem_path, _, rem_res): (u32, zbus::OwnedObjectPath, String, String) =
++        sig_rem.body().deserialize().unwrap();
++    assert_eq!(rem_path, stop_job);
++    assert_eq!(rem_res, "done");
++    let state: String = remain_proxy.get_property("ActiveState").await.unwrap();
++    assert_eq!(state, "inactive");
++
++    // 3. Failing Type=oneshot: JobNew -> JobRemoved("failed")
++    let fail_job: zbus::OwnedObjectPath = proxy
++        .call("StartUnit", &("t317-fail.service", "replace"))
++        .await
++        .expect("StartUnit failing oneshot returns job path");
++    let sig_new = next_signal(&mut signals).await;
++    let sig_rem = next_signal(&mut signals).await;
++    assert_eq!(sig_new.header().member().map(|m| m.as_str()), Some("JobNew"));
++    assert_eq!(
++        sig_rem.header().member().map(|m| m.as_str()),
++        Some("JobRemoved")
++    );
++    let (new_id, new_path, new_unit): (u32, zbus::OwnedObjectPath, String) =
++        sig_new.body().deserialize().unwrap();
++    let (rem_id, rem_path, rem_unit, rem_res): (u32, zbus::OwnedObjectPath, String, String) =
++        sig_rem.body().deserialize().unwrap();
++    assert_eq!(new_id, rem_id);
++    assert_eq!(new_path, fail_job);
++    assert_eq!(rem_path, fail_job);
++    assert_eq!(new_unit, "t317-fail.service");
++    assert_eq!(rem_unit, "t317-fail.service");
++    assert_eq!(rem_res, "failed");
++
++    // 4. StartTransientUnit: JobNew -> JobRemoved("done")
++    let empty_props: Vec<(String, zbus::OwnedVariant)> = Vec::new();
++    let empty_aux: Vec<(String, Vec<(String, zbus::OwnedVariant)>)> = Vec::new();
++    let tr_job: zbus::OwnedObjectPath = proxy
++        .call(
++            "StartTransientUnit",
++            &("t317-test.scope", "replace", empty_props, empty_aux),
++        )
++        .await
++        .expect("StartTransientUnit");
++    let sig_new = next_signal(&mut signals).await;
++    let sig_rem = next_signal(&mut signals).await;
++    assert_eq!(sig_new.header().member().map(|m| m.as_str()), Some("JobNew"));
++    assert_eq!(
++        sig_rem.header().member().map(|m| m.as_str()),
++        Some("JobRemoved")
++    );
++    let (_, rem_path, rem_unit, rem_res): (u32, zbus::OwnedObjectPath, String, String) =
++        sig_rem.body().deserialize().unwrap();
++    assert_eq!(rem_path, tr_job);
++    assert_eq!(rem_unit, "t317-test.scope");
++    assert_eq!(rem_res, "done");
++
++    let _ = std::fs::remove_dir_all(&units);
++}
+diff --git a/tests/supervisor_test.rs b/tests/supervisor_test.rs
+index 6a6f6e6..b71552c 100644
+--- a/tests/supervisor_test.rs
++++ b/tests/supervisor_test.rs
+@@ -12,6 +12,7 @@ fn sample_service(name: &str, cmd: Vec<&str>) -> ServiceUnit {
+         exec_start: cmd.into_iter().map(String::from).collect(),
+         exec_stop: None,
+         service_type: ServiceType::Simple,
++        remain_after_exit: false,
+         environment: HashMap::new(),
+     }
+ }
+@@ -123,3 +124,101 @@ fn test_manager_env_reaches_unit_and_unit_env_overrides() {
+     assert_eq!(got, "manager-unit");
+     let _ = std::fs::remove_dir_all(&dir);
+ }
++
++#[test]
++fn test_oneshot_waits_for_completion_and_inactive_by_default() {
++    let dir = std::env::temp_dir().join(format!("t317-oneshot-ok-{}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&dir);
++    std::fs::create_dir_all(&dir).unwrap();
++    let marker = dir.join("done.marker");
++
++    let supervisor = Supervisor::new();
++    let mut unit = sample_service(
++        "t317-oneshot-ok.service",
++        vec![
++            "/bin/sh",
++            "-c",
++            "sleep 0.15; printf ok > \"$0\"",
++            marker.to_str().unwrap(),
++        ],
++    );
++    unit.service_type = ServiceType::Oneshot;
++    unit.remain_after_exit = false;
++
++    supervisor
++        .start_service(&unit)
++        .expect("oneshot should wait and succeed");
++    assert!(
++        marker.exists(),
++        "marker must exist before start_service returns"
++    );
++    assert!(!supervisor.is_running("t317-oneshot-ok.service"));
++    assert!(!supervisor.is_exited("t317-oneshot-ok.service"));
++    assert!(!supervisor.is_active("t317-oneshot-ok.service"));
++
++    let _ = std::fs::remove_dir_all(&dir);
++}
++
++#[test]
++fn test_oneshot_remain_after_exit_stays_active_until_stopped() {
++    let dir = std::env::temp_dir().join(format!("t317-oneshot-remain-{}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&dir);
++    std::fs::create_dir_all(&dir).unwrap();
++    let count_file = dir.join("runs");
++    let stop_marker = dir.join("stopped");
++
++    let supervisor = Supervisor::new();
++    let mut unit = sample_service(
++        "t317-oneshot-remain.service",
++        vec![
++            "/bin/sh",
++            "-c",
++            "printf x >> \"$0\"",
++            count_file.to_str().unwrap(),
++        ],
++    );
++    unit.service_type = ServiceType::Oneshot;
++    unit.remain_after_exit = true;
++    unit.exec_stop = Some(vec![
++        "/bin/touch".to_string(),
++        stop_marker.to_str().unwrap().to_string(),
++    ]);
++
++    supervisor.start_service(&unit).expect("oneshot ok");
++    assert!(!supervisor.is_running("t317-oneshot-remain.service"));
++    assert!(supervisor.is_exited("t317-oneshot-remain.service"));
++    assert!(supervisor.is_active("t317-oneshot-remain.service"));
++    assert_eq!(
++        supervisor.exited_units(),
++        vec!["t317-oneshot-remain.service".to_string()]
++    );
++
++    // Idempotent second start does not re-run ExecStart while active (RemainAfterExit)
++    supervisor
++        .start_service(&unit)
++        .expect("idempotent remain-after-exit start");
++    assert_eq!(std::fs::read_to_string(&count_file).unwrap(), "x");
++
++    supervisor
++        .stop_unit("t317-oneshot-remain.service")
++        .expect("stop exited oneshot");
++    assert!(!supervisor.is_active("t317-oneshot-remain.service"));
++    assert!(!supervisor.is_exited("t317-oneshot-remain.service"));
++    assert!(stop_marker.exists(), "ExecStop should run on stop_unit");
++
++    let _ = std::fs::remove_dir_all(&dir);
++}
++
++#[test]
++fn test_oneshot_nonzero_exit_fails() {
++    let supervisor = Supervisor::new();
++    let mut unit = sample_service("t317-oneshot-fail.service", vec!["/bin/sh", "-c", "exit 7"]);
++    unit.service_type = ServiceType::Oneshot;
++    unit.remain_after_exit = true;
++
++    let res = supervisor.start_service(&unit);
++    assert!(res.is_err());
++    assert!(!supervisor.is_running("t317-oneshot-fail.service"));
++    assert!(!supervisor.is_exited("t317-oneshot-fail.service"));
++    assert!(!supervisor.is_active("t317-oneshot-fail.service"));
++}
+diff --git a/tests/unit_test.rs b/tests/unit_test.rs
+index 2729721..100e8eb 100644
+--- a/tests/unit_test.rs
++++ b/tests/unit_test.rs
+@@ -327,3 +327,32 @@ fn test_registry_merges_wants_directory() {
+ 
+     let _ = fs::remove_dir_all(&dir);
+ }
++
++#[test]
++fn test_parse_remain_after_exit() {
++    let ctx = test_context();
++    for val in ["yes", "true", "1", "YES", "on"] {
++        let content = format!(
++            "[Service]\nType=oneshot\nRemainAfterExit={}\nExecStart=/bin/true\n",
++            val
++        );
++        let unit = Unit::parse_content("oneshot.service", &content, &ctx).expect("parse");
++        match unit {
++            Unit::Service(s) => {
++                assert_eq!(s.service_type, ServiceType::Oneshot);
++                assert!(s.remain_after_exit, "expected true for RemainAfterExit={}", val);
++            }
++            _ => panic!("expected service"),
++        }
++    }
++    for content in [
++        "[Service]\nType=oneshot\nExecStart=/bin/true\n",
++        "[Service]\nType=oneshot\nRemainAfterExit=no\nExecStart=/bin/true\n",
++    ] {
++        let unit = Unit::parse_content("oneshot.service", content, &ctx).expect("parse");
++        match unit {
++            Unit::Service(s) => assert!(!s.remain_after_exit),
++            _ => panic!("expected service"),
++        }
++    }
++}
+-- 
+2.47.0

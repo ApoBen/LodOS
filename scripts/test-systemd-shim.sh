@@ -22,8 +22,13 @@ test -x "$SHIM_BIN" || { echo "FAIL: shim binary missing"; exit 1; }
 
 WORK="$(mktemp -d)"
 SHIM_PID=""
+MON_PID=""
 cleanup() {
-  # Stop only the unit we started and the shim we spawned, by saved pid.
+  # Stop only the processes we spawned, by saved pid.
+  if [ -n "$MON_PID" ] && kill -0 "$MON_PID" 2>/dev/null; then
+    kill -TERM "$MON_PID" 2>/dev/null || true
+    wait "$MON_PID" 2>/dev/null || true
+  fi
   if [ -n "$SHIM_PID" ] && kill -0 "$SHIM_PID" 2>/dev/null; then
     kill -TERM "$SHIM_PID" 2>/dev/null || true
     wait "$SHIM_PID" 2>/dev/null || true
@@ -59,6 +64,29 @@ cat > "$WORK/units/lodos-wanted.service" <<'EOF'
 [Service]
 Type=simple
 ExecStart=/bin/sleep 311
+EOF
+# T317 oneshot fixtures: ok (RemainAfterExit=no), remain (RemainAfterExit=yes), fail (exit 1).
+cat > "$WORK/units/lodos-oneshot-ok.service" <<EOF
+[Unit]
+Description=LodOS T317 oneshot ok
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'sleep 0.2; printf done > $WORK/oneshot.ok'
+EOF
+cat > "$WORK/units/lodos-oneshot-remain.service" <<'EOF'
+[Unit]
+Description=LodOS T317 oneshot remain
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+EOF
+cat > "$WORK/units/lodos-oneshot-fail.service" <<'EOF'
+[Unit]
+Description=LodOS T317 oneshot fail
+[Service]
+Type=oneshot
+ExecStart=/bin/false
 EOF
 export SYSTEMD_UNIT_PATH="$WORK/cfg/systemd/user:$WORK/units"
 
@@ -192,6 +220,74 @@ if [ -n "$svc_pid" ] && kill -0 "$svc_pid" 2>/dev/null; then
   echo "FAIL: child $svc_pid still alive after StopUnit"; fail=1
 else
   echo "PASS: StopUnit reaped child"
+fi
+
+# 6b. T317 (patch 0007): JobNew/JobRemoved signals + Type=oneshot completion & RemainAfterExit.
+stdbuf -oL gdbus monitor --session --dest "$DEST" --object-path "$OBJ" >"$WORK/mon.log" 2>&1 &
+MON_PID=$!
+sleep 0.3
+
+# Oneshot ok (RemainAfterExit=no): must wait for exit before JobRemoved("done"), then inactive.
+r="$(call StartUnit "'lodos-oneshot-ok.service'" "'replace'")"
+check "StartUnit oneshot ok -> job path" "$r" "/org/freedesktop/systemd1/job/"
+if [ -f "$WORK/oneshot.ok" ]; then echo "PASS: oneshot completed before StartUnit returned"; else echo "FAIL: oneshot marker missing"; fail=1; fi
+r="$(call GetUnit "'lodos-oneshot-ok.service'")"
+check "GetUnit oneshot ok -> object path" "$r" "/org/freedesktop/systemd1/unit/"
+r="$(gdbus call --session --dest "$DEST" --object-path /org/freedesktop/systemd1/unit/lodos_2doneshot_2dok_2eservice \
+     --method org.freedesktop.DBus.Properties.Get org.freedesktop.systemd1.Unit ActiveState)"
+check "oneshot (RemainAfterExit=no) ActiveState -> inactive" "$r" "'inactive'"
+
+# Oneshot RemainAfterExit=yes: ActiveState=active after exit, inactive after StopUnit.
+r="$(call StartUnit "'lodos-oneshot-remain.service'" "'replace'")"
+check "StartUnit oneshot remain -> job path" "$r" "/org/freedesktop/systemd1/job/"
+r="$(call GetUnit "'lodos-oneshot-remain.service'")"
+check "GetUnit oneshot remain -> object path" "$r" "/org/freedesktop/systemd1/unit/"
+r="$(gdbus call --session --dest "$DEST" --object-path /org/freedesktop/systemd1/unit/lodos_2doneshot_2dremain_2eservice \
+     --method org.freedesktop.DBus.Properties.Get org.freedesktop.systemd1.Unit ActiveState)"
+check "oneshot (RemainAfterExit=yes) ActiveState -> active" "$r" "'active'"
+call StopUnit "'lodos-oneshot-remain.service'" "'replace'" >/dev/null || fail=1
+r="$(gdbus call --session --dest "$DEST" --object-path /org/freedesktop/systemd1/unit/lodos_2doneshot_2dremain_2eservice \
+     --method org.freedesktop.DBus.Properties.Get org.freedesktop.systemd1.Unit ActiveState)"
+check "stopped oneshot remain ActiveState -> inactive" "$r" "'inactive'"
+
+# Failing oneshot: JobNew -> JobRemoved(..., "failed").
+r="$(call StartUnit "'lodos-oneshot-fail.service'" "'replace'")"
+check "StartUnit oneshot fail -> job path" "$r" "/org/freedesktop/systemd1/job/"
+r="$(call GetUnit "'lodos-oneshot-fail.service'")"
+r="$(gdbus call --session --dest "$DEST" --object-path /org/freedesktop/systemd1/unit/lodos_2doneshot_2dfail_2eservice \
+     --method org.freedesktop.DBus.Properties.Get org.freedesktop.systemd1.Unit ActiveState)"
+check "failing oneshot ActiveState -> inactive" "$r" "'inactive'"
+
+# Wait briefly for gdbus monitor to flush signals, then stop only MON_PID.
+for _ in $(seq 1 30); do
+  if grep -q "JobRemoved.*'lodos-oneshot-fail.service'.*'failed'" "$WORK/mon.log" 2>/dev/null; then break; fi
+  sleep 0.1
+done
+kill -TERM "$MON_PID" 2>/dev/null || true
+wait "$MON_PID" 2>/dev/null || true
+MON_PID=""
+
+mon="$(cat "$WORK/mon.log")"
+ok_new_line="$(grep -n "JobNew.*'lodos-oneshot-ok.service'" "$WORK/mon.log" | head -1 | cut -d: -f1 || true)"
+ok_rem_line="$(grep -n "JobRemoved.*'lodos-oneshot-ok.service'.*'done'" "$WORK/mon.log" | head -1 | cut -d: -f1 || true)"
+if [ -n "$ok_new_line" ] && [ -n "$ok_rem_line" ] && [ "$ok_new_line" -lt "$ok_rem_line" ]; then
+  echo "PASS: JobNew precedes JobRemoved(done) for lodos-oneshot-ok.service"
+  echo "JOBREMOVED_DONE=1"
+else
+  echo "FAIL: missing or misordered JobNew/JobRemoved(done) -- monitor log:"
+  echo "$mon"
+  fail=1
+fi
+
+fail_new_line="$(grep -n "JobNew.*'lodos-oneshot-fail.service'" "$WORK/mon.log" | head -1 | cut -d: -f1 || true)"
+fail_rem_line="$(grep -n "JobRemoved.*'lodos-oneshot-fail.service'.*'failed'" "$WORK/mon.log" | head -1 | cut -d: -f1 || true)"
+if [ -n "$fail_new_line" ] && [ -n "$fail_rem_line" ] && [ "$fail_new_line" -lt "$fail_rem_line" ]; then
+  echo "PASS: JobNew precedes JobRemoved(failed) for lodos-oneshot-fail.service"
+  echo "JOBREMOVED_FAILED=1"
+else
+  echo "FAIL: missing or misordered JobNew/JobRemoved(failed) -- monitor log:"
+  echo "$mon"
+  fail=1
 fi
 
 # 7. Shim is still alive after all calls.
