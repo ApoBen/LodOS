@@ -108,8 +108,14 @@ run_check "vk-gap-mali" check_vk_gap_mali
 if [ -f tools/license-audit.py ]; then
     check_license_audit() {
         local out
-        out=$(python3 -I tools/license-audit.py .)
-        grep -qE '^SUMMARY files=[0-9]+ .* incompat=0$' <<<"$out"
+        if ! out=$(python3 -I tools/license-audit.py . 2>&1); then
+            printf '%s\n' "$out"
+            return 1
+        fi
+        if ! grep -qE '^SUMMARY files=[0-9]+ .* incompat=0$' <<<"$out"; then
+            printf '%s\n' "$out"
+            return 1
+        fi
     }
     run_check "license-audit" check_license_audit
 else

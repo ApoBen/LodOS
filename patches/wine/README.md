@@ -1,5 +1,9 @@
 # Wine patches for LodOS
 
+- Upstream: https://github.com/AndreRH/hangover (Wine `arm64ec` submodule commit `3ea3a14941b6a122b892c84141ce9662c008081e`)
+- Pinned commit: `56e385b7ff490edd281b288f420677093563560b`
+- License: LGPL-2.1-or-later
+
 This directory contains Wine patches specific to Android execution
 with execmod restrictions.
 

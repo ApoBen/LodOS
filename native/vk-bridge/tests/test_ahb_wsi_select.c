@@ -139,9 +139,10 @@ static void test_socketpair_ok(void) {
     struct sockaddr_un sa;
     memset(&sa, 0, sizeof(sa));
     sa.sun_family = AF_UNIX;
-    strncpy(sa.sun_path, sock_path, sizeof(sa.sun_path) - 1);
-    sa.sun_path[sizeof(sa.sun_path) - 1] = '\0';
-    TEST_ASSERT(bind(lfd, (const struct sockaddr *)&sa, sizeof(sa.sun_family) + strlen(sa.sun_path)) == 0);
+    size_t path_len = strlen(sock_path);
+    TEST_ASSERT(path_len < sizeof(sa.sun_path));
+    memcpy(sa.sun_path, sock_path, path_len + 1);
+    TEST_ASSERT(bind(lfd, (const struct sockaddr *)&sa, sizeof(sa.sun_family) + path_len) == 0);
     TEST_ASSERT(listen(lfd, 1) == 0);
 
     /* Set env vars. */
@@ -190,9 +191,10 @@ static void test_hello_timeout(void) {
     struct sockaddr_un sa;
     memset(&sa, 0, sizeof(sa));
     sa.sun_family = AF_UNIX;
-    strncpy(sa.sun_path, sock_path, sizeof(sa.sun_path) - 1);
-    sa.sun_path[sizeof(sa.sun_path) - 1] = '\0';
-    TEST_ASSERT(bind(lfd, (const struct sockaddr *)&sa, sizeof(sa.sun_family) + strlen(sa.sun_path)) == 0);
+    size_t path_len = strlen(sock_path);
+    TEST_ASSERT(path_len < sizeof(sa.sun_path));
+    memcpy(sa.sun_path, sock_path, path_len + 1);
+    TEST_ASSERT(bind(lfd, (const struct sockaddr *)&sa, sizeof(sa.sun_family) + path_len) == 0);
     TEST_ASSERT(listen(lfd, 1) == 0);
 
     setenv("LODOS_AHB_WSI_SOCK", sock_path, 1);
