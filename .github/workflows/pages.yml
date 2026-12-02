@@ -2,13 +2,8 @@
 # Copyright (C) 2026 LodOS contributors
 name: Deploy Pages
 
+# Manual dispatch only until GitHub Pages is enabled in repository settings.
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - "docs/site/**"
-      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:

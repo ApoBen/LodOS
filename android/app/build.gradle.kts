@@ -8,6 +8,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val skipNative: Boolean = providers.gradleProperty("skipNative")
+    .map { it.equals("true", ignoreCase = true) || it == "1" }
+    .getOrElse(false)
+
 val envNdkVersion = System.getenv("ANDROID_NDK")
     ?.takeIf { it.isNotBlank() }
     ?.let { File(it).name }
@@ -17,7 +21,9 @@ android {
     namespace = "org.lodos.app"
     compileSdk = 36
     buildToolsVersion = "35.0.0"
-    ndkVersion = envNdkVersion
+    if (!skipNative) {
+        ndkVersion = envNdkVersion
+    }
 
     defaultConfig {
         applicationId = "org.lodos.app"
@@ -30,13 +36,15 @@ android {
             abiFilters += listOf("arm64-v8a")
         }
 
-        externalNativeBuild {
-            cmake {
-                cFlags += listOf(
-                    "-Wall", "-Wextra",
-                    "-Wl,-z,max-page-size=16384",
-                    "-Wl,-z,common-page-size=16384"
-                )
+        if (!skipNative) {
+            externalNativeBuild {
+                cmake {
+                    cFlags += listOf(
+                        "-Wall", "-Wextra",
+                        "-Wl,-z,max-page-size=16384",
+                        "-Wl,-z,common-page-size=16384"
+                    )
+                }
             }
         }
     }
@@ -96,10 +104,12 @@ android {
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "4.1.2"
+    if (!skipNative) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "4.1.2"
+            }
         }
     }
 }
@@ -129,9 +139,9 @@ val buildAudioRelay by tasks.registering(Exec::class) {
     commandLine("bash", "scripts/build-audio-relay.sh")
 }
 
-tasks.named("preBuild").configure { dependsOn(stageAudioDaemon, buildAudioRelay) }
-
-tasks.named("preBuild").configure { dependsOn(stageAudioDaemon) }
+if (!skipNative) {
+    tasks.named("preBuild").configure { dependsOn(stageAudioDaemon, buildAudioRelay) }
+}
 
 // T159: static musl aarch64 lodos-ime; guest client bound at /usr/local/bin/lodos-ime when LODOS_IME=1.
 val stageImeClient by tasks.registering(Exec::class) {
@@ -148,7 +158,9 @@ val stageImeClient by tasks.registering(Exec::class) {
     }
 }
 
-tasks.named("preBuild").configure { dependsOn(stageImeClient) }
+if (!skipNative) {
+    tasks.named("preBuild").configure { dependsOn(stageImeClient) }
+}
 
 val stageTermuxJni by tasks.registering(Exec::class) {
     val root = rootProject.projectDir.parentFile
@@ -156,7 +168,9 @@ val stageTermuxJni by tasks.registering(Exec::class) {
     commandLine("bash", "scripts/build-termux-jni.sh")
 }
 
-tasks.named("preBuild").configure { dependsOn(stageTermuxJni) }
+if (!skipNative) {
+    tasks.named("preBuild").configure { dependsOn(stageTermuxJni) }
+}
 
 // Turnip is an optional staged build artifact. Keep APK builds usable when it is absent.
 val stageTurnip by tasks.registering {
@@ -175,7 +189,9 @@ val stageTurnip by tasks.registering {
     }
 }
 
-tasks.named("preBuild").configure { dependsOn(stageTurnip) }
+if (!skipNative) {
+    tasks.named("preBuild").configure { dependsOn(stageTurnip) }
+}
 
 // T190: opt-in bundled PanVK driver. -Plodos.panvkDir=<dir with libvulkan_panfrost.so + one *icd*.json>
 // copies both into assets/panvk/ (installed to <filesDir>/gpu/panvk on first run). Unset = no driver in the APK.
