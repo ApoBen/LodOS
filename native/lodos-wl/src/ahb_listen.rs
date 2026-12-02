@@ -17,7 +17,8 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-#[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
+#[cfg(any(target_os = "linux", target_os = "android"))]
+// bionic is linux too: AHB serve + allocators must build on the phone
 use crate::ahb_pool::MemfdAllocator;
 use crate::ahb_server::{serve, AhbConnection, PresentSink, PresentedFrame};
 
@@ -55,15 +56,28 @@ pub fn read_slot(buf: &crate::ahb_pool::AllocatedBuffer) -> io::Result<Vec<u8>> 
     }
     // SAFETY: read-only shared mapping of an fd we own; unmapped before return.
     let p = unsafe {
-        libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ, libc::MAP_SHARED, buf.as_fd().as_raw_fd(), 0)
+        libc::mmap(
+            std::ptr::null_mut(),
+            len,
+            libc::PROT_READ,
+            libc::MAP_SHARED,
+            buf.as_fd().as_raw_fd(),
+            0,
+        )
     };
     if p == libc::MAP_FAILED {
         return Err(io::Error::last_os_error());
     }
     // T289: dma-buf CPU access bracket; ENOTTY (memfd) ignored.
-    let sync = |flags: u64| unsafe { libc::ioctl(buf.as_fd().as_raw_fd(), 0x4008_6200u32 as libc::Ioctl, &flags) };
+    let sync = |flags: u64| unsafe {
+        libc::ioctl(
+            buf.as_fd().as_raw_fd(),
+            0x4008_6200u32 as libc::Ioctl,
+            &flags,
+        )
+    };
     sync(1); // START|READ
-    // SAFETY: `p` maps `len` readable bytes.
+             // SAFETY: `p` maps `len` readable bytes.
     let src = unsafe { std::slice::from_raw_parts(p as *const u8, len) };
     let mut out = Vec::with_capacity(row * buf.height as usize);
     for y in 0..buf.height as usize {
@@ -184,7 +198,8 @@ pub fn run_listener_at(path: &Path) -> Result<JoinHandle<()>, String> {
                     continue;
                 }
 
-                #[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
+                #[cfg(any(target_os = "linux", target_os = "android"))]
+                // bionic is linux too: AHB serve + allocators must build on the phone
                 {
                     let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink.clone());
                     if let Err(e) = serve(conn_fd.as_fd(), &mut conn) {
@@ -212,20 +227,25 @@ pub fn run_listener() -> Result<Option<JoinHandle<()>>, String> {
 
 /// Binds to a SOCK_SEQPACKET unix socket, removing any stale socket first.
 fn bind_listener(path: &Path) -> io::Result<OwnedFd> {
-    let path_str = path
-        .to_str()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "socket path is not valid UTF-8"))?;
+    let path_str = path.to_str().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "socket path is not valid UTF-8",
+        )
+    })?;
     let c_path = CString::new(path_str).map_err(|_| {
-        io::Error::new(io::ErrorKind::InvalidInput, "socket path contains interior NUL")
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "socket path contains interior NUL",
+        )
     })?;
 
     // Remove stale socket path if it exists
     let _ = std::fs::remove_file(path);
 
     // Bind with SOCK_SEQPACKET + SOCK_CLOEXEC
-    let raw_fd = unsafe {
-        libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0)
-    };
+    let raw_fd =
+        unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
     if raw_fd < 0 {
         return Err(io::Error::last_os_error());
     }
@@ -251,7 +271,8 @@ fn bind_listener(path: &Path) -> io::Result<OwnedFd> {
     }
 
     let mut addr_len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len()) as libc::socklen_t;
-    if path_str.starts_with('@') { // abstract name: the Android shell uid cannot create path sockets
+    if path_str.starts_with('@') {
+        // abstract name: the Android shell uid cannot create path sockets
         addr.sun_path[0] = 0;
         addr_len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len() - 1) as libc::socklen_t;
     }
@@ -278,20 +299,16 @@ fn bind_listener(path: &Path) -> io::Result<OwnedFd> {
 mod tests {
     use super::*;
     use crate::ahb_proto::{recv_msg, send_msg, AhbMsg, Opcode};
-    use std::{
-        os::unix::io::FromRawFd,
-        thread,
-        time::Duration,
-    };
+    use std::{os::unix::io::FromRawFd, thread, time::Duration};
 
     #[test]
     fn listener_accepts_one_session() {
-        let sock_path = std::env::temp_dir().join(format!("ahb-listener-test-{}", std::process::id()));
+        let sock_path =
+            std::env::temp_dir().join(format!("ahb-listener-test-{}", std::process::id()));
         let _guard = DropGuard(&sock_path);
 
         // Start listener with run_listener_at (no env var)
-        let _handle = run_listener_at(&sock_path)
-            .expect("listener should start");
+        let _handle = run_listener_at(&sock_path).expect("listener should start");
 
         // Give listener a moment to start accepting
         thread::sleep(Duration::from_millis(10));
@@ -304,17 +321,12 @@ mod tests {
         };
 
         // Setup sockaddr_un
-        let path_str = sock_path
-            .to_str()
-            .expect("path is not valid UTF-8");
+        let path_str = sock_path.to_str().expect("path is not valid UTF-8");
         let c_path = CString::new(path_str).expect("C string");
         let mut addr: libc::sockaddr_un = unsafe { std::mem::zeroed() };
         addr.sun_family = libc::AF_UNIX as libc::sa_family_t;
         let bytes = c_path.as_bytes_with_nul();
-        assert!(
-            bytes.len() <= addr.sun_path.len(),
-            "socket path too long"
-        );
+        assert!(bytes.len() <= addr.sun_path.len(), "socket path too long");
         unsafe {
             std::ptr::copy_nonoverlapping(
                 bytes.as_ptr() as *const libc::c_char,
@@ -325,7 +337,11 @@ mod tests {
 
         let addr_len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len()) as libc::socklen_t;
         let rc = unsafe {
-            libc::connect(client_sock.as_raw_fd(), (&addr as *const libc::sockaddr_un) as *const libc::sockaddr, addr_len)
+            libc::connect(
+                client_sock.as_raw_fd(),
+                (&addr as *const libc::sockaddr_un) as *const libc::sockaddr,
+                addr_len,
+            )
         };
         assert_eq!(rc, 0, "connect failed");
 
@@ -395,10 +411,13 @@ mod tests {
     fn bind_listener_abstract_name() {
         let name = format!("@lodos-ahb-test-{}", std::process::id());
         let l = bind_listener(Path::new(&name)).expect("abstract bind");
-        let c = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
+        let c =
+            unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
         let mut a: libc::sockaddr_un = unsafe { std::mem::zeroed() };
         a.sun_family = libc::AF_UNIX as libc::sa_family_t;
-        for (i, b) in name.bytes().enumerate().skip(1) { a.sun_path[i] = b as libc::c_char; }
+        for (i, b) in name.bytes().enumerate().skip(1) {
+            a.sun_path[i] = b as libc::c_char;
+        }
         let len = (std::mem::size_of::<libc::sa_family_t>() + name.len()) as libc::socklen_t;
         let rc = unsafe { libc::connect(c, &a as *const _ as *const libc::sockaddr, len) };
         assert_eq!(rc, 0, "connect via abstract name");

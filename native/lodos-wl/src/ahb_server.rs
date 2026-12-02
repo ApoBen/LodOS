@@ -11,9 +11,7 @@ use std::{
 };
 
 use crate::{
-    ahb_pool::{
-        AllocatedBuffer, BufferAllocator, MultiSurfacePool, PoolError, DEFAULT_MAX_SLOTS,
-    },
+    ahb_pool::{AllocatedBuffer, BufferAllocator, MultiSurfacePool, PoolError, DEFAULT_MAX_SLOTS},
     ahb_proto::{
         recv_msg, send_msg, seqpacket_pair, AhbMsg, Opcode, ProtoError, DRM_FORMAT_ABGR8888,
         DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_XBGR8888, FLAG_HAS_FD,
@@ -132,7 +130,11 @@ impl<A: BufferAllocator, S: PresentSink> AhbConnection<A, S> {
                 if !fds.is_empty() {
                     return Err(ServerError::TooManyFds(fds.len()));
                 }
-                let requested = if msg.slot_id == 0 { self.max_slots } else { msg.slot_id };
+                let requested = if msg.slot_id == 0 {
+                    self.max_slots
+                } else {
+                    msg.slot_id
+                };
                 let negotiated = requested.min(self.max_slots);
                 self.hello_seen = true;
                 let mut reply = AhbMsg::new(Opcode::Hello, msg.req_id);
@@ -158,7 +160,9 @@ impl<A: BufferAllocator, S: PresentSink> AhbConnection<A, S> {
 
                 let fourcc = if msg.drm_fourcc == 0 {
                     DRM_FORMAT_ABGR8888
-                } else if msg.drm_fourcc == DRM_FORMAT_ABGR8888 || msg.drm_fourcc == DRM_FORMAT_XBGR8888 {
+                } else if msg.drm_fourcc == DRM_FORMAT_ABGR8888
+                    || msg.drm_fourcc == DRM_FORMAT_XBGR8888
+                {
                     msg.drm_fourcc
                 } else {
                     reply.status = -libc::EINVAL;
@@ -239,7 +243,11 @@ impl<A: BufferAllocator, S: PresentSink> AhbConnection<A, S> {
                     Err(errno_val) => {
                         let _ = pool.finish_sampling(msg.slot_id, None);
                         let _ = pool.acquire_released(msg.slot_id);
-                        reply.status = if errno_val < 0 { errno_val } else { -errno_val.max(1) };
+                        reply.status = if errno_val < 0 {
+                            errno_val
+                        } else {
+                            -errno_val.max(1)
+                        };
                         Ok(vec![(reply, Vec::new())])
                     }
                 }
@@ -289,7 +297,10 @@ pub fn serve<A: BufferAllocator, S: PresentSink>(
 }
 
 /// Helper re-exported for tests/callers wiring connected local endpoints.
-pub fn create_seqpacket_pair() -> std::io::Result<(std::os::unix::net::UnixStream, std::os::unix::net::UnixStream)> {
+pub fn create_seqpacket_pair() -> std::io::Result<(
+    std::os::unix::net::UnixStream,
+    std::os::unix::net::UnixStream,
+)> {
     seqpacket_pair()
 }
 
@@ -384,7 +395,8 @@ mod tests {
     #[test]
     fn handle_present_before_alloc_returns_error_reply_and_survives() {
         let mut conn = AhbConnection::with_defaults(MemfdAllocator, RecordingSink::default());
-        conn.handle(AhbMsg::new(Opcode::Hello, 1), Vec::new()).expect("hello");
+        conn.handle(AhbMsg::new(Opcode::Hello, 1), Vec::new())
+            .expect("hello");
 
         let mut present = AhbMsg::new(Opcode::Present, 2);
         present.surface_id = 99;
@@ -400,7 +412,9 @@ mod tests {
         alloc.width = 32;
         alloc.height = 32;
         alloc.drm_fourcc = DRM_FORMAT_ABGR8888;
-        let ok = conn.handle(alloc, Vec::new()).expect("valid alloc after error");
+        let ok = conn
+            .handle(alloc, Vec::new())
+            .expect("valid alloc after error");
         assert_eq!(ok[0].0.status, 0);
         assert_eq!(ok[0].1.len(), 1);
     }
@@ -476,13 +490,23 @@ mod tests {
         }
         drop(guest_sock);
 
-        let finished_conn = srv.join().expect("server thread").expect("serve clean exit");
+        let finished_conn = srv
+            .join()
+            .expect("server thread")
+            .expect("serve clean exit");
         assert_eq!(finished_conn.surface_count(), 0);
         assert_eq!(finished_conn.sink().seen_slots, vec![0, 1, 2]);
-        assert_eq!(finished_conn.sink().had_acquire_fence, vec![true, true, true]);
+        assert_eq!(
+            finished_conn.sink().had_acquire_fence,
+            vec![true, true, true]
+        );
         assert_eq!(
             finished_conn.sink().seen_first_bytes,
-            vec![b"FRAME-00".to_vec(), b"FRAME-01".to_vec(), b"FRAME-02".to_vec()]
+            vec![
+                b"FRAME-00".to_vec(),
+                b"FRAME-01".to_vec(),
+                b"FRAME-02".to_vec()
+            ]
         );
     }
 
@@ -502,7 +526,10 @@ mod tests {
         assert_eq!(rc as usize, WIRE_SIZE);
 
         let res = srv.join().expect("server thread must not panic");
-        assert!(matches!(res, Err(ServerError::Proto(ProtoError::BadVersion(_)))));
+        assert!(matches!(
+            res,
+            Err(ServerError::Proto(ProtoError::BadVersion(_)))
+        ));
     }
 
     #[test]
@@ -538,13 +565,20 @@ mod tests {
             (*cmsg).cmsg_type = libc::SCM_RIGHTS;
             (*cmsg).cmsg_len = libc::CMSG_LEN(std::mem::size_of::<i32>() as u32) as _;
             let raw_fd = pw.as_fd().as_raw_fd();
-            std::ptr::copy_nonoverlapping(&raw_fd as *const i32 as *const u8, libc::CMSG_DATA(cmsg), 4);
+            std::ptr::copy_nonoverlapping(
+                &raw_fd as *const i32 as *const u8,
+                libc::CMSG_DATA(cmsg),
+                4,
+            );
             let sent = libc::sendmsg(guest_sock.as_raw_fd(), &hdr, 0);
             assert_eq!(sent as usize, WIRE_SIZE);
         }
 
         let res = srv.join().expect("server thread must not panic");
-        assert!(matches!(res, Err(ServerError::Proto(ProtoError::WrongFdCount { .. }))));
+        assert!(matches!(
+            res,
+            Err(ServerError::Proto(ProtoError::WrongFdCount { .. }))
+        ));
         let _ = ahb_proto::VERSION;
     }
 
@@ -555,7 +589,8 @@ mod tests {
             ..RecordingSink::default()
         };
         let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink);
-        conn.handle(AhbMsg::new(Opcode::Hello, 1), Vec::new()).expect("hello");
+        conn.handle(AhbMsg::new(Opcode::Hello, 1), Vec::new())
+            .expect("hello");
         let mut alloc = AhbMsg::new(Opcode::AllocSlot, 2);
         alloc.surface_id = 3;
         alloc.width = 16;

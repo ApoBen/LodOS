@@ -1,0 +1,23 @@
+From: LodOS contributors
+Subject: [PATCH] panfrost: use kbase dma-buf WSI without DRI3 opt-in
+
+Kbase dma-heap support is the capability needed for the Wayland dma-buf
+swapchain path. Do not require the X11-specific DRI3 transport opt-in before
+enabling it; that opt-in only selects the separate raw-FD transport.
+
+---
+ src/panfrost/vulkan/panvk_wsi.c | 2 --
+ 1 file changed, 2 deletions(-)
+
+diff --git a/src/panfrost/vulkan/panvk_wsi.c b/src/panfrost/vulkan/panvk_wsi.c
+--- a/src/panfrost/vulkan/panvk_wsi.c
++++ b/src/panfrost/vulkan/panvk_wsi.c
+@@ -68,8 +68,6 @@ panvk_wsi_init(struct panvk_physical_device *physical_device)
+    const bool kbase_dmabuf =
+ #if defined(HAVE_PAN_KMOD_KBASE)
+       uses_kbase &&
+-      ((!dri3_option && termux_raw_dri3) ||
+-       (dri3_option && strcmp(dri3_option, "0") != 0)) &&
+       kbase_kmod_supports_dmabuf(physical_device->kmod.dev);
+ #else
+       false;

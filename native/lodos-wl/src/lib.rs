@@ -15,21 +15,21 @@
 //!   `Framebuffer`, with PPM dump hook (`LODOS_WL_DUMP` on `SIGUSR1` or after N frames) and
 //!   synthetic input injection API for automated testing.
 
-#[cfg(feature = "headless")]
-pub mod framebuffer;
-#[cfg(feature = "headless")]
-pub mod ctl;
-pub mod input_map;
 #[cfg(feature = "ahb-import")]
 pub mod ahb_import;
 #[cfg(unix)]
-pub mod ahb_proto;
+pub mod ahb_listen;
 #[cfg(unix)]
 pub mod ahb_pool;
 #[cfg(unix)]
-pub mod ahb_server;
+pub mod ahb_proto;
 #[cfg(unix)]
-pub mod ahb_listen;
+pub mod ahb_server;
+#[cfg(feature = "headless")]
+pub mod ctl;
+#[cfg(feature = "headless")]
+pub mod framebuffer;
+pub mod input_map;
 
 #[cfg(feature = "headless")]
 pub use framebuffer::Framebuffer;
@@ -69,7 +69,9 @@ use smithay::{
     input::{
         keyboard::{xkb, FilterResult, Keycode, XkbConfig},
         pointer::{ButtonEvent, MotionEvent as PointerMotionEvent},
-        touch::{DownEvent as TouchDownEvent, MotionEvent as TouchMotionEvent, UpEvent as TouchUpEvent},
+        touch::{
+            DownEvent as TouchDownEvent, MotionEvent as TouchMotionEvent, UpEvent as TouchUpEvent,
+        },
         Seat, SeatHandler, SeatState,
     },
     output::{Mode, Output, PhysicalProperties, Subpixel},
@@ -101,12 +103,15 @@ use smithay::{
         output::{OutputHandler, OutputManagerState},
         shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState},
         shell::xdg::{
-            Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface, XdgShellHandler,
-            XdgShellState,
+            Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface,
+            XdgShellHandler, XdgShellState,
         },
         shm::{with_buffer_contents, BufferData, ShmHandler, ShmState},
     },
 };
+
+#[cfg(target_os = "android")]
+use smithay::reexports::wayland_server::protocol::wl_callback;
 
 pub const DEFAULT_SOCK: &str = "/data/local/tmp/lodos/run/wayland-0";
 pub const DEFAULT_WIDTH: u32 = 1080;
@@ -209,14 +214,33 @@ fn xkb_default_compiles() -> bool {
 /// Control messages injected into the Wayland server event loop (input, ping, PPM dump).
 #[derive(Debug, Clone)]
 pub enum ControlMsg {
-    TouchDown { slot: u32, x: f64, y: f64 },
-    TouchMotion { slot: u32, x: f64, y: f64 },
-    TouchUp { slot: u32 },
+    TouchDown {
+        slot: u32,
+        x: f64,
+        y: f64,
+    },
+    TouchMotion {
+        slot: u32,
+        x: f64,
+        y: f64,
+    },
+    TouchUp {
+        slot: u32,
+    },
     TouchCancel,
-    PointerMotion { x: f64, y: f64 },
-    PointerButton { button: u32, pressed: bool },
+    PointerMotion {
+        x: f64,
+        y: f64,
+    },
+    PointerButton {
+        button: u32,
+        pressed: bool,
+    },
     /// Linux evdev keycode (e.g. `KEY_A = 30`); Smithay XKB offset (+8) is applied internally.
-    Key { evdev_code: u32, pressed: bool },
+    Key {
+        evdev_code: u32,
+        pressed: bool,
+    },
     PingClients,
     #[cfg(feature = "headless")]
     DumpPpm(PathBuf),
@@ -359,7 +383,9 @@ impl WinPresenter {
         #[cfg(target_os = "android")]
         {
             let Some(win_nn) = self.win else { return 0 };
-            let Some(frame) = &self.last_frame else { return 0 };
+            let Some(frame) = &self.last_frame else {
+                return 0;
+            };
             let t0 = Instant::now();
             let win = win_nn.as_ptr();
             let target_geom = (frame.width, frame.height, frame.win_fmt);
@@ -416,7 +442,9 @@ impl WinPresenter {
 
             let unlock_rc = unsafe { ANativeWindow_unlockAndPost(win) };
             if unlock_rc != 0 {
-                log_msg(&format!("lodos-wl: ANativeWindow_unlockAndPost failed rc={unlock_rc}"));
+                log_msg(&format!(
+                    "lodos-wl: ANativeWindow_unlockAndPost failed rc={unlock_rc}"
+                ));
                 return 0;
             }
             let elapsed_us = t0.elapsed().as_micros() as u64;
@@ -481,6 +509,50 @@ struct App {
     pointer_pos: Point<f64, smithay::utils::Logical>,
     stats: Arc<Mutex<ServerStats>>,
     start_instant: Instant,
+    #[cfg(target_os = "android")]
+    pending_frame_callbacks: Vec<wl_callback::WlCallback>,
+    #[cfg(target_os = "android")]
+    vsync_ready: Arc<AtomicBool>,
+    #[cfg(target_os = "android")]
+    vsync_scheduled: bool,
+}
+
+#[cfg(target_os = "android")]
+#[link(name = "android")]
+unsafe extern "C" {
+    fn ALooper_prepare(opts: i32) -> *mut c_void;
+    fn ALooper_pollAll(
+        timeout_millis: i32,
+        out_fd: *mut i32,
+        out_events: *mut i32,
+        out_data: *mut *mut c_void,
+    ) -> i32;
+    fn AChoreographer_getInstance() -> *mut c_void;
+    fn AChoreographer_postFrameCallback(
+        choreographer: *mut c_void,
+        callback: extern "C" fn(i64, *mut c_void),
+        data: *mut c_void,
+    );
+}
+
+#[cfg(target_os = "android")]
+extern "C" fn choreographer_frame(_frame_time_nanos: i64, data: *mut c_void) {
+    unsafe {
+        let flag = Box::from_raw(data.cast::<Arc<AtomicBool>>());
+        flag.store(true, Ordering::Release);
+    }
+}
+
+#[cfg(target_os = "android")]
+fn post_choreographer_frame(ready: &Arc<AtomicBool>) {
+    let choreographer = unsafe { AChoreographer_getInstance() };
+    if choreographer.is_null() {
+        return;
+    }
+    let cookie = Box::into_raw(Box::new(Arc::clone(ready))).cast::<c_void>();
+    unsafe {
+        AChoreographer_postFrameCallback(choreographer, choreographer_frame, cookie);
+    }
 }
 
 impl App {
@@ -488,7 +560,10 @@ impl App {
         self.start_instant.elapsed().as_millis() as u32
     }
 
-    fn surface_at(&self, pos: Point<f64, smithay::utils::Logical>) -> Option<(WlSurface, Point<f64, smithay::utils::Logical>)> {
+    fn surface_at(
+        &self,
+        pos: Point<f64, smithay::utils::Logical>,
+    ) -> Option<(WlSurface, Point<f64, smithay::utils::Logical>)> {
         // Hit-test mapped toplevels top-to-bottom.
         for layer in self.layers.iter().rev() {
             let (ox, oy) = layer.position;
@@ -497,20 +572,29 @@ impl App {
                 let rx = pos.x - ox as f64;
                 let ry = pos.y - oy as f64;
                 if rx >= 0.0 && ry >= 0.0 && rx < w as f64 && ry < h as f64 {
-                    return Some((layer.toplevel.wl_surface().clone(), (ox as f64, oy as f64).into()));
+                    return Some((
+                        layer.toplevel.wl_surface().clone(),
+                        (ox as f64, oy as f64).into(),
+                    ));
                 }
             }
         }
         // Fallback to top toplevel if it has not committed a buffer yet.
-        self.layers
-            .last()
-            .map(|l| (l.toplevel.wl_surface().clone(), (l.position.0 as f64, l.position.1 as f64).into()))
+        self.layers.last().map(|l| {
+            (
+                l.toplevel.wl_surface().clone(),
+                (l.position.0 as f64, l.position.1 as f64).into(),
+            )
+        })
     }
 
     /// Toplevels that have committed a buffer (ctl `toplevels`, T050).
     #[cfg(feature = "headless")]
     pub(crate) fn mapped_toplevel_count(&self) -> usize {
-        self.layers.iter().filter(|l| l.size.0 > 0 && l.size.1 > 0).count()
+        self.layers
+            .iter()
+            .filter(|l| l.size.0 > 0 && l.size.1 > 0)
+            .count()
     }
 
     fn focus_surface(&mut self, surface: Option<WlSurface>) {
@@ -574,7 +658,10 @@ impl App {
                 }
                 log_msg(&format!("lodos-wl: dumped PPM to {}", path.display()));
             }
-            Ok(Err(e)) => log_msg(&format!("lodos-wl: PPM dump to {} failed: {e}", path.display())),
+            Ok(Err(e)) => log_msg(&format!(
+                "lodos-wl: PPM dump to {} failed: {e}",
+                path.display()
+            )),
             Err(_) => log_msg("lodos-wl: framebuffer mutex poisoned during PPM dump"),
         }
     }
@@ -678,7 +765,10 @@ impl App {
                     ptr.frame(self);
                 }
             }
-            ControlMsg::Key { evdev_code, pressed } => {
+            ControlMsg::Key {
+                evdev_code,
+                pressed,
+            } => {
                 if let Some(kbd) = self.seat.get_keyboard() {
                     if kbd.current_focus().is_none() {
                         if let Some(top) = self.layers.last() {
@@ -725,13 +815,22 @@ impl ClientData for ClientState {
         log_msg(&format!("lodos-wl: client connected {id:?}"));
     }
     fn disconnected(&self, id: ClientId, reason: DisconnectReason) {
-        log_msg(&format!("lodos-wl: client disconnected {id:?} ({reason:?})"));
+        log_msg(&format!(
+            "lodos-wl: client disconnected {id:?} ({reason:?})"
+        ));
     }
 }
 
-fn copy_shm_buffer(pool_ptr: *const u8, pool_len: usize, data: BufferData) -> Result<FrameCache, String> {
+fn copy_shm_buffer(
+    pool_ptr: *const u8,
+    pool_len: usize,
+    data: BufferData,
+) -> Result<FrameCache, String> {
     if data.width <= 0 || data.height <= 0 || data.offset < 0 {
-        return Err(format!("invalid dims {}x{} off={}", data.width, data.height, data.offset));
+        return Err(format!(
+            "invalid dims {}x{} off={}",
+            data.width, data.height, data.offset
+        ));
     }
     let w = data.width as usize;
     let h = data.height as usize;
@@ -769,7 +868,11 @@ fn copy_shm_buffer(pool_ptr: *const u8, pool_len: usize, data: BufferData) -> Re
     if swizzle_rb {
         for px in &mut rgba {
             let v = *px;
-            let a = if force_opaque { 0xFF00_0000 } else { v & 0xFF00_0000 };
+            let a = if force_opaque {
+                0xFF00_0000
+            } else {
+                v & 0xFF00_0000
+            };
             *px = a | (v & 0x0000_FF00) | ((v >> 16) & 0xFF) | ((v & 0xFF) << 16);
         }
     } else if force_opaque {
@@ -832,8 +935,10 @@ impl CompositorHandler for App {
                                 None
                             };
 
-                            if let Some(layer) =
-                                self.layers.iter_mut().find(|l| l.toplevel.wl_surface() == surface)
+                            if let Some(layer) = self
+                                .layers
+                                .iter_mut()
+                                .find(|l| l.toplevel.wl_surface() == surface)
                             {
                                 layer.size = (bw, bh);
                                 #[cfg(feature = "headless")]
@@ -861,8 +966,10 @@ impl CompositorHandler for App {
                 buffer.release();
             }
             Some(BufferAssignment::Removed) => {
-                if let Some(layer) =
-                    self.layers.iter_mut().find(|l| l.toplevel.wl_surface() == surface)
+                if let Some(layer) = self
+                    .layers
+                    .iter_mut()
+                    .find(|l| l.toplevel.wl_surface() == surface)
                 {
                     layer.size = (0, 0);
                     #[cfg(feature = "headless")]
@@ -879,9 +986,21 @@ impl CompositorHandler for App {
         }
 
         if !frame_cbs.is_empty() {
-            let ms = self.timestamp_ms();
-            for cb in frame_cbs {
-                cb.done(ms);
+            #[cfg(target_os = "android")]
+            {
+                self.pending_frame_callbacks.extend(frame_cbs);
+                if !self.vsync_scheduled {
+                    self.vsync_scheduled = true;
+                    post_choreographer_frame(&self.vsync_ready);
+                }
+                return;
+            }
+            #[cfg(not(target_os = "android"))]
+            {
+                let ms = self.timestamp_ms();
+                for cb in frame_cbs {
+                    cb.done(ms);
+                }
             }
         }
     }
@@ -901,7 +1020,12 @@ impl DmabufHandler for App {
     fn dmabuf_state(&mut self) -> &mut DmabufState {
         &mut self.dmabuf_state
     }
-    fn dmabuf_imported(&mut self, _global: &DmabufGlobal, _dmabuf: Dmabuf, notifier: ImportNotifier) {
+    fn dmabuf_imported(
+        &mut self,
+        _global: &DmabufGlobal,
+        _dmabuf: Dmabuf,
+        notifier: ImportNotifier,
+    ) {
         // S1/T051: zwp_linux_dmabuf_v1 default feedback lets Mesa EGL select a render node for Zink Kopper,
         // while Kopper presents via ICD guest WSI (wl_shm). Zero-copy dmabuf import comes in S2.
         notifier.failed();
@@ -980,7 +1104,11 @@ impl XdgShellHandler for App {
         });
         surface.send_configure();
     }
-    fn fullscreen_request(&mut self, surface: ToplevelSurface, _output: Option<wl_output::WlOutput>) {
+    fn fullscreen_request(
+        &mut self,
+        surface: ToplevelSurface,
+        _output: Option<wl_output::WlOutput>,
+    ) {
         let sz = self.output_size;
         surface.with_pending_state(|s| {
             s.states.set(xdg_toplevel::State::Fullscreen);
@@ -999,7 +1127,12 @@ impl XdgShellHandler for App {
         let _ = surface.send_configure();
     }
     fn grab(&mut self, _surface: PopupSurface, _seat: wl_seat::WlSeat, _serial: Serial) {}
-    fn reposition_request(&mut self, surface: PopupSurface, _positioner: PositionerState, token: u32) {
+    fn reposition_request(
+        &mut self,
+        surface: PopupSurface,
+        _positioner: PositionerState,
+        token: u32,
+    ) {
         surface.send_repositioned(token);
     }
 }
@@ -1047,6 +1180,7 @@ fn add_client(dh: &mut DisplayHandle, stream: UnixStream) {
 struct ServerRunArgs {
     path: PathBuf,
     output_size: (i32, i32),
+    refresh_millihz: u32,
     presenter: Option<Arc<Mutex<WinPresenter>>>,
     #[cfg(feature = "headless")]
     headless: Option<HeadlessBackend>,
@@ -1056,10 +1190,19 @@ struct ServerRunArgs {
     ready_tx: Option<SyncSender<Result<(), String>>>,
 }
 
+fn normalize_refresh(refresh_millihz: u32) -> i32 {
+    if refresh_millihz == 0 {
+        60_000
+    } else {
+        refresh_millihz.min(i32::MAX as u32) as i32
+    }
+}
+
 fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error>> {
     let ServerRunArgs {
         path,
         output_size,
+        refresh_millihz,
         presenter,
         #[cfg(feature = "headless")]
         headless,
@@ -1068,6 +1211,11 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         stop_ctl,
         ready_tx,
     } = args;
+
+    #[cfg(target_os = "android")]
+    unsafe {
+        let _ = ALooper_prepare(1);
+    }
 
     let setup = (|| -> Result<_, String> {
         if path.as_os_str().len() >= 108 {
@@ -1095,28 +1243,43 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         let mut dmabuf_state = DmabufState::new();
         #[cfg(unix)]
         if std::env::var("LODOS_WL_NO_DMABUF").as_deref() != Ok("1") {
-        if let Ok(dev_path) = std::env::var("LODOS_WL_DMABUF_DEV") {
-            if !dev_path.is_empty() {
-                use std::os::unix::fs::MetadataExt;
-                match std::fs::metadata(&dev_path) {
-                    Ok(meta) if meta.rdev() != 0 => {
-                        let formats = vec![
-                            Format { code: Fourcc::Xrgb8888, modifier: Modifier::Linear },
-                            Format { code: Fourcc::Argb8888, modifier: Modifier::Linear },
-                        ];
-                        match DmabufFeedbackBuilder::new(meta.rdev() as libc::dev_t, formats).build() {
-                            Ok(fb) => {
-                                dmabuf_state.create_global_with_default_feedback::<App>(&dh, &fb);
-                                log_msg(&format!("lodos-wl: zwp_linux_dmabuf_v1 feedback dev={dev_path}"));
+            if let Ok(dev_path) = std::env::var("LODOS_WL_DMABUF_DEV") {
+                if !dev_path.is_empty() {
+                    use std::os::unix::fs::MetadataExt;
+                    match std::fs::metadata(&dev_path) {
+                        Ok(meta) if meta.rdev() != 0 => {
+                            let formats = vec![
+                                Format {
+                                    code: Fourcc::Xrgb8888,
+                                    modifier: Modifier::Linear,
+                                },
+                                Format {
+                                    code: Fourcc::Argb8888,
+                                    modifier: Modifier::Linear,
+                                },
+                            ];
+                            match DmabufFeedbackBuilder::new(meta.rdev() as libc::dev_t, formats)
+                                .build()
+                            {
+                                Ok(fb) => {
+                                    dmabuf_state
+                                        .create_global_with_default_feedback::<App>(&dh, &fb);
+                                    log_msg(&format!(
+                                        "lodos-wl: zwp_linux_dmabuf_v1 feedback dev={dev_path}"
+                                    ));
+                                }
+                                Err(e) => {
+                                    log_msg(&format!("lodos-wl: dmabuf feedback build failed: {e}"))
+                                }
                             }
-                            Err(e) => log_msg(&format!("lodos-wl: dmabuf feedback build failed: {e}")),
                         }
+                        Ok(_) => {
+                            log_msg(&format!("lodos-wl: {dev_path} has rdev=0, skipping dmabuf"))
+                        }
+                        Err(e) => log_msg(&format!("lodos-wl: stat {dev_path} failed: {e}")),
                     }
-                    Ok(_) => log_msg(&format!("lodos-wl: {dev_path} has rdev=0, skipping dmabuf")),
-                    Err(e) => log_msg(&format!("lodos-wl: stat {dev_path} failed: {e}")),
                 }
             }
-        }
         }
         let xdg_shell_state = XdgShellState::new::<App>(&dh);
         // xdg-decoration stub: always server-side (we draw none) so nested wlroots/GTK skip CSD.
@@ -1151,10 +1314,15 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         );
         let mode = Mode {
             size: output_size.into(),
-            refresh: 60_000,
+            refresh: normalize_refresh(refresh_millihz),
         };
         output.create_global::<App>(&dh);
-        output.change_current_state(Some(mode), Some(Transform::Normal), None, Some((0, 0).into()));
+        output.change_current_state(
+            Some(mode),
+            Some(Transform::Normal),
+            None,
+            Some((0, 0).into()),
+        );
         output.set_preferred(mode);
 
         let handle = event_loop.handle();
@@ -1176,14 +1344,19 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
                     .map_err(|e| format!("insert listener: {e}"))?;
                 listening += 1;
             }
-            Err(e) => log_msg(&format!("lodos-wl: path socket {} failed: {e:?}", path.display())),
+            Err(e) => log_msg(&format!(
+                "lodos-wl: path socket {} failed: {e:?}",
+                path.display()
+            )),
         }
 
         #[cfg(target_os = "android")]
         {
             let abs = format!(
                 "lodos-{}",
-                path.file_name().and_then(|n| n.to_str()).unwrap_or("wayland-0")
+                path.file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("wayland-0")
             );
             match SocketAddr::from_abstract_name(abs.as_bytes())
                 .and_then(|a| UnixListener::bind_addr(&a))
@@ -1201,7 +1374,9 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
                                 loop {
                                     match l.accept() {
                                         Ok((stream, _)) => add_client(&mut dh_accept, stream),
-                                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                                            break
+                                        }
                                         Err(e) => return Err(e),
                                     }
                                 }
@@ -1220,11 +1395,18 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         }
 
         handle
-            .insert_source(Generic::new(display, Interest::READ, CMode::Level), |_, d, app| {
-                // SAFETY: display is not dropped while the source is registered
-                unsafe { d.get_mut().dispatch_clients(app).map_err(std::io::Error::other)? };
-                Ok(PostAction::Continue)
-            })
+            .insert_source(
+                Generic::new(display, Interest::READ, CMode::Level),
+                |_, d, app| {
+                    // SAFETY: display is not dropped while the source is registered
+                    unsafe {
+                        d.get_mut()
+                            .dispatch_clients(app)
+                            .map_err(std::io::Error::other)?
+                    };
+                    Ok(PostAction::Continue)
+                },
+            )
             .map_err(|e| format!("insert display: {e}"))?;
 
         if let Some(rx) = ctrl_rx {
@@ -1286,6 +1468,12 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             pointer_pos: (0.0, 0.0).into(),
             stats,
             start_instant: Instant::now(),
+            #[cfg(target_os = "android")]
+            pending_frame_callbacks: Vec::new(),
+            #[cfg(target_os = "android")]
+            vsync_ready: Arc::new(AtomicBool::new(false)),
+            #[cfg(target_os = "android")]
+            vsync_scheduled: false,
         };
 
         Ok((event_loop, dh, app, stop_flag))
@@ -1314,13 +1502,22 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
                 break;
             }
         }
+        #[cfg(target_os = "android")]
+        {
+            unsafe {
+                let _ = ALooper_pollAll(0, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+            }
+            if app.vsync_ready.swap(false, Ordering::AcqRel) {
+                app.vsync_scheduled = false;
+                let ms = app.timestamp_ms();
+                for cb in std::mem::take(&mut app.pending_frame_callbacks) {
+                    cb.done(ms);
+                }
+            }
+        }
         #[cfg(feature = "headless")]
         if SIGUSR1_PENDING.swap(false, Ordering::AcqRel) {
-            if let Some(path) = app
-                .headless
-                .as_ref()
-                .and_then(|hb| hb.dump_path.clone())
-            {
+            if let Some(path) = app.headless.as_ref().and_then(|hb| hb.dump_path.clone()) {
                 app.dump_headless_ppm(&path);
             }
         }
@@ -1337,6 +1534,7 @@ pub fn run_headless(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
     run_server_inner(ServerRunArgs {
         path,
         output_size: (DEFAULT_WIDTH as i32, DEFAULT_HEIGHT as i32),
+        refresh_millihz: 60_000,
         presenter: None,
         #[cfg(feature = "headless")]
         headless: None,
@@ -1427,6 +1625,7 @@ pub fn run_headless_blocking(config: HeadlessConfig) -> Result<(), Box<dyn std::
     run_server_inner(ServerRunArgs {
         path: config.socket_path,
         output_size: (config.width as i32, config.height as i32),
+        refresh_millihz: 60_000,
         presenter: None,
         headless: Some(headless),
         stats: Arc::new(Mutex::new(ServerStats::default())),
@@ -1477,6 +1676,7 @@ impl HeadlessServer {
                 if let Err(e) = run_server_inner(ServerRunArgs {
                     path: config.socket_path,
                     output_size: (config.width as i32, config.height as i32),
+                    refresh_millihz: 60_000,
                     presenter: None,
                     headless: Some(headless),
                     stats: thread_stats,
@@ -1520,7 +1720,10 @@ impl HeadlessServer {
     }
 
     pub fn frame_count(&self) -> u64 {
-        self.framebuffer.lock().map(|fb| fb.frame_count()).unwrap_or(0)
+        self.framebuffer
+            .lock()
+            .map(|fb| fb.frame_count())
+            .unwrap_or(0)
     }
 
     pub fn stats(&self) -> ServerStats {
@@ -1556,7 +1759,10 @@ impl HeadlessServer {
     }
 
     pub fn inject_key(&self, evdev_code: u32, pressed: bool) {
-        self.send_control(ControlMsg::Key { evdev_code, pressed });
+        self.send_control(ControlMsg::Key {
+            evdev_code,
+            pressed,
+        });
     }
 
     pub fn ping_clients(&self) {
@@ -1600,7 +1806,10 @@ struct ServerController {
 
 impl ServerController {
     fn is_alive(&self) -> bool {
-        self.join.as_ref().map(|j| !j.is_finished()).unwrap_or(false)
+        self.join
+            .as_ref()
+            .map(|j| !j.is_finished())
+            .unwrap_or(false)
     }
 
     fn shutdown(&mut self) {
@@ -1621,7 +1830,11 @@ fn server_slot() -> &'static Mutex<Option<ServerController>> {
     SERVER.get_or_init(|| Mutex::new(None))
 }
 
-fn start_with_window(sock_path: PathBuf, win: Option<NonNull<ANativeWindow>>) -> Result<(), String> {
+fn start_with_window(
+    sock_path: PathBuf,
+    win: Option<NonNull<ANativeWindow>>,
+    refresh_millihz: u32,
+) -> Result<(), String> {
     let mut guard = server_slot()
         .lock()
         .map_err(|_| "server mutex poisoned".to_string())?;
@@ -1657,6 +1870,7 @@ fn start_with_window(sock_path: PathBuf, win: Option<NonNull<ANativeWindow>>) ->
             if let Err(e) = run_server_inner(ServerRunArgs {
                 path: thread_path,
                 output_size: (DEFAULT_WIDTH as i32, DEFAULT_HEIGHT as i32),
+                refresh_millihz,
                 presenter: Some(thread_presenter),
                 #[cfg(feature = "headless")]
                 headless: None,
@@ -1711,7 +1925,7 @@ pub unsafe extern "C" fn lodos_wl_start(
     if let Some(w) = win_nn {
         ANativeWindow_acquire(w.as_ptr());
     }
-    match start_with_window(PathBuf::from(path_str), win_nn) {
+    match start_with_window(PathBuf::from(path_str), win_nn, 60_000) {
         Ok(()) => 0,
         Err(e) => {
             log_msg(&format!("lodos-wl: lodos_wl_start failed: {e}"));
@@ -1746,6 +1960,7 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
     _thiz: jobject,
     socket_path: jstring,
     surface: jobject,
+    refresh_millihz: i32,
 ) {
     let Some(path) = jstring_to_string(env, socket_path) else {
         log_msg("lodos-wl: JNI start got null socketPath");
@@ -1764,7 +1979,7 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
         None
     };
 
-    if let Err(e) = start_with_window(PathBuf::from(&path), win_nn) {
+    if let Err(e) = start_with_window(PathBuf::from(&path), win_nn, refresh_millihz.max(0) as u32) {
         log_msg(&format!("lodos-wl: JNI start({path}) failed: {e}"));
     }
 }
@@ -1774,21 +1989,47 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
 /// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_touch(
-    _env: *mut JNIEnv, _thiz: jobject, id: i32, action: i32, x: f32, y: f32,
+    _env: *mut JNIEnv,
+    _thiz: jobject,
+    id: i32,
+    action: i32,
+    x: f32,
+    y: f32,
 ) {
     use input_map::TouchAction;
-    let Some(action) = input_map::touch_action(action) else { return; };
+    let Some(action) = input_map::touch_action(action) else {
+        return;
+    };
     let slot = input_map::touch_slot(id);
     if !matches!(action, TouchAction::Cancel) && slot.is_none() {
         return;
     }
     if let Ok(guard) = server_slot().lock() {
-        let Some(ctrl) = guard.as_ref() else { return; };
-        if let Some((x,y)) = input_map::scale_coords(x, y, DEFAULT_WIDTH as f32, DEFAULT_HEIGHT as f32, DEFAULT_WIDTH as f32, DEFAULT_HEIGHT as f32) {
+        let Some(ctrl) = guard.as_ref() else {
+            return;
+        };
+        if let Some((x, y)) = input_map::scale_coords(
+            x,
+            y,
+            DEFAULT_WIDTH as f32,
+            DEFAULT_HEIGHT as f32,
+            DEFAULT_WIDTH as f32,
+            DEFAULT_HEIGHT as f32,
+        ) {
             let msg = match action {
-                TouchAction::Down => ControlMsg::TouchDown { slot: slot.unwrap(), x, y },
-                TouchAction::Motion => ControlMsg::TouchMotion { slot: slot.unwrap(), x, y },
-                TouchAction::Up => ControlMsg::TouchUp { slot: slot.unwrap() },
+                TouchAction::Down => ControlMsg::TouchDown {
+                    slot: slot.unwrap(),
+                    x,
+                    y,
+                },
+                TouchAction::Motion => ControlMsg::TouchMotion {
+                    slot: slot.unwrap(),
+                    x,
+                    y,
+                },
+                TouchAction::Up => ControlMsg::TouchUp {
+                    slot: slot.unwrap(),
+                },
                 TouchAction::Cancel => ControlMsg::TouchCancel,
             };
             let _ = ctrl.ctrl_tx.send(msg);
@@ -1801,12 +2042,20 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_touch(
 /// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_key(
-    _env: *mut JNIEnv, _thiz: jobject, android_key_code: i32, down: u8,
+    _env: *mut JNIEnv,
+    _thiz: jobject,
+    android_key_code: i32,
+    down: u8,
 ) {
-    let Some(evdev_code) = input_map::evdev_key(android_key_code) else { return; };
+    let Some(evdev_code) = input_map::evdev_key(android_key_code) else {
+        return;
+    };
     if let Ok(guard) = server_slot().lock() {
         if let Some(ctrl) = guard.as_ref() {
-            let _ = ctrl.ctrl_tx.send(ControlMsg::Key { evdev_code, pressed: down != 0 });
+            let _ = ctrl.ctrl_tx.send(ControlMsg::Key {
+                evdev_code,
+                pressed: down != 0,
+            });
         }
     }
 }
@@ -1857,5 +2106,11 @@ mod xkb_tests {
         let _ = std::fs::remove_dir(&dir);
         assert!(!compiled, "empty XKB_CONFIG_ROOT must not yield a keymap");
         assert_eq!(XkbSource::None.label(), "none");
+    }
+
+    #[test]
+    fn output_refresh_defaults_only_when_zero() {
+        assert_eq!(normalize_refresh(0), 60_000);
+        assert_eq!(normalize_refresh(120_000), 120_000);
     }
 }

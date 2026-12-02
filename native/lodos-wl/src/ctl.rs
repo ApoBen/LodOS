@@ -28,7 +28,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use smithay::reexports::calloop::{generic::Generic, Interest, LoopHandle, Mode as CMode, PostAction};
+use smithay::reexports::calloop::{
+    generic::Generic, Interest, LoopHandle, Mode as CMode, PostAction,
+};
 
 use crate::{log_msg, App, ControlMsg};
 
@@ -42,7 +44,11 @@ pub fn parse_ctl_line(line: &str) -> Result<Option<CtlCmd>, String> {
     let f = |i: usize| -> Result<f64, String> {
         let s = t.get(i).ok_or_else(|| format!("missing arg {i}"))?;
         let v: f64 = s.parse().map_err(|_| format!("bad number '{s}'"))?;
-        if v.is_finite() { Ok(v) } else { Err(format!("bad number '{s}'")) }
+        if v.is_finite() {
+            Ok(v)
+        } else {
+            Err(format!("bad number '{s}'"))
+        }
     };
     let u = |i: usize| -> Result<u32, String> {
         let s = t.get(i).ok_or_else(|| format!("missing arg {i}"))?;
@@ -56,23 +62,63 @@ pub fn parse_ctl_line(line: &str) -> Result<Option<CtlCmd>, String> {
         }
     };
     let argc = |n: usize| -> Result<(), String> {
-        if t.len() == n { Ok(()) } else { Err(format!("'{}' expects {} args", t[0], n - 1)) }
+        if t.len() == n {
+            Ok(())
+        } else {
+            Err(format!("'{}' expects {} args", t[0], n - 1))
+        }
     };
     let msg = match (t[0], t.get(1).copied()) {
-        ("touch", Some("down")) => { argc(5)?; ControlMsg::TouchDown { slot: u(2)?, x: f(3)?, y: f(4)? } }
-        ("touch", Some("motion")) => { argc(5)?; ControlMsg::TouchMotion { slot: u(2)?, x: f(3)?, y: f(4)? } }
+        ("touch", Some("down")) => {
+            argc(5)?;
+            ControlMsg::TouchDown {
+                slot: u(2)?,
+                x: f(3)?,
+                y: f(4)?,
+            }
+        }
+        ("touch", Some("motion")) => {
+            argc(5)?;
+            ControlMsg::TouchMotion {
+                slot: u(2)?,
+                x: f(3)?,
+                y: f(4)?,
+            }
+        }
         ("touch", Some("up")) => {
-            if t.len() != 3 && t.len() != 5 { return Err("'touch up' expects slot [x y]".into()); }
+            if t.len() != 3 && t.len() != 5 {
+                return Err("'touch up' expects slot [x y]".into());
+            }
             ControlMsg::TouchUp { slot: u(2)? }
         }
-        ("touch", Some("cancel")) => { argc(2)?; ControlMsg::TouchCancel }
-        ("ptr", Some("move")) => { argc(4)?; ControlMsg::PointerMotion { x: f(2)?, y: f(3)? } }
-        ("btn", _) => { argc(3)?; ControlMsg::PointerButton { button: u(1)?, pressed: state(2)? } }
-        ("key", _) => { argc(3)?; ControlMsg::Key { evdev_code: u(1)?, pressed: state(2)? } }
+        ("touch", Some("cancel")) => {
+            argc(2)?;
+            ControlMsg::TouchCancel
+        }
+        ("ptr", Some("move")) => {
+            argc(4)?;
+            ControlMsg::PointerMotion { x: f(2)?, y: f(3)? }
+        }
+        ("btn", _) => {
+            argc(3)?;
+            ControlMsg::PointerButton {
+                button: u(1)?,
+                pressed: state(2)?,
+            }
+        }
+        ("key", _) => {
+            argc(3)?;
+            ControlMsg::Key {
+                evdev_code: u(1)?,
+                pressed: state(2)?,
+            }
+        }
         ("dump", _) => {
             // path may contain spaces: take the rest of the line
             let p = line[4..].trim();
-            if p.is_empty() { return Err("'dump' expects a path".into()); }
+            if p.is_empty() {
+                return Err("'dump' expects a path".into());
+            }
             ControlMsg::DumpPpm(PathBuf::from(p))
         }
         ("ping", None) => return Ok(Some(CtlCmd::Nop)),
@@ -92,7 +138,10 @@ pub enum CtlCmd {
 }
 
 /// Binds `path` and registers the listener + per-connection line readers on the event loop.
-pub(crate) fn insert_ctl_listener(handle: &LoopHandle<'static, App>, path: &Path) -> Result<(), String> {
+pub(crate) fn insert_ctl_listener(
+    handle: &LoopHandle<'static, App>,
+    path: &Path,
+) -> Result<(), String> {
     let listener = match path.to_str().and_then(|p| p.strip_prefix('@')) {
         Some(name) => {
             #[cfg(target_os = "android")]
@@ -112,24 +161,29 @@ pub(crate) fn insert_ctl_listener(handle: &LoopHandle<'static, App>, path: &Path
             UnixListener::bind(path).map_err(|e| format!("ctl bind {}: {e}", path.display()))?
         }
     };
-    listener.set_nonblocking(true).map_err(|e| format!("ctl nonblock: {e}"))?;
+    listener
+        .set_nonblocking(true)
+        .map_err(|e| format!("ctl nonblock: {e}"))?;
     log_msg(&format!("lodos-wl: control socket on {}", path.display()));
     let h = handle.clone();
     handle
-        .insert_source(Generic::new(listener, Interest::READ, CMode::Level), move |_, l, _| {
-            loop {
-                match l.accept() {
-                    Ok((stream, _)) => {
-                        if let Err(e) = add_conn(&h, stream) {
-                            log_msg(&format!("lodos-wl: ctl conn: {e}"));
+        .insert_source(
+            Generic::new(listener, Interest::READ, CMode::Level),
+            move |_, l, _| {
+                loop {
+                    match l.accept() {
+                        Ok((stream, _)) => {
+                            if let Err(e) = add_conn(&h, stream) {
+                                log_msg(&format!("lodos-wl: ctl conn: {e}"));
+                            }
                         }
+                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                        Err(e) => return Err(e),
                     }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
-                    Err(e) => return Err(e),
                 }
-            }
-            Ok(PostAction::Continue)
-        })
+                Ok(PostAction::Continue)
+            },
+        )
         .map_err(|e| format!("insert ctl listener: {e}"))?;
     Ok(())
 }
@@ -137,50 +191,68 @@ pub(crate) fn insert_ctl_listener(handle: &LoopHandle<'static, App>, path: &Path
 fn add_conn(h: &LoopHandle<'static, App>, stream: UnixStream) -> Result<(), String> {
     stream.set_nonblocking(true).map_err(|e| e.to_string())?;
     let mut buf: Vec<u8> = Vec::new();
-    h.insert_source(Generic::new(stream, Interest::READ, CMode::Level), move |_, s, app| {
-        let mut r: &UnixStream = s;
-        let mut tmp = [0u8; 4096];
-        let mut eof = false;
-        loop {
-            match r.read(&mut tmp) {
-                Ok(0) => { eof = true; break; }
-                Ok(n) => buf.extend_from_slice(&tmp[..n]),
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
-                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(_) => { eof = true; break; }
-            }
-        }
-        let mut out = Vec::new();
-        while let Some(nl) = buf.iter().position(|&b| b == b'\n') {
-            let line: Vec<u8> = buf.drain(..=nl).collect();
-            let line = String::from_utf8_lossy(&line);
-            match parse_ctl_line(&line) {
-                Ok(None) => continue,
-                Ok(Some(CtlCmd::Nop)) => out.extend_from_slice(b"ok\n"),
-                Ok(Some(CtlCmd::Toplevels)) => {
-                    out.extend_from_slice(format!("ok {}\n", app.mapped_toplevel_count()).as_bytes())
-                }
-                Ok(Some(CtlCmd::Msg(m))) => {
-                    app.handle_control(m);
-                    out.extend_from_slice(b"ok\n");
-                }
-                Err(e) => out.extend_from_slice(format!("err {e}\n").as_bytes()),
-            }
-        }
-        if !out.is_empty() {
-            // replies are tiny; a blocking-ish retry on EAGAIN is fine
-            let mut w: &UnixStream = s;
-            let mut off = 0;
-            while off < out.len() {
-                match w.write(&out[off..]) {
-                    Ok(n) => off += n,
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => std::thread::yield_now(),
-                    Err(_) => { eof = true; break; }
+    h.insert_source(
+        Generic::new(stream, Interest::READ, CMode::Level),
+        move |_, s, app| {
+            let mut r: &UnixStream = s;
+            let mut tmp = [0u8; 4096];
+            let mut eof = false;
+            loop {
+                match r.read(&mut tmp) {
+                    Ok(0) => {
+                        eof = true;
+                        break;
+                    }
+                    Ok(n) => buf.extend_from_slice(&tmp[..n]),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => {
+                        eof = true;
+                        break;
+                    }
                 }
             }
-        }
-        Ok(if eof { PostAction::Remove } else { PostAction::Continue })
-    })
+            let mut out = Vec::new();
+            while let Some(nl) = buf.iter().position(|&b| b == b'\n') {
+                let line: Vec<u8> = buf.drain(..=nl).collect();
+                let line = String::from_utf8_lossy(&line);
+                match parse_ctl_line(&line) {
+                    Ok(None) => continue,
+                    Ok(Some(CtlCmd::Nop)) => out.extend_from_slice(b"ok\n"),
+                    Ok(Some(CtlCmd::Toplevels)) => out.extend_from_slice(
+                        format!("ok {}\n", app.mapped_toplevel_count()).as_bytes(),
+                    ),
+                    Ok(Some(CtlCmd::Msg(m))) => {
+                        app.handle_control(m);
+                        out.extend_from_slice(b"ok\n");
+                    }
+                    Err(e) => out.extend_from_slice(format!("err {e}\n").as_bytes()),
+                }
+            }
+            if !out.is_empty() {
+                // replies are tiny; a blocking-ish retry on EAGAIN is fine
+                let mut w: &UnixStream = s;
+                let mut off = 0;
+                while off < out.len() {
+                    match w.write(&out[off..]) {
+                        Ok(n) => off += n,
+                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                            std::thread::yield_now()
+                        }
+                        Err(_) => {
+                            eof = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            Ok(if eof {
+                PostAction::Remove
+            } else {
+                PostAction::Continue
+            })
+        },
+    )
     .map_err(|e| format!("insert ctl conn: {e}"))?;
     Ok(())
 }
@@ -195,20 +267,57 @@ mod tests {
             Ok(Some(CtlCmd::Msg(m))) => m,
             other => panic!("{s}: {other:?}"),
         };
-        assert!(matches!(m("touch down 0 360 1590\n"), ControlMsg::TouchDown { slot: 0, x, y } if x == 360.0 && y == 1590.0));
-        assert!(matches!(m("touch motion 1 1.5 2.25"), ControlMsg::TouchMotion { slot: 1, x, y } if x == 1.5 && y == 2.25));
+        assert!(
+            matches!(m("touch down 0 360 1590\n"), ControlMsg::TouchDown { slot: 0, x, y } if x == 360.0 && y == 1590.0)
+        );
+        assert!(
+            matches!(m("touch motion 1 1.5 2.25"), ControlMsg::TouchMotion { slot: 1, x, y } if x == 1.5 && y == 2.25)
+        );
         assert!(matches!(m("touch up 0"), ControlMsg::TouchUp { slot: 0 }));
-        assert!(matches!(m("touch up 0 10 20"), ControlMsg::TouchUp { slot: 0 }));
+        assert!(matches!(
+            m("touch up 0 10 20"),
+            ControlMsg::TouchUp { slot: 0 }
+        ));
         assert!(matches!(m("touch cancel"), ControlMsg::TouchCancel));
-        assert!(matches!(m("ptr move 10 20"), ControlMsg::PointerMotion { x, y } if x == 10.0 && y == 20.0));
-        assert!(matches!(m("btn 272 1"), ControlMsg::PointerButton { button: 272, pressed: true }));
-        assert!(matches!(m("key 28 0"), ControlMsg::Key { evdev_code: 28, pressed: false }));
-        assert!(matches!(m("dump /tmp/a b.ppm"), ControlMsg::DumpPpm(p) if p == Path::new("/tmp/a b.ppm")));
+        assert!(
+            matches!(m("ptr move 10 20"), ControlMsg::PointerMotion { x, y } if x == 10.0 && y == 20.0)
+        );
+        assert!(matches!(
+            m("btn 272 1"),
+            ControlMsg::PointerButton {
+                button: 272,
+                pressed: true
+            }
+        ));
+        assert!(matches!(
+            m("key 28 0"),
+            ControlMsg::Key {
+                evdev_code: 28,
+                pressed: false
+            }
+        ));
+        assert!(
+            matches!(m("dump /tmp/a b.ppm"), ControlMsg::DumpPpm(p) if p == Path::new("/tmp/a b.ppm"))
+        );
         assert!(matches!(parse_ctl_line("ping"), Ok(Some(CtlCmd::Nop))));
-        assert!(matches!(parse_ctl_line("toplevels\n"), Ok(Some(CtlCmd::Toplevels))));
+        assert!(matches!(
+            parse_ctl_line("toplevels\n"),
+            Ok(Some(CtlCmd::Toplevels))
+        ));
         assert!(matches!(parse_ctl_line("  # c"), Ok(None)));
         assert!(matches!(parse_ctl_line(""), Ok(None)));
-        for bad in ["touch down 0 1", "touch down x 1 2", "btn 272 2", "key 28", "dump", "frob", "touch", "ptr move 1 nan", "touch up", "toplevels 1"] {
+        for bad in [
+            "touch down 0 1",
+            "touch down x 1 2",
+            "btn 272 2",
+            "key 28",
+            "dump",
+            "frob",
+            "touch",
+            "ptr move 1 nan",
+            "touch up",
+            "toplevels 1",
+        ] {
             assert!(parse_ctl_line(bad).is_err(), "should reject: {bad}");
         }
     }
@@ -216,7 +325,10 @@ mod tests {
     #[test]
     fn ctl_ignores_whitespace_and_comments() {
         for empty in ["", "   ", "\t\r\n", "# leading", "   # indented comment\n"] {
-            assert!(matches!(parse_ctl_line(empty), Ok(None)), "expected None for {empty:?}");
+            assert!(
+                matches!(parse_ctl_line(empty), Ok(None)),
+                "expected None for {empty:?}"
+            );
         }
     }
 
@@ -275,11 +387,17 @@ mod tests {
     fn ctl_state_requires_exact_zero_or_one() {
         assert!(matches!(
             parse_ctl_line("btn 272 0"),
-            Ok(Some(CtlCmd::Msg(ControlMsg::PointerButton { button: 272, pressed: false })))
+            Ok(Some(CtlCmd::Msg(ControlMsg::PointerButton {
+                button: 272,
+                pressed: false
+            })))
         ));
         assert!(matches!(
             parse_ctl_line("key 30 1"),
-            Ok(Some(CtlCmd::Msg(ControlMsg::Key { evdev_code: 30, pressed: true })))
+            Ok(Some(CtlCmd::Msg(ControlMsg::Key {
+                evdev_code: 30,
+                pressed: true
+            })))
         ));
         for bad in ["btn 272 true", "btn 272 01", "key 30 -1", "key 30 false"] {
             assert!(parse_ctl_line(bad).is_err(), "expected err for {bad}");
@@ -290,9 +408,17 @@ mod tests {
     fn ctl_uint_boundaries() {
         assert!(matches!(
             parse_ctl_line("btn 4294967295 1"),
-            Ok(Some(CtlCmd::Msg(ControlMsg::PointerButton { button: u32::MAX, pressed: true })))
+            Ok(Some(CtlCmd::Msg(ControlMsg::PointerButton {
+                button: u32::MAX,
+                pressed: true
+            })))
         ));
-        for bad in ["btn 4294967296 1", "btn -1 1", "key 4294967296 0", "touch up -1"] {
+        for bad in [
+            "btn 4294967296 1",
+            "btn -1 1",
+            "key 4294967296 0",
+            "touch up -1",
+        ] {
             assert!(parse_ctl_line(bad).is_err(), "expected err for {bad}");
         }
     }
@@ -311,7 +437,10 @@ mod tests {
 
     #[test]
     fn ctl_ping_and_toplevels_reject_extra_tokens() {
-        assert!(matches!(parse_ctl_line("  ping  \n"), Ok(Some(CtlCmd::Nop))));
+        assert!(matches!(
+            parse_ctl_line("  ping  \n"),
+            Ok(Some(CtlCmd::Nop))
+        ));
         assert!(parse_ctl_line("ping 1").is_err());
         assert!(parse_ctl_line("ping # inline comment").is_err());
         assert!(parse_ctl_line("toplevels extra").is_err());

@@ -63,6 +63,8 @@ import org.lodos.app.setup.StageStatus
  * and spawns the staged wl_shm green test client (libshmfill.so) unless `-e autoclient false` is given.
  */
 class DisplayActivity : Activity(), SurfaceHolder.Callback {
+    private var chosenRefreshMilliHz = 0
+    private var chosenModeHz = 0f
 
     private var clientStarted = false
     /** T166: debug-only hook for committing text via broadcast. */
@@ -113,6 +115,16 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
             setTurnScreenOn(true)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val selectedMode = DisplayModePicker.pick(
+            windowManager.defaultDisplay.supportedModes.map { DisplayModePicker.Mode(it.physicalWidth, it.physicalHeight, it.refreshRate, it.modeId) },
+            windowManager.defaultDisplay.width,
+            windowManager.defaultDisplay.height,
+        )
+        if (selectedMode != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) window.attributes = window.attributes.apply { preferredDisplayModeId = selectedMode.modeId }
+            chosenModeHz = selectedMode.hz
+            chosenRefreshMilliHz = (selectedMode.hz * 1000f).toInt()
+        }
 
         val surfaceView = object : SurfaceView(this) {
             override fun onCheckIsTextEditor() = androidKeyboardEnabled()
@@ -172,7 +184,8 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         val runDir = displayRunDir().apply { mkdirs() }
         val sockPath = File(runDir, "wayland-0").absolutePath
         Log.i(TAG, "surfaceCreated -> native start($sockPath)")
-        start(sockPath, holder.surface)
+        start(sockPath, holder.surface, chosenRefreshMilliHz)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && chosenModeHz > 0f) holder.surface.setFrameRate(chosenModeHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
         Log.i(TAG, "DisplayActivity starting IME server")
         startImeServer()
 
@@ -200,7 +213,8 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         val sockPath = File(displayRunDir(), "wayland-0").absolutePath
         Log.i(TAG, "surfaceChanged ${width}x${height} fmt=$format")
-        start(sockPath, holder.surface)
+        start(sockPath, holder.surface, chosenRefreshMilliHz)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && chosenModeHz > 0f) holder.surface.setFrameRate(chosenModeHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
     }
 
     private fun displayRunDir(): File = File(
@@ -538,7 +552,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         return lit >= 8
     }
 
-    private external fun start(socketPath: String, surface: Surface)
+    private external fun start(socketPath: String, surface: Surface, refreshMilliHz: Int)
     private external fun touch(id: Int, action: Int, x: Float, y: Float)
     private external fun key(androidKeyCode: Int, down: Boolean)
     private external fun releaseWindow()

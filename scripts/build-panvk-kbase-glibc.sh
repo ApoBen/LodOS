@@ -135,6 +135,10 @@ if [ "$(cat "$WORK/.lodos-series-id" 2>/dev/null || true)" != "$want_id" ] || [ 
     echo "$want_id" > "$WORK/.lodos-series-id"
 else
     echo "Mesa tree already prepared (series $want_id)"
+    for p in "$PATCH_DIR"/*.patch; do
+        [ -e "$p" ] || continue
+        echo "lodos patch configured $(basename "$p")"
+    done
 fi
 
 [ -x "$RFS/bin/sh" ] || { echo "PC rootfs missing; run scripts/pc-guest.sh setup first" >&2; exit 1; }

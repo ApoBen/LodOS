@@ -294,14 +294,18 @@ fn load_procs() -> Result<Procs, AhbImportError> {
     unsafe {
         Ok(Procs {
             egl_get_error: std::mem::transmute(dl_sym(egl, "eglGetError")?),
-            egl_get_native_client_buffer: std::mem::transmute(egl_ext("eglGetNativeClientBufferANDROID")?),
+            egl_get_native_client_buffer: std::mem::transmute(egl_ext(
+                "eglGetNativeClientBufferANDROID",
+            )?),
             egl_create_image: std::mem::transmute(egl_ext("eglCreateImageKHR")?),
             egl_destroy_image: std::mem::transmute(egl_ext("eglDestroyImageKHR")?),
             gl_gen_textures: std::mem::transmute(dl_sym(gles, "glGenTextures")?),
             gl_delete_textures: std::mem::transmute(dl_sym(gles, "glDeleteTextures")?),
             gl_bind_texture: std::mem::transmute(dl_sym(gles, "glBindTexture")?),
             gl_tex_parameteri: std::mem::transmute(dl_sym(gles, "glTexParameteri")?),
-            gl_egl_image_target_texture_2d: std::mem::transmute(egl_ext("glEGLImageTargetTexture2DOES")?),
+            gl_egl_image_target_texture_2d: std::mem::transmute(egl_ext(
+                "glEGLImageTargetTexture2DOES",
+            )?),
             gl_get_error: std::mem::transmute(dl_sym(gles, "glGetError")?),
         })
     }
@@ -361,7 +365,12 @@ fn import_impl(
         (p.gl_tex_parameteri)(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         (p.gl_bind_texture)(GL_TEXTURE_EXTERNAL_OES, 0);
 
-        Ok(GlTexture { id: tex, target: GL_TEXTURE_EXTERNAL_OES, width, height })
+        Ok(GlTexture {
+            id: tex,
+            target: GL_TEXTURE_EXTERNAL_OES,
+            width,
+            height,
+        })
     }
 }
 
@@ -384,11 +393,26 @@ mod tests {
 
     #[test]
     fn ahb_format_forward_mapping() {
-        assert_eq!(gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM), Ok(GL_RGBA8));
-        assert_eq!(gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM), Ok(GL_RGB8));
-        assert_eq!(gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R5G6B5_UNORM), Ok(GL_RGB565));
-        assert_eq!(gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R16G16B16A16_FLOAT), Ok(GL_RGBA16F));
-        assert_eq!(gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM), Ok(GL_RGB10_A2));
+        assert_eq!(
+            gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM),
+            Ok(GL_RGBA8)
+        );
+        assert_eq!(
+            gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R8G8B8X8_UNORM),
+            Ok(GL_RGB8)
+        );
+        assert_eq!(
+            gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R5G6B5_UNORM),
+            Ok(GL_RGB565)
+        );
+        assert_eq!(
+            gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R16G16B16A16_FLOAT),
+            Ok(GL_RGBA16F)
+        );
+        assert_eq!(
+            gl_internal_format_for_ahb(AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM),
+            Ok(GL_RGB10_A2)
+        );
     }
 
     #[test]
@@ -404,7 +428,10 @@ mod tests {
             assert_eq!(ahb_format_for_gl_internal(gl), Some(fmt), "fmt 0x{fmt:X}");
         }
         // X8 has no reverse mapping of its own: GL_RGB8 comes back as R8G8B8.
-        assert_eq!(ahb_format_for_gl_internal(GL_RGB8), Some(AHARDWAREBUFFER_FORMAT_R8G8B8_UNORM));
+        assert_eq!(
+            ahb_format_for_gl_internal(GL_RGB8),
+            Some(AHARDWAREBUFFER_FORMAT_R8G8B8_UNORM)
+        );
         assert_eq!(ahb_format_for_gl_internal(0xDEAD), None);
     }
 
@@ -423,7 +450,12 @@ mod tests {
         assert_eq!(egl_error_name(0x1234), "EGL_UNKNOWN_ERROR");
         let msg = AhbImportError::EglImage(0x3004).to_string();
         assert!(msg.contains("EGL_BAD_ATTRIBUTE"), "{msg}");
-        assert!(AhbImportError::InvalidSize { width: 0, height: 4 }.to_string().contains("0x4"));
+        assert!(AhbImportError::InvalidSize {
+            width: 0,
+            height: 4
+        }
+        .to_string()
+        .contains("0x4"));
     }
 
     #[test]
@@ -431,15 +463,27 @@ mod tests {
         let dummy = 1usize as *const c_void;
         let mut buf = 0u8;
         let ahb = &mut buf as *mut u8 as *mut c_void;
-        assert_eq!(import_ahb(std::ptr::null(), ahb, 4, 4), Err(AhbImportError::NullDisplay));
-        assert_eq!(import_ahb(dummy, std::ptr::null_mut(), 4, 4), Err(AhbImportError::NullBuffer));
+        assert_eq!(
+            import_ahb(std::ptr::null(), ahb, 4, 4),
+            Err(AhbImportError::NullDisplay)
+        );
+        assert_eq!(
+            import_ahb(dummy, std::ptr::null_mut(), 4, 4),
+            Err(AhbImportError::NullBuffer)
+        );
         assert_eq!(
             import_ahb(dummy, ahb, 0, 4),
-            Err(AhbImportError::InvalidSize { width: 0, height: 4 })
+            Err(AhbImportError::InvalidSize {
+                width: 0,
+                height: 4
+            })
         );
         assert_eq!(
             import_ahb(dummy, ahb, 16, -1),
-            Err(AhbImportError::InvalidSize { width: 16, height: -1 })
+            Err(AhbImportError::InvalidSize {
+                width: 16,
+                height: -1
+            })
         );
     }
 
@@ -449,7 +493,10 @@ mod tests {
         let mut buf = 0u8;
         let ahb = &mut buf as *mut u8 as *mut c_void;
         if !cfg!(target_os = "android") {
-            assert_eq!(import_ahb(dummy, ahb, 8, 8), Err(AhbImportError::NotAndroid));
+            assert_eq!(
+                import_ahb(dummy, ahb, 8, 8),
+                Err(AhbImportError::NotAndroid)
+            );
         }
     }
 }

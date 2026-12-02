@@ -416,7 +416,10 @@ fn create_solid_shm_buffer(
 ) -> (wl_shm_pool::WlShmPool, wl_buffer::WlBuffer) {
     let stride = w * 4;
     let size = (stride * h) as usize;
-    let shm_path = dir.join(format!("shm-{}.bin", TEST_SEQ.fetch_add(1, Ordering::Relaxed)));
+    let shm_path = dir.join(format!(
+        "shm-{}.bin",
+        TEST_SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
     let mut f = OpenOptions::new()
         .read(true)
         .write(true)
@@ -448,7 +451,10 @@ fn pump_until(
 ) {
     let deadline = Instant::now() + timeout;
     while !cond(app) {
-        assert!(Instant::now() < deadline, "timed out waiting for client condition");
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for client condition"
+        );
         queue.roundtrip(app).expect("wayland roundtrip");
         if !cond(app) {
             std::thread::sleep(Duration::from_millis(5));
@@ -476,7 +482,13 @@ fn toplevel_shm_green_and_touch_input() {
     queue.roundtrip(&mut app).expect("roundtrip 1");
     queue.roundtrip(&mut app).expect("roundtrip 2");
 
-    for required in ["wl_compositor", "wl_shm", "xdg_wm_base", "wl_seat", "wl_output"] {
+    for required in [
+        "wl_compositor",
+        "wl_shm",
+        "xdg_wm_base",
+        "wl_seat",
+        "wl_output",
+    ] {
         assert!(
             app.globals.iter().any(|g| g == required),
             "missing required global {required}; got {:?}",
@@ -525,7 +537,9 @@ fn toplevel_shm_green_and_touch_input() {
     let _cb = surface.frame(&qh, ());
     surface.commit();
 
-    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| a.frame_done);
+    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
+        a.frame_done
+    });
 
     assert_eq!(srv.frame_count(), 1);
     assert_eq!(srv.pixel(0, 0), Some([0, 255, 0, 255]));
@@ -543,7 +557,9 @@ fn toplevel_shm_green_and_touch_input() {
     srv.inject_touch_up(0);
 
     pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
-        a.touch_events.iter().any(|e| matches!(e, TouchLog::Up { .. }))
+        a.touch_events
+            .iter()
+            .any(|e| matches!(e, TouchLog::Up { .. }))
     });
 
     assert!(
@@ -562,12 +578,20 @@ fn toplevel_shm_green_and_touch_input() {
         "expected touch motion at (20.0, 40.0), got {:?}",
         app.touch_events
     );
-    assert!(app.touch_events.iter().any(|e| matches!(e, TouchLog::Up { id: 0 })));
-    assert!(app.touch_events.iter().any(|e| matches!(e, TouchLog::Frame)));
+    assert!(app
+        .touch_events
+        .iter()
+        .any(|e| matches!(e, TouchLog::Up { id: 0 })));
+    assert!(app
+        .touch_events
+        .iter()
+        .any(|e| matches!(e, TouchLog::Frame)));
 
     // Verify xdg_wm_base ping/pong roundtrip.
     srv.ping_clients();
-    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| a.ping_count >= 1);
+    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
+        a.ping_count >= 1
+    });
     queue.roundtrip(&mut app).expect("roundtrip pong");
     assert!(srv.stats().pong_count >= 1);
 }
@@ -626,7 +650,9 @@ fn pointer_keyboard_input_and_ppm_dump() {
     surface.damage(0, 0, 64, 64);
     let _cb = surface.frame(&qh, ());
     surface.commit();
-    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| a.frame_done);
+    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
+        a.frame_done
+    });
 
     assert_eq!(srv.pixel(10, 10), Some([255, 0, 0, 255]));
     assert_eq!(srv.pixel(100, 100), Some([0, 0, 0, 255]));
@@ -673,23 +699,35 @@ fn pointer_keyboard_input_and_ppm_dump() {
             pressed: true
         }
     )));
-    assert!(app.pointer_events.iter().any(|e| matches!(e, PointerLog::Frame)));
+    assert!(app
+        .pointer_events
+        .iter()
+        .any(|e| matches!(e, PointerLog::Frame)));
 
     // Inject keyboard key press + release (evdev KEY_A = 30).
     srv.inject_key(30, true);
     srv.inject_key(30, false);
 
     pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
-        a.key_events
-            .iter()
-            .any(|e| matches!(e, KeyLog::Key { key: 30, pressed: false }))
+        a.key_events.iter().any(|e| {
+            matches!(
+                e,
+                KeyLog::Key {
+                    key: 30,
+                    pressed: false
+                }
+            )
+        })
     });
     assert!(app.key_events.iter().any(|e| matches!(e, KeyLog::Keymap)));
     assert!(app.key_events.iter().any(|e| matches!(e, KeyLog::Enter)));
-    assert!(app
-        .key_events
-        .iter()
-        .any(|e| matches!(e, KeyLog::Key { key: 30, pressed: true })));
+    assert!(app.key_events.iter().any(|e| matches!(
+        e,
+        KeyLog::Key {
+            key: 30,
+            pressed: true
+        }
+    )));
 }
 
 #[test]
@@ -722,7 +760,11 @@ fn cli_sigusr1_ppm_dump_and_wayland_info() {
     // Wait for socket to appear.
     let deadline = Instant::now() + Duration::from_secs(5);
     while !sock.exists() {
-        assert!(Instant::now() < deadline, "lodos-wl did not bind {}", sock.display());
+        assert!(
+            Instant::now() < deadline,
+            "lodos-wl did not bind {}",
+            sock.display()
+        );
         std::thread::sleep(Duration::from_millis(10));
     }
 
@@ -738,11 +780,23 @@ fn cli_sigusr1_ppm_dump_and_wayland_info() {
             String::from_utf8_lossy(&output.stderr)
         );
         let stdout = String::from_utf8_lossy(&output.stdout);
-        for iface in ["wl_compositor", "wl_shm", "xdg_wm_base", "wl_seat", "wl_output"] {
-            assert!(stdout.contains(iface), "wayland-info missing {iface}:\n{stdout}");
+        for iface in [
+            "wl_compositor",
+            "wl_shm",
+            "xdg_wm_base",
+            "wl_seat",
+            "wl_output",
+        ] {
+            assert!(
+                stdout.contains(iface),
+                "wayland-info missing {iface}:\n{stdout}"
+            );
         }
         for cap in ["pointer", "keyboard", "touch"] {
-            assert!(stdout.contains(cap), "wayland-info missing seat cap {cap}:\n{stdout}");
+            assert!(
+                stdout.contains(cap),
+                "wayland-info missing seat cap {cap}:\n{stdout}"
+            );
         }
     }
 
@@ -780,7 +834,9 @@ fn cli_sigusr1_ppm_dump_and_wayland_info() {
     surface.attach(Some(&buf), 0, 0);
     let _cb = surface.frame(&qh, ());
     surface.commit();
-    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| a.frame_done);
+    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
+        a.frame_done
+    });
 
     // Send SIGUSR1 to lodos-wl child.
     let pid = _guard.0.id() as libc::pid_t;
@@ -789,7 +845,10 @@ fn cli_sigusr1_ppm_dump_and_wayland_info() {
 
     let dump_deadline = Instant::now() + Duration::from_secs(3);
     while !dump_ppm.exists() {
-        assert!(Instant::now() < dump_deadline, "SIGUSR1 did not produce PPM");
+        assert!(
+            Instant::now() < dump_deadline,
+            "SIGUSR1 did not produce PPM"
+        );
         std::thread::sleep(Duration::from_millis(15));
     }
 
