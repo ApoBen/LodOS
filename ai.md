@@ -461,3 +461,5 @@ P5 generalize + github + CI
 - 2026-12-01 coord (user OK): pushed master to origin (3fba11c..ea884f1).
 - 2026-12-01 coord: push check: 744 unpushed commits, privacy scan clean (only fake ghp_ test fixture) -> push awaits user OK. Upstream: none send-ready today (tawc patch stale vs main, phosh/mesa/wlroots unverified on main, bvw #231 no reply) -> +T275.
 - older entries: docs/ai-log-archive.md
+- 12-02 15:27 phone plugged; codex-reserve fix (skip sessions w/o rate_limits) -> codex back (13%<20); phone queue T316/T327/T320 via codex (agy cd 83m)
+- 12-02 15:31 user OK: T336 a2 stopped (zai stuck), deps T320; T316 a2 started on codex. TODO run.sh: phone tasks shouldn't grab pcdisplay from phoc/wayland words (next start)
