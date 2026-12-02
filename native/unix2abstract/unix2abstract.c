@@ -52,6 +52,19 @@ static int rewrite(const void *a, socklen_t len, struct sockaddr_un *out, sockle
     *olen = 2 + 1 + 14;
     return 1;
   }
+  static const char t316[] = "/lodos-wl-t316";
+  if (n >= sizeof(t316) - 1) {
+    size_t off = n - (sizeof(t316) - 1);
+    int match = 1;
+    for (i = 0; i < sizeof(t316) - 1; i++)
+      if (u->sun_path[off + i] != t316[i]) { match = 0; break; }
+    if (match) {
+      const char *name = "lodos-lodos-wl-t316";
+      for (i = 0; i < 19; i++) out->sun_path[i + 1] = name[i];
+      *olen = 2 + 1 + 19;
+      return 1;
+    }
+  }
   for (i = 0; i < n; i++) out->sun_path[i + 1] = u->sun_path[i];
   *olen = (socklen_t)(2 + 1 + n);
   return 1;

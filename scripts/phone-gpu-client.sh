@@ -44,7 +44,8 @@ PANVK_BUILD=${PANVK_BUILD:-build/panvk-kbase-glibc} bash scripts/phone-guest-pan
 
 W=${PHONE_PHOC_W:-720}; H=${PHONE_PHOC_H:-1600}
 HOST=/data/local/tmp/lodos/phone-phosh; RUN=$HOST/run        # bound into the guest as /run/host-xdg
-GT=/tmp/lodos-t316; GTH=$RFS$GT
+SOCKET=lodos-wl-t316
+GT=/tmp/lodos-t316-$$; GTH=$RFS$GT
 HEAP=${LODOS_AHB_DMAHEAP:-mtk_mm}
 EXTRA_BINDS="-b $RUN:/run/host-xdg"; export EXTRA_BINDS
 OUT=build/t316; PNG=docs/screens/T316-gpu-client.png
@@ -53,12 +54,16 @@ rm -f "$OUT"/phoc.log "$OUT"/wl.log "$OUT"/frame.ppm
 
 [ -f build/rs/arm64/lodos-wl ] || { echo 'build/rs/arm64/lodos-wl missing: bash scripts/build-rs.sh native/lodos-wl --features headless' >&2; exit 1; }
 [ -s build/u2a/libunix2abstract.so ] || { echo 'build/u2a/libunix2abstract.so missing (T043)' >&2; exit 1; }
+if [ native/unix2abstract/unix2abstract.c -nt build/u2a/libunix2abstract.so ]; then
+  clang --target=aarch64-linux-gnu -O2 -Wall -fPIC -shared -nostdlib -fno-builtin -fuse-ld=lld \
+    -o build/u2a/libunix2abstract.so native/unix2abstract/unix2abstract.c
+fi
 
 PID_WL=; GPID=
 cleanup() {
   set +e
   [ -z "$PID_WL" ] || "${ADB[@]}" shell "kill $PID_WL" >/dev/null 2>&1
-  [ -z "$GPID" ] || guest 'kill $(cat /tmp/lodos-t316/phoc.pid 2>/dev/null) 2>/dev/null; true' >/dev/null 2>&1
+  [ -z "$GPID" ] || guest "kill \$(cat $GT/phoc.pid 2>/dev/null) 2>/dev/null; true" >/dev/null 2>&1
   [ -z "$GPID" ] || { sleep 1; kill "$GPID" 2>/dev/null; wait "$GPID" 2>/dev/null; }
 }
 trap cleanup EXIT INT TERM
@@ -71,15 +76,15 @@ guest 'command -v glmark2-es2-wayland >/dev/null || { export DEBIAN_FRONTEND=non
 "${ADB[@]}" push build/u2a/libunix2abstract.so "$RFS/usr/local/lib/lodos/libunix2abstract.so" >/dev/null
 "${ADB[@]}" shell "chmod 755 $RFS/usr/local/lib/lodos/libunix2abstract.so"
 
-# 2. Host: headless lodos-wl. Name must be lodos-wl (u2a maps it to @lodos-lodos-wl); AHB socket is abstract
+# 2. Host: headless lodos-wl. Use a task-specific abstract socket to coexist with an older desktop session.
 # ('@' + the guest-visible path, which u2a rewrites to) because the shell uid cannot create path sockets.
 "${ADB[@]}" shell am force-stop org.lodos.app >/dev/null 2>&1 || true
 sleep 2
-"${ADB[@]}" shell "rm -f $RUN/lodos-wl $RUN/lodos-wl.lock $RUN/lodos-wl.log $RUN/lodos-wl.pid $RUN/t316.ppm"
-"${ADB[@]}" push build/rs/arm64/lodos-wl "$HOST/bin/lodos-wl" >/dev/null
-"${ADB[@]}" shell "chmod 755 $HOST/bin/lodos-wl; XKB_CONFIG_ROOT=$RFS/usr/share/X11/xkb LODOS_WL_NO_DMABUF=1 LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP=$RUN/t316.ppm LODOS_AHB_WSI_SOCK=@/run/host-xdg/ahb.sock LODOS_AHB_DMAHEAP=$HEAP nohup $HOST/bin/lodos-wl $RUN/lodos-wl >$RUN/lodos-wl.log 2>&1 </dev/null & echo \$! >$RUN/lodos-wl.pid"
-for _ in $(seq 50); do "${ADB[@]}" shell "grep -q 'listening on abstract @lodos-lodos-wl' $RUN/lodos-wl.log" 2>/dev/null && break; sleep .1; done
-PID_WL=$("${ADB[@]}" shell "cat $RUN/lodos-wl.pid" | tr -d '\r')
+"${ADB[@]}" shell "rm -f $RUN/$SOCKET $RUN/$SOCKET.lock $RUN/$SOCKET.log $RUN/$SOCKET.pid $RUN/t316.ppm"
+"${ADB[@]}" push build/rs/arm64/lodos-wl "$HOST/bin/$SOCKET" >/dev/null
+"${ADB[@]}" shell "chmod 755 $HOST/bin/$SOCKET; XKB_CONFIG_ROOT=$RFS/usr/share/X11/xkb LODOS_WL_NO_DMABUF=1 LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP=$RUN/t316.ppm LODOS_AHB_WSI_SOCK=@/run/host-xdg/ahb.sock LODOS_AHB_DMAHEAP=$HEAP nohup $HOST/bin/$SOCKET $RUN/$SOCKET >$RUN/$SOCKET.log 2>&1 </dev/null & echo \$! >$RUN/$SOCKET.pid"
+for _ in $(seq 50); do "${ADB[@]}" shell "grep -q 'listening on abstract @lodos-lodos-wl-t316' $RUN/$SOCKET.log" 2>/dev/null && break; sleep .1; done
+PID_WL=$("${ADB[@]}" shell "cat $RUN/$SOCKET.pid" | tr -d '\r')
 "${ADB[@]}" shell "kill -0 $PID_WL" || { echo 'lodos-wl did not start' >&2; exit 1; }
 
 # 3. Guest session: phoc -E wrapper (R59: client must start inside phoc's session).
@@ -101,7 +106,7 @@ unset MESA_VK_WSI_DEBUG
 export PANVK_DEBUG=no_crc
 [ -z "$GPU_CLIENT_ENV" ] || export $GPU_CLIENT_ENV
 gm() { # $1 tag; wayland-debug lines ([ <ts>] ...) are counted, glmark2 output passes through
-  WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b "$GLMARK_BENCH" 2>&1 | tee /tmp/lodos-t316/wl_$1.log | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
+  WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b "$GLMARK_BENCH" 2>&1 | tee "$T316_TMP/wl_$1.log" | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
 }
 echo "T316_CLIENT_START"
 gm GPU
@@ -109,9 +114,9 @@ if [ "${SW_WSI:-0}" = 1 ] && command -v gnome-text-editor >/dev/null 2>&1; then
   # Verify a real GTK4 app stays alive using GskGLRenderer on PanVK sw-WSI.
   timeout 4 env GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 \
     GSETTINGS_BACKEND=memory MESA_GLES_VERSION_OVERRIDE=3.0 GDK_GL=gles GSK_RENDERER=ngl GSK_DEBUG=renderer \
-    gnome-text-editor --standalone >/tmp/lodos-t316/app.log 2>&1
+    gnome-text-editor --standalone >"$T316_TMP/app.log" 2>&1
   arc=$?
-  if [ "$arc" = 124 ] && grep -q "Using renderer 'GskGLRenderer'" /tmp/lodos-t316/app.log && grep -qi 'panvk' /tmp/lodos-t316/app.log; then
+  if [ "$arc" = 124 ] && grep -q "Using renderer 'GskGLRenderer'" "$T316_TMP/app.log" && grep -qi 'panvk' "$T316_TMP/app.log"; then
     echo "T316_APP_GPU=1"
   else
     echo "T316_APP_GPU=0"
@@ -125,10 +130,11 @@ EOS
 cat > "$OUT/session.sh" <<EOS
 #!/bin/sh
 echo \$\$ > $GT/phoc.pid
-export XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl
+export XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl-t316
 export WLR_BACKENDS=wayland WLR_NO_HARDWARE_CURSORS=1 WLR_RENDERER=$PHOC_RENDERER LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1
 export LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
 export SW_WSI=$SW_WSI GLMARK_BENCH='$GLMARK_BENCH'
+export T316_TMP=$GT
 export GPU_CLIENT_ENV='${GPU_CLIENT_ENV:-}' GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless PANVK_KBASE_DMA_HEAP=/dev/dma_heap/$HEAP PANVK_DEBUG=no_crc
 unset MESA_VK_WSI_DEBUG
 export LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so
@@ -160,7 +166,7 @@ done
 sleep 1
 phoc_log > "$OUT/phoc.log" || true
 for t in GPU SW; do "${ADB[@]}" pull "$GTH/wl_$t.log" "$OUT/wl_$t.log" >/dev/null 2>&1 || true; done
-"${ADB[@]}" shell "cat $RUN/lodos-wl.log" > "$OUT/wl.log" 2>/dev/null || true
+"${ADB[@]}" shell "cat $RUN/$SOCKET.log" > "$OUT/wl.log" 2>/dev/null || true
 CRASH=0
 grep -qiE 'segmentation fault|core dumped|Failed to create server' "$OUT/phoc.log" && CRASH=1
 "${ADB[@]}" shell "kill -0 $PID_WL" 2>/dev/null || CRASH=1

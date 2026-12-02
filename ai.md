@@ -510,3 +510,4 @@ P5 generalize + github + CI
 - 12-02 19:00 user: PC stays on, keep PC work going (phone away). +T360 PC tawcroot+phosh root cause + timings (codex). T358 done (WSI dmabuf patch), T348 VERDICT proot-stays (phosh dies under tawcroot).
 - 12-02 19:25 review: T363/T364 ok (accept PASS). Phone unplugged, all todo phone-bound -> +T366 tawcroot -i (codex PC) +T367 PC matrix rerun (agy pcdisplay); T365 deps +T366
 - 12-02 19:35 review: T366/T367 ok. Phone away -> +T368 tawcroot epiphany fix (agy pcdisplay) +T369 proot BPF bsearch (codex PC) +T370 app opt-in tawcroot runner (codex gradle). D41.
+- 12-02 19:55 user: keep PC+phone parallel, Codex may run out (user swaps account). run.sh: phone/tablet tasks no longer take pcdisplay (line 33); restart_request set.
