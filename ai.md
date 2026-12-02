@@ -61,6 +61,7 @@ D38 2026-12-02 PanVK guest builds must enable Mesa WSI platform (T340: empty -Dp
 D39 2026-12-02 T347 made PROOT_FAST_FSTAT=1 default for app sessions (apt/setup off) -> overrides D37 only once T355 drops getdents64 skip (T337 UNSAFE_GETDENTS)
 D40 2026-12-02 D39 active: T355 landed (fast fstat default safe); WSI zero-copy blocker = Mesa WL WSI chose shm on PanVK-kbase -> T358 source diag before more T316 phone reruns
 D37 2026-12-02 PROOT_FAST_FSTAT (0002): T337 no gain (GTK import 97->105ms) + leaks .l2s.* -> keep default off (T338 opt-in), no further work. Proot ioctl filter 0001 kept (T327 phone 130->0.36us/call).
+D41 2026-12-02 T367: tawcroot -i 1000 = 10/11 PC apps, 25-50% faster than proot (nautilus 142 vs 172ms, settings 219 vs 397); proot stays default until Epiphany fixed (T368) + phone A/B (T365); app opt-in runner T370
 
 ## HARD LIMITS (unsolvable rootless)
 real systemd; flatpak/snap/docker/podman (no userns); kernel anticheat; VA-API hw decode; raw sockets/<1024 ports/vpn/kmods; direct usb/bt; 16K-page devices problematic (future)
@@ -377,6 +378,7 @@ P5 generalize + github + CI
 [ ] T352 PanVK +csf-v11/038 crc munmap (a3 running, accept PASS)  [ ] T345 now deps T352  [ ] T355 proot 0002 keep getdents64 filter (PC, codex)  [ ] T356 app env MOZ/SAL (gradle, codex)  [ ] T353 120Hz vsync (phone, deps T345)  [ ] T354 RESEARCH Steam/Proton ARM64 (PC, agy)  T316 deps +T351
 [x] T360 tawcroot phosh ok (tawc 0002 SCM_CREDENTIALS), PC apps tawc 5-20% faster  [x] T361 VERDICT fix-needed NEED_MMAP free  [x] T362  [x] T363 PanVK kbase 0002 NEED_MMAP MEM_FREE (built; phone verify via T316)  [x] T364 tawcroot 11/11 apps OK but fake-root -> Nautilus +7s, VERDICT proot-stays  [ ] T365 phone tawcroot A/B (phone, deps T364,T366)
 [ ] T366 tawc 0003 tawcroot -i UID:GID (PC C, codex)  [ ] T367 PC tawcroot uid1000 matrix rerun (pcdisplay, agy, deps T366)
+[ ] T368 tawcroot Epiphany NO_WINDOW fix 0004 (pcdisplay, agy)  [ ] T369 proot 0003 BPF bsearch + equiv test (PC C, codex)  [ ] T370 GuestLaunch opt-in tawcroot runner + JVM test (gradle, codex)
 
 [x] T339 (phone GPU sw-WSI 31 vs SW 10 FPS, phoc pixman) T343 (PanVK -Dplatforms=wayland) T344 (uid1000 nautilus 7s->0.18s) T346 (fc-cache stamp)  [~] T347  [ ] T345 T348 T316(deps +T351) T313  [ ] T349 PHONE APK session GPU e2e (deps T345,T347)  [ ] T350 PC basic apps firefox/libreoffice/papers/file-roller (pcdisplay, agy)  [ ] T351 RESEARCH T316 zero-copy plan onn-native-gpu (PC, agy)
 [x] T345 GPU ladder a-e ok (zink/PanVK G720) [x] T351 zero-copy plan=adapt onn-native-gpu [x] T352 038 crc munmap [x] T355 [x] T356 | [~] T316 a4 DMABUF=0 (client binds wl_shm only) [ ] T358 DIAG Mesa WSI shm choice+patch (codex PC) [ ] T359 120Hz code half (codex gradle) [ ] T353 phone measure (deps T359) [ ] T348 T357 phone [ ] T354 research
@@ -507,3 +509,4 @@ P5 generalize + github + CI
 - 12-02 18:58 coord: phone unplugged; T316 a5 FAIL (phone drop/T358 not applied) -> max 6->8. NO_SHUTDOWN set by user (remove later).
 - 12-02 19:00 user: PC stays on, keep PC work going (phone away). +T360 PC tawcroot+phosh root cause + timings (codex). T358 done (WSI dmabuf patch), T348 VERDICT proot-stays (phosh dies under tawcroot).
 - 12-02 19:25 review: T363/T364 ok (accept PASS). Phone unplugged, all todo phone-bound -> +T366 tawcroot -i (codex PC) +T367 PC matrix rerun (agy pcdisplay); T365 deps +T366
+- 12-02 19:35 review: T366/T367 ok. Phone away -> +T368 tawcroot epiphany fix (agy pcdisplay) +T369 proot BPF bsearch (codex PC) +T370 app opt-in tawcroot runner (codex gradle). D41.
