@@ -7,6 +7,26 @@
 # Prints CLIENT_RENDERER=, DMABUF=, FPS_GPU=, FPS_SW=, CRASH=. Logs build/t316/. Uses ANDROID_SERIAL only.
 set -euo pipefail
 export LC_ALL=C
+source "$(dirname "$0")/phone-guest-lib.sh"
+wait_dev() { timeout 180 "${ADB[@]}" wait-for-device; }
+if [ "${PHONE_GPU_CLIENT_INNER:-0}" != 1 ]; then
+  wait_dev
+  log=$(mktemp)
+  set +e
+  PHONE_GPU_CLIENT_INNER=1 "$0" "$@" >"$log" 2>&1
+  rc=$?
+  retry=0
+  if [ "$rc" -ne 0 ] && grep -qiE 'not found|device offline|no devices' "$log"; then
+    retry=1
+    wait_dev
+    PHONE_GPU_CLIENT_INNER=1 "$0" "$@" >"$log" 2>&1
+    rc=$?
+  fi
+  cat "$log"
+  rm -f "$log"
+  echo "ADB_RETRY=$retry"
+  exit "$rc"
+fi
 MODE=gpu
 SW_WSI=0; case " ${GPU_CLIENT_ENV:-} " in *MESA_VK_WSI_DEBUG=sw*) SW_WSI=1 ;; esac
 if [ "$SW_WSI" = 1 ]; then
@@ -18,8 +38,6 @@ else
   AHB=${LODOS_WLR_AHB:-1}
   GLMARK_BENCH=${GLMARK_BENCH:-build:duration=10.0}
 fi
-source "$(dirname "$0")/phone-guest-lib.sh"
-
 # This runner is also the acceptance entry point. Keep the guest on the kbase
 # PanVK build, which supports dma-buf-backed BO export (the jim build does not).
 PANVK_BUILD=${PANVK_BUILD:-build/panvk-kbase-glibc} bash scripts/phone-guest-panvk.sh
