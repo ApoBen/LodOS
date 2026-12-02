@@ -48,4 +48,20 @@ class DesktopAppsScriptTest {
         assertTrue(script.contains("useradd -M -u 1000 -g 1000 -d /home/lodos -s /bin/bash"))
         assertTrue(script.contains("mkdir -p /home/lodos"))
     }
+
+    @Test fun desktopAppsScriptInstallsSettingsWithoutSystemdAndGuardsWithVersionedStamp() {
+        val script = DESKTOP_APPS_SCRIPT
+        val install = script.indexOf("apt-get install -y -q --no-install-recommends")
+        val clean = script.indexOf("apt-get clean")
+        val stampWrite = script.indexOf("printf '%s\\n' \"$DESKTOP_APPS_STAMP_VERSION\" > \"$DESKTOP_APPS_STAMP\"")
+
+        assertTrue("DESKTOP_APPS_PACKAGES includes gnome-control-center", "gnome-control-center" in DESKTOP_APPS_PACKAGES)
+        assertTrue("apt-get install is present", install >= 0)
+        assertTrue("apt-get install block includes gnome-control-center", script.indexOf("gnome-control-center", install) in install until clean)
+        assertTrue("apt-get install keeps systemd exclusions", script.contains("systemd- systemd-sysv- dbus-user-session- libpam-systemd-"))
+        assertTrue("no double-backslash line continuation bug", !script.contains("\\\\"))
+        assertTrue("checks dpkg status for missing packages including gnome-control-center", script.indexOf("dpkg -s") in 0 until install)
+        assertTrue("checks versioned desktop-apps stamp before apt-get", script.indexOf(DESKTOP_APPS_STAMP) in 0 until install)
+        assertTrue("writes versioned stamp only after apt-get clean", stampWrite > clean)
+    }
 }

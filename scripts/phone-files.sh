@@ -32,7 +32,7 @@ probe() { # mode done-marker timeout-s
   return 1
 }
 RUN 'test -x files/rootfs/usr/bin/phoc' >/dev/null || probe desktop-packages DESKTOP_PACKAGES_DONE 1800 || { echo "DESKTOP_PACKAGES_FAILED"; exit 1; }
-RUN 'test -x files/rootfs/usr/bin/nautilus' >/dev/null || probe desktop-apps DESKTOP_APPS_DONE 1800 || { echo "DESKTOP_APPS_FAILED"; exit 1; }
+RUN 'test -x files/rootfs/usr/bin/nautilus && test -x files/rootfs/usr/bin/gnome-control-center && grep -qx 2 files/rootfs/var/lib/lodos/desktop-apps.stamp 2>/dev/null' >/dev/null || probe desktop-apps DESKTOP_APPS_DONE 1800 || { echo "DESKTOP_APPS_FAILED"; exit 1; }
 
 # Storage: the /sdcard bind needs All-files access for this debug app (appops = same grant as the settings toggle)
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
