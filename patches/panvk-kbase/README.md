@@ -23,8 +23,12 @@ Series applied by the script (order = `scripts/apply-patches.sh` for a CSF targe
 - `kbase-common/`: `001`–`006`, `010`, `012`, `014`, `017` patches + `files/` (kbase_kmod.c/.h, UAPI headers)
 - `app-loader/`: `001-android-icd-exports.patch` + `files/`
 - `csf/`: `007-gpu-queue-kbase.patch`, `009-csif-helper-callsites.patch`
+- Single cherry-picked patch from `csf-v11/` (`ZB_EXTRA`, T352): `csf-v11/038-crc-init-kmod-munmap.patch`
+  - **What**: replaces raw `os_munmap(cpu_map, pan_kmod_bo_size(mem->bo))` in `src/panfrost/vulkan/panvk_image.c` (`panvk_image_plane_bind_mem` temporary CRC-init mapping) with `pan_kmod_bo_munmap(mem->bo, cpu_map, pan_kmod_bo_size(mem->bo))`.
+  - **Why**: raw `os_munmap` tears down the kbase `SAME_VA` GPU virtual mapping, causing CSF faults (`rc=134`) in `vkcube`/GTK clients on Mali-G720 (T345 root cause). No other `csf-v11/` patches are applied.
+  - **Source**: `zenithblue-oss/panvk-kbase-android` commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (`patches/csf-v11/038-crc-init-kmod-munmap.patch`, MIT per `NOTICE.md` — Mesa-derived patch keeping Mesa's MIT license).
 
-Deliberately skipped: `android/` (bionic AHB/gralloc), `wsi/` (Android swapchain), `csf-v11/` (G615 arch quirks; the phone is G720 = arch 12 and the pinned tree has no `csf-v12/`). Target device: POCO X7 Pro, Dimensity 8400, Mali-G720 (ai.md). Meson option added by the series: `-Dpanfrost-kmds=panfrost,panthor,kbase`.
+Deliberately skipped: `android/` (bionic AHB/gralloc), `wsi/` (Android swapchain), the rest of `csf-v11/` (G615 arch quirks; the phone is G720 = arch 12 and the pinned tree has no `csf-v12/`). Target device: POCO X7 Pro, Dimensity 8400, Mali-G720 (ai.md). Meson option added by the series: `-Dpanfrost-kmds=panfrost,panthor,kbase`.
 
 ## LodOS patches
 
