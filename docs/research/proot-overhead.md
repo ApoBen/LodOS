@@ -36,6 +36,18 @@ We also identified two immediate, previously unmeasured penalties inside LodOS's
 
 *\*`native` runs host Python; compare `bwrap` (8.74 ms / 18.13 ms) against guest runners for exact Debian 13 parity.*
 
+## Phone ioctl filter
+
+Measured 2026-12-02 on POCO X7 Pro (Android ARM64), Debian arm64 rootfs under `/data/local/tmp/lodos/panvk/rootfs/debian`. `tools/proot-bench/bench.c --ioctl-only` performs 100,000 `ioctl(FIONREAD)` calls on a pipe and verifies `TCGETS` on a newly opened pty. Proot runs with the same `-0 --link2symlink --sysvipc --kill-on-exit` options, `/dev`, `/proc`, and `/sys` binds, and seccomp enabled. The old library was built from pinned termux/proot `c0b2d098` without `patches/proot/*.patch`; the new library includes the T326 handled-ioctl filter.
+
+| Runner | `IOCTL_US` (µs/call) | `TCGETS` |
+|---|---:|---|
+| `native` | 0.34 | ok |
+| `proot-old` | 88.85 | ok |
+| `proot-new` | 0.34 | ok |
+
+The filtered build was **261× faster** than old proot for this ioctl microbenchmark (`88.85 / 0.34`). GPU FPS was skipped: no active phone Wayland session was available for a glmark2 client during this run.
+
 ### Trapped Syscall Breakdown (`proot -v 5`)
 
 | Workload | `proot-noseccomp` stops | `proot` (`GuestLaunch`) stops | `proot-min` stops | Top trapped syscalls (`GuestLaunch`) |
