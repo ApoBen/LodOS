@@ -463,3 +463,6 @@ P5 generalize + github + CI
 - older entries: docs/ai-log-archive.md
 - 12-02 15:27 phone plugged; codex-reserve fix (skip sessions w/o rate_limits) -> codex back (13%<20); phone queue T316/T327/T320 via codex (agy cd 83m)
 - 12-02 15:31 user OK: T336 a2 stopped (zai stuck), deps T320; T316 a2 started on codex. TODO run.sh: phone tasks shouldn't grab pcdisplay from phoc/wayland words (next start)
+- 12-02 15:40 T316 a2 FAIL: PanVK kbase bo_export unimplemented (client segfault, DMABUF=0); hint added (AHB/dma-heap alloc + KBASE MEM_IMPORT UMM); a3 codex running
+- 12-02 15:50 +T339 (doing, codex, phone): Plan B smooth UI = zink GPU render + sw WSI wl_shm copy (MESA_VK_WSI_DEBUG=sw), wire into session; runs after T316 a3
+- 12-02 15:52 T316 deps +T339 (after a3, Plan B gets phone first)
