@@ -151,7 +151,8 @@ run_task(){
   id=$(field "$f" id); att=$(field "$f" attempts); max=$(field "$f" max)
   model=$(field "$f" model); acc=$(field "$f" accept)
   att=$((att+1)); setf "$f" attempts "$att"; setf "$f" status doing; checklist
-  [ "$att" -ge "$max" ] && model=gemini-4-carbon-high   # last attempt escalates
+  # cheapest first (user 12-02): a1-a2 neon, a3+ carbon, last attempt agy Sonnet (fallback carbon); no agy Opus
+  if [ "$att" -ge 3 ]; then model=gemini-4-carbon-high; else model=gemini-4-neon-high; fi
   prev=""; [ -f "$L/$id.accept.log" ] && prev="Previous attempt's accept-script output (tail):
 $(tail -40 "$L/$id.accept.log")"
   prompt="You are a LodOS implementation agent. First read /mnt/SSD/LodOS/GEMINI.md (rules). Your task file: $f (attempt $att/$max). Do the task described in it. Acceptance is checked afterwards by: $acc
@@ -159,8 +160,7 @@ $prev"
   out="$L/$id.a$att.json"
   local AGYC="" ot; ot=$(cat "$S/opus_task" 2>/dev/null)
   if [ "$id" = "$ot" ]; then :   # opus_task: Claude Opus lead (haiku branch) even when agy/codex are up
-  elif [ "$att" -ge "$max" ] && agyc_ok "$AGYC_OPUS"; then AGYC=$AGYC_OPUS
-  elif [ "$att" -ge 3 ] && agyc_ok "$AGYC_SONNET"; then AGYC=$AGYC_SONNET; fi
+  elif [ "$att" -ge "$max" ] && agyc_ok "$AGYC_SONNET"; then AGYC=$AGYC_SONNET; fi
   if [ -n "$AGYC" ]; then
     log "RUN $id a$att implementer=agy-claude ($AGYC, escalation)"
     timeout 3h "$AGY" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "$AGYC" --output-format json \
