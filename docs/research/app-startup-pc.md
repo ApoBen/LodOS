@@ -142,6 +142,28 @@ The matrix reported `GskCairoRenderer`, zero D-Bus `NoReply` responses, and no f
 
 The acceptance matrix reported `no_reply=0` and maximum observed D-Bus wait of 0.48 ms for Nautilus. Its roughly 7.2 s startup persisted after disabling Tracker/LocalSearch activation, and was unchanged by `GIO_USE_VFS=local`; those activators were not the delay source. All seven apps mapped successfully. Epiphany launched with the WebKit sandbox workaround in the inherited session environment. `scripts/pc-app-matrix.sh` now falls back to `/tmp/lodos-run-<uid>` when the host's `XDG_RUNTIME_DIR` cannot accept writes.
 
+## Nautilus 7s (T333)
+
+ROOT_CAUSE: Nautilus spends about 7.0 s before its first Wayland connection; D-Bus, GTK renderer/accessibility, VFS, and Tracker probes did not isolate the blocking initialization step.
+FIX: NONE; no specific wait was identified, so changing guest/session behavior would be an unverified workaround. No corresponding Android app-environment change is indicated by this PC evidence.
+
+Evidence (one-run `scripts/pc-app-matrix.sh`; timing is exec-to-mapped-toplevel):
+
+```text
+DETAIL app=nautilus bin=nautilus run=1/1 status=OK ms=7172 wl=7044 xdg=7146
+DETAIL app=gnome-text-editor bin=gnome-text-editor run=1/1 status=OK ms=172 wl=34 xdg=137
+DETAIL app=gnome-console bin=kgx run=1/1 status=OK ms=133 wl=38 xdg=117
+DETAIL app=gnome-control-center bin=gnome-control-center run=1/1 status=OK ms=442 wl=134 xdg=418
+DBUS_MONITOR nautilus: mapped=7179ms max_wait=0.52ms (:1.3::ListMonitorImplementations) no_reply=0
+FONTCONFIG nautilus: rebuilt=False user_cache_files=0 mesa_shader_cache_subdirs=0
+AB nautilus GSK_RENDERER=cairo   cold=7164ms warm=7163ms
+AB nautilus GSK_RENDERER=ngl     cold=7566ms warm=7280ms
+AB nautilus NO_AT_BRIDGE=1       cold=7186ms warm=7163ms
+AB nautilus GTK_A11Y=none        cold=7159ms warm=7159ms
+AB nautilus GIO_USE_VFS=local    cold=7158ms warm=7216ms
+AB nautilus tracker_off          cold=7214ms warm=7165ms
+```
+
 ---
 
 ## Fix tasks
