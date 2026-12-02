@@ -1,0 +1,24 @@
+Subject: [PATCH] panvk: keep provoking vertex helper GPU address 64-bit
+
+The helper function buffer can be allocated above 4 GiB on kbase.  Storing
+its GPU virtual address in uint32_t truncates the high bits before emitting a
+64-bit CS call, causing a command stream translation fault (CSF exception
+0xc1) when the provoking-vertex helper is called.
+
+---
+ src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
+index 289b9e63b018168b93fd77e3e34e8ab47c808069..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 100644
+--- a/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_cmd_draw.c
+@@ -2069,7 +2069,7 @@
+          struct cs_index addr_reg = cs_scratch_reg64(b, 2);
+          uint32_t fn_idx = calc_fn_set_fbds_provoking_vertex_idx(cmdbuf);
+          uint32_t fn_stride =
+             dev->draw_ctx->fn_set_fbds_provoking_vertex_stride;
+-         uint32_t fn_addr =
++         uint64_t fn_addr =
+             dev->draw_ctx->fns_bo->addr.dev + fn_idx * fn_stride;
+          cs_move64_to(b, addr_reg, fn_addr);

@@ -37,3 +37,11 @@ Yes — `UPSTREAM.md` row `termux/proot` (status `candidate`), generic fix for `
 - **Benchmark:** `scripts/proot-bench.sh`: `RUNNER=proot FSTAT_US=10.39` µs without the flag and `0.13` µs with `PROOT_FAST_FSTAT=1` (80× lower).
 - **Session check (T337):** `scripts/proot-fastfstat-check.sh` on `build/pc-rootfs`: `L2S_VISIBLE_OFF=0`, `L2S_VISIBLE_ON=2`, `UID_ON=0`; GTK4 import median `GTK_IMPORT_MS_OFF=100`, `GTK_IMPORT_MS_ON=101` (5 runs each). `VERDICT: UNSAFE_GETDENTS` — fast mode exposes two `.l2s.*` entries in `ls -a`; do not enable it for sessions where directory listings are user-visible.
 - **Session check (T355):** getdents64 kept filtered in `link2symlink`; `scripts/proot-fastfstat-check.sh` on `build/pc-rootfs`: `L2S_VISIBLE_OFF=0`, `L2S_VISIBLE_ON=0`, `UID_ON=0`, `IMPORT_KIND=GTK4`, `GTK_IMPORT_MS_OFF=105`, `GTK_IMPORT_MS_ON=105`. `VERDICT: SAFE_FOR_SESSION`.
+
+## 0003-seccomp-bpf-binary-search.patch
+
+- **What:** Sort filtered syscall numbers and emit a balanced classic-BPF `JGE` decision tree, with the existing per-syscall `JEQ`/action blocks at leaves. `PR_ioctl` continues to use the 0001 argument filter unchanged.
+- **Why:** The previous linear chain requires comparisons proportional to the syscall's position; a balanced tree reduces lookup depth while preserving the filtered syscall set and trace flags.
+- **Test:** `scripts/proot-seccomp-equiv.sh` compares classic-BPF interpreter results for nr 0..450 (`EQUIV_OK=451`); `scripts/build-proot-pc.sh`.
+- **Reference:** libseccomp's binary-tree BPF layout (`SCMP_FLTATR_CTL_OPTIMIZE=2`), [src/gen_bpf.c](https://github.com/seccomp/libseccomp/blob/main/src/gen_bpf.c).
+- **Upstreamable:** yes (candidate); the generic BPF decision-tree optimization can benefit termux/proot, subject to review of its instruction-size and duplicate-number handling.

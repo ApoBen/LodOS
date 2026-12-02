@@ -5,6 +5,7 @@ Flow: agent writes the patch + README -> reviewer marks "upstreamable: yes" cand
 
 | project | patch | summary | upstreamable | status | link |
 |---|---|---|---|---|---|
+| panvk | panvk-kbase/0003-csf-preserve-provoking-vertex-address | keep provoking-vertex helper GPU address 64-bit; prevents CSF translation fault from truncation | yes | candidate | https://gitlab.freedesktop.org/mesa/mesa |
 | bionic-vulkan-wrapper | 0002-lodos-no-cutils-icd-exports | drop libcutils.so (non-NDK) dep + vk_icd-only export map | yes | issue opened 2026-11-27 | https://github.com/leegao/bionic-vulkan-wrapper/issues/231 |
 | phosh | (report only; local workaround patches/wlroots/0002) | phosh 0.46 home layer-surface commits 0x0 size w/o opposing anchors -> wlroots 0.18 protocol error; check phosh main first, then issue | yes (phosh issue) | candidate | |
 | mesa | 0001-egl-wayland-zink-kopper-without-render-node | honor LIBGL_KOPPER_DRI2 in Wayland EGL without a DRM render node | yes | candidate | — |
@@ -26,4 +27,5 @@ Flow: agent writes the patch + README -> reviewer marks "upstreamable: yes" cand
 | systemd-user-shim | 0007-systemd1-job-signals-oneshot-wait-remain-after-exit | Emit Manager JobNew/JobRemoved (done/failed) for StartUnit/StopUnit/StartTransientUnit; await Type=oneshot ExecStart to completion; parse and track RemainAfterExit=yes (ActiveState=active/SubState=exited) | yes | candidate | PR-4: job-signals-oneshot-remain |
 | termux/proot | proot/0001-seccomp-android-trace-only-handled-ioctls | Android seccomp-BPF arg[1] filter for PR_ioctl so only the 7 handled commands trap to ptrace (GPU ioctls skip ptrace); ported from Local Desktop | yes (credit Local Desktop) | candidate | https://github.com/termux/proot |
 | termux/proot | proot/0002-opt-in-fast-fstat | PROOT_FAST_FSTAT=1 removes fstat/fstat64 from fake_id0/link2symlink syscall filter lists (keeps getdents64 filtered) | yes (opt-in; document dpkg/apt metadata trade-off) | candidate | https://github.com/termux/proot |
+| termux/proot | proot/0003-seccomp-bpf-binary-search | balanced JGE decision tree for syscall seccomp filters; retains ioctl arg filter | yes | candidate | https://github.com/termux/proot |
 | JimVulkan/mali-panvk | (port of zenithblue csf-v11/038) | panvk_image.c CRC-init raw os_munmap tears down kbase SAME_VA mapping -> G720 CSF fault; use pan_kmod_bo_munmap (T345/T352) | yes (bug report/1-line fix) | candidate | |
