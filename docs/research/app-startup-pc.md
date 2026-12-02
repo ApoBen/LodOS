@@ -193,3 +193,35 @@ Evidence: `scripts/pc-app-matrix.sh` cold start was 7193 ms with proot and 7148 
 5. **Pre-verify D-Bus activation hygiene when `nautilus` / `gvfs` / `at-spi2-core` / `xdg-desktop-portal` are present.**
    - *Why:* Current PC guest avoids 25 s `NoReply` stalls only because those `.service` files are absent; on phone (or once task 2 adds `nautilus`), broken setuid/sandboxed D-Bus activation can stall apps for 25 s. Mask or divert broken session `.service` activators (`at-spi-bus-launcher`, `localsearch-3`) or ensure fast-fail via env vars.
    - *Accept idea:* `dbus-monitor --session` during launch of all 7 apps (including `nautilus` and `epiphany`) shows `no_reply=0` and `max_wait < 500ms`.
+
+---
+
+## Non-root app identity
+
+NONROOT: APP=nautilus STATUS=OK COLD_MS=219
+NONROOT: APP=gnome-text-editor STATUS=OK COLD_MS=164
+NONROOT: APP=gnome-console STATUS=OK COLD_MS=151
+NONROOT: APP=gnome-control-center STATUS=OK COLD_MS=484
+NONROOT: APP=gnome-calculator STATUS=OK COLD_MS=147
+NONROOT: APP=loupe STATUS=OK COLD_MS=155
+NONROOT: APP=epiphany STATUS=OK COLD_MS=325
+VERDICT_UID: adopt Running the desktop session as guest uid/gid 1000 (`proot -i 1000:1000` / `bwrap --uid 1000 --gid 1000`) eliminates Nautilus's 7 s UID-0 guard (7181 -> 219 ms cold on proot, 7148 -> 149 ms on bwrap) while keeping all 7 core apps OK (`no_reply=0`, `max_wait=0.04 ms`) and `setup`/apt on fake uid 0.
+
+### Mechanism & Upstream Reference
+
+- **Reuse (`termux/proot-distro`):** `proot-distro login --user <user>` looks up the target user's UID, GID, and home directory from guest `/etc/passwd`, sets `HOME`/`USER`/`LOGNAME`, and uses PRoot identity translation (`--change-id=<uid>:<gid>` / `-i`) rather than `su -` inside the container (avoiding missing `/dev/tty` and environment loss).
+- **Implementation:** `scripts/pc-guest.sh setup` idempotently provisions guest user `lodos` (`uid=1000`, `gid=1000`, `HOME=/home/lodos`) while always forcing `GUEST_UID=0` / `APP_UID=0` for `setup`/`apt`. At runtime, `GUEST_UID` / `APP_UID` (default `0`) selects `proot -i 1000:1000` or `bwrap --unshare-user --uid 1000 --gid 1000` with `HOME=/home/lodos`, `USER=lodos`, `LOGNAME=lodos`. `scripts/pc-app-matrix.sh` forwards `APP_UID` to `scripts/pc-guest.sh` (default unchanged = `0`).
+- **Sockets & `XDG_RUNTIME_DIR`:** Host `$RUN` stays mode `0700` (no `chmod 777`). Inside the guest, PRoot `fake_id0` (`override_stat_owner`) and `bwrap --unshare-user --uid 1000 --gid 1000` both map host-user-owned files to `1000:1000`, so `/run/host-xdg` appears as `drwx------ lodos:lodos`, `wayland-0` and `lodos-wl` connect cleanly, and `dbus-run-session` `SO_PEERCRED` matches `uid=1000`.
+- **Android follow-up note (`elogind`):** Under `uid=1000`, `elogind` exits because `/run/systemd/seats` appears owned by `1000:1000` instead of `0:0` and `org.freedesktop.login1.conf` restricts owning `org.freedesktop.login1` to `root`. `phosh` still starts in `0.41 s` and all 7 apps launch without delay (`no_reply=0`), because system-bus `StartServiceByName` fails fast; if Android needs `login1` for lockscreen/power integration, keep system daemons separate or adapt `login1` policy in the Android task.
+
+### Measurements (`APP_UID=1000`, 3 runs per app)
+
+| App | UID 0 `proot` (T331) Cold / Warm | UID 1000 `proot` Cold / Warm | UID 1000 `bwrap` Cold / Warm | Status |
+|---|---:|---:|---:|---|
+| `nautilus` | 7181 / 7199 ms | **219 / 201 ms** | **149 / 179 ms** | OK |
+| `gnome-text-editor` | 165 / 167 ms | 164 / 180 ms | 230 / 174 ms | OK |
+| `gnome-console` | 144 / 141 ms | 151 / 147 ms | 113 / 142 ms | OK |
+| `gnome-control-center` | 408 / 397 ms | 484 / 443 ms | 228 / 204 ms | OK |
+| `gnome-calculator` | 137 / 143 ms | 147 / 162 ms | 144 / 136 ms | OK |
+| `loupe` | 137 / 146 ms | 155 / 157 ms | 120 / 129 ms | OK |
+| `epiphany` | 291 / 236 ms | 325 / 295 ms | 252 / 241 ms | OK |

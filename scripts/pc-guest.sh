@@ -4,9 +4,10 @@
 # PC (x86_64) rootless Debian trixie guest — mirror of the phone guest for desktop-stack bring-up without phone.
 # usage:
 #   scripts/pc-guest.sh setup            fetch+extract rootfs, apply guest-setup cfg, install desktop pkgs (idempotent)
-#   scripts/pc-guest.sh run <cmd...>     run cmd in guest (as fake root)
+#   scripts/pc-guest.sh run <cmd...>     run cmd in guest (default fake root; set GUEST_UID or APP_UID=1000 for non-root)
 #   scripts/pc-guest.sh shell            interactive bash in guest
 # env: PC_BACKEND=proot|bwrap (default proot if build/proot/x86_64/proot exists or builds, else bwrap)
+#      GUEST_UID / APP_UID=0|1000 (default 0; setup always runs as fake root)
 #      EXTRA_BINDS='-b host:guest ...' (proot syntax; also accepted for bwrap as host:guest pairs)
 #      PKGS overrides package list for setup
 # Host $XDG_RUNTIME_DIR is bound to /run/host-xdg; guest gets XDG_RUNTIME_DIR=/run/host-xdg (+WAYLAND_DISPLAY passthrough).
@@ -43,40 +44,57 @@ backend() {
   if ensure_proot; then echo proot; else log "proot build failed -> bwrap fallback"; echo bwrap; fi
 }
 
-GUEST_ENV=(HOME=/root PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-  TERM="${TERM:-xterm}" LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/host-xdg)
-[ -n "${WAYLAND_DISPLAY:-}" ] && GUEST_ENV+=(WAYLAND_DISPLAY="$WAYLAND_DISPLAY")
-[ -n "${DISPLAY:-}" ] && GUEST_ENV+=(DISPLAY="$DISPLAY")
-
 exec_guest() { # args: command argv
   ensure_rootfs
   mkdir -p "$STATE/tmp" "$STATE/shm" "$STATE/empty-xdg"; chmod 1777 "$STATE/shm"
   local xdg=${XDG_RUNTIME_DIR:-}
   [ -n "$xdg" ] && [ -d "$xdg" ] || xdg=$STATE/empty-xdg
   mkdir -p "$RFS/run/host-xdg"
+
+  local uid=${GUEST_UID:-${APP_UID:-0}}
+  [[ "$uid" =~ ^[0-9]+$ ]] || { log "invalid GUEST_UID/APP_UID: $uid"; exit 2; }
+  local user=root gid=0 home=/root
+  local proot_id=(-0)
+  if [ "$uid" != 0 ]; then
+    local pw
+    pw=$(awk -F: -v u="$uid" '$3 == u { print; exit }' "$RFS/etc/passwd")
+    [ -n "$pw" ] || { log "guest uid $uid missing from $RFS/etc/passwd -> run scripts/pc-guest.sh setup"; exit 1; }
+    IFS=: read -r user _ _ gid _ home _ <<<"$pw"
+    [ -n "$home" ] || home="/home/$user"
+    mkdir -p "$RFS$home"
+    proot_id=(-i "${uid}:${gid}")
+  fi
+
+  local guest_env=(HOME="$home" USER="$user" LOGNAME="$user"
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    TERM="${TERM:-xterm}" LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/host-xdg)
+  [ -n "${WAYLAND_DISPLAY:-}" ] && guest_env+=(WAYLAND_DISPLAY="$WAYLAND_DISPLAY")
+  [ -n "${DISPLAY:-}" ] && guest_env+=(DISPLAY="$DISPLAY")
+
   local be; be=$(backend)
   case "$be" in
     proot)
       # same flags as phone (scripts/phone-run.sh); /tmp is guest-private (rootfs /tmp)
-      PROOT_TMP_DIR=$STATE/tmp exec "$PROOT" -0 -r "$RFS" \
+      PROOT_TMP_DIR=$STATE/tmp exec "$PROOT" "${proot_id[@]}" -r "$RFS" \
         --link2symlink --sysvipc --kill-on-exit \
         -b /dev -b "$STATE/shm:/dev/shm" -b /proc -b /sys -b "$xdg:/run/host-xdg" \
-        ${EXTRA_BINDS:-} -w /root \
-        /usr/bin/env -i "${GUEST_ENV[@]}" "$@"
+        ${EXTRA_BINDS:-} -w "$home" \
+        /usr/bin/env -i "${guest_env[@]}" "$@"
       ;;
     bwrap)
       local extra=() b
       for b in ${EXTRA_BINDS:-}; do [ "$b" = -b ] && continue; extra+=(--bind "${b%%:*}" "${b#*:}"); done
-      exec bwrap --unshare-user --uid 0 --gid 0 --bind "$RFS" / \
+      exec bwrap --unshare-user --uid "$uid" --gid "$gid" --bind "$RFS" / \
         --dev-bind /dev /dev --bind "$STATE/shm" /dev/shm --proc /proc --ro-bind /sys /sys \
-        --bind "$xdg" /run/host-xdg "${extra[@]}" --chdir /root \
-        /usr/bin/env -i "${GUEST_ENV[@]}" "$@"
+        --bind "$xdg" /run/host-xdg "${extra[@]}" --chdir "$home" \
+        /usr/bin/env -i "${guest_env[@]}" "$@"
       ;;
     *) log "unknown backend $be"; exit 2;;
   esac
 }
 
 setup() {
+  export GUEST_UID=0 APP_UID=0
   ensure_rootfs
   # guest-setup.sh logic (cfg part), PC variant: no android groups
   "$0" run /bin/sh -c '
@@ -116,6 +134,18 @@ done'
   install -D -m 644 "$ROOT/scripts/guest/lodos-game.service" "$RFS/etc/systemd/system/lodos-game.service"
   mkdir -p "$RFS/etc/systemd/system/lodos-game.target.wants"
   ln -sfn /etc/systemd/system/lodos-game.service "$RFS/etc/systemd/system/lodos-game.target.wants/lodos-game.service"
+  # T344: non-root guest user (uid/gid 1000) for desktop sessions/apps; setup/apt keeps fake root.
+  "$0" run /bin/sh -c '
+set -e
+if ! getent group 1000 >/dev/null 2>&1; then
+  groupadd -g 1000 lodos
+fi
+if ! getent passwd 1000 >/dev/null 2>&1; then
+  useradd -M -u 1000 -g 1000 -d /home/lodos -s /bin/bash -c "LodOS User" lodos
+fi
+mkdir -p /home/lodos
+chmod 755 /home/lodos
+cp -n /etc/skel/.[!.]* /home/lodos/ 2>/dev/null || true'
   # Debian ships phosh as /usr/libexec/phosh (not in PATH) -> expose it
   # PATH-level `sh` -> bash (POSIX mode): dash `command -v a b c` only resolves the 1st arg (breaks multi-arg
   # lookups e.g. orch/accept/T036.sh). /bin/sh stays dash, so #!/bin/sh system scripts are unaffected.
