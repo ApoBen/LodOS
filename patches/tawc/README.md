@@ -59,5 +59,5 @@ For 0002, yes: generic fake-root credential handling for AF_UNIX clients. The cu
 
 - **What changed:** `syscalls_control.c` forwards `unshare(CLONE_FS)` to the kernel and continues returning EPERM for other unshare flags.
 - **Why:** WebKit subprocess startup may request a private filesystem context; this operation does not create a namespace. tawcroot's namespace denials otherwise reject it.
-- **How tested:** `ARCH=x86_64 scripts/build-tawcroot.sh` builds. Epiphany still exits in the current PC matrix run (SIGTRAP after a libportal critical reporting a closed session D-Bus connection), so the proposed cause/fix is not confirmed.
-- **Upstreamable:** yes, if confirmed; allowing the non-namespace `CLONE_FS` operation is generic. Further reproduction is required before upstreaming.
+- **How tested:** `ARCH=x86_64 scripts/build-tawcroot.sh` builds. Repeated PC matrix runs still fail Epiphany (`NO_WINDOW`) after a libportal critical reporting a closed session D-Bus connection. Allowing `CLONE_FS` did not change the failure; this patch is an ineffective diagnostic experiment, not an established fix.
+- **Upstreamable:** no; the proposed cause was not confirmed and the change did not resolve the reproducer.

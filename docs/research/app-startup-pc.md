@@ -319,7 +319,18 @@ VERDICT=proot-stays: tawcroot -i 1000:1000 cuts Nautilus cold startup from 32232
 
 ## T368 tawcroot epiphany
 
-ROOT_CAUSE=Trace shows Epiphany's main process receives a fatal libportal critical after its session D-Bus connection closes; SIGTRAP follows. A tentative tawcroot hypothesis is rejected unshare(CLONE_FS) in syscalls_control.c:handle_unshare, but allowing it did not change the failure, so this is not confirmed.
+ROOT_CAUSE=Unresolved: observed libportal D-Bus connection-closed critical followed by Epiphany exit, but no syscall-level cause. The tested unshare(CLONE_FS) change in syscalls_control.c:handle_unshare does not fix it.
 
-RUNNER=tawcroot APP=epiphany STATUS=CRASH COLD_MS=- WARM_MS=- (1-run diagnostic; SIGTRAP)
-SUMMARY tawcroot_ok=0/1 (isolated diagnostic; full matrix not completed)
+RUNNER=tawcroot APP=nautilus STATUS=OK COLD_MS=121 WARM_MS=136
+RUNNER=tawcroot APP=gnome-text-editor STATUS=OK COLD_MS=156 WARM_MS=141
+RUNNER=tawcroot APP=gnome-console STATUS=OK COLD_MS=103 WARM_MS=98
+RUNNER=tawcroot APP=gnome-control-center STATUS=OK COLD_MS=208 WARM_MS=212
+RUNNER=tawcroot APP=gnome-calculator STATUS=OK COLD_MS=112 WARM_MS=107
+RUNNER=tawcroot APP=loupe STATUS=OK COLD_MS=122 WARM_MS=111
+RUNNER=tawcroot APP=epiphany STATUS=NO_WINDOW COLD_MS=- WARM_MS=-
+RUNNER=tawcroot APP=firefox-esr STATUS=OK COLD_MS=773 WARM_MS=759
+RUNNER=tawcroot APP=libreoffice-writer STATUS=OK COLD_MS=200 WARM_MS=212
+RUNNER=tawcroot APP=papers STATUS=OK COLD_MS=117 WARM_MS=116
+RUNNER=tawcroot APP=file-roller STATUS=OK COLD_MS=106 WARM_MS=106
+
+SUMMARY tawcroot_ok=10/11
