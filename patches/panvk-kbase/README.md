@@ -77,3 +77,11 @@ Cross build compiles (986/986 targets) and `/dev/mali%d` is present in the `.so`
 ## Upstreamable
 
 n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY until license cleared (UPSTREAM.md row `panvk-kbase`).
+
+### `0001-wsi-dmabuf-no-drm.patch`
+
+- **What**: derive the kbase dma-buf WSI capability from `kbase_kmod_supports_dmabuf()` without requiring a DRI3 environment opt-in. The DRI3 option still selects the separate raw-FD transport.
+- **Why**: with a usable kbase dma-heap and no DRM render node, PanVK otherwise sets `wsi_device.sw` unless `PANVK_KBASE_DRI3` or `WSI_X11_TERMUX` is set. Wayland then chooses wl_shm immediately and never reaches its linux-dmabuf path.
+- **How to reproduce**: use the kbase ICD with an advertised Wayland linux-dmabuf v3 global, leave both opt-ins unset, and inspect swapchain protocol traffic; before this patch the client sends wl_shm requests and no linux-dmabuf requests.
+- **Test**: `scripts/build-panvk-kbase-glibc.sh` cross-build; runtime protocol confirmation is T316 phone validation and is not performed by this PC-only task.
+- **Upstreamable**: no; upstream Mesa does not include the downstream kbase backend or dma-heap capability hook this patch changes.

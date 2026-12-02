@@ -9,9 +9,7 @@
 #![cfg(unix)]
 
 use std::{
-    fmt,
-    io,
-    mem,
+    fmt, io, mem,
     os::unix::{
         io::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd},
         net::UnixStream,
@@ -160,7 +158,10 @@ impl AhbMsg {
 /// Typed protocol and transport error (never panics on malformed wire input).
 #[derive(Debug)]
 pub enum ProtoError {
-    BadLength { expected: usize, got: usize },
+    BadLength {
+        expected: usize,
+        got: usize,
+    },
     BadMagic(u32),
     BadVersion(u16),
     UnknownOpcode(u16),
@@ -179,13 +180,23 @@ impl fmt::Display for ProtoError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::BadLength { expected, got } => {
-                write!(f, "bad message length: expected {expected} bytes, got {got}")
+                write!(
+                    f,
+                    "bad message length: expected {expected} bytes, got {got}"
+                )
             }
             Self::BadMagic(m) => write!(f, "bad magic: 0x{m:08x}"),
             Self::BadVersion(v) => write!(f, "unsupported protocol version: {v}"),
             Self::UnknownOpcode(op) => write!(f, "unknown opcode: {op}"),
-            Self::WrongFdCount { opcode, expected, got } => {
-                write!(f, "wrong fd count for {opcode:?}: expected {expected}, got {got}")
+            Self::WrongFdCount {
+                opcode,
+                expected,
+                got,
+            } => {
+                write!(
+                    f,
+                    "wrong fd count for {opcode:?}: expected {expected}, got {got}"
+                )
             }
             Self::TooManyFds(n) => write!(f, "too many fds: {n} > {MAX_FDS}"),
             Self::Truncated => write!(f, "message or control data truncated"),
@@ -244,7 +255,11 @@ pub fn validate_fds(msg: &AhbMsg, fd_count: usize) -> Result<(), ProtoError> {
             if fd_count > 1 || (has_fd_flag && fd_count != 1) || (!has_fd_flag && fd_count != 0) {
                 return Err(ProtoError::WrongFdCount {
                     opcode: msg.opcode,
-                    expected: if has_fd_flag { "1 (FLAG_HAS_FD set)" } else { "0 (FLAG_HAS_FD clear)" },
+                    expected: if has_fd_flag {
+                        "1 (FLAG_HAS_FD set)"
+                    } else {
+                        "0 (FLAG_HAS_FD clear)"
+                    },
                     got: fd_count,
                 });
             }
@@ -254,7 +269,11 @@ pub fn validate_fds(msg: &AhbMsg, fd_count: usize) -> Result<(), ProtoError> {
 }
 
 /// Sends an [`AhbMsg`] and optional ancillary file descriptors over an `AF_UNIX` `SOCK_SEQPACKET` socket.
-pub fn send_msg(sock: BorrowedFd<'_>, msg: &AhbMsg, fds: &[BorrowedFd<'_>]) -> Result<(), ProtoError> {
+pub fn send_msg(
+    sock: BorrowedFd<'_>,
+    msg: &AhbMsg,
+    fds: &[BorrowedFd<'_>],
+) -> Result<(), ProtoError> {
     if fds.len() > MAX_FDS {
         return Err(ProtoError::TooManyFds(fds.len()));
     }
@@ -279,7 +298,14 @@ pub fn recv_msg(sock: BorrowedFd<'_>) -> Result<(AhbMsg, Vec<OwnedFd>), ProtoErr
 pub fn seqpacket_pair() -> io::Result<(UnixStream, UnixStream)> {
     let mut sv = [-1 as RawFd; 2];
     // SAFETY: `sv` points to a valid 2-element `c_int` array; kernel initializes both fds on success.
-    let rc = unsafe { libc::socketpair(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0, sv.as_mut_ptr()) };
+    let rc = unsafe {
+        libc::socketpair(
+            libc::AF_UNIX,
+            libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC,
+            0,
+            sv.as_mut_ptr(),
+        )
+    };
     if rc < 0 {
         return Err(io::Error::last_os_error());
     }
@@ -293,7 +319,11 @@ pub fn seqpacket_pair() -> io::Result<(UnixStream, UnixStream)> {
 }
 
 /// Sends `payload` and up to [`MAX_FDS`] file descriptors via `sendmsg` + `SCM_RIGHTS`.
-fn send_raw_fds(sock: BorrowedFd<'_>, payload: &[u8], fds: &[BorrowedFd<'_>]) -> Result<(), ProtoError> {
+fn send_raw_fds(
+    sock: BorrowedFd<'_>,
+    payload: &[u8],
+    fds: &[BorrowedFd<'_>],
+) -> Result<(), ProtoError> {
     if fds.len() > MAX_FDS {
         return Err(ProtoError::TooManyFds(fds.len()));
     }
@@ -307,7 +337,8 @@ fn send_raw_fds(sock: BorrowedFd<'_>, payload: &[u8], fds: &[BorrowedFd<'_>]) ->
     };
 
     // SAFETY: `CMSG_SPACE` for `MAX_FDS` `c_int`s matches the aligned stack union size.
-    const CTRL_CAP: usize = unsafe { libc::CMSG_SPACE(mem::size_of::<[RawFd; MAX_FDS]>() as u32) as usize };
+    const CTRL_CAP: usize =
+        unsafe { libc::CMSG_SPACE(mem::size_of::<[RawFd; MAX_FDS]>() as u32) as usize };
     #[repr(C)]
     union CtrlBuf {
         bytes: [u8; CTRL_CAP],
@@ -343,7 +374,11 @@ fn send_raw_fds(sock: BorrowedFd<'_>, payload: &[u8], fds: &[BorrowedFd<'_>]) ->
             (*cmsg).cmsg_level = libc::SOL_SOCKET;
             (*cmsg).cmsg_type = libc::SCM_RIGHTS;
             (*cmsg).cmsg_len = libc::CMSG_LEN(fd_bytes as u32) as _;
-            ptr::copy_nonoverlapping(raw_fds.as_ptr().cast::<u8>(), libc::CMSG_DATA(cmsg), fd_bytes);
+            ptr::copy_nonoverlapping(
+                raw_fds.as_ptr().cast::<u8>(),
+                libc::CMSG_DATA(cmsg),
+                fd_bytes,
+            );
         }
     }
 
@@ -370,7 +405,8 @@ fn send_raw_fds(sock: BorrowedFd<'_>, payload: &[u8], fds: &[BorrowedFd<'_>]) ->
 /// Receives a `SOCK_SEQPACKET` message and any `SCM_RIGHTS` file descriptors into `OwnedFd`.
 fn recv_raw_fds(sock: BorrowedFd<'_>, buf: &mut [u8]) -> Result<(usize, Vec<OwnedFd>), ProtoError> {
     // SAFETY: `CMSG_SPACE` for `MAX_FDS` `c_int`s computes exact aligned ancillary buffer size.
-    const CTRL_CAP: usize = unsafe { libc::CMSG_SPACE(mem::size_of::<[RawFd; MAX_FDS]>() as u32) as usize };
+    const CTRL_CAP: usize =
+        unsafe { libc::CMSG_SPACE(mem::size_of::<[RawFd; MAX_FDS]>() as u32) as usize };
     #[repr(C)]
     union CtrlBuf {
         bytes: [u8; CTRL_CAP],
@@ -458,36 +494,40 @@ fn recv_raw_fds(sock: BorrowedFd<'_>, buf: &mut [u8]) -> Result<(usize, Vec<Owne
 }
 
 fn read_u16(buf: &[u8], off: usize) -> Result<u16, ProtoError> {
-    let slice = buf
-        .get(off..off + 2)
-        .ok_or(ProtoError::BadLength { expected: WIRE_SIZE, got: buf.len() })?;
+    let slice = buf.get(off..off + 2).ok_or(ProtoError::BadLength {
+        expected: WIRE_SIZE,
+        got: buf.len(),
+    })?;
     let mut arr = [0u8; 2];
     arr.copy_from_slice(slice);
     Ok(u16::from_le_bytes(arr))
 }
 
 fn read_u32(buf: &[u8], off: usize) -> Result<u32, ProtoError> {
-    let slice = buf
-        .get(off..off + 4)
-        .ok_or(ProtoError::BadLength { expected: WIRE_SIZE, got: buf.len() })?;
+    let slice = buf.get(off..off + 4).ok_or(ProtoError::BadLength {
+        expected: WIRE_SIZE,
+        got: buf.len(),
+    })?;
     let mut arr = [0u8; 4];
     arr.copy_from_slice(slice);
     Ok(u32::from_le_bytes(arr))
 }
 
 fn read_i32(buf: &[u8], off: usize) -> Result<i32, ProtoError> {
-    let slice = buf
-        .get(off..off + 4)
-        .ok_or(ProtoError::BadLength { expected: WIRE_SIZE, got: buf.len() })?;
+    let slice = buf.get(off..off + 4).ok_or(ProtoError::BadLength {
+        expected: WIRE_SIZE,
+        got: buf.len(),
+    })?;
     let mut arr = [0u8; 4];
     arr.copy_from_slice(slice);
     Ok(i32::from_le_bytes(arr))
 }
 
 fn read_u64(buf: &[u8], off: usize) -> Result<u64, ProtoError> {
-    let slice = buf
-        .get(off..off + 8)
-        .ok_or(ProtoError::BadLength { expected: WIRE_SIZE, got: buf.len() })?;
+    let slice = buf.get(off..off + 8).ok_or(ProtoError::BadLength {
+        expected: WIRE_SIZE,
+        got: buf.len(),
+    })?;
     let mut arr = [0u8; 8];
     arr.copy_from_slice(slice);
     Ok(u64::from_le_bytes(arr))
@@ -623,15 +663,24 @@ mod tests {
     fn reject_short_or_long_frames() {
         assert!(matches!(
             AhbMsg::decode(&[0u8; 55]),
-            Err(ProtoError::BadLength { expected: WIRE_SIZE, got: 55 })
+            Err(ProtoError::BadLength {
+                expected: WIRE_SIZE,
+                got: 55
+            })
         ));
         assert!(matches!(
             AhbMsg::decode(&[0u8; 60]),
-            Err(ProtoError::BadLength { expected: WIRE_SIZE, got: 60 })
+            Err(ProtoError::BadLength {
+                expected: WIRE_SIZE,
+                got: 60
+            })
         ));
         assert!(matches!(
             AhbMsg::decode(&[]),
-            Err(ProtoError::BadLength { expected: WIRE_SIZE, got: 0 })
+            Err(ProtoError::BadLength {
+                expected: WIRE_SIZE,
+                got: 0
+            })
         ));
     }
 
@@ -670,7 +719,11 @@ mod tests {
         let hello = AhbMsg::new(Opcode::Hello, 1);
         assert!(matches!(
             validate_fds(&hello, 1),
-            Err(ProtoError::WrongFdCount { opcode: Opcode::Hello, got: 1, .. })
+            Err(ProtoError::WrongFdCount {
+                opcode: Opcode::Hello,
+                got: 1,
+                ..
+            })
         ));
 
         let alloc_reply_ok = AhbMsg {
@@ -679,7 +732,11 @@ mod tests {
         };
         assert!(matches!(
             validate_fds(&alloc_reply_ok, 0),
-            Err(ProtoError::WrongFdCount { opcode: Opcode::AllocReply, got: 0, .. })
+            Err(ProtoError::WrongFdCount {
+                opcode: Opcode::AllocReply,
+                got: 0,
+                ..
+            })
         ));
 
         let present_flag_mismatch = AhbMsg {
@@ -688,7 +745,11 @@ mod tests {
         };
         assert!(matches!(
             validate_fds(&present_flag_mismatch, 0),
-            Err(ProtoError::WrongFdCount { opcode: Opcode::Present, got: 0, .. })
+            Err(ProtoError::WrongFdCount {
+                opcode: Opcode::Present,
+                got: 0,
+                ..
+            })
         ));
 
         let (a, b) = seqpacket_pair().expect("socketpair");
@@ -698,7 +759,11 @@ mod tests {
         send_raw_fds(a.as_fd(), &bad_payload, &[pr.as_fd()]).expect("raw send");
         assert!(matches!(
             recv_msg(b.as_fd()),
-            Err(ProtoError::WrongFdCount { opcode: Opcode::Hello, got: 1, .. })
+            Err(ProtoError::WrongFdCount {
+                opcode: Opcode::Hello,
+                got: 1,
+                ..
+            })
         ));
     }
 
@@ -763,10 +828,14 @@ mod tests {
         let mut rx_memfd = File::from(got_fds.pop().expect("memfd fd"));
 
         let mut orig_memfd = mfd;
-        orig_memfd.write_all(b"MEMFD-TWO-FD-CHECK").expect("write orig memfd");
+        orig_memfd
+            .write_all(b"MEMFD-TWO-FD-CHECK")
+            .expect("write orig memfd");
         let mut mbuf = [0u8; 18];
         use std::io::Seek;
-        rx_memfd.seek(std::io::SeekFrom::Start(0)).expect("seek memfd");
+        rx_memfd
+            .seek(std::io::SeekFrom::Start(0))
+            .expect("seek memfd");
         rx_memfd.read_exact(&mut mbuf).expect("read rx memfd");
         assert_eq!(&mbuf, b"MEMFD-TWO-FD-CHECK");
 
@@ -815,7 +884,11 @@ mod tests {
 
     fn parse_hex_fixture(content: &str) -> (String, Vec<u8>) {
         let mut lines = content.lines();
-        let header = lines.next().expect("fixture header line").trim().to_string();
+        let header = lines
+            .next()
+            .expect("fixture header line")
+            .trim()
+            .to_string();
         let mut bytes = Vec::new();
         for line in lines {
             for tok in line.split_whitespace() {
@@ -866,17 +939,33 @@ mod tests {
             .map(|e| e.expect("dir entry").path())
             .filter(|p| {
                 p.extension().and_then(|s| s.to_str()) == Some("hex")
-                    && !p.file_name().and_then(|s| s.to_str()).unwrap_or("").starts_with("invalid-")
+                    && !p
+                        .file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("")
+                        .starts_with("invalid-")
             })
             .collect();
         entries.sort();
-        assert!(entries.len() >= 6, "expected >= 6 valid vectors, got {}", entries.len());
+        assert!(
+            entries.len() >= 6,
+            "expected >= 6 valid vectors, got {}",
+            entries.len()
+        );
         for path in entries {
             let content = std::fs::read_to_string(&path).expect("read fixture");
             let (header, bytes) = parse_hex_fixture(&content);
             let msg = parse_msg_header(&header);
-            assert_eq!(msg.to_bytes().as_slice(), bytes.as_slice(), "encode mismatch in {path:?}");
-            assert_eq!(AhbMsg::decode(&bytes).expect("decode"), msg, "decode mismatch in {path:?}");
+            assert_eq!(
+                msg.to_bytes().as_slice(),
+                bytes.as_slice(),
+                "encode mismatch in {path:?}"
+            );
+            assert_eq!(
+                AhbMsg::decode(&bytes).expect("decode"),
+                msg,
+                "decode mismatch in {path:?}"
+            );
             count += 1;
         }
         assert!(count >= 6);
@@ -890,11 +979,18 @@ mod tests {
             .map(|e| e.expect("dir entry").path())
             .filter(|p| {
                 p.extension().and_then(|s| s.to_str()) == Some("hex")
-                    && p.file_name().and_then(|s| s.to_str()).unwrap_or("").starts_with("invalid-")
+                    && p.file_name()
+                        .and_then(|s| s.to_str())
+                        .unwrap_or("")
+                        .starts_with("invalid-")
             })
             .collect();
         entries.sort();
-        assert!(entries.len() >= 3, "expected >= 3 invalid vectors, got {}", entries.len());
+        assert!(
+            entries.len() >= 3,
+            "expected >= 3 invalid vectors, got {}",
+            entries.len()
+        );
         for path in entries {
             let content = std::fs::read_to_string(&path).expect("read invalid fixture");
             let (_header, bytes) = parse_hex_fixture(&content);

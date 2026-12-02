@@ -21,9 +21,7 @@ use std::{
     },
 };
 
-use lodos_wl::{
-    ahb_server::{serve, AhbConnection, PresentSink, PresentedFrame},
-};
+use lodos_wl::ahb_server::{serve, AhbConnection, PresentSink, PresentedFrame};
 
 struct SeqpacketListener {
     fd: OwnedFd,
@@ -33,10 +31,16 @@ struct SeqpacketListener {
 impl SeqpacketListener {
     fn bind(path: &Path) -> io::Result<Self> {
         let path_str = path.to_str().ok_or_else(|| {
-            io::Error::new(io::ErrorKind::InvalidInput, "socket path is not valid UTF-8")
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "socket path is not valid UTF-8",
+            )
         })?;
         let c_path = CString::new(path_str).map_err(|_| {
-            io::Error::new(io::ErrorKind::InvalidInput, "socket path contains interior NUL")
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "socket path contains interior NUL",
+            )
         })?;
 
         // Remove stale socket path if it exists.
@@ -47,7 +51,8 @@ impl SeqpacketListener {
         }
 
         // SAFETY: `libc::socket` takes integer domain/type/protocol constants and returns a new fd or -1.
-        let raw_fd = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
+        let raw_fd =
+            unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
         if raw_fd < 0 {
             return Err(io::Error::last_os_error());
         }

@@ -94,14 +94,23 @@ mod android {
             count: i32,
             num: *mut i32,
         ) -> u32;
-        fn eglCreatePbufferSurface(dpy: *mut c_void, cfg: *mut c_void, attribs: *const i32) -> *mut c_void;
+        fn eglCreatePbufferSurface(
+            dpy: *mut c_void,
+            cfg: *mut c_void,
+            attribs: *const i32,
+        ) -> *mut c_void;
         fn eglCreateContext(
             dpy: *mut c_void,
             cfg: *mut c_void,
             share: *mut c_void,
             attribs: *const i32,
         ) -> *mut c_void;
-        fn eglMakeCurrent(dpy: *mut c_void, draw: *mut c_void, read: *mut c_void, ctx: *mut c_void) -> u32;
+        fn eglMakeCurrent(
+            dpy: *mut c_void,
+            draw: *mut c_void,
+            read: *mut c_void,
+            ctx: *mut c_void,
+        ) -> u32;
         fn eglGetError() -> i32;
         fn eglDestroyContext(dpy: *mut c_void, ctx: *mut c_void) -> u32;
         fn eglDestroySurface(dpy: *mut c_void, surf: *mut c_void) -> u32;
@@ -189,8 +198,16 @@ mod android {
         if ok == 0 {
             let mut buf = [0u8; 512];
             let mut len = 0i32;
-            glGetShaderInfoLog(s, buf.len() as i32, &mut len, buf.as_mut_ptr() as *mut c_char);
-            return Err(format!("shader compile failed: {}", String::from_utf8_lossy(&buf[..len.max(0) as usize])));
+            glGetShaderInfoLog(
+                s,
+                buf.len() as i32,
+                &mut len,
+                buf.as_mut_ptr() as *mut c_char,
+            );
+            return Err(format!(
+                "shader compile failed: {}",
+                String::from_utf8_lossy(&buf[..len.max(0) as usize])
+            ));
         }
         Ok(s)
     }
@@ -208,8 +225,16 @@ mod android {
         if ok == 0 {
             let mut buf = [0u8; 512];
             let mut len = 0i32;
-            glGetProgramInfoLog(prog, buf.len() as i32, &mut len, buf.as_mut_ptr() as *mut c_char);
-            return Err(format!("program link failed: {}", String::from_utf8_lossy(&buf[..len.max(0) as usize])));
+            glGetProgramInfoLog(
+                prog,
+                buf.len() as i32,
+                &mut len,
+                buf.as_mut_ptr() as *mut c_char,
+            );
+            return Err(format!(
+                "program link failed: {}",
+                String::from_utf8_lossy(&buf[..len.max(0) as usize])
+            ));
         }
         Ok(prog)
     }
@@ -222,7 +247,9 @@ mod android {
             height: SIZE as u32,
             layers: 1,
             format: AHB_FORMAT_R8G8B8A8_UNORM,
-            usage: AHB_USAGE_CPU_WRITE_OFTEN | AHB_USAGE_GPU_SAMPLED_IMAGE | AHB_USAGE_GPU_COLOR_OUTPUT,
+            usage: AHB_USAGE_CPU_WRITE_OFTEN
+                | AHB_USAGE_GPU_SAMPLED_IMAGE
+                | AHB_USAGE_GPU_COLOR_OUTPUT,
             ..Default::default()
         };
         let mut ahb: *mut c_void = ptr::null_mut();
@@ -262,9 +289,18 @@ mod android {
         }
         eglBindAPI(EGL_OPENGL_ES_API);
         let cfg_attribs = [
-            EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
-            EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-            EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8,
+            EGL_SURFACE_TYPE,
+            EGL_PBUFFER_BIT,
+            EGL_RENDERABLE_TYPE,
+            EGL_OPENGL_ES3_BIT,
+            EGL_RED_SIZE,
+            8,
+            EGL_GREEN_SIZE,
+            8,
+            EGL_BLUE_SIZE,
+            8,
+            EGL_ALPHA_SIZE,
+            8,
             EGL_NONE,
         ];
         let mut cfg: *mut c_void = ptr::null_mut();
@@ -294,12 +330,28 @@ mod android {
         let mut fbo_tex = 0u32;
         glGenTextures(1, &mut fbo_tex);
         glBindTexture(GL_TEXTURE_2D, fbo_tex);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA as i32, SIZE, SIZE, 0, GL_RGBA, GL_UNSIGNED_BYTE, ptr::null());
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA as i32,
+            SIZE,
+            SIZE,
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            ptr::null(),
+        );
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         let mut fbo = 0u32;
         glGenFramebuffers(1, &mut fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbo_tex, 0);
+        glFramebufferTexture2D(
+            GL_FRAMEBUFFER,
+            GL_COLOR_ATTACHMENT0,
+            GL_TEXTURE_2D,
+            fbo_tex,
+            0,
+        );
         let status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         if status != GL_FRAMEBUFFER_COMPLETE {
             return Err(format!("FBO incomplete: 0x{status:X}"));
@@ -316,7 +368,15 @@ mod android {
         glClear(GL_COLOR_BUFFER_BIT);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         let mut out = [0u8; 4];
-        glReadPixels(SIZE / 2, SIZE / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, out.as_mut_ptr() as *mut c_void);
+        glReadPixels(
+            SIZE / 2,
+            SIZE / 2,
+            1,
+            1,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            out.as_mut_ptr() as *mut c_void,
+        );
         let gl_err = glGetError();
         if gl_err != GL_NO_ERROR {
             return Err(format!("GL error 0x{gl_err:X} after draw/readback"));

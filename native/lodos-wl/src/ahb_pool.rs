@@ -7,8 +7,7 @@
 
 use std::{
     collections::BTreeMap,
-    fmt,
-    io,
+    fmt, io,
     os::unix::io::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd},
 };
 
@@ -99,8 +98,13 @@ impl SlotState {
 /// Errors returned by [`BufferAllocator`] and [`SlotPool`] state transitions.
 #[derive(Debug)]
 pub enum PoolError {
-    InvalidDimensions { width: u32, height: u32 },
-    PoolFull { max_slots: usize },
+    InvalidDimensions {
+        width: u32,
+        height: u32,
+    },
+    PoolFull {
+        max_slots: usize,
+    },
     UnknownSlot(u32),
     IllegalTransition {
         slot_id: u32,
@@ -120,8 +124,15 @@ impl fmt::Display for PoolError {
                 write!(f, "slot pool exhausted (max_slots={max_slots})")
             }
             Self::UnknownSlot(id) => write!(f, "unknown or free slot id {id}"),
-            Self::IllegalTransition { slot_id, from, action } => {
-                write!(f, "illegal action '{action}' on slot {slot_id} in state {from:?}")
+            Self::IllegalTransition {
+                slot_id,
+                from,
+                action,
+            } => {
+                write!(
+                    f,
+                    "illegal action '{action}' on slot {slot_id} in state {from:?}"
+                )
             }
             Self::AllocFailed(e) => write!(f, "buffer allocation failed: {e}"),
         }
@@ -145,7 +156,13 @@ impl From<io::Error> for PoolError {
 
 /// Abstraction over buffer backing allocation (`MemfdAllocator` on PC, `AHardwareBuffer` on Android).
 pub trait BufferAllocator {
-    fn alloc(&mut self, w: u32, h: u32, format: u32, usage: u64) -> Result<AllocatedBuffer, PoolError>;
+    fn alloc(
+        &mut self,
+        w: u32,
+        h: u32,
+        format: u32,
+        usage: u64,
+    ) -> Result<AllocatedBuffer, PoolError>;
 }
 
 /// PC Linux test allocator backed by `memfd_create` + `ftruncate` with 64-byte row alignment.
@@ -169,20 +186,42 @@ impl MemfdAllocator {
 
 #[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
 impl BufferAllocator for MemfdAllocator {
-    fn alloc(&mut self, w: u32, h: u32, format: u32, _usage: u64) -> Result<AllocatedBuffer, PoolError> {
+    fn alloc(
+        &mut self,
+        w: u32,
+        h: u32,
+        format: u32,
+        _usage: u64,
+    ) -> Result<AllocatedBuffer, PoolError> {
         if w == 0 || h == 0 {
-            return Err(PoolError::InvalidDimensions { width: w, height: h });
+            return Err(PoolError::InvalidDimensions {
+                width: w,
+                height: h,
+            });
         }
-        let stride_bytes = Self::aligned_stride(w)
-            .ok_or(PoolError::InvalidDimensions { width: w, height: h })?;
-        let size_bytes = (stride_bytes as usize)
-            .checked_mul(h as usize)
-            .ok_or(PoolError::InvalidDimensions { width: w, height: h })?;
+        let stride_bytes = Self::aligned_stride(w).ok_or(PoolError::InvalidDimensions {
+            width: w,
+            height: h,
+        })?;
+        let size_bytes = (stride_bytes as usize).checked_mul(h as usize).ok_or(
+            PoolError::InvalidDimensions {
+                width: w,
+                height: h,
+            },
+        )?;
 
         // T289: LODOS_AHB_DMAHEAP=<name|path> allocates the slot from a real dma-heap (phone; no memfd fallback).
         if let Ok(heap) = std::env::var("LODOS_AHB_DMAHEAP") {
             let fd = dmaheap_alloc(&heap, size_bytes)?;
-            return Ok(AllocatedBuffer { fd, width: w, height: h, stride_bytes, format, modifier: 0, size_bytes });
+            return Ok(AllocatedBuffer {
+                fd,
+                width: w,
+                height: h,
+                stride_bytes,
+                format,
+                modifier: 0,
+                size_bytes,
+            });
         }
         let name = b"lodos_ahb_slot\0";
         // SAFETY: `name` is NUL-terminated static string; kernel creates a new memfd on Linux.
@@ -198,9 +237,13 @@ impl BufferAllocator for MemfdAllocator {
         }
         // SAFETY: `memfd_create` succeeded and returned an owned open fd.
         let fd = unsafe { OwnedFd::from_raw_fd(raw_fd as RawFd) };
-        let len_off: libc::off_t = size_bytes
-            .try_into()
-            .map_err(|_| PoolError::InvalidDimensions { width: w, height: h })?;
+        let len_off: libc::off_t =
+            size_bytes
+                .try_into()
+                .map_err(|_| PoolError::InvalidDimensions {
+                    width: w,
+                    height: h,
+                })?;
         // SAFETY: `fd` is a valid open writable memfd; `ftruncate` sets its byte length.
         let rc = unsafe { libc::ftruncate(fd.as_raw_fd(), len_off) };
         if rc < 0 {
@@ -237,9 +280,17 @@ pub fn dmaheap_alloc(heap: &str, size_bytes: usize) -> Result<OwnedFd, PoolError
     }
     const DMA_HEAP_IOCTL_ALLOC: libc::Ioctl = 0xC018_4800u32 as libc::Ioctl; // _IOWR('H', 0, struct dma_heap_allocation_data)
     let err = || PoolError::AllocFailed(io::Error::last_os_error());
-    let path = if heap.starts_with('/') { heap.to_string() } else { format!("/dev/dma_heap/{heap}") };
-    let cpath = std::ffi::CString::new(path)
-        .map_err(|_| PoolError::AllocFailed(io::Error::new(io::ErrorKind::InvalidInput, "heap name has NUL")))?;
+    let path = if heap.starts_with('/') {
+        heap.to_string()
+    } else {
+        format!("/dev/dma_heap/{heap}")
+    };
+    let cpath = std::ffi::CString::new(path).map_err(|_| {
+        PoolError::AllocFailed(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "heap name has NUL",
+        ))
+    })?;
     // SAFETY: plain syscalls; struct layout matches linux/dma-heap.h; the heap fd is owned and closed on drop.
     unsafe {
         let dev = libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC);
@@ -286,7 +337,12 @@ fn udmabuf_from_memfd(memfd: OwnedFd, size_bytes: usize) -> Result<OwnedFd, Pool
             return Err(err());
         }
         let dev = OwnedFd::from_raw_fd(dev);
-        let arg = UdmabufCreate { memfd: memfd.as_raw_fd() as u32, flags: 1 /* CLOEXEC */, offset: 0, size: size as u64 };
+        let arg = UdmabufCreate {
+            memfd: memfd.as_raw_fd() as u32,
+            flags: 1, /* CLOEXEC */
+            offset: 0,
+            size: size as u64,
+        };
         let fd = libc::ioctl(dev.as_raw_fd(), UDMABUF_CREATE as _, &arg);
         if fd < 0 {
             return Err(err());
@@ -322,7 +378,10 @@ impl SlotPool {
     }
 
     pub fn active_count(&self) -> usize {
-        self.slots.iter().filter(|s| !matches!(s, SlotState::Free)).count()
+        self.slots
+            .iter()
+            .filter(|s| !matches!(s, SlotState::Free))
+            .count()
     }
 
     pub fn state_of(&self, slot_id: u32) -> Option<SlotStateKind> {
@@ -358,8 +417,15 @@ impl SlotPool {
     }
 
     /// Marks a `GuestOwned` slot as `Presented` with an optional `acquire_fence`.
-    pub fn present(&mut self, slot_id: u32, acquire_fence: Option<OwnedFd>) -> Result<(), PoolError> {
-        let slot = self.slots.get_mut(slot_id as usize).ok_or(PoolError::UnknownSlot(slot_id))?;
+    pub fn present(
+        &mut self,
+        slot_id: u32,
+        acquire_fence: Option<OwnedFd>,
+    ) -> Result<(), PoolError> {
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(PoolError::UnknownSlot(slot_id))?;
         let prev = std::mem::replace(slot, SlotState::Free);
         match prev {
             SlotState::GuestOwned { buf } => {
@@ -382,9 +448,15 @@ impl SlotPool {
     }
 
     /// Transitions `Presented -> HostSampling`, returning `(buffer_ref, acquire_fence)`.
-    pub fn begin_sampling(&mut self, slot_id: u32) -> Result<(&AllocatedBuffer, Option<OwnedFd>), PoolError> {
+    pub fn begin_sampling(
+        &mut self,
+        slot_id: u32,
+    ) -> Result<(&AllocatedBuffer, Option<OwnedFd>), PoolError> {
         let idx = slot_id as usize;
-        let slot = self.slots.get_mut(idx).ok_or(PoolError::UnknownSlot(slot_id))?;
+        let slot = self
+            .slots
+            .get_mut(idx)
+            .ok_or(PoolError::UnknownSlot(slot_id))?;
         let prev = std::mem::replace(slot, SlotState::Free);
         let fence = match prev {
             SlotState::Presented { buf, acquire_fence } => {
@@ -411,8 +483,15 @@ impl SlotPool {
     }
 
     /// Transitions `HostSampling -> Released`, storing an optional host `release_fence`.
-    pub fn finish_sampling(&mut self, slot_id: u32, release_fence: Option<OwnedFd>) -> Result<(), PoolError> {
-        let slot = self.slots.get_mut(slot_id as usize).ok_or(PoolError::UnknownSlot(slot_id))?;
+    pub fn finish_sampling(
+        &mut self,
+        slot_id: u32,
+        release_fence: Option<OwnedFd>,
+    ) -> Result<(), PoolError> {
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(PoolError::UnknownSlot(slot_id))?;
         let prev = std::mem::replace(slot, SlotState::Free);
         match prev {
             SlotState::HostSampling { buf } => {
@@ -436,7 +515,10 @@ impl SlotPool {
 
     /// Transitions `Released -> GuestOwned`, yielding any `release_fence` to send back to the guest.
     pub fn acquire_released(&mut self, slot_id: u32) -> Result<Option<OwnedFd>, PoolError> {
-        let slot = self.slots.get_mut(slot_id as usize).ok_or(PoolError::UnknownSlot(slot_id))?;
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(PoolError::UnknownSlot(slot_id))?;
         let prev = std::mem::replace(slot, SlotState::Free);
         match prev {
             SlotState::Released { buf, release_fence } => {
@@ -460,7 +542,10 @@ impl SlotPool {
 
     /// Frees an active slot (`any non-Free -> Free`), dropping its buffer and any pending fence fd.
     pub fn free_slot(&mut self, slot_id: u32) -> Result<(), PoolError> {
-        let slot = self.slots.get_mut(slot_id as usize).ok_or(PoolError::UnknownSlot(slot_id))?;
+        let slot = self
+            .slots
+            .get_mut(slot_id as usize)
+            .ok_or(PoolError::UnknownSlot(slot_id))?;
         if matches!(slot, SlotState::Free) {
             return Err(PoolError::UnknownSlot(slot_id));
         }
@@ -556,21 +641,48 @@ mod tests {
         };
         let fd = dmaheap_alloc(&heap, 5000).expect("dma-heap alloc");
         // SAFETY: shared RW mapping of the 8192-byte dma-buf, unmapped below.
-        let p = unsafe { libc::mmap(std::ptr::null_mut(), 8192, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd.as_raw_fd(), 0) };
+        let p = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                8192,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd.as_raw_fd(),
+                0,
+            )
+        };
         assert_ne!(p, libc::MAP_FAILED);
-        unsafe { *(p as *mut u8) = 7; assert_eq!(*(p as *const u8), 7); libc::munmap(p, 8192) };
+        unsafe {
+            *(p as *mut u8) = 7;
+            assert_eq!(*(p as *const u8), 7);
+            libc::munmap(p, 8192)
+        };
     }
 
     #[test]
     fn udmabuf_wrap_shares_memfd_pages() {
-        let buf = MemfdAllocator.alloc(16, 4, 0x3432_4241, 0).expect("memfd alloc");
+        let buf = MemfdAllocator
+            .alloc(16, 4, 0x3432_4241, 0)
+            .expect("memfd alloc");
         // SAFETY: valid fd and 1-byte source buffer.
-        assert_eq!(unsafe { libc::pwrite(buf.fd.as_raw_fd(), b"\xab".as_ptr().cast(), 1, 0) }, 1);
+        assert_eq!(
+            unsafe { libc::pwrite(buf.fd.as_raw_fd(), b"\xab".as_ptr().cast(), 1, 0) },
+            1
+        );
         let Ok(u) = udmabuf_from_memfd(buf.try_clone_fd().unwrap(), buf.size_bytes) else {
             return; // no /dev/udmabuf access on this host
         };
         // SAFETY: read-only mapping of the udmabuf fd, unmapped below.
-        let p = unsafe { libc::mmap(std::ptr::null_mut(), 4096, libc::PROT_READ, libc::MAP_SHARED, u.as_raw_fd(), 0) };
+        let p = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                4096,
+                libc::PROT_READ,
+                libc::MAP_SHARED,
+                u.as_raw_fd(),
+                0,
+            )
+        };
         assert_ne!(p, libc::MAP_FAILED);
         assert_eq!(unsafe { *(p as *const u8) }, 0xab);
         unsafe { libc::munmap(p, 4096) };
@@ -636,7 +748,9 @@ mod tests {
 
     impl PipeAllocator {
         fn take_buffer_probe(&mut self) -> OwnedFd {
-            self.buffer_probe.take().expect("alloc must set a buffer probe")
+            self.buffer_probe
+                .take()
+                .expect("alloc must set a buffer probe")
         }
     }
 
@@ -658,7 +772,8 @@ mod tests {
         assert_eq!(pool.state_of(slot_id), Some(SlotStateKind::HostSampling));
 
         let rel = make_pipe_read_end();
-        pool.finish_sampling(slot_id, Some(rel)).expect("finish_sampling");
+        pool.finish_sampling(slot_id, Some(rel))
+            .expect("finish_sampling");
         assert_eq!(pool.state_of(slot_id), Some(SlotStateKind::Released));
 
         let got_rel = pool.acquire_released(slot_id).expect("acquire_released");
@@ -675,7 +790,9 @@ mod tests {
         let mut pool = SlotPool::new(1, DEFAULT_MAX_SLOTS);
         let (id, _) = pool.alloc_slot(&mut alloc, 16, 16, 1, 0).expect("alloc");
         pool.present(id, None).expect("first present");
-        let err = pool.present(id, None).expect_err("second present must fail");
+        let err = pool
+            .present(id, None)
+            .expect_err("second present must fail");
         assert!(matches!(
             err,
             PoolError::IllegalTransition {
@@ -691,14 +808,19 @@ mod tests {
         let mut alloc = MemfdAllocator;
         let mut pool = SlotPool::new(1, DEFAULT_MAX_SLOTS);
         assert!(matches!(pool.free_slot(0), Err(PoolError::UnknownSlot(0))));
-        assert!(matches!(pool.free_slot(99), Err(PoolError::UnknownSlot(99))));
+        assert!(matches!(
+            pool.free_slot(99),
+            Err(PoolError::UnknownSlot(99))
+        ));
         assert!(matches!(
             pool.finish_sampling(2, None),
             Err(PoolError::UnknownSlot(2))
         ));
 
         let (id, _) = pool.alloc_slot(&mut alloc, 8, 8, 1, 0).expect("alloc");
-        let err = pool.acquire_released(id).expect_err("cannot acquire GuestOwned");
+        let err = pool
+            .acquire_released(id)
+            .expect_err("cannot acquire GuestOwned");
         assert!(matches!(
             err,
             PoolError::IllegalTransition {
@@ -750,8 +872,14 @@ mod tests {
     fn multi_surface_pool_isolation() {
         let mut alloc = MemfdAllocator;
         let mut mgr = MultiSurfacePool::new(3);
-        let (a0, _) = mgr.pool_mut(101).alloc_slot(&mut alloc, 16, 16, 1, 0).expect("a0");
-        let (b0, _) = mgr.pool_mut(202).alloc_slot(&mut alloc, 32, 32, 1, 0).expect("b0");
+        let (a0, _) = mgr
+            .pool_mut(101)
+            .alloc_slot(&mut alloc, 16, 16, 1, 0)
+            .expect("a0");
+        let (b0, _) = mgr
+            .pool_mut(202)
+            .alloc_slot(&mut alloc, 32, 32, 1, 0)
+            .expect("b0");
         assert_eq!((a0, b0), (0, 0));
         assert_eq!(mgr.surface_count(), 2);
         mgr.remove_surface(101);
@@ -765,11 +893,17 @@ mod tests {
         let mut pool = SlotPool::new(1, 3);
         assert!(matches!(
             pool.alloc_slot(&mut alloc, 0, 100, 1, 0),
-            Err(PoolError::InvalidDimensions { width: 0, height: 100 })
+            Err(PoolError::InvalidDimensions {
+                width: 0,
+                height: 100
+            })
         ));
         assert!(matches!(
             pool.alloc_slot(&mut alloc, 100, 0, 1, 0),
-            Err(PoolError::InvalidDimensions { width: 100, height: 0 })
+            Err(PoolError::InvalidDimensions {
+                width: 100,
+                height: 0
+            })
         ));
     }
 
@@ -856,7 +990,13 @@ mod tests {
     }
 
     impl BufferAllocator for FailingAllocator {
-        fn alloc(&mut self, w: u32, h: u32, format: u32, usage: u64) -> Result<AllocatedBuffer, PoolError> {
+        fn alloc(
+            &mut self,
+            w: u32,
+            h: u32,
+            format: u32,
+            usage: u64,
+        ) -> Result<AllocatedBuffer, PoolError> {
             self.calls += 1;
             if self.calls == self.fail_on_call {
                 return Err(PoolError::AllocFailed(io::Error::new(
