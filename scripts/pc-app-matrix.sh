@@ -124,7 +124,7 @@ L = sys.argv[1]
 RUNS = int(sys.argv[2])
 TIMEOUT = int(sys.argv[3])
 
-# (canonical_name, candidate_binaries)
+# (canonical_name, candidate_commands) where each candidate is a binary name or [binary, arg, ...]
 APPS = [
     ("nautilus", ["nautilus"]),
     ("gnome-text-editor", ["gnome-text-editor"]),
@@ -132,7 +132,11 @@ APPS = [
     ("gnome-control-center", ["gnome-control-center"]),
     ("gnome-calculator", ["gnome-calculator"]),
     ("loupe", ["loupe", "eog"]),
-    ("epiphany", ["epiphany", "epiphany-browser", "firefox-esr"]),
+    ("epiphany", ["epiphany", "epiphany-browser"]),
+    ("firefox-esr", ["firefox-esr"]),
+    ("libreoffice-writer", [["libreoffice", "--writer"]]),
+    ("papers", ["papers", "evince"]),
+    ("file-roller", ["file-roller"]),
 ]
 
 wl_re = re.compile(r"^\[[ 0-9]+\.[0-9]+\]\s")
@@ -144,9 +148,10 @@ commit_re = re.compile(r"wl_surface[#@](\d+)\.commit\(\)")
 
 def which_any(cands):
     for c in cands:
-        p = shutil.which(c)
+        argv = list(c) if isinstance(c, (list, tuple)) else [c]
+        p = shutil.which(argv[0])
         if p:
-            return c, p
+            return " ".join(argv), [p] + argv[1:]
     return None, None
 
 def measure_once(cmd, extra_env, cache_dir, timeout_s=TIMEOUT):
@@ -314,10 +319,10 @@ def parse_dbus_log(path):
 results = []
 print("=== MATRIX RUNS ===", flush=True)
 for name, cands in APPS:
-    bin_name, bin_path = which_any(cands)
-    if not bin_path:
+    bin_name, bin_cmd = which_any(cands)
+    if not bin_cmd:
         results.append({
-            "app": name, "bin": None, "status": "MISSING",
+            "app": name, "bin": None, "cmd": None, "status": "MISSING",
             "cold_ms": "-", "warm_ms": "-", "runs": [], "err0": "",
         })
         print(f"DETAIL app={name} bin=MISSING", flush=True)
@@ -326,7 +331,7 @@ for name, cands in APPS:
     os.makedirs(cdir, exist_ok=True)
     run_list = []
     for i in range(1, RUNS + 1):
-        r = measure_once([bin_path], {}, cdir)
+        r = measure_once(bin_cmd, {}, cdir)
         run_list.append(r)
         print(
             f"DETAIL app={name} bin={bin_name} run={i}/{RUNS} status={r['status']} "
@@ -349,7 +354,7 @@ for name, cands in APPS:
         cold_ms = "-"
         warm_ms = "-"
     results.append({
-        "app": name, "bin": bin_name, "status": st,
+        "app": name, "bin": bin_name, "cmd": bin_cmd, "status": st,
         "cold_ms": cold_ms, "warm_ms": warm_ms,
         "runs": run_list, "err0": next((r["err0"] for r in run_list if r["err0"]), ""),
     })
@@ -364,7 +369,7 @@ gsk_renderer_msg = ""
 
 if slowest:
     sname = slowest["app"]
-    sbin = shutil.which(slowest["bin"])
+    scmd = slowest["cmd"]
     print(f"=== SLOWEST APP DIAGNOSTICS: {sname} ===", flush=True)
 
     # 1) GSK default renderer check
@@ -372,7 +377,7 @@ if slowest:
     gsk_env["GSK_DEBUG"] = "renderer"
     gsk_env["XDG_CACHE_HOME"] = os.path.join(L, "cache-gsk-probe")
     os.makedirs(gsk_env["XDG_CACHE_HOME"], exist_ok=True)
-    gp = subprocess.Popen([sbin], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=gsk_env, text=True, errors="replace", start_new_session=True)
+    gp = subprocess.Popen(scmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=gsk_env, text=True, errors="replace", start_new_session=True)
     time.sleep(1.8)
     try:
         os.killpg(gp.pid, signal.SIGTERM)
@@ -398,7 +403,7 @@ if slowest:
     c_mon = os.path.join(L, "cache-mon")
     os.makedirs(c_mon, exist_ok=True)
     fc_before = fontconfig_snapshot(c_mon)
-    mon_r = measure_once([sbin], {}, c_mon)
+    mon_r = measure_once(scmd, {}, c_mon)
     time.sleep(0.25)
     try:
         os.killpg(mon_p.pid, signal.SIGTERM)
@@ -431,9 +436,9 @@ if slowest:
     for label, extra in ab_cases:
         cdir = os.path.join(L, f"cache-ab-{label.replace('=', '_')}")
         os.makedirs(cdir, exist_ok=True)
-        r1 = measure_once([sbin], extra, cdir)
-        r2 = measure_once([sbin], extra, cdir)
-        r3 = measure_once([sbin], extra, cdir)
+        r1 = measure_once(scmd, extra, cdir)
+        r2 = measure_once(scmd, extra, cdir)
+        r3 = measure_once(scmd, extra, cdir)
         wvals = [x["ms"] for x in (r2, r3) if x["status"] == "OK" and x["ms"] is not None]
         w = int(statistics.median(wvals)) if wvals else None
         ab_summary[label] = {"cold_ms": r1["ms"], "warm_ms": w}
@@ -461,7 +466,7 @@ if slowest:
     base_warm = slowest["warm_ms"]
     cairo_cold = ab_summary.get("GSK_RENDERER=cairo", {}).get("cold_ms")
     cairo_warm = ab_summary.get("GSK_RENDERER=cairo", {}).get("warm_ms")
-    if isinstance(cairo_cold, int) and isinstance(base_cold, int):
+    if isinstance(cairo_cold, int) and isinstance(base_cold, int) and (base_cold - cairo_cold) > 150:
         saved_cold = base_cold - cairo_cold
         saved_warm = (base_warm - cairo_warm) if (isinstance(base_warm, int) and isinstance(cairo_warm, int)) else 0
         print(
@@ -470,9 +475,9 @@ if slowest:
             flush=True,
         )
     else:
-        print(f"TOP_CAUSE={sname} startup bottleneck cold={base_cold}ms warm={base_warm}ms ({gsk_renderer_msg})", flush=True)
+        print(f"TOP_CAUSE={sname} startup bottleneck cold={base_cold}ms warm={base_warm}ms ({gsk_renderer_msg or 'non-GSK / multi-process init'})", flush=True)
     print(
-        f"TOP_CAUSE=proot ptrace overhead + 254-lib dynamic linking on {sname} "
+        f"TOP_CAUSE=proot ptrace overhead + dynamic linking on {sname} "
         f"(dbus max_wait={dbus_info.get('max_wait_ms', 0)}ms no_reply={dbus_info.get('no_reply', 0)} fc_rebuilt={fc_rebuilt})",
         flush=True,
     )

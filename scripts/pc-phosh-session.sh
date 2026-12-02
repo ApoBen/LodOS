@@ -38,6 +38,8 @@ export GSETTINGS_BACKEND=memory XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE
 export GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo} GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local
 # WebKitGTK's sandbox cannot start under the rootless proot guest.
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+# T350: Firefox content sandbox crashes (SIGSEGV) under proot; force native Wayland + LibreOffice GTK3 VCL.
+export MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=${SAL_USE_VCLPLUGIN:-gtk3}
 echo "LODOS starting phoc -E phosh"
 # T308: LODOS_DBUS_MONITOR=<file> records every session-bus message (systemd1 calls) for docs/research/systemd1-shim-consumers.md
 MON=

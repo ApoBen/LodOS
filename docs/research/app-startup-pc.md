@@ -225,3 +225,36 @@ VERDICT_UID: adopt Running the desktop session as guest uid/gid 1000 (`proot -i 
 | `gnome-calculator` | 137 / 143 ms | 147 / 162 ms | 144 / 136 ms | OK |
 | `loupe` | 137 / 146 ms | 155 / 157 ms | 120 / 129 ms | OK |
 | `epiphany` | 291 / 236 ms | 325 / 295 ms | 252 / 241 ms | OK |
+
+---
+
+## Basic apps (T350)
+
+BASIC: APP=nautilus STATUS=OK COLD_MS=200
+BASIC: APP=gnome-text-editor STATUS=OK COLD_MS=183
+BASIC: APP=gnome-console STATUS=OK COLD_MS=174
+BASIC: APP=gnome-control-center STATUS=OK COLD_MS=504
+BASIC: APP=gnome-calculator STATUS=OK COLD_MS=145
+BASIC: APP=loupe STATUS=OK COLD_MS=152
+BASIC: APP=epiphany STATUS=OK COLD_MS=322
+BASIC: APP=firefox-esr STATUS=OK COLD_MS=984
+BASIC: APP=libreoffice-writer STATUS=OK COLD_MS=276
+BASIC: APP=papers STATUS=OK COLD_MS=191
+BASIC: APP=file-roller STATUS=OK COLD_MS=123
+
+### Packages & Env Fixes Applied (PC)
+
+- **Packages added to `scripts/pc-guest.sh` (`PKGS`, Debian Trixie, `--no-install-recommends`):** `firefox-esr` (`153.8.0esr-1~deb13u1`), `libreoffice-writer` (`4:26.8.3.1-0+deb13u1`), `libreoffice-gtk3` (`4:26.8.3.1-0+deb13u1`), `papers` (`48.3-1`, with `evince` fallback in `scripts/pc-app-matrix.sh`), `file-roller` (`44.5-1`). `libreoffice-writer` does not depend on a GTK VCL plugin under `--no-install-recommends` (`Enhances:` only); without `libreoffice-gtk3`, LibreOffice cannot speak native Wayland when `xwayland=false`.
+- **Firefox content sandbox under proot:** Without `MOZ_DISABLE_CONTENT_SANDBOX=1`, the parent browser window maps, but every spawned content process crashes immediately with `SIGSEGV` (`[GFX1]: no fonts - init: 1 fonts: 16 loader: 0`; `process ... exited on signal 11`). Exporting `MOZ_DISABLE_CONTENT_SANDBOX=1` and `MOZ_ENABLE_WAYLAND=1` keeps `forkserver`, `socket`, `rdd`, `utility`, and all `tab` processes alive with zero stderr warnings.
+- **LibreOffice VCL plugin:** Exporting `SAL_USE_VCLPLUGIN=gtk3` with `libreoffice-gtk3` opens `Untitled 1 — LibreOffice Writer` natively on Wayland in 276 ms cold / 306 ms warm (the single `Failed to open display` line on stderr is from the `oosplash` X11 splash wrapper before `soffice.bin` connects to Wayland).
+- **`papers` & `file-roller`:** Both are GTK4/libadwaita apps that inherit `GSK_RENDERER=cairo` and map cleanly with zero stderr warnings (191 ms and 123 ms cold).
+- **Applied in:** `scripts/pc-guest.sh` (`guest_env`), `scripts/pc-phosh-session.sh`, and `scripts/pc-guest-init.sh` (`session-env`).
+- **D-Bus & fontconfig (`firefox-esr`, slowest app):** `max_wait=0.32ms`, `no_reply=0`, `fc_rebuilt=False`.
+
+### Android Session Follow-up (`GuestSessionService.kt`)
+
+Android `GuestSessionService.kt` currently exports GTK4/WebKitGTK env vars (`GSK_RENDERER`, `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`, etc.) but does not yet set Firefox or LibreOffice env vars. When those packages are enabled on Android (also installing `libreoffice-gtk3` alongside `libreoffice-writer` under `--no-install-recommends`), add:
+
+APP_ENV_TODO: MOZ_ENABLE_WAYLAND=1
+APP_ENV_TODO: MOZ_DISABLE_CONTENT_SANDBOX=1
+APP_ENV_TODO: SAL_USE_VCLPLUGIN=gtk3
