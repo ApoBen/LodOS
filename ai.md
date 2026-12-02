@@ -466,3 +466,4 @@ P5 generalize + github + CI
 - 12-02 15:40 T316 a2 FAIL: PanVK kbase bo_export unimplemented (client segfault, DMABUF=0); hint added (AHB/dma-heap alloc + KBASE MEM_IMPORT UMM); a3 codex running
 - 12-02 15:50 +T339 (doing, codex, phone): Plan B smooth UI = zink GPU render + sw WSI wl_shm copy (MESA_VK_WSI_DEBUG=sw), wire into session; runs after T316 a3
 - 12-02 15:52 T316 deps +T339 (after a3, Plan B gets phone first)
+- 12-02 16:25 user: Codex may use all monthly quota (caps 100/100); agy resumes after cooldown
