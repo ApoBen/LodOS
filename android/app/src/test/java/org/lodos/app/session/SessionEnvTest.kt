@@ -19,4 +19,18 @@ class SessionEnvTest {
             assertTrue("GTK environment must precede D-Bus activation update", envIndex < dbusIndex)
         }
     }
+
+    @Test fun appEnvironmentPrecedesDbusActivationUpdateInBothSessionScripts() {
+        val expected = "export MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=gtk3"
+        listOf(
+            GuestSessionService.mobileShellScript("[]"),
+            GuestSessionService.gnomeShellScript("[]"),
+        ).forEach { script ->
+            val envIndex = script.indexOf(expected)
+            val dbusIndex = script.indexOf("dbus-update-activation-environment --all")
+            assertTrue("missing Firefox/LibreOffice environment export", envIndex >= 0)
+            assertTrue("missing D-Bus activation update", dbusIndex >= 0)
+            assertTrue("Firefox/LibreOffice environment must precede D-Bus activation update", envIndex < dbusIndex)
+        }
+    }
 }

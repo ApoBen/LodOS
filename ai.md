@@ -494,3 +494,4 @@ P5 generalize + github + CI
 - 12-02 18:12 user: zero-copy next. T345 reset todo a0 (deps T352). T316 deps -> T345,T350 (T351 removed: unrelated).
 - 12-02 18:25 user: video (Valve arm64 Steam on Android) -> +T354 research (agy, PC): find the Android Steam project, Valve arm64 Steam/Proton/FEX + gamescope reuse for LodOS.
 - 12-02 18:25 coord: T352 accept bug (searched build/ only, Mesa tree is third_party/src) fixed; accept PASS by coord.
+- 12-02 18:35 coord: ID clash: my T349 (Settings) overwrote reviewer T349 (PHONE APK GPU clients e2e) -> restored as T357. Zero-copy plan = T351 (running), not T350.
