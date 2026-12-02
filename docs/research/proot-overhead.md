@@ -134,3 +134,25 @@ For Windows/x86_64 games (Hangover ARM64EC/FEX, Box64+Wine), follow the GameNati
 4. **Phone `tawcroot` compatibility matrix (Phosh + PanVK + apt + Box64/Hangover):** Run Phosh/phoc GPU session, `gnome-text-editor`, `apt-get`, audio, IME, and Box64/Hangover under `tawcroot` on phone to verify `SIGSYS` safety with JIT/GPU/signals and `/run/lodos` sockets; expose as an opt-in "Fast container (tawcroot, experimental)" toggle in Settings if green.
 5. **Upstream `tawcroot` `getcwd` patch (T275):** Re-verify and prepare the T179 `getcwd` patch against `wmww/tawc` `main` per `UPSTREAM.md` so LodOS tracks upstream cleanly.
 6. **Zero-proot Game Mode launcher prototype (P2/P3):** Design and benchmark a ptrace-free direct `ld.so` launcher (with clean-room GPL-3 `LD_PRELOAD` shim, no proprietary `libredirect.so`) for Hangover/FEX/Box64 game sessions alongside the desktop container.
+
+## Phone results T348
+
+POCO X7 Pro, 2026-12-02. `scripts/phone-app-startup.sh` uses the app-private desktop rootfs, patched bundled proot, and first Wayland surface commit. It found three installed apps; gnome-console is not in this guest. Tawcroot binary was pushed to `/data/local/tmp/lodos/tawcroot` and copied into the app sandbox for probes. Its standalone benchmark helper exited with status 65 before producing metrics, so no microsecond comparison is available. `FORK_EXEC_US`, `STAT_US`, `OPEN_US`, and `GETDENTS_US` are therefore unmeasured on phone.
+
+BENCH=tawcroot STAT_US=NA OPEN_US=NA GETDENTS_US=NA FORK_EXEC_US=NA (bench helper exited 65)
+
+APP=nautilus RUNNER=proot-patched COLD_MS=10964 WARM_MS=9018
+APP=gnome-text-editor RUNNER=proot-patched COLD_MS=4619 WARM_MS=1390
+APP=gnome-calculator RUNNER=proot-patched COLD_MS=4726 WARM_MS=1528
+APP=nautilus RUNNER=tawcroot COLD_MS=0 WARM_MS=0 (not measured; startup harness only supports proot)
+APP=gnome-text-editor RUNNER=tawcroot COLD_MS=0 WARM_MS=0 (not measured; startup harness only supports proot)
+APP=gnome-calculator RUNNER=tawcroot COLD_MS=0 WARM_MS=0 (not measured; startup harness only supports proot; direct launch remained alive for 10s)
+APP=gnome-console RUNNER=proot-patched COLD_MS=0 WARM_MS=0 (not installed)
+APP=gnome-console RUNNER=tawcroot COLD_MS=0 WARM_MS=0 (not installed)
+
+COMPAT_phosh=fail:process started but exited 1 after Wayland protocol error; missing session bus/machine-id warnings
+COMPAT_panvk_zink_glmark2=fail:glmark2-es2-wayland and vkcube are absent from app rootfs
+COMPAT_apt_get_update=ok (tawcroot apt-get update -qq returned 0)
+COMPAT_box64=fail:box64 is absent from app rootfs
+
+VERDICT: proot-stays — app startup measurements are not available for tawcroot, Phosh did not survive its Wayland connection, and PanVK/Box64 could not be checked on this installed rootfs. Tawcroot's successful apt update and one live GTK app process are not enough evidence to select it as the desktop backend.
