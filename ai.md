@@ -329,6 +329,7 @@ P5 generalize + github + CI
 [ ] T288 PHONE ArtCraft install+run (phone)
 [ ] T289 PHONE zero-copy present AHB->PanVK, FPS on/off (phone, opus retries)
 [ ] T316 PHONE linux-dmabuf in NODRM phoc -> GPU clients (zink/PanVK) present, glmark2 GPU FPS (opus-lead)
+[ ] T320 PHONE app startup profiling (Files/editor/settings slow: D-Bus waits, proot syscalls, fonts, GSK) -> fix tasks
 [ ] T313 PHONE perf parity: glmark2+vkmark guest vs Winlator/GameHub (user runs those), deps T289
 [ ] T314 RESEARCH game mode backend (direct lodos-wl present, gamescope, LAUNCH intent backend)
 [ ] T315 APP game launcher UI per docs/game-launcher/ai.md (gradle)
@@ -354,6 +355,7 @@ P5 generalize + github + CI
 [x] T306 T310 T311 T312 shim phone smoke/scopes/target Wants/app env  [ ] T317 shim JobRemoved+oneshot 0007 (PC)  [ ] T318 PHONE shim in real app session  [ ] T319 shim upstream PR draft (docs, deps T317)
 
 ## OPEN (need user)
+- 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
 - 2026-12-02 USER PRIORITY: game center (launcher UI T315 + game-mode backend from docs/research/game-mode.md) is LATER. First: GPU clients (T316), perf parity (T313), then proot overhead reduction/bypass research. Reviewer: do not queue game-mode/launcher tasks until those are done; T315 retries wait (deps T313).
 - 2026-12-02 USER: game launcher UI = T315 (runner agent, spec docs/game-launcher/ai.md). Backend = T314 + follow-ups (contract: intent org.lodos.app.game.LAUNCH extras exe,args,name).
 - 2026-12-01 USER DIRECTIVE systemd HYBRID, HIGH PRIORITY: build a hybrid so apps needing systemd run comfortably (shim e.g. docker-systemctl-replacement for packaged units/systemctl + user manager for GNOME 49+ session: real systemd --user if T276 shows it works, else lodos-init D-Bus org.freedesktop.systemd1 subset). Reviewer: when T276 is done, split its VERDICT into small implementation tasks (PC guest first, then rootfs/app integration, then phone) and queue them ahead of other non-blocking work. T274 (Flatpak) now deps T276.
@@ -374,6 +376,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 12:55 coord: +T320 phone app startup profiling (impl agy). User order: smooth UI > basic apps fast > parity/proot > GNOME49/Flatpak/game center last.
 - 12-02 12:45 coord: USER: game center later. T315 current a2 finishes, retries deps T313. Order now: T316 -> T313 -> proot bypass research -> game mode.
 - 12-02 12:40 coord: USER best-fit model per task (not fallback order). run.sh: task field impl: agy|codex|haiku|free|opus-lead honored a1-a2 (dynamic AGY/CODEX/HAIKU_SKIP), graceful restart via touch state/restart_request. review_prompt sets impl per task type. NOT restarted (user): active from next runner start.
 - 12-02 12:25 coord: USER cheapest-first: run.sh model a1-a2 neon-high, a3+ carbon, last attempt agy Sonnet (no agy Opus); review_prompt: task files always neon. T313-T316 -> neon. Restarted (T314 a3 lost attempts to restarts -> on Sonnet now).

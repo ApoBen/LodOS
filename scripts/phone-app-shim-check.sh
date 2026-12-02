@@ -21,7 +21,13 @@ APK=android/app/build/outputs/apk/debug/app-debug.apk
 }
 
 if [[ "${SKIP_BUILD:-0}" != "1" ]]; then
-  (cd android && ./gradlew --no-daemon --console=plain -q :app:assembleDebug)
+  build_log=$(mktemp "${TMPDIR:-/tmp}/lodos-t318-build.XXXXXX")
+  if ! (cd android && ./gradlew --no-daemon --console=plain -q :app:assembleDebug) >"$build_log" 2>&1 </dev/null; then
+    tail -40 "$build_log" >&2
+    rm -f "$build_log"
+    exit 1
+  fi
+  rm -f "$build_log"
 fi
 [ -f "$APK" ] || { echo "missing debug APK: $APK" >&2; exit 1; }
 unzip -l "$APK" | grep -q 'assets/systemd-user-shim$' || {
