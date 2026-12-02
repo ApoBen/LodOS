@@ -54,3 +54,10 @@ For 0002, yes: generic fake-root credential handling for AF_UNIX clients. The cu
 - **Why:** Nautilus checks whether it is running as root and delays startup by about seven seconds. `proot -i 1000:1000` avoids that guard; tawcroot needs matching virtual IDs without changing real process credentials.
 - **How tested:** `ARCH=x86_64 scripts/build-tawcroot.sh`; then `tawcroot -i 1000:1000 -r build/t360-rootfs-a2b -- /usr/bin/id` reports uid/gid 1000, default mode reports uid 0, and `stat -c %u /home/lodos` under `-i` reports 1000.
 - **Upstreamable:** yes; this is a general guest identity option matching proot semantics, independent of LodOS.
+
+## 0004-tawcroot-allow-unshare-clone-fs.patch (pin a49a407)
+
+- **What changed:** `syscalls_control.c` forwards `unshare(CLONE_FS)` to the kernel and continues returning EPERM for other unshare flags.
+- **Why:** WebKit subprocess startup may request a private filesystem context; this operation does not create a namespace. tawcroot's namespace denials otherwise reject it.
+- **How tested:** `ARCH=x86_64 scripts/build-tawcroot.sh` builds. Epiphany still exits in the current PC matrix run (SIGTRAP after a libportal critical reporting a closed session D-Bus connection), so the proposed cause/fix is not confirmed.
+- **Upstreamable:** yes, if confirmed; allowing the non-namespace `CLONE_FS` operation is generic. Further reproduction is required before upstreaming.
