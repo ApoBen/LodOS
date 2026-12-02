@@ -52,3 +52,28 @@ Finding: the compositor side is not the only blocker. Debian's Mesa 25.0.7 `libE
 Attempted on the phone with `GPU_CLIENT_ENV="MESA_VK_WSI_DEBUG=sw" bash scripts/phone-gpu-client.sh` using the kbase PanVK build and Mesa 26.2.5. Result: `CLIENT_RENDERER=unknown`, `WSI=unknown`, `FPS_GPU=0`, `FPS_SW=15`, `CRASH=1`; the GPU client segfaulted before EGL reported a renderer or selected/presented an image. There are no valid GPU FPS or WSI measurements, so this run does not establish the requested 2x speedup. The software comparison completed on llvmpipe and used wl_shm. The Mesa override was requested but cannot be treated as evidence that the GPU client's sw WSI path ran.
 
 For desktop sessions, PanVK sessions default to `MESA_VK_WSI_DEBUG=sw` when the guest PanVK ICD is present; the setting is exported to D-Bus activated apps too. GTK uses `GSK_RENDERER=ngl` in that mode unless explicitly overridden with `LODOS_GSK_RENDERER`. Set `LODOS_PANVK_SW_WSI=0` to disable the mode (GTK follows its existing cairo default), or set `LODOS_GSK_RENDERER=cairo` to keep GTK on cairo while retaining sw-WSI. This is gated by PanVK driver selection and remains unvalidated with a successfully running GPU client (`APP_GPU=0`; no app scroll measurement).
+
+## GPU crash ladder
+
+Runner: `scripts/phone-gpu-ladder.sh` (PanVK-kbase `build/panvk-kbase-glibc`, `/opt/mesa-lodos` Mesa 26.2.5, NODRM phoc with linux-dmabuf v3, `PANVK_KBASE_DMA_HEAP=mtk_mm`).
+
+```text
+STEP_a=ok rc=0
+RENDERER_a=Mali-G720 MC7
+STEP_b=fail rc=1
+RENDERER_b=none
+STEP_c=fail rc=1
+RENDERER_c=none
+STEP_d=ok rc=0
+RENDERER_d=zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))
+STEP_e=crash rc=139
+RENDERER_e=none
+FIRST_CRASH=e
+BT: #0 ?? (null-pc)
+BT: #1 zink_kopper_displaytarget_create (libgallium-26.2.5.so)
+BT: #2 resource_create.constprop (libgallium-26.2.5.so)
+BT: #3 kopper_allocate_textures (libgallium-26.2.5.so)
+BT: #4 dri_st_framebuffer_validate (libgallium-26.2.5.so)
+```
+
+**Diagnosis:** The SIGSEGV happens in `/opt/mesa-lodos/lib/libgallium-26.2.5.so` inside `zink_kopper_displaytarget_create` (inlined `kopper_CreateSurface`, `src/gallium/drivers/zink/zink_kopper.c:111`), which invokes `VKSCR(CreateWaylandSurfaceKHR)` via a NULL function pointer (`blr x4` -> `pc=0x0`). The root cause is not Mesa EGL or `MESA_VK_WSI_DEBUG=sw`, but the PanVK ICD itself: `scripts/build-panvk-kbase-glibc.sh` (and `scripts/build-panvk-jim-glibc.sh`) compiles `libvulkan_panfrost.so` with `-Dplatforms=` (empty), so PanVK does not implement or advertise `VK_KHR_wayland_surface` (`vulkaninfo --summary` lists only 18 instance extensions with `VK_KHR_surface`/`VK_EXT_headless_surface`/`VK_KHR_display`, and both `vkcube --wsi wayland` runs fail with `vkEnumerateInstanceExtensionProperties failed to find the VK_KHR_wayland_surface extension`). `eglinfo -B` passes because it initializes Wayland/surfaceless EGL without binding a `wl_surface` swapchain, whereas `glmark2-es2-wayland` triggers `kopper_CreateSurface` on first `eglMakeCurrent`. **Suggested fix:** rebuild `build/panvk-kbase-glibc` (and `panvk-jim-glibc`) with `-Dplatforms=wayland` (installing `libwayland-dev:arm64` and `wayland-protocols` in the PC cross rootfs so Mesa's Vulkan Wayland WSI — both dmabuf and `MESA_VK_WSI_DEBUG=sw` — is compiled into `libvulkan_panfrost.so`), and optionally guard `VKSCR(CreateWaylandSurfaceKHR)` against NULL in Zink so missing WSI extensions fail cleanly instead of crashing.
