@@ -17,18 +17,33 @@ Pinned commit: `a49a4075228f4801dadc1eee584aed33fe8ea4ce`.
 - **How tested:** `scripts/tawcroot-spike.sh` on PC x86_64 with `build/pc-rootfs`. Before the patch: `TAWCROOT_FAIL pwd` (getcwd ENOENT). After: `TAWCROOT_OK pwd => /`. apt-get, dpkg, python3 ssl, `/proc/self/fd` and the fork/exec loop still pass. The patch was also verified on a clean pin: revert, let the spike apply it, rebuild with `make -C tawcroot tawcroot` (`-Werror` clean), run again.
 - **Upstreamable:** yes. It is a generic fix for guests started with a cwd outside the root, and it does not depend on LodOS. It is a 13-line change. Before submitting upstream, check the tawc CONTRIBUTING rules and the project's test layout (`tawcroot/test.sh`), and add a handler or integration test if upstream requires one.
 
+## 0002-tawcroot-drop-invalid-virtual-scm-credentials.patch (pin a49a407)
+
+- **What changed:** `sendmsg` copies outgoing ancillary data, removes `SOL_SOCKET/SCM_CREDENTIALS`, and passes all other control messages through. Kernel-generated credentials remain available to receivers that enable `SO_PASSCRED`.
+- **Why:** fake-root guests report uid/gid 0 while running as the host app uid. The kernel rejects explicitly supplied virtual-root credentials with EINVAL, breaking D-Bus AF_UNIX traffic and the Phosh session.
+- **How tested:** `ARCH=x86_64 scripts/build-tawcroot.sh` builds cleanly. `APP_UID=1000 PC_APP_MATRIX_RUNNER=tawcroot PC_APP_MATRIX_ROOTFS=build/t360-rootfs-a2b scripts/pc-app-matrix.sh` records Phosh ready and successful GTK toplevel commits for four applications. The corresponding proot run records the same four apps; results are in `docs/research/proot-overhead.md`.
+- **Upstreamable:** yes; this is generic fake-root credential handling. For control buffers containing `SCM_CREDENTIALS`, the implementation uses a 512-byte local copy and returns EINVAL if that specific buffer is larger; other large control buffers pass through unchanged.
+
 ## What
 
 0001 (pin a49a407) and its rebase for main c031f3d: when the inherited host cwd is outside the guest view, the launcher chdirs to the rootfs before loading the guest.
+
+0002 (pin a49a407): outgoing `sendmsg` copies its ancillary-data buffer and removes only `SOL_SOCKET/SCM_CREDENTIALS`; all other control messages, including `SCM_RIGHTS`, are preserved. If the receiver enabled `SO_PASSCRED`, the kernel attaches credentials that match the real caller.
 
 ## Why
 
 Without it, guest shells fail `getcwd()` with ENOENT (`pwd`, Python `os.getcwd()`).
 
+With fake-root identity, a guest sees uid/gid 0 but the kernel still runs the process as the host app uid. D-Bus sends explicit uid/gid 0 in `SCM_CREDENTIALS`, which the kernel rejects with EINVAL. This prevented session-bus clients from working in a tawcroot Phosh session.
+
 ## Test
 
 `scripts/tawcroot-spike.sh`: before the patch `TAWCROOT_FAIL pwd`; after it `TAWCROOT_OK pwd => /`. Details above.
 
+For 0002, `ARCH=x86_64 scripts/build-tawcroot.sh` builds cleanly. `APP_UID=1000 PC_APP_MATRIX_RUNNER=tawcroot PC_APP_MATRIX_ROOTFS=build/t360-rootfs-a2b scripts/pc-app-matrix.sh` starts Phosh (`Phosh ready after 0.27s`) and maps four GTK clients with no credential EINVAL. Proot and tawcroot matrices each recorded three launches for gnome-text-editor, gnome-console, gnome-calculator, and loupe in `docs/research/proot-overhead.md`.
+
 ## Upstreamable
 
 Yes (UPSTREAM.md row `tawc`). Issue draft `docs/upstream/tawc-issue.md`, not posted.
+
+For 0002, yes: generic fake-root credential handling for AF_UNIX clients. The current implementation uses a 512-byte local ancillary-data buffer only when the buffer contains credentials; larger credential-bearing control buffers return EINVAL. The patch is wired by `scripts/build-tawcroot.sh` through its existing `patches/tawc/*.patch` loop.
