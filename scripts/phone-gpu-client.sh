@@ -10,6 +10,13 @@ export LC_ALL=C
 MODE=gpu; AHB=${LODOS_WLR_AHB:-1}
 source "$(dirname "$0")/phone-guest-lib.sh"
 
+# This runner is also the acceptance entry point. Provision the shared PanVK
+# guest when it has not been created yet, instead of failing later in proot.
+if ! "${ADB[@]}" shell "test -s $PROOT_DIR/libproot.so && test -x $RFS/bin/sh && test -s $RFS/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json" >/dev/null 2>&1; then
+  echo 'PanVK guest missing or incomplete; provisioning it first'
+  bash scripts/phone-guest-panvk.sh
+fi
+
 W=${PHONE_PHOC_W:-720}; H=${PHONE_PHOC_H:-1600}
 HOST=/data/local/tmp/lodos/phone-phosh; RUN=$HOST/run        # bound into the guest as /run/host-xdg
 GT=/tmp/lodos-t316; GTH=$RFS$GT

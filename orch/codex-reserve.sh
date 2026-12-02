@@ -4,8 +4,9 @@
 # Caps: orch/state/codex_caps = "<pc_cap> <phone_cap>" (used_percent). Only removes CODEX_OFF it created.
 O=/mnt/SSD/LodOS/orch; S=$O/state; M=$S/codex_reserve_off
 read -r PC PH < "$S/codex_caps" 2>/dev/null || { PC=12; PH=20; }
-f=$(ls -t $(find "$HOME/.codex/sessions" -name '*.jsonl' -mmin -1440 2>/dev/null) 2>/dev/null | head -1)
-u=$(grep -o '"primary":{"used_percent":[0-9.]*' "$f" 2>/dev/null | tail -1 | grep -o '[0-9.]*$')
+# newest session that actually carries rate_limits (a just-started one may have none yet)
+u=""; for f in $(ls -t $(find "$HOME/.codex/sessions" -name '*.jsonl' -mmin -1440 2>/dev/null) 2>/dev/null); do
+  u=$(grep -o '"primary":{"used_percent":[0-9.]*' "$f" 2>/dev/null | tail -1 | grep -o '[0-9.]*$'); [ -n "$u" ] && break; done
 [ -n "$u" ] || exit 0
 set -a; . "$O/local/env" 2>/dev/null; set +a
 cap=$PC; adb -s "$ANDROID_SERIAL" get-state >/dev/null 2>&1 && cap=$PH
