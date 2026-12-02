@@ -258,3 +258,32 @@ Android `GuestSessionService.kt` currently exports GTK4/WebKitGTK env vars (`GSK
 APP_ENV_DONE: MOZ_ENABLE_WAYLAND=1
 APP_ENV_DONE: MOZ_DISABLE_CONTENT_SANDBOX=1
 APP_ENV_DONE: SAL_USE_VCLPLUGIN=gtk3
+
+## T364 tawcroot basic apps
+
+RUNNER=tawcroot APP=nautilus STATUS=OK COLD_MS=32232 WARM_MS=7193
+RUNNER=tawcroot APP=gnome-text-editor STATUS=OK COLD_MS=299 WARM_MS=317
+RUNNER=tawcroot APP=gnome-console STATUS=OK COLD_MS=142 WARM_MS=196
+RUNNER=tawcroot APP=gnome-control-center STATUS=OK COLD_MS=368 WARM_MS=348
+RUNNER=tawcroot APP=gnome-calculator STATUS=OK COLD_MS=175 WARM_MS=155
+RUNNER=tawcroot APP=loupe STATUS=OK COLD_MS=194 WARM_MS=173
+RUNNER=tawcroot APP=epiphany STATUS=OK COLD_MS=443 WARM_MS=367
+RUNNER=tawcroot APP=firefox-esr STATUS=OK COLD_MS=1033 WARM_MS=1011
+RUNNER=tawcroot APP=libreoffice-writer STATUS=OK COLD_MS=309 WARM_MS=316
+RUNNER=tawcroot APP=papers STATUS=OK COLD_MS=248 WARM_MS=229
+RUNNER=tawcroot APP=file-roller STATUS=OK COLD_MS=144 WARM_MS=144
+RUNNER=proot APP=nautilus STATUS=OK COLD_MS=172 WARM_MS=179
+RUNNER=proot APP=gnome-text-editor STATUS=OK COLD_MS=154 WARM_MS=163
+RUNNER=proot APP=gnome-console STATUS=OK COLD_MS=129 WARM_MS=130
+RUNNER=proot APP=gnome-control-center STATUS=OK COLD_MS=397 WARM_MS=399
+RUNNER=proot APP=gnome-calculator STATUS=OK COLD_MS=149 WARM_MS=141
+RUNNER=proot APP=loupe STATUS=OK COLD_MS=139 WARM_MS=148
+RUNNER=proot APP=epiphany STATUS=OK COLD_MS=334 WARM_MS=299
+RUNNER=proot APP=firefox-esr STATUS=OK COLD_MS=999 WARM_MS=901
+RUNNER=proot APP=libreoffice-writer STATUS=OK COLD_MS=323 WARM_MS=263
+RUNNER=proot APP=papers STATUS=OK COLD_MS=167 WARM_MS=157
+RUNNER=proot APP=file-roller STATUS=OK COLD_MS=124 WARM_MS=117
+
+SUMMARY tawcroot_ok=11/11 proot_ok=11/11
+GAP nautilus: tawcroot guest runs as fake-root uid 0; Nautilus root guard adds about 7 s (cold 32232 ms, warm 7193 ms vs proot 172/179 ms).
+VERDICT=proot-stays: tawcroot maps all 11 apps, but its fake-root identity triggers Nautilus's multi-second startup guard; proot as uid 1000 avoids it.
