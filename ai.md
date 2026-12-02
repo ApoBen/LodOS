@@ -394,6 +394,8 @@ P5 generalize + github + CI
 [x] T373 proot 0003 (equiv 451) [x] T374 no-gain [x] T375 0xc1=L1 translation fault | [ ] T316 todo deps T379 (max11) [ ] T377 RESEARCH upstream kbase fork diff (PC agy) [ ] T378 PanVK 0004 faultlog (PC codex) [ ] T379 PHONE fault VA->BO (deps T377,T378) [~] T357 [ ] T376 CI
 [x] T377 kbase fork diff (VERDICT port-1 yo-www 014)  [x] T378 0004 faultlog  [x] T357 app GPU GskGL (used legacy driver dir)  [!] T371 reopened (hollow PASS: wallpaper PNG)  [ ] T379 fault capture (phone)  [ ] T380 port yo-www 014 as 0005 (PC, codex)  [ ] T376 CI (PC, codex)  [~] T353 120Hz
 
+[x] T380 0005 fd-props (SEEK_CUR; 014 already in pinned series) [x] T371 MangoHud a4 real (fps/frametime/gpu_name/cpu/ram; gpu/temps n/a) [x] T353 120Hz code ok, HyperOS caps 60Hz, app scroll 15 FPS [x] T381 anicraft purged | [ ] T382 PHONE app scroll >=30 (codex) [ ] T379 PHONE fault capture [ ] T316 deps T379 [ ] T383 APP GPU_DRIVER log+reset+default panvkDir (gradle codex) [ ] T384 RESEARCH smooth shm present reuse (PC agy) [~] T376 CI
+
 ## OPEN (need user)
 - 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
 - 2026-12-02 USER PRIORITY: game center (launcher UI T315 + game-mode backend from docs/research/game-mode.md) is LATER. First: GPU clients (T316), perf parity (T313), then proot overhead reduction/bypass research. Reviewer: do not queue game-mode/launcher tasks until those are done; T315 retries wait (deps T313).
@@ -416,6 +418,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-12-02 22:25 review: T380/T371/T353/T381 PASS ok (T371 a4 real overlay; T381 accept quoting fix legit). T382 model carbon->neon. +T383 driver source log/reset (gradle), +T384 reuse research smooth shm (PC) to feed T382; reuse: PC apps already <0.5s (T350), bottleneck=phone present.
 2026-12-02 21:35 review: T377/T378/T357 ok; T371 PASS hollow (wallpaper PNG, no overlay) -> reopened max6 + stricter accept; T379 accept rejects FAULT_VA=0; +T380 port yo-www fd-props fix (T316 deps).
 2026-12-02 21:10 review: T373/T374/T375 PASS ok (T374 no-gain -> D43). T316 blocked a9 (CSF 0xc1 after 3 ZC frames) -> todo deps T379, max 11. Reuse: gh 'panvk kbase' -> zenithblue HEAD newer than pinned cf70e02, g925/Basalt/slim forks -> T377 diff. +T378 faultlog patch (codex), +T379 phone capture.
 2026-12-02 20:30 review: T370/T372 PASS ok. T369 blocked (no code, 3x bench) -> split T373 code+equiv / T374 bench; reuse: gh none, libseccomp gen_bpf. T368 blocked -> parked D42, tawc 0004 removed. T316 a7 CSF 0xc1 after 3 ZC frames -> +T375 research.
