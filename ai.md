@@ -351,6 +351,7 @@ P5 generalize + github + CI
 [ ] T304 shim NoSuchUnit patch0002 (PC)  [ ] T305 app shim Exec/args verify (gradle)  [ ] T306 phone shim smoke (phone, deps T304,T305)  [ ] T307 shim gaps patch0003 (PC)  [ ] T308 PC phosh session w/ shim (pcdisplay)  [ ] T309 app stage shim into guest (gradle)
 
 [x] T302-T309 shim chain done (T308 patch0004 StartUnit target w/o unit->FileNotFound)  [ ] T306 PHONE shim smoke (phone off adb)  [ ] T310 scope tracking patch0005 (PC)  [ ] T311 unit loading Wants= patch0006 (PC, carbon, deps T310)  [ ] T312 app shim bus env wiring test (gradle)
+[x] T306 T310 T311 T312 shim phone smoke/scopes/target Wants/app env  [ ] T317 shim JobRemoved+oneshot 0007 (PC)  [ ] T318 PHONE shim in real app session  [ ] T319 shim upstream PR draft (docs, deps T317)
 
 ## OPEN (need user)
 - 2026-12-02 USER: game launcher UI = T315 (runner agent, spec docs/game-launcher/ai.md). Backend = T314 + follow-ups (contract: intent org.lodos.app.game.LAUNCH extras exe,args,name).
@@ -372,6 +373,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 12:30 review: T306,T310,T311,T312 accepts PASS, quality ok (T311 also fixed 0005 series order; gaps: oneshot not awaited, no JobRemoved, app wiring not device-tested). +T317 PC shim 0007, +T318 phone app-session shim check, +T319 upstream PR draft. Lanes: phone T316/T318, gradle T315, pcdisplay T314, PC T317. Reuse: systemd-user-shim + docker-systemctl-replacement (semantics).
 - 12-02 12:20 coord: T289 result: zero-copy path OK (zink/PanVK, no fallback) but FPS 14=14, clients are llvmpipe (no linux-dmabuf in NODRM phoc). +T316 (opus_task, opus-lead) linux-dmabuf for GPU clients; T313 now deps T316.
 - 12-02 12:10 coord: T289 DONE (opus-lead). agy+codex quota reset -> AGY_OFF/CODEX_OFF removed. run.sh: LANES 4, agy-claude models -> claude-sonnet/opus-5-5-high, opus_task stays on Claude Opus lead even with agy up. +T315 launcher UI (agent), T314 deps dropped. Runner restarted.
 - 12-02 12:15 coord: +T314 game-mode backend research (deps T313). docs/game-launcher/ai.md brief for user-driven launcher UI.
