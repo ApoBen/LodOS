@@ -59,6 +59,7 @@ D31 kbase src w/o LICENSE: build locally for private device tests only (third_pa
 D30 Mali guest GPU = REUSE-FIRST glibc build of community PanVK-kbase (zenithblue-oss/panvk-kbase-android; open Mesa PanVK on Android mali_kbase /dev/mali0, rootless, G720 tested) loaded in guest like D28 Turnip; zink on top. vk-bridge (D13) becomes fallback for unsupported Mali gens. Alpha REQUIRES Mali accel (user 2026-11-28). T171 first.
 D38 2026-12-02 PanVK guest builds must enable Mesa WSI platform (T340: empty -Dplatforms= -> zink kopper NULL CreateSurface segfault); T343 fixes, T339/T316 wait T345
 D39 2026-12-02 T347 made PROOT_FAST_FSTAT=1 default for app sessions (apt/setup off) -> overrides D37 only once T355 drops getdents64 skip (T337 UNSAFE_GETDENTS)
+D40 2026-12-02 D39 active: T355 landed (fast fstat default safe); WSI zero-copy blocker = Mesa WL WSI chose shm on PanVK-kbase -> T358 source diag before more T316 phone reruns
 D37 2026-12-02 PROOT_FAST_FSTAT (0002): T337 no gain (GTK import 97->105ms) + leaks .l2s.* -> keep default off (T338 opt-in), no further work. Proot ioctl filter 0001 kept (T327 phone 130->0.36us/call).
 
 ## HARD LIMITS (unsolvable rootless)
@@ -73,7 +74,7 @@ R81 PROOT_FAST_FSTAT (0002) also unfilters getdents64 in link2symlink -> hidden 
 R67 lane commits under flock can sweep another lane's uncommitted files into its commit (T200 carried T201 code) -> attribution only, no breakage; ignore unless it causes a bad commit
 R68 reviewer-written tasks can duplicate existing features (T204 vs T040 bugreport) -> grep repo for existing package/class before writing a task | R70 reviewer accept negative greps must anchor (T207 burned 4 attempts on substring match) | R69 opencode 'Free usage limit' rc=1 burned attempts before detection (fixed 2829ccb, shared 4h off) | R72 weak implementers (zai glm-4.7-flash) write tests that never exercise the code path (T244: env never set) -> REVIEW hints must name the exact test bug; glm-4.7-flash ignores multi-point hints (T244 a5-a6 applied none) -> give code-level recipe, 1 file per task | R73 weak implementer (glm-4.7-flash) cannot do phone E2E/GPU bring-up (T166/T202 burned) -> keep such tasks blocked until agy/codex/deepseek; feed zai only small single-file tasks | R74 lane w/ all quotas out while zai busy in another lane -> maybe_shutdown every 37s (44 commit spam; would poweroff mid-zai w/o NO_SHUTDOWN) -> fixed run.sh review83 (needs runner restart) | R75 implementer C mocks recv on listening fd w/o accept() (T245 a1-a6) -> task recipes for socket mocks must say 'accept() then serve accepted fd' | R76 T259 mirror wrote slots w/o waiting host release fence (tearing risk) -> T263; review must check fence handling in each AHB step | R77 manual fixes to build/ artifacts (T268 a2 relink) vanish on rebuild -> always follow with script task (T272) | R71 9router gemini 401 UNAUTHENTICATED counted as task fail -> T243/T245 false-blocked 4x (run.sh now treats auth err as quota; ROUTER_OFF set)
 
-R86 until T355 lands, app sessions (T347 default) show .l2s.* hardlink files in Files listings
+R86 CLOSED (T355: getdents64 kept filtered, L2S_VISIBLE_ON=0, SAFE_FOR_SESSION)
 R85 T339 deps (T345) were added while a2 ran -> it passed without T345; harmless (used T343 build). Runner does not re-check deps of running tasks.
 
 ## PHASES
@@ -376,6 +377,7 @@ P5 generalize + github + CI
 [ ] T352 PanVK +csf-v11/038 crc munmap (a3 running, accept PASS)  [ ] T345 now deps T352  [ ] T355 proot 0002 keep getdents64 filter (PC, codex)  [ ] T356 app env MOZ/SAL (gradle, codex)  [ ] T353 120Hz vsync (phone, deps T345)  [ ] T354 RESEARCH Steam/Proton ARM64 (PC, agy)  T316 deps +T351
 
 [x] T339 (phone GPU sw-WSI 31 vs SW 10 FPS, phoc pixman) T343 (PanVK -Dplatforms=wayland) T344 (uid1000 nautilus 7s->0.18s) T346 (fc-cache stamp)  [~] T347  [ ] T345 T348 T316(deps +T351) T313  [ ] T349 PHONE APK session GPU e2e (deps T345,T347)  [ ] T350 PC basic apps firefox/libreoffice/papers/file-roller (pcdisplay, agy)  [ ] T351 RESEARCH T316 zero-copy plan onn-native-gpu (PC, agy)
+[x] T345 GPU ladder a-e ok (zink/PanVK G720) [x] T351 zero-copy plan=adapt onn-native-gpu [x] T352 038 crc munmap [x] T355 [x] T356 | [~] T316 a4 DMABUF=0 (client binds wl_shm only) [ ] T358 DIAG Mesa WSI shm choice+patch (codex PC) [ ] T359 120Hz code half (codex gradle) [ ] T353 phone measure (deps T359) [ ] T348 T357 phone [ ] T354 research
 
 ## OPEN (need user)
 - 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
@@ -495,3 +497,4 @@ P5 generalize + github + CI
 - 12-02 18:25 user: video (Valve arm64 Steam on Android) -> +T354 research (agy, PC): find the Android Steam project, Valve arm64 Steam/Proton/FEX + gamescope reuse for LodOS.
 - 12-02 18:25 coord: T352 accept bug (searched build/ only, Mesa tree is third_party/src) fixed; accept PASS by coord.
 - 12-02 18:35 coord: ID clash: my T349 (Settings) overwrote reviewer T349 (PHONE APK GPU clients e2e) -> restored as T357. Zero-copy plan = T351 (running), not T350.
+- 12-02 18:45 review: T345/T351/T352/T355/T356 ok. T316 a4 DMABUF=0 -> +T358 (Mesa WSI shm diag+patch, codex PC). T353 split -> +T359 code (gradle), T353=phone measure. R86 closed.
