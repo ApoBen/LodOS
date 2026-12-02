@@ -55,7 +55,7 @@ For 0002, yes: generic fake-root credential handling for AF_UNIX clients. The cu
 - **How tested:** `ARCH=x86_64 scripts/build-tawcroot.sh`; then `tawcroot -i 1000:1000 -r build/t360-rootfs-a2b -- /usr/bin/id` reports uid/gid 1000, default mode reports uid 0, and `stat -c %u /home/lodos` under `-i` reports 1000.
 - **Upstreamable:** yes; this is a general guest identity option matching proot semantics, independent of LodOS.
 
-## 0004-tawcroot-allow-unshare-clone-fs.patch (pin a49a407)
+## 0004-tawcroot-allow-unshare-clone-fs.patch (pin a49a407) — REMOVED 2026-12-02 (review: ineffective, not applied)
 
 - **What changed:** `syscalls_control.c` forwards `unshare(CLONE_FS)` to the kernel and continues returning EPERM for other unshare flags.
 - **Why:** WebKit subprocess startup may request a private filesystem context; this operation does not create a namespace. tawcroot's namespace denials otherwise reject it.
