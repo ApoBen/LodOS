@@ -25,10 +25,10 @@ Ratio is proot median divided by tawcroot median; values above 1 mean tawcroot w
 
 | Case | proot median (ms) | tawcroot median (ms) | Ratio |
 |---|---:|---:|---:|
-| `dpkg -l` | 11 | 9 | 1.22x |
-| `ls -R /usr/share` | 150 | 95 | 1.58x |
+| `dpkg -l` | 12 | 10 | 1.20x |
+| `ls -R /usr/share` | 152 | 97 | 1.57x |
 | `python3 -c pass` | 12 | 10 | 1.20x |
-| `find /usr/lib -name '*.so*' | wc -l` | 68 | 51 | 1.33x |
+| `find /usr/lib -name '*.so*' | wc -l` | 70 | 52 | 1.35x |
 
 ## VERDICT
 
