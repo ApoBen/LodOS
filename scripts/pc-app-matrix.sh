@@ -20,7 +20,15 @@ RUNS=${PC_APP_MATRIX_RUNS:-3}
 APP_TIMEOUT=${PC_APP_MATRIX_TIMEOUT:-35}
 RFS=$ROOT/build/pc-rootfs
 OUT=$ROOT/build/pc-app-matrix
-BASE=${XDG_RUNTIME_DIR:-/tmp/lodos-run-$(id -u)}
+BASE=${XDG_RUNTIME_DIR:-}
+if [ -n "$BASE" ]; then
+  if ! ( : >"$BASE/.lodos-app-matrix-write-test-$$" ) 2>/dev/null; then
+    BASE=
+  else
+    rm -f "$BASE/.lodos-app-matrix-write-test-$$"
+  fi
+fi
+[ -n "$BASE" ] || BASE=/tmp/lodos-run-$(id -u)
 RUN=$BASE/lodos-app-matrix-$$
 SOCK=lodos-wl
 

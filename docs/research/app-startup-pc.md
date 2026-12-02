@@ -126,6 +126,22 @@ The PC Phosh session now exports `GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}`, `G
 
 The matrix reported `GskCairoRenderer`, zero D-Bus `NoReply` responses, and no fontconfig rebuild. The GTK accessibility warning was absent. The first invocation could not create a runtime directory under the container's read-only `/run/user`; it passed when rerun with `XDG_RUNTIME_DIR=/tmp/lodos-t329-runtime`.
 
+## Applied (T331)
+
+`scripts/pc-guest.sh` now installs `nautilus`, `gnome-console`, `epiphany-browser`, and `loupe` from Debian Trixie. It disables Tracker3 and LocalSearch3 session-bus service files after package installation: Nautilus pulls in TinySPARQL/Tracker, whose miner activation is not useful in this guest. `scripts/pc-phosh-session.sh` exports `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1` for WebKitGTK inside rootless proot. The session continues to set `GIO_USE_VFS=local`, `GTK_A11Y=none`, and `NO_AT_BRIDGE=1`.
+
+| App | Status | Cold / Warm (ms) |
+|---|---|---:|
+| `nautilus` | OK | 7181 / 7199 |
+| `gnome-text-editor` | OK | 165 / 167 |
+| `gnome-console` | OK | 144 / 141 |
+| `gnome-control-center` | OK | 408 / 397 |
+| `gnome-calculator` | OK | 137 / 143 |
+| `loupe` | OK | 137 / 146 |
+| `epiphany` | OK | 291 / 236 |
+
+The acceptance matrix reported `no_reply=0` and maximum observed D-Bus wait of 0.48 ms for Nautilus. Its roughly 7.2 s startup persisted after disabling Tracker/LocalSearch activation, and was unchanged by `GIO_USE_VFS=local`; those activators were not the delay source. All seven apps mapped successfully. Epiphany launched with the WebKit sandbox workaround in the inherited session environment. `scripts/pc-app-matrix.sh` now falls back to `/tmp/lodos-run-<uid>` when the host's `XDG_RUNTIME_DIR` cannot accept writes.
+
 ---
 
 ## Fix tasks
