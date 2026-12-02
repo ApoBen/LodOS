@@ -520,3 +520,4 @@ P5 generalize + github + CI
 - 12-02 20:30 pushed 204 commits to origin (user asked). 4 outreach drafts open in browser (tawc issue, zenithblue issue, FEX + GameNative show-and-tell); user must sign in to GitHub in browser pane.
 - 12-02 20:32 T372 README EN reviewed ok, pushed.
 - 12-02 20:36 coord: phone order for email screenshot: T316 -> T357 -> T371 (T353 deps +T371).
+- 12-02 20:45 user saw red GitHub CI -> +T376 (codex): fix CI (cargo-ndk, strings, strncpy, link, Pages guard).
