@@ -19,6 +19,24 @@ import org.lodos.app.guest.SystemctlShim
 import org.lodos.app.session.CompositorIni
 
 internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
+internal const val DESKTOP_APPS_STAMP = "/var/lib/lodos/desktop-apps.stamp"
+internal const val DESKTOP_APPS_STAMP_VERSION = "2"
+
+internal val DESKTOP_APPS_PACKAGES = listOf(
+    "nautilus",
+    "gnome-text-editor",
+    "gnome-calculator",
+    "gnome-console",
+    "gnome-clocks",
+    "gnome-control-center",
+    "fastfetch",
+    "squeekboard",
+    "epiphany-browser",
+    "adwaita-icon-theme",
+    "gsettings-desktop-schemas",
+    "locales",
+    "tzdata",
+)
 
 internal val FONT_CACHE_WARM_SCRIPT = """
     if command -v fc-cache >/dev/null 2>&1; then
@@ -32,19 +50,30 @@ internal val FONT_CACHE_WARM_SCRIPT = """
 internal val DESKTOP_APPS_SCRIPT = """
     set -e
     export DEBIAN_FRONTEND=noninteractive
-    apt-get update -q
-    apt-get install -y -q --no-install-recommends \\
-      nautilus gnome-text-editor gnome-calculator gnome-console gnome-clocks fastfetch squeekboard \\
-      epiphany-browser adwaita-icon-theme gsettings-desktop-schemas locales tzdata \\
-      systemd- systemd-sysv- dbus-user-session- libpam-systemd-
-    # Disable unsupported Tracker3 and LocalSearch3 D-Bus activation.
-    for f in /usr/share/dbus-1/services/org.freedesktop.Tracker3*.service /usr/share/dbus-1/services/org.freedesktop.LocalSearch3*.service; do
-      if [ -f "${'$'}f" ]; then mv "${'$'}f" "${'$'}f.disabled"; fi
+    missing=""
+    for p in ${DESKTOP_APPS_PACKAGES.joinToString(" ")}; do
+      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
     done
-    grep -q '^tr_TR.UTF-8' /etc/locale.gen 2>/dev/null || echo 'tr_TR.UTF-8 UTF-8' >> /etc/locale.gen
-    locale-gen tr_TR.UTF-8 || true
-    glib-compile-schemas /usr/share/glib-2.0/schemas || true
-    apt-get clean
+    stamp_ver=""
+    if [ -f "$DESKTOP_APPS_STAMP" ]; then
+      stamp_ver="${'$'}(cat "$DESKTOP_APPS_STAMP" 2>/dev/null || true)"
+    fi
+    if [ "${'$'}stamp_ver" != "$DESKTOP_APPS_STAMP_VERSION" ] || [ -n "${'$'}missing" ]; then
+      apt-get update -q
+      apt-get install -y -q --no-install-recommends \
+        ${DESKTOP_APPS_PACKAGES.joinToString(" ")} \
+        systemd- systemd-sysv- dbus-user-session- libpam-systemd-
+      # Disable unsupported Tracker3 and LocalSearch3 D-Bus activation.
+      for f in /usr/share/dbus-1/services/org.freedesktop.Tracker3*.service /usr/share/dbus-1/services/org.freedesktop.LocalSearch3*.service; do
+        if [ -f "${'$'}f" ]; then mv "${'$'}f" "${'$'}f.disabled"; fi
+      done
+      grep -q '^tr_TR.UTF-8' /etc/locale.gen 2>/dev/null || echo 'tr_TR.UTF-8 UTF-8' >> /etc/locale.gen
+      locale-gen tr_TR.UTF-8 || true
+      glib-compile-schemas /usr/share/glib-2.0/schemas || true
+      apt-get clean
+      mkdir -p /var/lib/lodos
+      printf '%s\n' "$DESKTOP_APPS_STAMP_VERSION" > "$DESKTOP_APPS_STAMP"
+    fi
 """.trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT
 
 internal fun desktopPackagesScript(): String = """
