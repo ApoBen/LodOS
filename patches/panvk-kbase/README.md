@@ -103,12 +103,9 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Test**: `scripts/build-panvk-kbase-glibc.sh` cross-build; runtime protocol confirmation is T316 phone validation and is not performed by this PC-only task.
 - **Upstreamable**: no; upstream Mesa does not include the downstream kbase backend or dma-heap capability hook this patch changes.
 
-### `0002-kbase-need-mmap-import-free.patch`
+### `0002-kbase-need-mmap-import-free.patch` (removed in T316 a10 after T379)
 
-- **What**: preserve `req.out.gpu_va` for imported `NEED_MMAP` BOs, record `NEED_MMAP` separately from `SAME_VA`, and after unmapping the separate CPU and kbase mappings issue `KBASE_IOCTL_MEM_FREE` for the imported GPU VA. `SAME_VA` imports retain munmap-only teardown.
-- **Why**: `kbase_kmod_import_dmabuf()` previously classified `NEED_MMAP` as `SAME_VA` and stored the mmap address as `gpu_va`; `kbase_kmod_bo_free()` then skipped `MEM_FREE`, leaking one GPU VA reservation for each imported buffer, including every zero-copy present frame buffer.
-- **Test**: `scripts/build-panvk-kbase-glibc.sh` aarch64 cross-build; compilation is the PC-only validation. No device run.
-- **Upstreamable**: yes; this fixes generic kbase dma-buf import VA lifetime handling in zenithblue `panvk-kbase-android` (`cf70e02b918e1864cbcd746a7fefa57b96c673ce`).
+- **Removed**: reverted because on MediaTek CSF uAPI 1.21 (`outflags=0x4540f`, `BASE_MEM_NEED_MMAP`), `KBASE_IOCTL_MEM_IMPORT` returns a `BASE_MEM_COOKIE_BASE` mmap cookie (`0x41000`) in `req.out.gpu_va`, not a GPU VA. Treating `NEED_MMAP` as non-`SAME_VA` stored `0x41000` in `kbase_bo->gpu_va` instead of `(uintptr_t)kbase_bo->gpu_mapping`, causing `KBASE_IOCTL_MEM_FREE` `EINVAL` and CSF L1 translation fault `0xc1` on every imported dma-buf access (`docs/research/phone-zero-copy.md` `## T379 fault capture`). Upstream `zenithblue` handling (`same_va` set for `BASE_MEM_SAME_VA | BASE_MEM_NEED_MMAP`, `gpu_va = (uintptr_t)gpu_mapping`, `munmap`-only teardown) is correct for this DDK.
 
 ### `0005-fd-props-no-import.patch`
 
