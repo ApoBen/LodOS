@@ -173,3 +173,16 @@ APP=gnome-console RUNNER=tawcroot COLD_MS=105 WARM_MS=109
 APP=gnome-calculator RUNNER=tawcroot COLD_MS=130 WARM_MS=129
 APP=loupe RUNNER=tawcroot COLD_MS=126 WARM_MS=113
 ```
+
+## T369 BPF binary search
+
+PC x86_64, `scripts/proot-bench.sh`, pinned proot rebuilt from source before each run; baseline omits only patch 0003, after includes it. Representative paired runs (individual harness samples are noisy; the second pair was used for the verdict):
+
+```text
+RUNNER=proot FORK_EXEC_US=790.30 STAT_US=32.58 OPEN_US=15.05 PY_START_MS=37.74 FSTAT_US=18.25 MMAP_US=1.05 GETDENTS_US=181.65 APP_START_MS=61.54
+RUNNER=proot FORK_EXEC_US=445.92 STAT_US=14.71 OPEN_US=9.74 PY_START_MS=12.88 FSTAT_US=10.52 MMAP_US=1.04 GETDENTS_US=139.38 APP_START_MS=23.86
+RUNNER=proot FORK_EXEC_US=2205.39 STAT_US=40.72 OPEN_US=55.61 PY_START_MS=15.64 FSTAT_US=14.74 MMAP_US=32.25 GETDENTS_US=266.80 APP_START_MS=39.61
+RUNNER=proot FORK_EXEC_US=779.42 STAT_US=14.33 OPEN_US=23.09 PY_START_MS=13.88 FSTAT_US=10.30 MMAP_US=16.28 GETDENTS_US=120.56 APP_START_MS=31.44
+```
+
+VERDICT=no-gain: second pair PY_START_MS 12.88->13.88 and APP_START_MS 23.86->31.44; micro-op changes are within substantial run-to-run noise, so no repeatable end-to-end gain established
