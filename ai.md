@@ -72,6 +72,8 @@ R81 PROOT_FAST_FSTAT (0002) also unfilters getdents64 in link2symlink -> hidden 
 R67 lane commits under flock can sweep another lane's uncommitted files into its commit (T200 carried T201 code) -> attribution only, no breakage; ignore unless it causes a bad commit
 R68 reviewer-written tasks can duplicate existing features (T204 vs T040 bugreport) -> grep repo for existing package/class before writing a task | R70 reviewer accept negative greps must anchor (T207 burned 4 attempts on substring match) | R69 opencode 'Free usage limit' rc=1 burned attempts before detection (fixed 2829ccb, shared 4h off) | R72 weak implementers (zai glm-4.7-flash) write tests that never exercise the code path (T244: env never set) -> REVIEW hints must name the exact test bug; glm-4.7-flash ignores multi-point hints (T244 a5-a6 applied none) -> give code-level recipe, 1 file per task | R73 weak implementer (glm-4.7-flash) cannot do phone E2E/GPU bring-up (T166/T202 burned) -> keep such tasks blocked until agy/codex/deepseek; feed zai only small single-file tasks | R74 lane w/ all quotas out while zai busy in another lane -> maybe_shutdown every 37s (44 commit spam; would poweroff mid-zai w/o NO_SHUTDOWN) -> fixed run.sh review83 (needs runner restart) | R75 implementer C mocks recv on listening fd w/o accept() (T245 a1-a6) -> task recipes for socket mocks must say 'accept() then serve accepted fd' | R76 T259 mirror wrote slots w/o waiting host release fence (tearing risk) -> T263; review must check fence handling in each AHB step | R77 manual fixes to build/ artifacts (T268 a2 relink) vanish on rebuild -> always follow with script task (T272) | R71 9router gemini 401 UNAUTHENTICATED counted as task fail -> T243/T245 false-blocked 4x (run.sh now treats auth err as quota; ROUTER_OFF set)
 
+R85 T339 deps (T345) were added while a2 ran -> it passed without T345; harmless (used T343 build). Runner does not re-check deps of running tasks.
+
 ## PHASES
 P0 spikes: S1 mali bridge vkcube+zink glxgears | S2 wayland host+nested phoc+zero-copy | S3 phosh/gnome48 w/ elogind+mini-init (+test systemd --user standalone) | S4 box64+wine arm64ec in proot, Hades
 P1 phone MVP apk (wizard, rootfs dl, start, audio, input, /sdcard)
@@ -370,6 +372,8 @@ P5 generalize + github + CI
 
 [ ] T343 PanVK build WSI platform on (PC, codex)  [ ] T344 PC apps as uid 1000, nautilus <1.5s (pcdisplay, agy)  [ ] T345 phone ladder rerun b/c/e ok (phone, agy, deps T343)  [ ] T346 app fc-cache stamp step + JVM test (gradle, codex)  [~] T339 now deps T345
 
+[x] T339 (phone GPU sw-WSI 31 vs SW 10 FPS, phoc pixman) T343 (PanVK -Dplatforms=wayland) T344 (uid1000 nautilus 7s->0.18s) T346 (fc-cache stamp)  [~] T347  [ ] T345 T348 T316(deps +T351) T313  [ ] T349 PHONE APK session GPU e2e (deps T345,T347)  [ ] T350 PC basic apps firefox/libreoffice/papers/file-roller (pcdisplay, agy)  [ ] T351 RESEARCH T316 zero-copy plan onn-native-gpu (PC, agy)
+
 ## OPEN (need user)
 - 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
 - 2026-12-02 USER PRIORITY: game center (launcher UI T315 + game-mode backend from docs/research/game-mode.md) is LATER. First: GPU clients (T316), perf parity (T313), then proot overhead reduction/bypass research. Reviewer: do not queue game-mode/launcher tasks until those are done; T315 retries wait (deps T313).
@@ -392,6 +396,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-12-02 17:45 review: T339/T343/T344/T346 PASS ok (GPU 31 vs SW 10 FPS phone; nautilus uid1000 182ms). T347/T348 already queued. +T349 app-session GPU e2e (phone), +T350 basic apps matrix (pcdisplay), +T351 reuse plan zero-copy (PC; onn-native-gpu, zenithblue 008); T316 deps +T351.
 2026-12-02 17:15 review: T336/T340/T341/T342 PASS ok. T340 root cause: PanVK -Dplatforms= empty -> zink kopper NULL vkCreate*SurfaceKHR (D38). T336: nautilus 7s = UID-0 sleep(7) (R84). T342 verdict none fits. +T343 driver rebuild (PC codex), +T344 uid1000 apps (pcdisplay agy), +T345 phone ladder (deps T343), +T346 fc-cache (gradle codex); T339/T316 deps +T345 (T339 a2 running w/o fix, REVIEW hint). Reuse: T342 doc, proot-distro login --user.
 2026-12-02 16:50 review: T320/T327/T337/T338 PASS ok (T327 GPU part skipped, fine). T316 a3 + T339 a1 same EGL-startup segfault -> T339 todo deps T340,T342. +T340 phone crash ladder+gdb (agy), +T341 GDK no-portals (gradle, codex), +T342 reuse scan GPU present (PC, agy; searched: none yet in docs/research/reuse-*). D37 fast-fstat dropped.
 2026-12-02 14:20 review: T333/T334/T335 PASS. T333 weak (accept passed vague ROOT_CAUSE; no reopen, follow-up T336 strace A/B). T335 ok (getdents l2s risk R81). Codex reserve OFF, agy cooldown, phone off adb -> PC queue: +T336 (pcdisplay), +T337 (PC), +T338 (gradle, deps T337). Reuse: existing pc-app-matrix/pc-guest bwrap backend, proot patch series.
