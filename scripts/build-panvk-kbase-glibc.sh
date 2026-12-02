@@ -30,10 +30,17 @@ ZB_SRC="$ROOT/third_party/src/panvk-kbase-android"
 # Series order = scripts/apply-patches.sh order for a CSF target. Skipped on purpose:
 # android/ (bionic AHB/gralloc), wsi/ (Android swapchain), csf-v11 (G615 quirks; the
 # pinned tree has no csf-v12 family yet, and the target is G720 = arch 12).
+# Single exception from csf-v11: 038-crc-init-kmod-munmap.patch (generic kbase SAME_VA
+# fix so CRC-init unmap uses pan_kmod_bo_munmap instead of raw os_munmap, T352).
 ZB_SERIES=""
+ZB_EXTRA=""
 MESON_KMDS=()
 case "$KBASE_SRC" in
-    zenithblue) ZB_SERIES="common kbase-common app-loader csf"; MESON_KMDS=(-Dpanfrost-kmds=panfrost,panthor,kbase) ;;
+    zenithblue)
+        ZB_SERIES="common kbase-common app-loader csf"
+        ZB_EXTRA="csf-v11/038-crc-init-kmod-munmap.patch"
+        MESON_KMDS=(-Dpanfrost-kmds=panfrost,panthor,kbase)
+        ;;
     none) ;;
     *) echo "LODOS_KBASE_SRC must be zenithblue or none (got $KBASE_SRC)" >&2; exit 1 ;;
 esac
@@ -74,6 +81,9 @@ series_id() {
                 (cd "$ZB_SRC/patches/$fam/files" && find . -type f ! -name README -exec sha256sum {} + | sort)
             fi
         done
+        for rel in $ZB_EXTRA; do
+            sha256sum "$ZB_SRC/patches/$rel"
+        done
         for p in "$PATCH_DIR"/*.patch; do sha256sum "$p"; done
     } | sha256sum | cut -d' ' -f1
     shopt -u nullglob
@@ -98,6 +108,10 @@ if [ "$(cat "$SRC/.lodos-series-id" 2>/dev/null || true)" != "$want_id" ]; then
             (cd "$ZB_SRC/patches/$fam/files" && find . -type f ! -name README -print0 | tar --null -cf - -T -) | (cd "$SRC" && tar -xf -)
             echo "copied [$fam] files/"
         fi
+    done
+    for rel in $ZB_EXTRA; do
+        apply_one "$SRC" "$ZB_SRC/patches/$rel"
+        echo "applied [extra] $rel"
     done
     for p in "$PATCH_DIR"/*.patch; do
         apply_one "$SRC" "$p"

@@ -485,3 +485,6 @@ P5 generalize + github + CI
 - 12-02 17:20 user: GameNative embed REJECTED; keep own path (glibc guest, PanVK-kbase direct /dev/mali0, no virtualization/bridge). T316 +reuse hint onn-native-gpu.
 - 12-02 17:35 user: proot speed -> +T347 (app: uid1000 + fast fstat default, codex) +T348 (phone tawcroot vs patched proot + app matrix, agy, deps T347,T345). Target warm app <500ms.
 - 12-02 17:45 user: Settings app missing on phone -> never in DESKTOP_APPS_SCRIPT (no apt history). +T349 (free, add gnome-control-center + reinstall stamp).
+- 12-02 18:08 T339 DONE: Plan B GPU desktop 30-45 FPS (vs 9 SW), GTK4 GskGL needs MESA_GLES_VERSION_OVERRIDE=3.0 GDK_GL=gles (wired). T345 root cause: panvk_image.c raw os_munmap (CRC init) -> fix = zenithblue csf-v11/038 -> +T352 (codex, build); T345 deps +T352 (reset attempts if blocked).
+- 12-02 18:15 user: wants 120 FPS + low UI power -> +T353 (codex, phone, deps T345): real refresh (was hardcoded 60), setFrameRate, AChoreographer pacing, idle 0 frames, mA A/B vs Android home.
+- 12-02 18:12 user: zero-copy next. T345 reset todo a0 (deps T352). T316 deps -> T345,T350 (T351 removed: unrelated).
