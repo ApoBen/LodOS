@@ -189,3 +189,11 @@ PORT=yo-www/panvk-patches@c8e8b8ca1bb85d9550bb9ec34a932ae91d90ffd7 patches/kbase
 VERDICT=port-1 — this is a plausible dma-buf translation-fault prevention fix, but correlate T316's fault VA to the fd-properties/import path before treating it as the cause.
 
 SEARCHED=https://github.com/zenithblue-oss/panvk-kbase-android/compare/cf70e02...HEAD (identical; zero commits); recent 60 commits for [adesyaefull/panvk-kbase-android-g925-release](https://github.com/adesyaefull/panvk-kbase-android-g925-release/commits), [PlazasCristofher/Basalt-Driver](https://github.com/PlazasCristofher/Basalt-Driver/commits), [MVN123123123123123/panvk-kbase-android-slim](https://github.com/MVN123123123123/panvk-kbase-android-slim/commits), and [yo-www/panvk-patches](https://github.com/yo-www/panvk-patches/commits); issue search for `"0xc1" OR "TRANSLATION_FAULT" panvk kbase` returned no issues. The yo-www mirror has one sync commit, not a dedicated upstream change history. Other inspected patches (zero BO pages, trace-buffer AUTO_VA, kbase import handling) do not identify a 0xc1-specific fault source.
+
+## App session GPU (T357)
+
+APP_SESSION_GPU: RENDERER=GskGLRenderer CRASH=0
+
+`GuestSessionService` started the real app-owned desktop session with `LODOS_GPU_DRIVER=panvk`, `VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json`, and `WLR_RENDERER=pixman`. The phosh session startup script enabled `MESA_VK_WSI_DEBUG=sw`, zink, and GTK4 `GSK_RENDERER=ngl`; `GSK_DEBUG=renderer` reported `Using renderer 'GskGLRenderer' for surface 'GdkWaylandToplevel'`. PanVK emitted its non-conformance warning, and the editor stayed alive through capture without crashing. Screenshot: `docs/screens/T357-app-gpu.png`.
+
+The APK was rebuilt with the T343 driver bundled, but the app preserved an existing unmarked driver directory as user-owned (`BundledDriverInstaller.Outcome.UserDriver`). The session therefore used the previously installed PanVK library rather than replacing it with this APK's T343 bundle. The desktop-package probe also hit a transient DNS failure; the existing editor binary was present and launched.
