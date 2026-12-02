@@ -149,11 +149,11 @@ pub trait BufferAllocator {
 }
 
 /// PC Linux test allocator backed by `memfd_create` + `ftruncate` with 64-byte row alignment.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
 #[derive(Debug, Default, Clone, Copy)]
 pub struct MemfdAllocator;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
 impl MemfdAllocator {
     /// Computes 64-byte aligned stride in bytes for 4-byte-per-pixel RGBA/XBGR buffers.
     pub fn aligned_stride(width: u32) -> Option<u32> {
@@ -167,7 +167,7 @@ impl MemfdAllocator {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
 impl BufferAllocator for MemfdAllocator {
     fn alloc(&mut self, w: u32, h: u32, format: u32, _usage: u64) -> Result<AllocatedBuffer, PoolError> {
         if w == 0 || h == 0 {
@@ -179,6 +179,11 @@ impl BufferAllocator for MemfdAllocator {
             .checked_mul(h as usize)
             .ok_or(PoolError::InvalidDimensions { width: w, height: h })?;
 
+        // T289: LODOS_AHB_DMAHEAP=<name|path> allocates the slot from a real dma-heap (phone; no memfd fallback).
+        if let Ok(heap) = std::env::var("LODOS_AHB_DMAHEAP") {
+            let fd = dmaheap_alloc(&heap, size_bytes)?;
+            return Ok(AllocatedBuffer { fd, width: w, height: h, stride_bytes, format, modifier: 0, size_bytes });
+        }
         let name = b"lodos_ahb_slot\0";
         // SAFETY: `name` is NUL-terminated static string; kernel creates a new memfd on Linux.
         let raw_fd = unsafe {
@@ -220,8 +225,43 @@ impl BufferAllocator for MemfdAllocator {
     }
 }
 
+/// Allocates a page-rounded dma-buf from `/dev/dma_heap/<heap>` (or an absolute path).
+#[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
+pub fn dmaheap_alloc(heap: &str, size_bytes: usize) -> Result<OwnedFd, PoolError> {
+    #[repr(C)]
+    struct DmaHeapAlloc {
+        len: u64,
+        fd: u32,
+        fd_flags: u32,
+        heap_flags: u64,
+    }
+    const DMA_HEAP_IOCTL_ALLOC: libc::Ioctl = 0xC018_4800u32 as libc::Ioctl; // _IOWR('H', 0, struct dma_heap_allocation_data)
+    let err = || PoolError::AllocFailed(io::Error::last_os_error());
+    let path = if heap.starts_with('/') { heap.to_string() } else { format!("/dev/dma_heap/{heap}") };
+    let cpath = std::ffi::CString::new(path)
+        .map_err(|_| PoolError::AllocFailed(io::Error::new(io::ErrorKind::InvalidInput, "heap name has NUL")))?;
+    // SAFETY: plain syscalls; struct layout matches linux/dma-heap.h; the heap fd is owned and closed on drop.
+    unsafe {
+        let dev = libc::open(cpath.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC);
+        if dev < 0 {
+            return Err(err());
+        }
+        let dev = OwnedFd::from_raw_fd(dev);
+        let mut arg = DmaHeapAlloc {
+            len: (size_bytes.div_ceil(4096) * 4096) as u64,
+            fd: 0,
+            fd_flags: (libc::O_RDWR | libc::O_CLOEXEC) as u32,
+            heap_flags: 0,
+        };
+        if libc::ioctl(dev.as_raw_fd(), DMA_HEAP_IOCTL_ALLOC, &mut arg) < 0 {
+            return Err(err());
+        }
+        Ok(OwnedFd::from_raw_fd(arg.fd as RawFd))
+    }
+}
+
 /// Wraps a sealable memfd into a udmabuf fd (`/dev/udmabuf`); memfd pages stay alive via the udmabuf.
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
 fn udmabuf_from_memfd(memfd: OwnedFd, size_bytes: usize) -> Result<OwnedFd, PoolError> {
     #[repr(C)]
     struct UdmabufCreate {
@@ -247,7 +287,7 @@ fn udmabuf_from_memfd(memfd: OwnedFd, size_bytes: usize) -> Result<OwnedFd, Pool
         }
         let dev = OwnedFd::from_raw_fd(dev);
         let arg = UdmabufCreate { memfd: memfd.as_raw_fd() as u32, flags: 1 /* CLOEXEC */, offset: 0, size: size as u64 };
-        let fd = libc::ioctl(dev.as_raw_fd(), UDMABUF_CREATE, &arg);
+        let fd = libc::ioctl(dev.as_raw_fd(), UDMABUF_CREATE as _, &arg);
         if fd < 0 {
             return Err(err());
         }
@@ -508,6 +548,18 @@ impl MultiSurfacePool {
 mod tests {
     use super::*;
     use std::{fs, io::Write};
+
+    #[test]
+    fn dmaheap_alloc_maps_and_writes() {
+        let Ok(heap) = std::env::var("LODOS_AHB_DMAHEAP") else {
+            return; // T289: needs a readable dma-heap (set LODOS_AHB_DMAHEAP)
+        };
+        let fd = dmaheap_alloc(&heap, 5000).expect("dma-heap alloc");
+        // SAFETY: shared RW mapping of the 8192-byte dma-buf, unmapped below.
+        let p = unsafe { libc::mmap(std::ptr::null_mut(), 8192, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_SHARED, fd.as_raw_fd(), 0) };
+        assert_ne!(p, libc::MAP_FAILED);
+        unsafe { *(p as *mut u8) = 7; assert_eq!(*(p as *const u8), 7); libc::munmap(p, 8192) };
+    }
 
     #[test]
     fn udmabuf_wrap_shares_memfd_pages() {

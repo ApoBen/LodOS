@@ -47,6 +47,20 @@ cat > "$WORK/cfg/systemd/user/lodos-env.service" <<EOF
 ExecStart=/bin/sh -c 'printf %s "\$LODOS_T307" > $WORK/env.out; exec sleep 300'
 EOF
 export XDG_CONFIG_HOME="$WORK/cfg"
+# T311 target fixture in an extra dir selected by SYSTEMD_UNIT_PATH. Like systemd, the
+# variable replaces the default search path, so it must list the XDG fixture dir too.
+mkdir -p "$WORK/units"
+cat > "$WORK/units/lodos-target.target" <<'EOF'
+[Unit]
+Description=LodOS T311 target
+Wants=lodos-wanted.service
+EOF
+cat > "$WORK/units/lodos-wanted.service" <<'EOF'
+[Service]
+Type=simple
+ExecStart=/bin/sleep 311
+EOF
+export SYSTEMD_UNIT_PATH="$WORK/cfg/systemd/user:$WORK/units"
 
 "$SHIM_BIN" --debug >"$WORK/shim.log" 2>&1 &
 SHIM_PID=$!
@@ -93,6 +107,18 @@ if [ -n "$svc_pid" ]; then echo "PASS: StartUnit spawned child of shim ($svc_pid
 # 3. GetUnit on the running unit -> object path.
 r="$(call GetUnit "'lodos-smoke.service'")"
 check "GetUnit running unit -> object path" "$r" "/org/freedesktop/systemd1/unit/"
+
+# 3b. StartUnit on a target WITH a unit file starts its Wants= services (T311, patch 0006).
+r="$(call StartUnit "'lodos-target.target'" "'replace'")"
+check "StartUnit target -> job path" "$r" "/org/freedesktop/systemd1/job/"
+sleep 1
+wanted_pid="$(pgrep -P "$SHIM_PID" -f 'sleep 311' || true)"
+if [ -n "$wanted_pid" ]; then echo "PASS: Wants= service spawned by StartUnit target ($wanted_pid)"; else echo "FAIL: Wants= service not spawned"; fail=1; fi
+r="$(call GetUnit "'lodos-wanted.service'")"
+check "GetUnit Wants= service -> object path" "$r" "/org/freedesktop/systemd1/unit/"
+r="$(gdbus call --session --dest "$DEST" --object-path /org/freedesktop/systemd1/unit/lodos_2dwanted_2eservice \
+     --method org.freedesktop.DBus.Properties.Get org.freedesktop.systemd1.Unit ActiveState)"
+check "Wants= service ActiveState -> active" "$r" "active"
 
 # 4. StartTransientUnit (scope stub, T299 patch) + transient scope tracking (T310, patch 0005).
 r="$(call StartTransientUnit "'lodos-smoke-tr.scope'" "'replace'" "@a(sv) []" "@a(sa(sv)) []")"
@@ -147,7 +173,8 @@ done
 if [ "$got" = "ok" ]; then echo "PASS: manager env reached spawned unit"; else echo "FAIL: spawned unit saw LODOS_T307='$got' (want ok)"; fail=1; fi
 call StopUnit "'lodos-env.service'" "'replace'" >/dev/null || fail=1
 
-# 6. StopUnit terminates the child we started.
+# 6. StopUnit terminates the children we started.
+call StopUnit "'lodos-wanted.service'" "'replace'" >/dev/null || fail=1
 call StopUnit "'lodos-smoke.service'" "'replace'" >/dev/null || fail=1
 sleep 1
 if [ -n "$svc_pid" ] && kill -0 "$svc_pid" 2>/dev/null; then
