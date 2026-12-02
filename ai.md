@@ -373,6 +373,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 12:25 coord: USER cheapest-first: run.sh model a1-a2 neon-high, a3+ carbon, last attempt agy Sonnet (no agy Opus); review_prompt: task files always neon. T313-T316 -> neon. Restarted (T314 a3 lost attempts to restarts -> on Sonnet now).
 - 12-02 12:30 review: T306,T310,T311,T312 accepts PASS, quality ok (T311 also fixed 0005 series order; gaps: oneshot not awaited, no JobRemoved, app wiring not device-tested). +T317 PC shim 0007, +T318 phone app-session shim check, +T319 upstream PR draft. Lanes: phone T316/T318, gradle T315, pcdisplay T314, PC T317. Reuse: systemd-user-shim + docker-systemctl-replacement (semantics).
 - 12-02 12:20 coord: T289 result: zero-copy path OK (zink/PanVK, no fallback) but FPS 14=14, clients are llvmpipe (no linux-dmabuf in NODRM phoc). +T316 (opus_task, opus-lead) linux-dmabuf for GPU clients; T313 now deps T316.
 - 12-02 12:10 coord: T289 DONE (opus-lead). agy+codex quota reset -> AGY_OFF/CODEX_OFF removed. run.sh: LANES 4, agy-claude models -> claude-sonnet/opus-5-5-high, opus_task stays on Claude Opus lead even with agy up. +T315 launcher UI (agent), T314 deps dropped. Runner restarted.
