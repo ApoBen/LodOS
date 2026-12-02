@@ -9,6 +9,7 @@
 # Output:
 #   APP=<name> STATUS=OK|CRASH|NO_WINDOW|MISSING COLD_MS=<n|-> WARM_MS=<n|->
 #   TOP_CAUSE=<ranked cause with measured ms>
+# Env: APP_UID=0|1000 (default 0; forwarded to scripts/pc-guest.sh for both proot and bwrap).
 # Safety (R78): kills only PIDs started by this script; never calls pkill/killall/systemctl by name.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,6 +19,7 @@ W=${PC_DESKTOP_W:-720}
 H=${PC_DESKTOP_H:-1600}
 RUNS=${PC_APP_MATRIX_RUNS:-3}
 APP_TIMEOUT=${PC_APP_MATRIX_TIMEOUT:-35}
+APP_UID=${APP_UID:-0}
 RFS=$ROOT/build/pc-rootfs
 OUT=$ROOT/build/pc-app-matrix
 BASE=${XDG_RUNTIME_DIR:-}
@@ -36,6 +38,10 @@ log() { echo "[pc-app-matrix] $*" >&2; }
 
 [ -x "$RFS/usr/bin/phoc" ] || { log "guest missing phoc -> run scripts/pc-guest.sh setup"; exit 1; }
 [ -x "$RFS/usr/libexec/phosh" ] || { log "guest missing phosh -> run scripts/pc-guest.sh setup"; exit 1; }
+[ "$APP_UID" = 0 ] || grep -qE "^[^:]+:[^:]*:${APP_UID}:" "$RFS/etc/passwd" || {
+  log "guest missing uid $APP_UID -> run scripts/pc-guest.sh setup"
+  exit 1
+}
 
 WL=$ROOT/native/lodos-wl/target/release/lodos-wl
 if [ ! -x "$WL" ]; then
@@ -479,10 +485,11 @@ wait "$PHOSH_PID" 2>/dev/null || true
 DRIVER
 chmod 755 "$RFS/tmp/lodos-app-matrix-driver.sh"
 
-log "launching nested phoc + phosh guest session (runs=$RUNS)"
+log "launching nested phoc + phosh guest session (runs=$RUNS uid=$APP_UID)"
 (
   unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET
   export XDG_RUNTIME_DIR=$RUN
+  export APP_UID
   exec setsid bash scripts/pc-guest.sh run /usr/bin/env \
     WAYLAND_DISPLAY=$SOCK WLR_BACKENDS=wayland WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 \
     LODOS_SESSION_CLIENT=/tmp/lodos-app-matrix-driver.sh \
