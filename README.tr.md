@@ -29,14 +29,14 @@ LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb
 
 | | Özellik | Durum |
 |---|---|---|
-| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Debian 13 (proot ile, root gerekmez) | Çalışıyor |
-| <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | Kendi Wayland sunucumuz `lodos-wl` (Rust, Smithay) | Çalışıyor |
-| <img src="https://cdn.simpleicons.org/gnome/4A86CF" width="18"> | Phosh dokunmatik masaüstü | PC'de ve telefonda açılıyor |
-| <img src="https://cdn.simpleicons.org/vulkan/AC162C" width="18"> | Mali GPU için Vulkan köprüsü, üstünde Zink (OpenGL) | PC'de çalışıyor, telefonda test ediliyor |
-| <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Box64 / FEX ile x86_64 Linux uygulamaları | Deneme aşamasında |
-| <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Wine ile Windows uygulamaları ve oyun modu | Planlandı |
-| <img src="https://cdn.simpleicons.org/gnometerminal/241F31" width="18"> | Ayrı "Linux Terminali" ikonu (grafik olmadan kabuk) | Planlandı |
-| <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | Düşük donanımlı cihazlar için hafif mod | Çekirdek hazır |
+| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Debian 13 | proot ile rootsuz çalışıyor; tawcroot hızlı arka ucu deneysel |
+| <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | `lodos-wl` Wayland sunucusu | Android'de çalışıyor |
+| <img src="https://cdn.simpleicons.org/gnome/4A86CF" width="18"> | Phosh | Telefonda masaüstü çalışıyor |
+| <img src="https://cdn.simpleicons.org/vulkan/AC162C" width="18"> | Mali GPU: Mesa PanVK doğrudan `/dev/mali0` üzerinde (Mali-G720), üstünde Zink | Telefonda GPU hızlandırmalı masaüstü; GTK uygulamaları yaklaşık 30–45 FPS. Sıfır kopyalı sunum üzerinde çalışılıyor |
+| <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Adreno tabletlerde Turnip | Hedefleniyor |
+| <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Box64 / FEX ile x86_64 Linux uygulamaları | Geliştiriliyor |
+| <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Hangover + FEX + DXVK ile Windows uygulamaları ve oyunlar | Entegrasyon sürüyor; henüz telefonda çalışmıyor |
+| <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | `lodos-fg` (FSR 1 ve kare üretimi) | Erken aşamada |
 
 ## Ekran görüntüleri
 
