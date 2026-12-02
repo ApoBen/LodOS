@@ -33,6 +33,18 @@ export GSETTINGS_BACKEND=memory XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE
 export WAYLAND_DISPLAY=lodos-wl
 unset WLR_WAYLAND_DISPLAY
 export WLR_BACKENDS=wayland WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1
+export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}
+# T339 Plan B sw-WSI: PanVK GPU render + wl_shm present (no bo_export/dmabuf). Disable with LODOS_PANVK_SW_WSI=0.
+if [ "${LODOS_PANVK_SW_WSI:-1}" != 0 ] && [ -r /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json ] && [ -r /dev/mali0 ]; then
+  export VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+  export MESA_VK_WSI_DEBUG=sw GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink
+  export MESA_GLES_VERSION_OVERRIDE=3.0 GDK_GL=gles
+  if [ -r /opt/mesa-lodos/lib/libEGL.so.1 ]; then
+    export LIBGL_KOPPER_DRI2=1 LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
+    export LD_LIBRARY_PATH="/opt/mesa-lodos/lib:${LD_LIBRARY_PATH:-/usr/lib/aarch64-linux-gnu}"
+  fi
+  [ -n "${LODOS_GSK_RENDERER:-}" ] || export GSK_RENDERER=ngl
+fi
 export LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so
 echo "PHONE_PHOSH_START $(date +%s)"
 dbus-run-session -- phoc -C /tmp/lodos-phone-phoc.ini -E /usr/libexec/phosh >"$R/phoc-phosh.log" 2>&1 &

@@ -14,7 +14,7 @@ import org.lodos.app.device.AndroidDeviceFacts
 import org.lodos.app.device.DeviceClass
 import org.lodos.app.guest.GuestLaunch
 import org.lodos.app.guest.GuestPaths
-import org.lodos.app.guest.GuestSpec
+import org.lodos.app.guest.GuestUserSetup
 import org.lodos.app.guest.SystemctlShim
 import org.lodos.app.session.CompositorIni
 
@@ -70,7 +70,7 @@ internal fun desktopPackagesScript(): String = """
         systemd- systemd-sysv- dbus-user-session- libpam-systemd-
       apt-get clean
     fi
-""".trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT
+""".trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT + "\n" + GuestUserSetup.ENSURE_USER_SHELL_SCRIPT
 
 internal fun gnomeShellPackagesScript(): String = """
     set -e
@@ -215,7 +215,7 @@ class ProbeActivity : Activity() {
                 printf '%s\n' 'force-unsafe-io' > /etc/dpkg/dpkg.cfg.d/01lodos
                 for g in aid_inet:3003 aid_net_raw:3004 aid_net_admin:3005 aid_net_bw_stats:3006 aid_net_bw_acct:3007 aid_everybody:9997; do
                   n=${'$'}{g%%:*}; id=${'$'}{g##*:}
-                  grep -q "^${'$'}n:" /etc/group || echo "${'$'}n:x:${'$'}id:root" >> /etc/group
+                  grep -q "^${'$'}n:" /etc/group || echo "${'$'}n:x:${'$'}id:root,lodos" >> /etc/group
                 done
                 if [ -L /etc/resolv.conf ] || ! grep -q '^nameserver' /etc/resolv.conf 2>/dev/null; then
                   rm -f /etc/resolv.conf
@@ -224,7 +224,7 @@ class ProbeActivity : Activity() {
                 printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
                 chmod 755 /usr/sbin/policy-rc.d
                 echo cfg-ok
-            """.trimIndent()
+            """.trimIndent() + "\n" + GuestUserSetup.ENSURE_USER_SHELL_SCRIPT
             val rSetup = runGuest(nlib, prootTmp, shmDir, rootfs, "setup", setupCmd, 60)
             if (rSetup.rc == 0) log("RFS setup ok (${rSetup.ms}ms)")
             else {
@@ -449,8 +449,8 @@ class ProbeActivity : Activity() {
         File(units, "lodos-phoc.service").writeText("""
             [Unit]
             Description=Phoc nested on the Android display
-            After=elogind.service lodos-sessbus.service
-            Requires=elogind.service lodos-sessbus.service
+            After=lodos-sessbus.service
+            Requires=lodos-sessbus.service
             [Service]
             Type=simple
             Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
@@ -459,7 +459,6 @@ class ProbeActivity : Activity() {
             Environment=XDG_CURRENT_DESKTOP=Phosh:GNOME
             Environment=XDG_SESSION_TYPE=wayland
             Environment=XDG_SESSION_DESKTOP=phosh
-            ExecStartPre=/usr/local/lib/lodos/wait-for bus system org.freedesktop.login1
             ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos/session_bus
             ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos-host/wayland-0
             ExecStart=/usr/bin/phoc -C /tmp/lodos-desk-phoc.ini
@@ -579,7 +578,7 @@ class ProbeActivity : Activity() {
     ): CmdRes {
         val outF = File(cacheDir, "rfs-$step.out")
         val errF = File(cacheDir, "rfs-$step.err")
-        val spec = GuestSpec(
+        val spec = GuestLaunch.setupSpec(
             paths = GuestPaths(
                 nativeLibDir = nlib,
                 filesDir = filesDir.absolutePath,
@@ -592,6 +591,7 @@ class ProbeActivity : Activity() {
             extraEnv = mapOf("DEBIAN_FRONTEND" to "noninteractive"),
         )
         val pb = ProcessBuilder(GuestLaunch.buildArgv(spec))
+        pb.environment().remove(GuestLaunch.PROOT_FAST_FSTAT_ENV)
         pb.environment().putAll(GuestLaunch.hostEnv(spec))
         val t0 = System.currentTimeMillis()
         val p = pb.redirectOutput(outF).redirectError(errF).start()

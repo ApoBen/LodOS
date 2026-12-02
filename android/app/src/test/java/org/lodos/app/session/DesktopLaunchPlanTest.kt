@@ -78,4 +78,34 @@ class DesktopLaunchPlanTest {
         assertEquals(GuestLaunch.LODOS_INIT, GuestLaunch.effectiveCmd(spec).first())
         assertEquals("--target=lodos-phosh.target", GuestLaunch.effectiveCmd(spec)[1])
     }
+
+    @Test fun desktopSessionDefaultsToUid1000AndFastFstatOn() {
+        val spec = guest().spec
+        val argv = GuestLaunch.buildArgv(spec)
+        val idIndex = argv.indexOf("-i")
+        assertTrue("desktop session must pass -i", idIndex >= 0)
+        assertEquals("1000:1000", argv[idIndex + 1])
+        assertFalse("desktop session must not pass -0", "-0" in argv)
+        assertEquals("/home/lodos", argv[argv.indexOf("-w") + 1])
+        assertEquals("/home/lodos", GuestLaunch.guestEnv(spec)["HOME"])
+        assertEquals("lodos", GuestLaunch.guestEnv(spec)["USER"])
+        assertEquals("lodos", GuestLaunch.guestEnv(spec)["LOGNAME"])
+        assertEquals("1", GuestLaunch.hostEnv(spec)["PROOT_FAST_FSTAT"])
+        assertEquals("1", GuestLaunch.buildEnv(spec)["PROOT_FAST_FSTAT"])
+    }
+
+    @Test fun desktopSessionAllowsDisablingFastFstatWhileKeepingUid1000() {
+        val p = DesktopLaunchPlan.create(
+            filesDir = files.absolutePath,
+            nativeLibDir = "/native",
+            lite = null,
+            fgPreset = "off",
+            prootFastFstat = false,
+        )
+        val spec = guest(p).spec
+        val argv = GuestLaunch.buildArgv(spec)
+        assertEquals("1000:1000", argv[argv.indexOf("-i") + 1])
+        assertFalse(GuestLaunch.hostEnv(spec).containsKey("PROOT_FAST_FSTAT"))
+        assertFalse(GuestLaunch.buildEnv(spec).containsKey("PROOT_FAST_FSTAT"))
+    }
 }

@@ -9,6 +9,7 @@ import org.lodos.app.compat.CompatPresets
 import org.lodos.app.game.GameLaunchPlan
 import org.lodos.app.game.GameLaunchRequest
 import org.lodos.app.game.GameProfileStore
+import org.lodos.app.guest.GuestIdentity
 import org.lodos.app.guest.GuestLaunch
 import org.lodos.app.guest.GuestPaths
 import org.lodos.app.guest.GuestSpec
@@ -134,7 +135,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             extraBinds: List<Pair<String, String>> = emptyList(),
             extraEnvOverride: Map<String, String> = emptyMap(),
             zeroCopy: Boolean = false,
-            prootFastFstat: Boolean = false,
+            prootFastFstat: Boolean = true,
         ): DesktopLaunchPlan {
             val (paths, displayDir) = buildPaths(filesDir, nativeLibDir, sdcardGrant, tmpDir)
             val settingsEnv = baseSettingsEnv(fgPreset, fgSharpness, deviceEnv, zeroCopy)
@@ -163,6 +164,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 waylandDisplay = GUEST_WAYLAND_DISPLAY,
                 lodosInit = true,
                 prootFastFstat = prootFastFstat,
+                identity = GuestIdentity.LODOS,
                 lodosInitArgs = listOf(
                     "--target=$DESKTOP_TARGET",
                     "--log=/tmp/lodos-desk/init.log",
@@ -189,6 +191,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             compatPresets: CompatPresets? = null,
             vulkanOk: Boolean = false,
             zeroCopy: Boolean = false,
+            prootFastFstat: Boolean = true,
             launchPlan: GameLaunchPlan? = null,
         ): GameSessionPlan {
             val (paths, displayDir) = buildPaths(filesDir, nativeLibDir, sdcardGrant, tmpDir)
@@ -220,6 +223,8 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 extraEnv = finalLaunchPlan.env,
                 waylandDisplay = GUEST_WAYLAND_DISPLAY,
                 lodosInit = true,
+                prootFastFstat = prootFastFstat,
+                identity = GuestIdentity.LODOS,
                 lodosInitArgs = listOf(
                     "--target=$GAME_TARGET",
                     "--log=/tmp/lodos-game/init.log",

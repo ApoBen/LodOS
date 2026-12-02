@@ -7,7 +7,17 @@
 # Prints CLIENT_RENDERER=, DMABUF=, FPS_GPU=, FPS_SW=, CRASH=. Logs build/t316/. Uses ANDROID_SERIAL only.
 set -euo pipefail
 export LC_ALL=C
-MODE=gpu; AHB=${LODOS_WLR_AHB:-1}
+MODE=gpu
+SW_WSI=0; case " ${GPU_CLIENT_ENV:-} " in *MESA_VK_WSI_DEBUG=sw*) SW_WSI=1 ;; esac
+if [ "$SW_WSI" = 1 ]; then
+  PHOC_RENDERER=${PHONE_PHOC_RENDERER:-pixman}
+  AHB=${LODOS_WLR_AHB:-0}
+  GLMARK_BENCH=${GLMARK_BENCH:-desktop:effect=blur:blur-radius=5:passes=1:separable=true:windows=4:duration=10.0}
+else
+  PHOC_RENDERER=${PHONE_PHOC_RENDERER:-gles2}
+  AHB=${LODOS_WLR_AHB:-1}
+  GLMARK_BENCH=${GLMARK_BENCH:-build:duration=10.0}
+fi
 source "$(dirname "$0")/phone-guest-lib.sh"
 
 # This runner is also the acceptance entry point. Keep the guest on the kbase
@@ -67,10 +77,22 @@ export EGL_PLATFORM=wayland LIBGL_KOPPER_DRI2=1
 export LD_LIBRARY_PATH=/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
 [ -z "$GPU_CLIENT_ENV" ] || export $GPU_CLIENT_ENV
 gm() { # $1 tag; wayland-debug lines ([ <ts>] ...) are counted, glmark2 output passes through
-  WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b build:duration=10.0 2>&1 | tee /tmp/lodos-t316/wl_$1.log | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
+  WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b "$GLMARK_BENCH" 2>&1 | tee /tmp/lodos-t316/wl_$1.log | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
 }
 echo "T316_CLIENT_START"
 gm GPU
+if [ "${SW_WSI:-0}" = 1 ] && command -v gnome-text-editor >/dev/null 2>&1; then
+  # Verify a real GTK4 app stays alive using GskGLRenderer on PanVK sw-WSI.
+  timeout 4 env GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 \
+    GSETTINGS_BACKEND=memory MESA_GLES_VERSION_OVERRIDE=3.0 GDK_GL=gles GSK_RENDERER=ngl GSK_DEBUG=renderer \
+    gnome-text-editor --standalone >/tmp/lodos-t316/app.log 2>&1
+  arc=$?
+  if [ "$arc" = 124 ] && grep -q "Using renderer 'GskGLRenderer'" /tmp/lodos-t316/app.log && grep -qi 'panvk' /tmp/lodos-t316/app.log; then
+    echo "T316_APP_GPU=1"
+  else
+    echo "T316_APP_GPU=0"
+  fi
+fi
 echo "T316_SW_START"
 unset EGL_PLATFORM LIBGL_KOPPER_DRI2 LIBGL_DRIVERS_PATH; LD_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MESA_LOADER_DRIVER_OVERRIDE= gm SW
 echo "T316_CLIENT_DONE"
@@ -80,8 +102,9 @@ cat > "$OUT/session.sh" <<EOS
 #!/bin/sh
 echo \$\$ > $GT/phoc.pid
 export XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl
-export WLR_BACKENDS=wayland WLR_NO_HARDWARE_CURSORS=1 WLR_RENDERER=gles2 LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1
+export WLR_BACKENDS=wayland WLR_NO_HARDWARE_CURSORS=1 WLR_RENDERER=$PHOC_RENDERER LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1
 export LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
+export SW_WSI=$SW_WSI GLMARK_BENCH='$GLMARK_BENCH'
 export GPU_CLIENT_ENV='${GPU_CLIENT_ENV:-}' GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless PANVK_KBASE_DMA_HEAP=/dev/dma_heap/$HEAP
 export LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so
 export LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1
@@ -137,6 +160,8 @@ else
 fi
 echo "FPS_GPU=${FG:-0}"
 echo "FPS_SW=${FS:-0}"
+AG=$(sed -n 's/.*T316_APP_GPU=\([01]\).*/\1/p' "$OUT/phoc.log" | tail -1)
+[ -z "$AG" ] || echo "APP_GPU=$AG"
 echo "ZC_COUNT=$(grep -c 'ZERO_COPY_PRESENT slot=' "$OUT/phoc.log" || true)"
 echo "CRASH=$CRASH"
 echo "screenshot: $PNG (dumped=$DUMPED)"

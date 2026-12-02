@@ -39,4 +39,13 @@ class DesktopAppsScriptTest {
             assertTrue("$name: stamp is updated only after fc-cache -f", touchStamp > fcCache)
         }
     }
+
+    @Test fun desktopPackagesScriptCreatesLodosUserIdempotently() {
+        val script = desktopPackagesScript()
+        assertTrue(script.contains("getent group 1000"))
+        assertTrue(script.contains("groupadd -g 1000 lodos"))
+        assertTrue(script.contains("getent passwd 1000"))
+        assertTrue(script.contains("useradd -M -u 1000 -g 1000 -d /home/lodos -s /bin/bash"))
+        assertTrue(script.contains("mkdir -p /home/lodos"))
+    }
 }

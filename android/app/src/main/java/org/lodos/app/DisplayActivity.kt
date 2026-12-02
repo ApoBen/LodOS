@@ -421,6 +421,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                     """.trimIndent()),
                     extraBinds = probeSource?.let { listOf(it.absolutePath to "/tmp/input-probe.c") } ?: emptyList(),
                     workDir = "/root",
+                    prootFastFstat = false,
                 )
                 val argv = listOf(GuestLaunch.prootPath(paths)) + GuestLaunch.buildArgv(spec).drop(1)
                 val pb = ProcessBuilder(argv)

@@ -478,3 +478,4 @@ P5 generalize + github + CI
 - 12-02 16:45 T327/T337/T338 DONE (codex). T336 a2 codex running (holds pcdisplay); T339 set doing -> next
 - 12-02 17:05 +orch/durum.sh (zero-Claude status). REVIEW_EVERY stays 6. GPU chain T340->T339->T316
 - 12-02 17:20 user: GameNative embed REJECTED; keep own path (glibc guest, PanVK-kbase direct /dev/mali0, no virtualization/bridge). T316 +reuse hint onn-native-gpu.
+- 12-02 17:35 user: proot speed -> +T347 (app: uid1000 + fast fstat default, codex) +T348 (phone tawcroot vs patched proot + app matrix, agy, deps T347,T345). Target warm app <500ms.

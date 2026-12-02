@@ -17,6 +17,23 @@ data class GuestPaths(
     val shmDir: String? = null,
 )
 
+/** Guest identity mapped by proot (`-0` for fake root, `-i uid:gid` for non-root user). */
+data class GuestIdentity(
+    val uid: Int,
+    val gid: Int,
+    val user: String,
+    val home: String,
+) {
+    val isRoot: Boolean get() = uid == 0 && gid == 0
+
+    fun prootArgs(): List<String> = if (isRoot) listOf("-0") else listOf("-i", "$uid:$gid")
+
+    companion object {
+        val ROOT = GuestIdentity(uid = 0, gid = 0, user = "root", home = "/root")
+        val LODOS = GuestIdentity(uid = 1000, gid = 1000, user = "lodos", home = "/home/lodos")
+    }
+}
+
 data class GuestSpec(
     val paths: GuestPaths,
     val cmd: List<String> = emptyList(),
@@ -26,7 +43,7 @@ data class GuestSpec(
     /** host -> guest */
     val extraBinds: List<Pair<String, String>> = emptyList(),
     val waylandDisplay: String = "wayland-0",
-    val workDir: String = "/root",
+    val workDir: String? = null,
     /** T048: true -> guest command is /sbin/lodos-init (PID1 of the guest tree); [cmd] ignored. */
     val lodosInit: Boolean = false,
     /** Arguments for /sbin/lodos-init, used by managed desktop sessions. */
@@ -35,8 +52,10 @@ data class GuestSpec(
     val kgslPresent: Boolean? = null,
     /** Optional /dev/mali0 presence override (T183); null probes the host device. */
     val maliPresent: Boolean? = null,
-    /** Experimental fast fstat mode, explicitly enabled for desktop session launches only. */
+    /** Fast fstat mode (PROOT_FAST_FSTAT=1): default ON for desktop/app sessions, forced OFF for apt/dpkg/setup. */
     val prootFastFstat: Boolean = false,
+    /** Guest user identity: ROOT (`-0`) for apt/dpkg/setup; LODOS (`-i 1000:1000`) for desktop/app sessions. */
+    val identity: GuestIdentity = GuestIdentity.ROOT,
 )
 
 /** Pure builder for the app-uid proot guest command (T046). No process spawn here. */
@@ -51,12 +70,84 @@ object GuestLaunch {
     const val GUEST_PULSE_SOCKET = "$GUEST_RUN/pulse/native.sock"
     const val LODOS_INIT = "/sbin/lodos-init"
     const val GUEST_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    const val PROOT_FAST_FSTAT_ENV = "PROOT_FAST_FSTAT"
+    const val GUEST_USER = "lodos"
+    const val GUEST_UID = 1000
+    const val GUEST_GID = 1000
+    const val GUEST_HOME = "/home/lodos"
+
+    private val PKG_BINS = setOf("apt", "apt-get", "apt-cache", "dpkg", "dpkg-deb", "dpkg-query")
+    private val SHELL_BINS = setOf("sh", "bash", "dash")
+    private val SHELL_PKG_REGEX = Regex("""(^|[\s;&|(])(apt-get|apt|dpkg)(\s|$)""")
+
+    /** Builder for guest desktop/app processes: uid/gid 1000 (`-i 1000:1000`) and fast fstat ON by default. */
+    fun appSpec(
+        paths: GuestPaths,
+        cmd: List<String>,
+        lite: LiteProfile? = null,
+        settingsEnv: Map<String, String> = emptyMap(),
+        extraEnv: Map<String, String> = emptyMap(),
+        extraBinds: List<Pair<String, String>> = emptyList(),
+        waylandDisplay: String = "wayland-0",
+        workDir: String? = null,
+        prootFastFstat: Boolean = true,
+    ): GuestSpec = GuestSpec(
+        paths = paths,
+        cmd = cmd,
+        lite = lite,
+        settingsEnv = settingsEnv,
+        extraEnv = extraEnv,
+        extraBinds = extraBinds,
+        waylandDisplay = waylandDisplay,
+        workDir = workDir,
+        prootFastFstat = prootFastFstat,
+        identity = GuestIdentity.LODOS,
+    )
+
+    /** Builder for apt/dpkg/setup/rootfs commands: fake root (`-0`) and fast fstat forced OFF. */
+    fun setupSpec(
+        paths: GuestPaths,
+        cmd: List<String>,
+        extraEnv: Map<String, String> = emptyMap(),
+        extraBinds: List<Pair<String, String>> = emptyList(),
+        workDir: String = GuestIdentity.ROOT.home,
+    ): GuestSpec = GuestSpec(
+        paths = paths,
+        cmd = cmd,
+        extraEnv = extraEnv,
+        extraBinds = extraBinds,
+        workDir = workDir,
+        prootFastFstat = false,
+        identity = GuestIdentity.ROOT,
+    )
+
+    fun isPackageManagerCmd(cmd: List<String>): Boolean {
+        val bin = cmd.firstOrNull()?.substringAfterLast('/') ?: return false
+        if (bin in PKG_BINS) return true
+        if (bin in SHELL_BINS) {
+            return cmd.drop(1).any { SHELL_PKG_REGEX.containsMatchIn(it) }
+        }
+        return false
+    }
+
+    /** Package manager commands always run as fake root (`-0`), never uid 1000. */
+    fun effectiveIdentity(spec: GuestSpec): GuestIdentity =
+        if (isPackageManagerCmd(effectiveCmd(spec))) GuestIdentity.ROOT else spec.identity
+
+    /** Package manager commands always force PROOT_FAST_FSTAT off. */
+    fun effectiveFastFstat(spec: GuestSpec): Boolean =
+        spec.prootFastFstat && !isPackageManagerCmd(effectiveCmd(spec))
+
+    fun effectiveWorkDir(spec: GuestSpec): String = spec.workDir ?: effectiveIdentity(spec).home
 
     fun validate(spec: GuestSpec) {
         val p = spec.paths
-        val all = listOfNotNull(p.nativeLibDir, p.filesDir, p.rootfsDir, p.runDir, p.tmpDir, p.sdcard, p.shmDir) +
+        val id = effectiveIdentity(spec)
+        val all = listOfNotNull(p.nativeLibDir, p.filesDir, p.rootfsDir, p.runDir, p.tmpDir, p.sdcard, p.shmDir, id.home, effectiveWorkDir(spec)) +
             spec.extraBinds.flatMap { listOf(it.first, it.second) }
         all.forEach { require(it.startsWith("/")) { "relative path: '$it'" } }
+        require(id.uid >= 0 && id.gid >= 0) { "invalid guest id: ${id.uid}:${id.gid}" }
+        require(id.user.isNotBlank()) { "empty guest user" }
         require(File(p.rootfsDir).isDirectory) { "rootfs missing: ${p.rootfsDir}" }
         require(effectiveCmd(spec).isNotEmpty()) { "empty cmd" }
     }
@@ -71,7 +162,7 @@ object GuestLaunch {
         "PROOT_LOADER" to loaderPath(spec.paths),
         "PROOT_TMP_DIR" to spec.paths.tmpDir,
     ).apply {
-        if (spec.prootFastFstat) put("PROOT_FAST_FSTAT", "1")
+        if (effectiveFastFstat(spec)) put(PROOT_FAST_FSTAT_ENV, "1")
         putAll(org.lodos.app.device.TurnipIcd.hostEnv(
             spec.paths.filesDir,
             spec.settingsEnv["LODOS_GPU_DRIVER"],
@@ -81,8 +172,11 @@ object GuestLaunch {
     /** Clean guest env (passed via `env -i`); lite env merged, extraEnv wins. */
     fun guestEnv(spec: GuestSpec): Map<String, String> {
         val gpuPlan = guestGpuPlan(spec)
+        val id = effectiveIdentity(spec)
         val e = linkedMapOf(
-            "HOME" to "/root",
+            "HOME" to id.home,
+            "USER" to id.user,
+            "LOGNAME" to id.user,
             "PATH" to GUEST_PATH,
             "TERM" to "xterm",
             "LANG" to "C.UTF-8",
@@ -117,14 +211,20 @@ object GuestLaunch {
     /** hostEnv + guestEnv (guest keys never shadow PROOT_*). */
     fun buildEnv(spec: GuestSpec): Map<String, String> {
         validate(spec)
-        return LinkedHashMap(guestEnv(spec)).apply { putAll(hostEnv(spec)) }
+        return LinkedHashMap(guestEnv(spec)).apply {
+            if (!effectiveFastFstat(spec)) remove(PROOT_FAST_FSTAT_ENV)
+            putAll(hostEnv(spec))
+        }
     }
 
     fun buildArgv(spec: GuestSpec): List<String> {
         validate(spec)
         val p = spec.paths
-        val a = mutableListOf(
-            prootPath(p), "-0", "-r", p.rootfsDir,
+        val id = effectiveIdentity(spec)
+        val a = mutableListOf(prootPath(p))
+        a += id.prootArgs()
+        a += listOf(
+            "-r", p.rootfsDir,
             "--link2symlink", "--sysvipc", "--kill-on-exit",
             "-b", "/dev",
             "-b", "${p.shmDir ?: p.tmpDir}:/dev/shm",
@@ -178,7 +278,7 @@ object GuestLaunch {
             override.writeText(LiteMode.toGsettings(profile).joinToString("\n", postfix = "\n"))
             a += listOf("-b", "${override.absolutePath}:$GUEST_SCHEMA_DIR/99-lodos.gschema.override")
         }
-        a += listOf("-w", spec.workDir, "/usr/bin/env", "-i")
+        a += listOf("-w", effectiveWorkDir(spec), "/usr/bin/env", "-i")
         guestEnv(spec).forEach { (k, v) -> a += "$k=$v" }
         a += effectiveCmd(spec)
         return a
