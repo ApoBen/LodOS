@@ -75,6 +75,12 @@ unset EGL_PLATFORM
 export GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
 export EGL_PLATFORM=wayland LIBGL_KOPPER_DRI2=1
 export LD_LIBRARY_PATH=/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
+# Guest profiles may enable the sw WSI fallback globally for the desktop. The
+# dmabuf acceptance run must exercise PanVK's default Wayland dma-buf path.
+unset MESA_VK_WSI_DEBUG
+[ "${SW_WSI:-0}" = 1 ] && export MESA_VK_WSI_DEBUG=sw
+# Work around the known kbase SAME_VA CRC-init unmap fault in this PanVK build.
+export PANVK_DEBUG=no_crc
 [ -z "$GPU_CLIENT_ENV" ] || export $GPU_CLIENT_ENV
 gm() { # $1 tag; wayland-debug lines ([ <ts>] ...) are counted, glmark2 output passes through
   WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b "$GLMARK_BENCH" 2>&1 | tee /tmp/lodos-t316/wl_$1.log | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
@@ -105,7 +111,8 @@ export XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl
 export WLR_BACKENDS=wayland WLR_NO_HARDWARE_CURSORS=1 WLR_RENDERER=$PHOC_RENDERER LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1
 export LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
 export SW_WSI=$SW_WSI GLMARK_BENCH='$GLMARK_BENCH'
-export GPU_CLIENT_ENV='${GPU_CLIENT_ENV:-}' GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless PANVK_KBASE_DMA_HEAP=/dev/dma_heap/$HEAP
+export GPU_CLIENT_ENV='${GPU_CLIENT_ENV:-}' GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless PANVK_KBASE_DMA_HEAP=/dev/dma_heap/$HEAP PANVK_DEBUG=no_crc
+unset MESA_VK_WSI_DEBUG
 export LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so
 export LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1
 exec phoc -C $GT/phoc.ini -E $GT/client.sh

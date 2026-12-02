@@ -42,6 +42,9 @@ Patch `patches/wlroots/0004-lodos-nodrm-linux-dmabuf-v3.patch`: NODRM phoc now a
 | LIBGL_ALWAYS_SOFTWARE=1 | llvmpipe | 0 | 11-14 |
 | patched Mesa 26.2.5 EGL (LIBGL_KOPPER_DRI2=1, `/opt/mesa-lodos`) | no GL renderer reported (client segfaulted during startup) | 0 | 0 |
 | software comparison after the GPU client exited | llvmpipe (LLVM 19.1.7, 128 bits) | 0 | 12 |
+| T316 attempt 4, T343 PanVK Wayland WSI + patched Mesa 26.2.5 | zink Vulkan 1.4 (Mali-G720 MC7, MESA_PANVK) | 0 (`wl_shm` selected; zero linux-dmabuf params) | GPU 16, SW 15 |
+
+Attempt 4 acceptance was rerun after T343. `CRASH=0`, screenshot captured, and `PANVK_DEBUG=no_crc` avoided the previously observed kbase CRC-init fault. Clearing inherited `MESA_VK_WSI_DEBUG` did not change presentation: the Vulkan Wayland queue still bound `wl_shm`, observed `zwp_linux_dmabuf_v1` v3, but sent no dmabuf bind/create-params requests. So this run confirms GPU rendering and clean WSI startup, but does not prove dma-buf presentation; `orch/accept/T316.sh` still fails its `DMABUF=1` check. Next diagnose why Mesa's runtime WSI selects its SHM device path despite the PanVK ICD and advertised v3 formats before another benchmark.
 
 T316 follow-up: `scripts/phone-gpu-client.sh` now explicitly installs `build/panvk-kbase-glibc` and sets `PANVK_KBASE_DMA_HEAP` to the same heap used by the host AHB path. The prior default selected the `panvk-jim` binary, whose export callback is unimplemented. With kbase selected, phoc logs `kbase_kmod_bo_alloc_dmabuf: succeeded` for its output buffer and no longer reports `bo_export is not implemented`; the Mesa 26.2.5 glmark2 client still segfaults during EGL surface startup, before `GL_RENDERER`, frame output, or dmabuf requests. Latest acceptance metrics remain `CLIENT_RENDERER=unknown`, `DMABUF=0`, `FPS_GPU=0`, `FPS_SW=14`, `CRASH=1`. Thus the exporter selection issue is fixed, but this run still does not prove GPU client presentation.
 
