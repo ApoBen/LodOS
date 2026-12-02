@@ -47,3 +47,10 @@ For 0002, `ARCH=x86_64 scripts/build-tawcroot.sh` builds cleanly. `APP_UID=1000 
 Yes (UPSTREAM.md row `tawc`). Issue draft `docs/upstream/tawc-issue.md`, not posted.
 
 For 0002, yes: generic fake-root credential handling for AF_UNIX clients. The current implementation uses a 512-byte local ancillary-data buffer only when the buffer contains credentials; larger credential-bearing control buffers return EINVAL. The patch is wired by `scripts/build-tawcroot.sh` through its existing `patches/tawc/*.patch` loop.
+
+## 0003-tawcroot-guest-identity-option.patch (pin a49a407)
+
+- **What changed:** Adds `-i UID:GID` and seeds tawcroot's virtual identity before the guest starts. Identity syscalls and groups report those IDs; stat-family decoration reports the selected IDs for guest files. Without `-i`, the initial virtual identity remains root.
+- **Why:** Nautilus checks whether it is running as root and delays startup by about seven seconds. `proot -i 1000:1000` avoids that guard; tawcroot needs matching virtual IDs without changing real process credentials.
+- **How tested:** `ARCH=x86_64 scripts/build-tawcroot.sh`; then `tawcroot -i 1000:1000 -r build/t360-rootfs-a2b -- /usr/bin/id` reports uid/gid 1000, default mode reports uid 0, and `stat -c %u /home/lodos` under `-i` reports 1000.
+- **Upstreamable:** yes; this is a general guest identity option matching proot semantics, independent of LodOS.
