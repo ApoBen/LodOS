@@ -1,0 +1,47 @@
+--- a/src/panfrost/lib/kmod/kbase_kmod.c
++++ b/src/panfrost/lib/kmod/kbase_kmod.c
+@@ -149,6 +149,10 @@
+     * region (freed by KBASE_IOCTL_MEM_FREE). */
+    bool same_va;
+ 
++   /* Imported NEED_MMAP regions have a real GPU VA and a separate CPU
++    * mapping; munmap() drops the CPU mapping but does not free the region. */
++   bool need_mmap;
++
+    /* Whether the kernel reported BASE_MEM_COHERENT_SYSTEM for this region.
+     * Coherent regions need no KBASE_IOCTL_MEM_SYNC (which this DDK rejects
+     * for dma-heap imports with EINVAL); the kernel keeps CPU/GPU coherent.
+@@ -1494,9 +1498,9 @@
+     * return a mmap cookie and the mmap return address becomes both VAs;
+     * NEED_MMAP regions return a real GPU VA with a separate CPU mapping).
+     * Older DDKs report SAME_VA for dma-heap imports; this DDK (MediaTek,
+-    * CSF uAPI 1.21) reports NEED_MMAP, so the cases must not be lumped. */
+-   kbase_bo->same_va =
+-      (req.out.flags & (BASE_MEM_SAME_VA | BASE_MEM_NEED_MMAP)) != 0;
++    * CSF uAPI 1.21) reports NEED_MMAP, so preserve the distinction. */
++   kbase_bo->same_va = (req.out.flags & BASE_MEM_SAME_VA) != 0;
++   kbase_bo->need_mmap = (req.out.flags & BASE_MEM_NEED_MMAP) != 0;
+    kbase_bo->cpu_gpu_coherent =
+       (req.out.flags & BASE_MEM_COHERENT_SYSTEM) != 0;
+ 
+@@ -1525,7 +1529,8 @@
+       kbase_bo->owns_cpu_mapping = true;
+    }
+ 
+-   kbase_bo->gpu_va = (uintptr_t)kbase_bo->gpu_mapping;
++   kbase_bo->gpu_va = kbase_bo->same_va ?
++      (uintptr_t)kbase_bo->gpu_mapping : req.out.gpu_va;
+    uint32_t handle = p_atomic_inc_return(&kbase_dev->next_handle);
+    uint32_t flags = kmod_flags;
+    if (external_import)
+@@ -1717,7 +1722,9 @@
+    if (kbase_bo->gpu_mapping)
+       munmap(kbase_bo->gpu_mapping, bo->size);
+ 
+-   if (!kbase_bo->same_va) {
++   if (kbase_bo->need_mmap || !kbase_bo->same_va) {
++      /* NEED_MMAP's CPU and GPU mappings are separate: drop both mappings
++       * above, then explicitly release the retained GPU VA. */
+       struct kbase_ioctl_mem_free req = { .gpu_addr = kbase_bo->gpu_va };
+       if (ioctl(bo->dev->fd, KBASE_IOCTL_MEM_FREE, &req))
+          mesa_loge("kbase: KBASE_IOCTL_MEM_FREE failed: %s", strerror(errno));

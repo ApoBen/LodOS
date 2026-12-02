@@ -85,3 +85,10 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **How to reproduce**: use the kbase ICD with an advertised Wayland linux-dmabuf v3 global, leave both opt-ins unset, and inspect swapchain protocol traffic; before this patch the client sends wl_shm requests and no linux-dmabuf requests.
 - **Test**: `scripts/build-panvk-kbase-glibc.sh` cross-build; runtime protocol confirmation is T316 phone validation and is not performed by this PC-only task.
 - **Upstreamable**: no; upstream Mesa does not include the downstream kbase backend or dma-heap capability hook this patch changes.
+
+### `0002-kbase-need-mmap-import-free.patch`
+
+- **What**: preserve `req.out.gpu_va` for imported `NEED_MMAP` BOs, record `NEED_MMAP` separately from `SAME_VA`, and after unmapping the separate CPU and kbase mappings issue `KBASE_IOCTL_MEM_FREE` for the imported GPU VA. `SAME_VA` imports retain munmap-only teardown.
+- **Why**: `kbase_kmod_import_dmabuf()` previously classified `NEED_MMAP` as `SAME_VA` and stored the mmap address as `gpu_va`; `kbase_kmod_bo_free()` then skipped `MEM_FREE`, leaking one GPU VA reservation for each imported buffer, including every zero-copy present frame buffer.
+- **Test**: `scripts/build-panvk-kbase-glibc.sh` aarch64 cross-build; compilation is the PC-only validation. No device run.
+- **Upstreamable**: yes; this fixes generic kbase dma-buf import VA lifetime handling in zenithblue `panvk-kbase-android` (`cf70e02b918e1864cbcd746a7fefa57b96c673ce`).
