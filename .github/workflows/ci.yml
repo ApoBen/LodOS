@@ -27,6 +27,15 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libxkbcommon-dev libwayland-dev
+
       - name: Run pure-PC self-test suite
         run: bash scripts/selftest.sh
 
@@ -71,4 +80,4 @@ jobs:
           java-version: "17"
 
       - name: Run debug unit tests
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew testDebugUnitTest -PskipNative=true
