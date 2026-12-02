@@ -102,6 +102,12 @@ for p in $DROP_PKGS; do dpkg -s \$p >/dev/null 2>&1 && drop=\"\$drop \${p}-\"; d
 apt-get install -y -q --no-install-recommends --allow-remove-essential $INIT_PKGS \$missing \$drop
 apt-get clean
 "
+  # Nautilus pulls in Tracker/TinySPARQL; its background miner is unsupported
+  # in this rootless guest. Keep the packages installed, but disable activation.
+  "$0" run /bin/sh -c '
+for f in /usr/share/dbus-1/services/org.freedesktop.Tracker3*.service /usr/share/dbus-1/services/org.freedesktop.LocalSearch3*.service; do
+  if [ -f "$f" ]; then mv "$f" "$f.disabled"; fi
+done'
   # systemctl shim (T285/T295): host-side install into the PC rootfs; python3 comes from PKGS. Idempotent.
   bash "$ROOT/scripts/install-systemctl-shim.sh" "$RFS"
   # game-mode wrapper + units (T325): host-side install into the PC rootfs (mirrors scripts/guest-setup.sh).
