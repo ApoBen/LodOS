@@ -28,8 +28,26 @@ object GameLaunch {
         compatPresets: CompatPresets? = null,
         explicitOverrides: Map<String, String> = emptyMap(),
         vulkanOk: Boolean = false,
+    ): GameLaunchPlan = resolve(
+        exePath = exePath,
+        args = args,
+        profile = profiles.match(exePath),
+        globalSettingsEnv = globalSettingsEnv,
+        compatPresets = compatPresets,
+        explicitOverrides = explicitOverrides,
+        vulkanOk = vulkanOk,
+    )
+
+    /** Build a guest bash command and layered environment for [exePath] using an already-selected [profile]. */
+    fun resolve(
+        exePath: String,
+        args: List<String>,
+        profile: GameProfile,
+        globalSettingsEnv: Map<String, String> = emptyMap(),
+        compatPresets: CompatPresets? = null,
+        explicitOverrides: Map<String, String> = emptyMap(),
+        vulkanOk: Boolean = false,
     ): GameLaunchPlan {
-        val profile = profiles.match(exePath)
         val env = linkedMapOf<String, String>().apply { putAll(globalSettingsEnv) }
         if (profile != GameProfile.DEFAULT) {
             profile.compatPresetId?.let { id ->

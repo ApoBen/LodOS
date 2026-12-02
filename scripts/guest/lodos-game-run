@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Guest game runner: reads game.json, exports its env map, and execs exe+args.
+# usage: lodos-game-run [--x11] [path/to/game.json]  (fallback: $LODOS_GAME_JSON)
+set -euo pipefail
+
+__lodos_gr_x11=0
+__lodos_gr_json=""
+
+while (($#)); do
+  case "$1" in
+    --x11)
+      __lodos_gr_x11=1
+      shift
+      ;;
+    -h|--help)
+      echo "usage: lodos-game-run [--x11] [game.json]" >&2
+      exit 0
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      echo "lodos-game-run: unknown option: $1" >&2
+      exit 2
+      ;;
+    *)
+      if [ -n "$__lodos_gr_json" ]; then
+        echo "lodos-game-run: unexpected argument: $1" >&2
+        exit 2
+      fi
+      __lodos_gr_json=$1
+      shift
+      ;;
+  esac
+done
+
+if [ -z "$__lodos_gr_json" ] && (($#)); then
+  __lodos_gr_json=$1
+  shift
+fi
+if (($#)); then
+  echo "lodos-game-run: unexpected argument: $1" >&2
+  exit 2
+fi
+if [ -z "$__lodos_gr_json" ]; then
+  __lodos_gr_json=${LODOS_GAME_JSON:-}
+fi
+if [ -z "$__lodos_gr_json" ]; then
+  echo "lodos-game-run: missing game.json path (pass arg or set LODOS_GAME_JSON)" >&2
+  exit 2
+fi
+if [ ! -f "$__lodos_gr_json" ]; then
+  echo "lodos-game-run: file not found: $__lodos_gr_json" >&2
+  exit 2
+fi
+
+if [ "$__lodos_gr_x11" -eq 1 ]; then
+  echo "lodos-game-run: x11 not implemented" >&2
+fi
+
+__lodos_gr_keys=()
+__lodos_gr_vals=()
+__lodos_gr_argv=()
+
+exec {__lodos_gr_fd}< <(python3 - "$__lodos_gr_json" <<'PY'
+import json
+import re
+import sys
+
+path = sys.argv[1]
+try:
+    with open(path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+except Exception as exc:
+    print(f"lodos-game-run: failed to parse {path}: {exc}", file=sys.stderr)
+    sys.exit(2)
+
+if not isinstance(data, dict):
+    print(f"lodos-game-run: top-level JSON must be an object in {path}", file=sys.stderr)
+    sys.exit(2)
+
+if data.get("command") is not None:
+    cmd = data["command"]
+    if not isinstance(cmd, list) or not cmd or not all(isinstance(x, str) for x in cmd) or not cmd[0]:
+        print("lodos-game-run: 'command' must be a non-empty list of strings", file=sys.stderr)
+        sys.exit(2)
+    argv = cmd
+elif data.get("exe") is not None:
+    exe = data["exe"]
+    args = data.get("args")
+    if args is None:
+        args = []
+    if not isinstance(exe, str) or not exe:
+        print("lodos-game-run: 'exe' must be a non-empty string", file=sys.stderr)
+        sys.exit(2)
+    if not isinstance(args, list) or not all(isinstance(x, str) for x in args):
+        print("lodos-game-run: 'args' must be a list of strings", file=sys.stderr)
+        sys.exit(2)
+    argv = [exe] + args
+else:
+    print("lodos-game-run: game.json must specify 'exe' or 'command'", file=sys.stderr)
+    sys.exit(2)
+
+for item in argv:
+    if "\0" in item:
+        print("lodos-game-run: NUL byte in command argument", file=sys.stderr)
+        sys.exit(2)
+
+env = data.get("env")
+if env is None:
+    env = {}
+if not isinstance(env, dict):
+    print("lodos-game-run: 'env' must be an object", file=sys.stderr)
+    sys.exit(2)
+
+key_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+out = sys.stdout.buffer
+for key, val in env.items():
+    if not isinstance(key, str) or not key_re.match(key):
+        print(f"lodos-game-run: invalid env key: {key!r}", file=sys.stderr)
+        sys.exit(2)
+    if not isinstance(val, str) or "\0" in val:
+        print(f"lodos-game-run: invalid env value for {key}", file=sys.stderr)
+        sys.exit(2)
+    out.write(b"E\0" + key.encode("utf-8") + b"\0" + val.encode("utf-8") + b"\0")
+
+for item in argv:
+    out.write(b"A\0" + item.encode("utf-8") + b"\0")
+out.flush()
+PY
+)
+__lodos_gr_pid=$!
+
+while IFS= read -r -d '' __lodos_gr_tag <&"$__lodos_gr_fd"; do
+  case "$__lodos_gr_tag" in
+    E)
+      IFS= read -r -d '' __lodos_gr_k <&"$__lodos_gr_fd" || { echo "lodos-game-run: truncated env key" >&2; exit 2; }
+      IFS= read -r -d '' __lodos_gr_v <&"$__lodos_gr_fd" || { echo "lodos-game-run: truncated env val" >&2; exit 2; }
+      __lodos_gr_keys+=("$__lodos_gr_k")
+      __lodos_gr_vals+=("$__lodos_gr_v")
+      ;;
+    A)
+      IFS= read -r -d '' __lodos_gr_a <&"$__lodos_gr_fd" || { echo "lodos-game-run: truncated arg" >&2; exit 2; }
+      __lodos_gr_argv+=("$__lodos_gr_a")
+      ;;
+    *)
+      echo "lodos-game-run: internal parse error" >&2
+      exit 2
+      ;;
+  esac
+done
+exec {__lodos_gr_fd}<&-
+wait "$__lodos_gr_pid"
+
+if [ "${#__lodos_gr_argv[@]}" -eq 0 ]; then
+  echo "lodos-game-run: empty command in $__lodos_gr_json" >&2
+  exit 2
+fi
+
+for ((__lodos_gr_i = 0; __lodos_gr_i < ${#__lodos_gr_keys[@]}; __lodos_gr_i++)); do
+  export "${__lodos_gr_keys[__lodos_gr_i]}=${__lodos_gr_vals[__lodos_gr_i]}"
+done
+
+exec -- "${__lodos_gr_argv[@]}"
