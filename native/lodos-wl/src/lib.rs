@@ -1521,7 +1521,15 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
                 app.dump_headless_ppm(&path);
             }
         }
-        event_loop.dispatch(Some(Duration::from_millis(20)), &mut app)?;
+        #[cfg(target_os = "android")]
+        let dispatch_timeout = if app.vsync_scheduled {
+            Duration::from_millis(1)
+        } else {
+            Duration::from_millis(20)
+        };
+        #[cfg(not(target_os = "android"))]
+        let dispatch_timeout = Duration::from_millis(20);
+        event_loop.dispatch(Some(dispatch_timeout), &mut app)?;
         let _ = dh_flush.flush_clients();
     }
     let _ = std::fs::remove_file(&path);
