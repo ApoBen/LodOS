@@ -437,7 +437,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                     workDir = "/root",
                     prootFastFstat = false,
                 )
-                val argv = listOf(GuestLaunch.prootPath(paths)) + GuestLaunch.buildArgv(spec).drop(1)
+                val argv = listOf(GuestLaunch.executablePath(spec)) + GuestLaunch.buildArgv(spec).drop(1)
                 val pb = ProcessBuilder(argv)
                 pb.environment().putAll(GuestLaunch.buildEnv(spec))
                 val logFile = DaemonLogs.forContext(this, if (isInputProbe) "input-probe" else "guest-wl-client")
