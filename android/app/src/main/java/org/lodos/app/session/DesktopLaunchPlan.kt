@@ -11,6 +11,8 @@ import org.lodos.app.lite.LiteProfile
 /** Pure description of the steps needed to attach a guest desktop to the Android display. */
 data class DesktopLaunchPlan(val steps: List<Step>) {
     sealed class Step {
+        /** Stage guest helpers (systemd1 shim) before any session process needs them. */
+        data class InstallSystemdShim(val rootfs: File) : Step()
         data class EnsureRunDir(val directory: File) : Step()
         data class StartDisplayActivity(val client: String) : Step()
         data class WaitForSocket(val socket: File, val timeoutMs: Long) : Step()
@@ -96,6 +98,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 ),
             )
             return DesktopLaunchPlan(listOf(
+                Step.InstallSystemdShim(File(filesDir, "rootfs")),
                 Step.EnsureRunDir(displayDir),
                 Step.StartDisplayActivity(SESSION_CLIENT),
                 Step.WaitForSocket(File(displayDir, SOCKET_NAME), SOCKET_TIMEOUT_MS),
