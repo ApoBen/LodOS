@@ -7,7 +7,7 @@ import org.junit.Test
 
 class SessionEnvTest {
     @Test fun gtkEnvironmentPrecedesDbusActivationUpdateInBothSessionScripts() {
-        val expected = "export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GSK_RENDERER=\${LODOS_GSK_RENDERER:-cairo}"
+        val expected = "export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=\${LODOS_GSK_RENDERER:-cairo}"
         listOf(
             GuestSessionService.mobileShellScript("[]"),
             GuestSessionService.gnomeShellScript("[]"),
