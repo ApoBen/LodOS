@@ -164,6 +164,16 @@ AB nautilus GIO_USE_VFS=local    cold=7158ms warm=7216ms
 AB nautilus tracker_off          cold=7214ms warm=7165ms
 ```
 
+## Nautilus stall trace (T336)
+
+PROOT_COLD_MS=7193
+BWRAP_COLD_MS=7148
+TOP_GAP_MS=7000 CALL=clock_nanosleep(CLOCK_REALTIME,0,{tv_sec=7})
+ROOT_CAUSE: `/usr/bin/nautilus` detects guest UID 0 and its root guard explicitly calls `sleep(7)` before `g_application_run`; the guest launchers run applications as UID 0 (`proot -0` / `bwrap --uid 0`).
+FIX: NONE; this is Nautilus's intentional root warning delay, and safely removing it requires a non-root guest application identity rather than an unverified sleep override.
+
+Evidence: `scripts/pc-app-matrix.sh` cold start was 7193 ms with proot and 7148 ms with bwrap (same rootfs/session, one cold run; Wayland connect at 7054/7035 ms). `strace -f -tt -T` under bwrap measured the 7000.1 ms sleep in Nautilus PID 132; `strace -k` showed the call stack `nautilus -> sleep@plt -> libc sleep/nanosleep/clock_nanosleep`. Disassembly of the call site confirms `getuid() == 0` branches to the 7-second sleep, then resumes application startup. The sleep begins around 13:50:30.372 and ends around 13:50:37.372; the Wayland socket `/run/host-xdg/wayland-0` connects at 13:50:37.414. D-Bus maximum call latency was below 1 ms, no `NoReply`, and renderer/VFS/Tracker toggles remained around 7.1 s.
+
 ---
 
 ## Fix tasks

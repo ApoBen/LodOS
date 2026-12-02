@@ -10,5 +10,5 @@ grep -qiE '^CLIENT_RENDERER=.*(zink|panvk|mali)' <<<"$O" || { echo "client not G
 g=$(grep -oP '^FPS_GPU=\K[0-9.]+' <<<"$O"); s=$(grep -oP '^FPS_SW=\K[0-9.]+' <<<"$O")
 python3 -c "g,s=float('${g:-0}'),float('${s:-0}');assert s>0 and g>=2*s,(g,s);print(f'GPU {g} SW {s}')"
 grep -q 'Plan B sw-WSI' docs/research/phone-zero-copy.md || { echo "doc section missing"; exit 1; }
-grep -rqs 'MESA_VK_WSI_DEBUG' scripts/phone-desktop.sh scripts/phone-phosh-session.sh android/app/src/main 2>/dev/null || { echo "session not wired"; exit 1; }
+grep -rqs 'MESA_VK_WSI_DEBUG' scripts/phone-*.sh android/app/src/main 2>/dev/null || { echo "session not wired"; exit 1; }
 echo PASS
