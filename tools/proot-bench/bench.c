@@ -23,6 +23,8 @@
 #include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <sys/ioctl.h>
+#include <termios.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -186,6 +188,39 @@ static double bench_mmap(int iters) {
     return (double)dt / (double)iters / 1000.0;
 }
 
+static int bench_ioctl_only(const char *runner) {
+    int fds[2];
+    if (pipe(fds) != 0) { perror("pipe"); return 1; }
+    char byte = 'x';
+    if (write(fds[1], &byte, 1) != 1) { perror("write(pipe)"); return 1; }
+    int available = 0;
+    for (int i = 0; i < 1000; i++)
+        if (ioctl(fds[0], FIONREAD, &available) != 0 || available != 1) {
+            perror("ioctl(FIONREAD)"); return 1;
+        }
+    uint64_t t0 = now_ns();
+    for (int i = 0; i < 100000; i++)
+        if (ioctl(fds[0], FIONREAD, &available) != 0 || available != 1) {
+            perror("ioctl(FIONREAD)"); return 1;
+        }
+    double us = (double)(now_ns() - t0) / 100000.0 / 1000.0;
+    close(fds[0]); close(fds[1]);
+
+    int master = posix_openpt(O_RDWR | O_NOCTTY);
+    if (master < 0 || grantpt(master) != 0 || unlockpt(master) != 0) {
+        perror("open pty"); return 1;
+    }
+    char *slave_name = ptsname(master);
+    int slave = slave_name ? open(slave_name, O_RDWR | O_NOCTTY) : -1;
+    struct termios tio;
+    if (slave < 0 || ioctl(slave, TCGETS, &tio) != 0) {
+        perror("ioctl(TCGETS)"); return 1;
+    }
+    close(slave); close(master);
+    printf("RUNNER=%s IOCTL_US=%.2f TCGETS=ok\n", runner, us);
+    return 0;
+}
+
 static double bench_getdents(const char *dirpath, int iters) {
     static char buf[32768];
     int fd = open(dirpath, O_RDONLY | O_DIRECTORY);
@@ -255,6 +290,7 @@ int main(int argc, char **argv) {
     int mmap_n = 10000;
     int getdents_n = 500;
     int app_runs = 5;
+    int ioctl_only = 0;
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--runner") == 0 && i + 1 < argc) runner = argv[++i];
@@ -272,11 +308,14 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--mmap-n") == 0 && i + 1 < argc) mmap_n = atoi(argv[++i]);
         else if (strcmp(argv[i], "--getdents-n") == 0 && i + 1 < argc) getdents_n = atoi(argv[++i]);
         else if (strcmp(argv[i], "--app-runs") == 0 && i + 1 < argc) app_runs = atoi(argv[++i]);
+        else if (strcmp(argv[i], "--ioctl-only") == 0) ioctl_only = 1;
         else {
             fprintf(stderr, "unknown arg: %s\n", argv[i]);
             return 2;
         }
     }
+
+    if (ioctl_only) return bench_ioctl_only(runner);
 
     char stat_path[4096], open_path[4096], dir_path[4096];
     char true_path[4096], py_path[4096], app_path[4096];

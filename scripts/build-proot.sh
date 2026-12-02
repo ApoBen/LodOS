@@ -37,10 +37,12 @@ if ! git -C "$PROOT_SRC" cat-file -e "$PROOT_COMMIT^{commit}" 2>/dev/null; then
 fi
 git -C "$PROOT_SRC" -c advice.detachedHead=false checkout -f "$PROOT_COMMIT"
 git -C "$PROOT_SRC" reset --hard "$PROOT_COMMIT"
-for p in "$ROOT"/patches/proot/*.patch; do
-  [ -f "$p" ] || continue
-  git -C "$PROOT_SRC" apply "$p"
-done
+if [ "${PROOT_NO_PATCH:-0}" != 1 ]; then
+  for p in "$ROOT"/patches/proot/*.patch; do
+    [ -f "$p" ] || continue
+    git -C "$PROOT_SRC" apply "$p"
+  done
+fi
 if [ ! -f "$TALLOC_SRC/talloc.c" ]; then
   tgz=$SRC/talloc-$TALLOC_VER.tar.gz
   curl -fsSL -o "$tgz" "$TALLOC_URL"
