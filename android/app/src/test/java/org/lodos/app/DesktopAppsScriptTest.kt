@@ -19,4 +19,24 @@ class DesktopAppsScriptTest {
         assertTrue("service handling precedes apt cleanup", clean > tracker && clean > localSearch)
         assertTrue("service files are disabled idempotently", script.contains("if [ -f \"${'$'}f\" ]; then mv \"${'$'}f\" \"${'$'}f.disabled\"; fi"))
     }
+
+    @Test fun desktopProvisioningScriptsWarmFontCacheWithStampGuard() {
+        listOf(
+            "desktop-packages" to desktopPackagesScript(),
+            "desktop-apps" to DESKTOP_APPS_SCRIPT,
+            "gnome-shell-pkgs" to gnomeShellPackagesScript(),
+        ).forEach { (name, script) ->
+            val install = script.indexOf("apt-get install")
+            val stamp = script.indexOf("/var/lib/lodos/fc-cache.stamp")
+            val fontsGuard = script.indexOf("/usr/share/fonts -nt")
+            val fcCache = script.indexOf("fc-cache -f")
+            val touchStamp = script.indexOf("touch \"/var/lib/lodos/fc-cache.stamp\"")
+
+            assertTrue("$name: apt-get install is present", install >= 0)
+            assertTrue("$name: fc-cache.stamp guard follows package install", stamp > install)
+            assertTrue("$name: /usr/share/fonts freshness guard is present", fontsGuard > install)
+            assertTrue("$name: fc-cache -f follows stamp guard", fcCache > stamp)
+            assertTrue("$name: stamp is updated only after fc-cache -f", touchStamp > fcCache)
+        }
+    }
 }

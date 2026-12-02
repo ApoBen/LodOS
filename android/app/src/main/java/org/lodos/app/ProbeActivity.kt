@@ -18,6 +18,17 @@ import org.lodos.app.guest.GuestSpec
 import org.lodos.app.guest.SystemctlShim
 import org.lodos.app.session.CompositorIni
 
+internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
+
+internal val FONT_CACHE_WARM_SCRIPT = """
+    if command -v fc-cache >/dev/null 2>&1; then
+      if [ ! -f "$FC_CACHE_STAMP" ] || { [ -d /usr/share/fonts ] && { [ /usr/share/fonts -nt "$FC_CACHE_STAMP" ] || [ -n "${'$'}(find /usr/share/fonts -newer "$FC_CACHE_STAMP" -print -quit 2>/dev/null)" ]; }; }; then
+        mkdir -p /var/lib/lodos
+        if fc-cache -f; then touch "$FC_CACHE_STAMP"; fi
+      fi
+    fi
+""".trimIndent()
+
 internal val DESKTOP_APPS_SCRIPT = """
     set -e
     export DEBIAN_FRONTEND=noninteractive
@@ -34,7 +45,43 @@ internal val DESKTOP_APPS_SCRIPT = """
     locale-gen tr_TR.UTF-8 || true
     glib-compile-schemas /usr/share/glib-2.0/schemas || true
     apt-get clean
-""".trimIndent()
+""".trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT
+
+internal fun desktopPackagesScript(): String = """
+    set -e
+    mkdir -p /etc/apt/apt.conf.d
+    printf '%s\n' 'APT::Sandbox::User "root";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
+    export DEBIAN_FRONTEND=noninteractive
+    missing=""
+    for p in phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
+             libglib2.0-bin gnome-settings-daemon-common hicolor-icon-theme shared-mime-info xkb-data \
+             ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")}; do
+      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
+    done
+    for p in systemd systemd-sysv dbus-user-session libpam-systemd; do
+      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' && missing="${'$'}{missing:-} swap"
+    done
+    if [ -n "${'$'}missing" ]; then
+      apt-get update -q
+      apt-get install -y -q --allow-remove-essential --no-install-recommends \
+        phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
+        libglib2.0-bin gnome-settings-daemon-common librsvg2-common hicolor-icon-theme shared-mime-info \
+        ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")} \
+        systemd- systemd-sysv- dbus-user-session- libpam-systemd-
+      apt-get clean
+    fi
+""".trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT
+
+internal fun gnomeShellPackagesScript(): String = """
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -q
+    apt-get install -y -q --no-install-recommends \
+      gnome-shell xwayland xwayland-run dbus-system-bus-common gnome-session-bin mutter-common-bin \
+      adwaita-icon-theme librsvg2-common hicolor-icon-theme shared-mime-info gsettings-desktop-schemas fonts-cantarell \
+      systemd- systemd-sysv- dbus-user-session- libpam-systemd-
+    apt-get clean
+""".trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT
 
 /**
  * T017/T020: app-uid probes (R8/R10/R13).
@@ -248,30 +295,7 @@ class ProbeActivity : Activity() {
                 File(filesDir, "shm").apply { mkdirs() },
                 rootfs,
                 "desktop-packages",
-                """
-                    set -e
-                    mkdir -p /etc/apt/apt.conf.d
-                    printf '%s\n' 'APT::Sandbox::User "root";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
-                    export DEBIAN_FRONTEND=noninteractive
-                    missing=""
-                    for p in phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
-                             libglib2.0-bin gnome-settings-daemon-common hicolor-icon-theme shared-mime-info xkb-data \
-                             ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")}; do
-                      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
-                    done
-                    for p in systemd systemd-sysv dbus-user-session libpam-systemd; do
-                      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' && missing="${'$'}{missing:-} swap"
-                    done
-                    if [ -n "${'$'}missing" ]; then
-                      apt-get update -q
-                      apt-get install -y -q --allow-remove-essential --no-install-recommends \
-                        phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
-                        libglib2.0-bin gnome-settings-daemon-common librsvg2-common hicolor-icon-theme shared-mime-info \
-                        ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")} \
-                        systemd- systemd-sysv- dbus-user-session- libpam-systemd-
-                      apt-get clean
-                    fi
-                """.trimIndent(),
+                desktopPackagesScript(),
                 900,
             )
             if (result.rc == 0) {
@@ -316,16 +340,7 @@ class ProbeActivity : Activity() {
                 File(filesDir, "shm").apply { mkdirs() },
                 rootfs,
                 "gnome-shell-pkgs",
-                """
-                    set -e
-                    export DEBIAN_FRONTEND=noninteractive
-                    apt-get update -q
-                    apt-get install -y -q --no-install-recommends \
-                      gnome-shell xwayland xwayland-run dbus-system-bus-common gnome-session-bin mutter-common-bin \
-                      adwaita-icon-theme librsvg2-common hicolor-icon-theme shared-mime-info gsettings-desktop-schemas fonts-cantarell \
-                      systemd- systemd-sysv- dbus-user-session- libpam-systemd-
-                    apt-get clean
-                """.trimIndent(),
+                gnomeShellPackagesScript(),
                 1800,
             )
             if (result.rc == 0) log("GNOME_SHELL_PKGS_DONE")

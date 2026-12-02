@@ -76,7 +76,7 @@ if [ "$NATIVE" = 1 ]; then
     export PATH="/usr/lib/llvm-19/bin:$PATH"
     out="$ROOT/build/panvk-jim-glibc-meson"
     opts="--prefix=/usr --libdir=lib/aarch64-linux-gnu/lodos --buildtype=release
-        -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms= -Dglx=disabled -Degl=disabled
+        -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=wayland -Dglx=disabled -Degl=disabled
         -Dgbm=disabled -Dllvm=enabled -Dmesa-clc=enabled -Dprecomp-compiler=enabled -Dspirv-tools=enabled
         -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
         -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled"
@@ -100,7 +100,8 @@ else
             apt-get update -q
             apt-get install -y -q --no-install-recommends \
               crossbuild-essential-arm64 pkg-config meson ninja-build python3-mako python3-yaml \
-              libdrm-dev:arm64 libexpat1-dev:arm64 zlib1g-dev:arm64 libzstd-dev:arm64
+              libdrm-dev:arm64 libexpat1-dev:arm64 zlib1g-dev:arm64 libzstd-dev:arm64 \
+              libwayland-dev:arm64 libwayland-bin wayland-protocols
             apt-get clean
         '
 
@@ -132,8 +133,8 @@ else
         '
     fi
 
-    # Platforms are empty (no Wayland/X11 target dev packages in this rootfs); PanVK still builds the
-    # Vulkan ICD. Zink/GL are not built: the target needs only Vulkan.
+    # Enable Wayland WSI platform so PanVK exports VK_KHR_wayland_surface (needed by zink kopper).
+    # Zink/GL are not built: the target needs only the Vulkan ICD.
     PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
         -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
         /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" /bin/bash -ec '
@@ -145,7 +146,7 @@ else
             export PKG_CONFIG_SYSROOT_DIR=/
             export PATH="$CLC_DIRS:/usr/local/bin:/usr/bin:/bin"
             opts="--prefix=/usr --libdir=lib/aarch64-linux-gnu/lodos --buildtype=release
-                -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=
+                -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=wayland
                 -Dmesa-clc=system -Dprecomp-compiler=system -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=disabled
                 -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
                 -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled"

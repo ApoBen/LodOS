@@ -122,7 +122,8 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
         apt-get update -q
         apt-get install -y -q --no-install-recommends \
           crossbuild-essential-arm64 pkg-config meson ninja-build python3-mako python3-yaml \
-          libdrm-dev:arm64 libexpat1-dev:arm64 zlib1g-dev:arm64 libzstd-dev:arm64
+          libdrm-dev:arm64 libexpat1-dev:arm64 zlib1g-dev:arm64 libzstd-dev:arm64 \
+          libwayland-dev:arm64 libwayland-bin wayland-protocols
         apt-get clean
     '
 
@@ -156,8 +157,8 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
     '
 fi
 
-# Platforms are empty (no Wayland/X11 target dev packages in this rootfs yet); PanVK
-# still builds the Vulkan ICD. Zink/GL are not built: the T171 target needs only Vulkan.
+# Enable Wayland WSI platform so PanVK exports VK_KHR_wayland_surface (needed by zink kopper).
+# Zink/GL are not built: the target needs only the Vulkan ICD.
 PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
     -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \
     /usr/bin/env ROOT="$ROOT" CLC_DIRS="$CLC_BUILD/src/compiler/clc:$CLC_BUILD/src/compiler/spirv:$CLC_BUILD/src/panfrost/clc" KMDS_OPT="${MESON_KMDS[*]:-}" /bin/bash -ec '
@@ -169,7 +170,7 @@ PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
         export PKG_CONFIG_SYSROOT_DIR=/
         export PATH="$CLC_DIRS:/usr/local/bin:/usr/bin:/bin"
         opts="--prefix=/usr --libdir=lib/aarch64-linux-gnu/lodos --buildtype=release
-            -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=
+            -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dplatforms=wayland
             -Dmesa-clc=system -Dprecomp-compiler=system -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dllvm=disabled
             -Dopengl=false -Dbuild-tests=false -Dvalgrind=disabled -Dlmsensors=disabled
             -Dlibunwind=disabled -Dexpat=enabled -Dzstd=enabled $KMDS_OPT"
