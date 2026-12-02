@@ -107,7 +107,9 @@ unset MESA_VK_WSI_DEBUG
 export PANVK_DEBUG=no_crc
 [ -z "$GPU_CLIENT_ENV" ] || export $GPU_CLIENT_ENV
 gm() { # $1 tag; wayland-debug lines ([ <ts>] ...) are counted, glmark2 output passes through
-  WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b "$GLMARK_BENCH" 2>&1 | tee "$T316_TMP/wl_$1.log" | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
+  # A kbase CSF device-loss can leave glmark2 blocked in a queue wait forever.
+  # Bound each run so the runner still collects its protocol trace and software baseline.
+  timeout 45s env WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b "$GLMARK_BENCH" 2>&1 | tee "$T316_TMP/wl_$1.log" | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
 }
 echo "T316_CLIENT_START"
 gm GPU
