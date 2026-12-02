@@ -41,6 +41,7 @@ MON=
 # T308: LODOS_GNOME_SESSION=1 starts phosh via gnome-session (as the stock phosh-session does) so its systemd1 calls reach the shim
 CLIENT=/usr/libexec/phosh
 [ "${LODOS_GNOME_SESSION:-0}" = 1 ] && CLIENT="bash -lc 'exec gnome-session --disable-acceleration-check --session=phosh'"
+[ -n "${LODOS_SESSION_CLIENT:-}" ] && CLIENT="$LODOS_SESSION_CLIENT"
 dbus-run-session -- sh -c "$MON exec phoc -C \"\$1\" -E \"\$2\"" sh "$INI" "$CLIENT" 2>&1
 echo "LODOS phoc exited rc=$?"
 echo "== elogind =="; cat $L/elogind.log; echo "== sysbus =="; cat $L/sysbus.log
