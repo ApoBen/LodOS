@@ -527,7 +527,7 @@ log "launching nested phoc + phosh guest session (runs=$RUNS uid=$APP_UID)"
       /tmp/lodos-app-matrix-phosh.sh /tmp/lodos-app-matrix-phoc.ini
   else
     [ -x "$ROOT/build/tawcroot/x86_64/tawcroot" ] || { log "build tawcroot x86_64 first"; exit 1; }
-    (cd / && exec setsid "$ROOT/build/tawcroot/x86_64/tawcroot" -r "$RFS" \
+    (cd / && exec setsid "$ROOT/build/tawcroot/x86_64/tawcroot" -i "$APP_UID:$APP_UID" -r "$RFS" \
       -b /dev:/dev -b /proc:/proc -b /sys:/sys -b "$RUN:/run/host-xdg" -- \
       /usr/bin/env -i HOME=/home/lodos USER=lodos LOGNAME=lodos PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
       TERM=xterm LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY="$SOCK" \

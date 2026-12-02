@@ -287,3 +287,31 @@ RUNNER=proot APP=file-roller STATUS=OK COLD_MS=124 WARM_MS=117
 SUMMARY tawcroot_ok=11/11 proot_ok=11/11
 GAP nautilus: tawcroot guest runs as fake-root uid 0; Nautilus root guard adds about 7 s (cold 32232 ms, warm 7193 ms vs proot 172/179 ms).
 VERDICT=proot-stays: tawcroot maps all 11 apps, but its fake-root identity triggers Nautilus's multi-second startup guard; proot as uid 1000 avoids it.
+
+## T367 tawcroot uid1000 matrix
+
+RUNNER=tawcroot APP=nautilus STATUS=OK COLD_MS=142 WARM_MS=137
+RUNNER=tawcroot APP=gnome-text-editor STATUS=OK COLD_MS=154 WARM_MS=143
+RUNNER=tawcroot APP=gnome-console STATUS=OK COLD_MS=97 WARM_MS=105
+RUNNER=tawcroot APP=gnome-control-center STATUS=OK COLD_MS=219 WARM_MS=198
+RUNNER=tawcroot APP=gnome-calculator STATUS=OK COLD_MS=110 WARM_MS=118
+RUNNER=tawcroot APP=loupe STATUS=OK COLD_MS=137 WARM_MS=122
+RUNNER=tawcroot APP=epiphany STATUS=NO_WINDOW COLD_MS=- WARM_MS=-
+RUNNER=tawcroot APP=firefox-esr STATUS=OK COLD_MS=761 WARM_MS=764
+RUNNER=tawcroot APP=libreoffice-writer STATUS=OK COLD_MS=210 WARM_MS=206
+RUNNER=tawcroot APP=papers STATUS=OK COLD_MS=125 WARM_MS=128
+RUNNER=tawcroot APP=file-roller STATUS=OK COLD_MS=91 WARM_MS=99
+RUNNER=proot APP=nautilus STATUS=OK COLD_MS=172 WARM_MS=179
+RUNNER=proot APP=gnome-text-editor STATUS=OK COLD_MS=154 WARM_MS=163
+RUNNER=proot APP=gnome-console STATUS=OK COLD_MS=129 WARM_MS=130
+RUNNER=proot APP=gnome-control-center STATUS=OK COLD_MS=397 WARM_MS=399
+RUNNER=proot APP=gnome-calculator STATUS=OK COLD_MS=149 WARM_MS=141
+RUNNER=proot APP=loupe STATUS=OK COLD_MS=139 WARM_MS=148
+RUNNER=proot APP=epiphany STATUS=OK COLD_MS=334 WARM_MS=299
+RUNNER=proot APP=firefox-esr STATUS=OK COLD_MS=999 WARM_MS=901
+RUNNER=proot APP=libreoffice-writer STATUS=OK COLD_MS=323 WARM_MS=263
+RUNNER=proot APP=papers STATUS=OK COLD_MS=167 WARM_MS=157
+RUNNER=proot APP=file-roller STATUS=OK COLD_MS=124 WARM_MS=117
+
+SUMMARY tawcroot_ok=10/11 proot_ok=11/11 nautilus_cold_ms=142
+VERDICT=proot-stays: tawcroot -i 1000:1000 cuts Nautilus cold startup from 32232 ms to 142 ms and is faster on several apps, but Epiphany produced no window in all three tawcroot runs while proot mapped all 11 apps on the same rootfs.
