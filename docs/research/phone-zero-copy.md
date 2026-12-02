@@ -148,6 +148,10 @@ after T343 diagnosis: `vkcube` aborts (`SIGABRT`, `rc=134`) on `vkcube: ./cube/c
 - Why `STEP_e` (`glmark2`) passes while `STEP_b`/`STEP_c` (`vkcube`) crash: `vkcube`'s WSI swapchain images satisfy `panvk_should_checksum()` (`panvk_image.c:436`) and enter `panvk_image_plane_bind_mem`'s CRC init block, whereas Zink/glmark2 sets `VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT` (or explicit DRM modifiers) so `panvk_should_checksum()` returns `false`. Diagnostic check: `PANVK_DEBUG=no_crc` makes `panvk_should_checksum()` return `false`, bypassing `panvk_image.c:737`, and both `vkcube --wsi wayland --c 60` (`STEP_b` dmabuf and `STEP_c` sw-WSI) exit `0` with 60 frames presented (`ZERO_COPY_PRESENT`).
 - **Exact follow-up fix (out of scope for T345 — "Do not change Mesa/driver build here"):** replace `os_munmap(cpu_map, pan_kmod_bo_size(mem->bo))` with `pan_kmod_bo_munmap(mem->bo, cpu_map, pan_kmod_bo_size(mem->bo))` in `src/panfrost/vulkan/panvk_image.c` and rebuild `build/panvk-kbase-glibc`. Note: upstream `zenithblue-oss/panvk-kbase-android` already has this exact 1-line fix as `patches/csf-v11/038-crc-init-kmod-munmap.patch` (omitted because `scripts/build-panvk-kbase-glibc.sh` skips `csf-v11`); the same `os_munmap` bug also exists in `third_party/src/mali-panvk/src/panfrost/vulkan/panvk_image.c:717` (`panvk-jim-glibc`).
 
+## T358 WSI shm choice
+ROOT_CAUSE=build/panvk-kbase-src/src/src/panfrost/vulkan/panvk_wsi.c:71 `kbase_dmabuf` required `PANVK_KBASE_DRI3` or `WSI_X11_TERMUX` even when kbase exposed a dma-heap, so `wsi_device_init` marked the device software and Wayland selected wl_shm before considering linux-dmabuf.
+FIX=Set `kbase_dmabuf` from the actual kbase dma-heap capability alone; retain the explicit DRI3 switch only for choosing its raw-FD transport. This lets a no-DRM kbase device use the Wayland DRM-image/dma-buf path.
+
 ## T361 kbase BO export audit
 
 - `kbase_kmod_import_dmabuf` duplicates the incoming dma-buf fd into `kbase_bo->dmabuf_fd`; dma-heap allocation closes its temporary `alloc.fd` after import. `kbase_kmod_bo_export_fd` returns a new `F_DUPFD_CLOEXEC` fd, leaving the BO-owned fd alive until `kbase_kmod_bo_free` closes it.
@@ -158,7 +162,3 @@ after T343 diagnosis: `vkcube` aborts (`SIGABRT`, `rc=134`) on `vkcube: ./cube/c
 EXPORT_PATH=build/panvk-kbase-src/src/src/panfrost/lib/kmod/kbase_kmod.c:1753 kbase_kmod_bo_export_fd duplicates the retained dma-buf fd; WSI receives the duplicate while the BO keeps its own fd.
 FD_OWNER=build/panvk-kbase-src/src/src/panfrost/lib/kmod/kbase_kmod.c:1452 kbase_kmod_import_dmabuf owns a duplicated fd until kbase_kmod_bo_free closes it; allocation closes its temporary fd at line 1576.
 VERDICT=fix-needed: in kbase_kmod_import_dmabuf and kbase_kmod_bo_free, distinguish SAME_VA from NEED_MMAP and retain/use req.out.gpu_va so NEED_MMAP imports are freed with KBASE_IOCTL_MEM_FREE.
-
-## T358 WSI shm choice
-ROOT_CAUSE=build/panvk-kbase-src/src/src/panfrost/vulkan/panvk_wsi.c:71 `kbase_dmabuf` required `PANVK_KBASE_DRI3` or `WSI_X11_TERMUX` even when kbase exposed a dma-heap, so `wsi_device_init` marked the device software and Wayland selected wl_shm before considering linux-dmabuf.
-FIX=Set `kbase_dmabuf` from the actual kbase dma-heap capability alone; retain the explicit DRI3 switch only for choosing its raw-FD transport. This lets a no-DRM kbase device use the Wayland DRM-image/dma-buf path.
