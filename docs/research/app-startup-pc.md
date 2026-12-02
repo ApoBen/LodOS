@@ -255,6 +255,6 @@ BASIC: APP=file-roller STATUS=OK COLD_MS=123
 
 Android `GuestSessionService.kt` currently exports GTK4/WebKitGTK env vars (`GSK_RENDERER`, `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`, etc.) but does not yet set Firefox or LibreOffice env vars. When those packages are enabled on Android (also installing `libreoffice-gtk3` alongside `libreoffice-writer` under `--no-install-recommends`), add:
 
-APP_ENV_TODO: MOZ_ENABLE_WAYLAND=1
-APP_ENV_TODO: MOZ_DISABLE_CONTENT_SANDBOX=1
-APP_ENV_TODO: SAL_USE_VCLPLUGIN=gtk3
+APP_ENV_DONE: MOZ_ENABLE_WAYLAND=1
+APP_ENV_DONE: MOZ_DISABLE_CONTENT_SANDBOX=1
+APP_ENV_DONE: SAL_USE_VCLPLUGIN=gtk3

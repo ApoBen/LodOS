@@ -59,6 +59,10 @@ class GuestSessionService : Service() {
         internal const val SESSION_GTK_ENV =
             "export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=\${LODOS_GSK_RENDERER:-cairo}"
 
+        // T356: Firefox ESR (native Wayland + content sandbox off under proot) and LibreOffice (GTK3 Wayland VCL).
+        internal const val SESSION_APP_ENV =
+            "export MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=gtk3"
+
         internal fun mobileShellScript(favs: String): String = """#!/bin/sh
 set -e
 gsettings set org.gnome.desktop.screensaver lock-enabled false
@@ -70,6 +74,7 @@ gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/b
 export ADW_DEBUG_COLOR_SCHEME=prefer-dark
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 $SESSION_GTK_ENV
+$SESSION_APP_ENV
 # PanVK uses Mesa's wl_shm WSI path (no dma-buf export). Disable with LODOS_PANVK_SW_WSI=0.
 if [ "${'$'}{LODOS_GPU_DRIVER:-}" = panvk ] && [ "${'$'}{LODOS_PANVK_SW_WSI:-1}" != 0 ] && [ -r /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json ]; then
   export MESA_VK_WSI_DEBUG=sw GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink
@@ -102,6 +107,7 @@ export ADW_DEBUG_COLOR_SCHEME=prefer-dark
 # WebKit (Epiphany): bwrap sandbox cannot run under proot/Android (no /proc/sys/kernel/overflowuid); no dmabuf GPU path
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 $SESSION_GTK_ENV
+$SESSION_APP_ENV
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set org.gnome.desktop.screensaver lock-enabled false || true
 gsettings set org.gnome.desktop.session idle-delay 0 || true

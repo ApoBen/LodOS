@@ -1,13 +1,14 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: LodOS <>
 Date: Wed, 2 Dec 2026 00:00:00 +0000
-Subject: [PATCH] extensions: opt in to skipping fstat and getdents64 exits
+Subject: [PATCH] extensions: opt in to skipping fstat exits
 
 When PROOT_FAST_FSTAT=1 is present at startup, fake_id0 and
-link2symlink omit fstat variants and getdents64 from their syscall
-filter lists. This avoids ptrace stops for common desktop workloads,
-at the cost of reporting real uid/nlink values. Do not set it during
-dpkg/apt operations.
+link2symlink omit fstat/fstat64 from their syscall filter lists while
+keeping getdents64 filtered so link2symlink .l2s.* entries remain
+hidden. This avoids ptrace stops for common desktop workloads, at the
+cost of reporting real uid/nlink values. Do not set it during dpkg/apt
+operations.
 ---
 diff --git a/src/extension/fake_id0/fake_id0.c b/src/extension/fake_id0/fake_id0.c
 index e138414..d226785 100644
@@ -55,7 +56,7 @@ index 256dfee..f6744d0 100644
 +			size_t read_index, write_index = 0;
 +			for (read_index = 0; filtered_sysnums[read_index].value != PR_void; read_index++) {
 +				Sysnum value = filtered_sysnums[read_index].value;
-+				if (value == PR_fstat || value == PR_fstat64 || value == PR_getdents64)
++				if (value == PR_fstat || value == PR_fstat64)
 +					continue;
 +				filtered_sysnums[write_index++] = filtered_sysnums[read_index];
 +			}
