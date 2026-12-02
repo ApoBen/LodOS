@@ -405,7 +405,6 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
-- 2026-12-02 19:25 review: T363/T364 ok (accept PASS). Phone unplugged; all todo phone-bound -> +T366 tawcroot -i (codex PC) +T367 PC matrix rerun (agy pcdisplay); T365 deps +T366.
 2026-12-02 19:15 review: T360/T361/T362 PASS ok (T360 root cause tawcroot fwd virtual-root SCM_CREDENTIALS -> EINVAL; patch tawc 0002 + UPSTREAM candidate row). Phone off adb -> +T363 kbase NEED_MMAP free (PC codex, T361 verdict), +T364 tawcroot full app matrix (pcdisplay agy), +T365 phone tawcroot A/B (deps T364). Reuse: existing tawcroot/pc-app-matrix harness.
 2026-12-02 19:00 review: T348/T354/T358/T359 PASS ok (T358 root cause panvk_wsi.c kbase_dmabuf needed DRI3 opt-in -> sw WSI -> wl_shm). T316 a5 lost to device drop -> max 9 + REVIEW. Phone off. +T361 (T351 plan step1 audit, PC agy), +T362 reconnect retry (free).
 2026-12-02 18:30 review: T347/T349/T350 PASS ok (11/11 PC apps). T345 blocked = PanVK 038 crc munmap missing -> T352 (accept fixed, PASS now). T347 enabled fast-fstat vs T337 UNSAFE -> +T355 (PC codex). +T356 app env MOZ/SAL (gradle codex).
@@ -507,3 +506,4 @@ P5 generalize + github + CI
 - 12-02 18:45 review: T345/T351/T352/T355/T356 ok. T316 a4 DMABUF=0 -> +T358 (Mesa WSI shm diag+patch, codex PC). T353 split -> +T359 code (gradle), T353=phone measure. R86 closed.
 - 12-02 18:58 coord: phone unplugged; T316 a5 FAIL (phone drop/T358 not applied) -> max 6->8. NO_SHUTDOWN set by user (remove later).
 - 12-02 19:00 user: PC stays on, keep PC work going (phone away). +T360 PC tawcroot+phosh root cause + timings (codex). T358 done (WSI dmabuf patch), T348 VERDICT proot-stays (phosh dies under tawcroot).
+- 12-02 19:25 review: T363/T364 ok (accept PASS). Phone unplugged, all todo phone-bound -> +T366 tawcroot -i (codex PC) +T367 PC matrix rerun (agy pcdisplay); T365 deps +T366
