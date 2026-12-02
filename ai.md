@@ -518,3 +518,4 @@ P5 generalize + github + CI
 - 12-02 20:12 user: wants MangoHud-style overlay screenshot (GPU/CPU/RAM + models) for promo -> +T371 (agy, phone, deps T357). Gaben email drafted in browser, user sends.
 - 12-02 20:20 user: outreach to tech communities now; +T372 README English (codex, doing). Push to GitHub after T372 (user asked).
 - 12-02 20:30 pushed 204 commits to origin (user asked). 4 outreach drafts open in browser (tawc issue, zenithblue issue, FEX + GameNative show-and-tell); user must sign in to GitHub in browser pane.
+- 12-02 20:32 T372 README EN reviewed ok, pushed.
