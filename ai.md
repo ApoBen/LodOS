@@ -367,6 +367,9 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 11:55 coord: USER perf target = at least Winlator/GameHub on same phone (not laptop parity; rootless). Use as benchmark baseline.
+- 12-02 11:40 coord: T288 parked (status user, user: much later). run.sh: opus_task now runs Opus LEAD from a1, delegates to sonnet/haiku subagents (Agent tool); opus_until still = retries opus. Runner restarted; T289 a1 opus-lead running.
+- 12-02 11:20 coord: user OK opus boost T289 (opus_task+haiku_pace_off=T289 already set). T288 deps T289 so phone lane takes T289 first.
 - 12-02 review: T308 PASS (a3 via opencode, real root cause fixed). Phone not on adb -> T306/T289 wait. +T310 PC, +T311 PC carbon, +T312 gradle. Reuse: systemd-user-shim, gdraheim docker-systemctl-replacement (T311 start).
 - 12-02 11:00 coord: user set orch/NO_SHUTDOWN (phone charging, keep PC up). Remove when done.
 - 12-02 01:58 coord: user shutting PC down. Next: phone tasks T289/T288/T306 wait for phone; check T290/T293/T274 quality; T292 APK verify on phone.

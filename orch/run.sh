@@ -174,9 +174,12 @@ $prev"
     # state/opus_until = epoch: retries (attempt>=2) use Opus until then (user boost window for stuck tasks)
     local hm=${HAIKU_MODEL:-haiku} ou; ou=$(cat "$S/opus_until" 2>/dev/null)
     # state/opus_task = <task id>: that task's retries always use Opus (user-approved per task)
-    [ "$att" -ge 2 ] && { { [ -n "$ou" ] && [ "$(date +%s)" -lt "$ou" ]; } || [ "$id" = "$(cat "$S/opus_task" 2>/dev/null)" ]; } && hm=opus
+    [ "$att" -ge 2 ] && [ -n "$ou" ] && [ "$(date +%s)" -lt "$ou" ] && hm=opus
+    # opus_task: Opus LEADS from attempt 1 and delegates the work to sonnet/haiku subagents (user 12-02)
+    local lead=""; if [ "$id" = "$(cat "$S/opus_task" 2>/dev/null)" ]; then hm=opus
+      lead="LEAD MODE: you are the Opus lead. Do NOT write code, edit files or run long builds yourself. Read the task, make a short plan, then delegate each concrete step to a subagent via the Agent tool with model \"sonnet\" (hard steps: GPU/EGL/Vulkan debugging, patches, design) or model \"haiku\" (mechanical steps: scripts, builds, running commands, collecting logs). Give each subagent exact file paths, commands, the GEMINI.md rules and the expected output. Review their reports, verify key results cheaply yourself (read logs, run the accept script), then iterate until accept PASS or you hit a real blocker (write it to the task NOTES). "; fi
     log "RUN $id a$att implementer=haiku model=$hm ($(cat "$S/claude_util" 2>/dev/null))"
-    ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" --model "$hm" \
+    ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): ${lead:-you implement this task yourself. }$prompt" --model "$hm" \
        --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
     local hrc=$?; claude_util_save "$out"
     if haiku_hit "$out"; then

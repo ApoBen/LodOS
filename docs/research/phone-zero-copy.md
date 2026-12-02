@@ -1,0 +1,33 @@
+# Phone zero-copy present (T289)
+
+Spike + script: `scripts/phone-phoc-ahb.sh <on|off>` (logs `build/t289/<mode>/`, screenshots `docs/screens/T289-zc-{on,off}.png`).
+
+## What ran
+- Headless aarch64 `lodos-wl` as Android shell uid (`--features headless`), 720x1600, AHB-WSI listener `LODOS_AHB_WSI_SOCK=@/run/host-xdg/ahb.sock`, slots allocated from `/dev/dma_heap/mtk_mm` (`LODOS_AHB_DMAHEAP=mtk_mm`; `mtk_mm-uncached` also works). Not udmabuf: `/dev/udmabuf` is not usable by the shell uid, the dma-heap is.
+- Guest (proot Debian trixie): phoc gles2 on Mesa zink over PanVK (`GL renderer: zink Vulkan 1.4(PanVK-G720 MC7 (MESA_PANVK))`), patched wlroots 0.18 in `/opt/wlr-lodos` (patch 0003), `LODOS_WLR_AHB=1` (on) / `0` (off), phoc `-E` wrapper starts glmark2 inside the session.
+- PanVK advertises `VK_EXT_external_memory_dma_buf`, `VK_EXT_image_drm_format_modifier`, `VK_KHR_external_memory_fd`; zink EGL has `EGL_EXT_image_dma_buf_import(_modifiers)`. DMA-BUF import of the slots works with LINEAR modifier; no fallback.
+
+## FPS (10 s glmark2 `build` scene, 720x1600)
+Metric: glmark2's own `FPS:` (client frames completed) = "FPS" column; phoc-side rate from the phoc log (on: `ZERO_COPY_PRESENT` lines/s; off: `LODOS_NODRM shm commit` frame counter/s, logged every 60 frames) is informational.
+
+| mode | FPS (glmark2) | phoc present rate | ZC_COUNT |
+|---|---|---|---|
+| on  (zero-copy) | 13 | 10.7 | 133 |
+| off (SHM readback) | 13 | 12.8 | 0 |
+
+The client is `llvmpipe` (CPU) on purpose: NODRM phoc has no linux-dmabuf global, so a zink/PanVK client draws nothing visible (black frame in both modes); a swrast client uses wl_shm. The client is CPU-bound, so FPS does not separate the modes; this run proves the path works, not a speedup. A GPU client needs a dmabuf-capable compositor global (not in scope).
+
+## Problems hit and fixes
+1. Socket naming: guest `libunix2abstract` only special-cases `wayland-0` and `lodos-wl`; the wayland socket must be called `lodos-wl` (else `Connection refused`).
+2. Shell uid cannot create path sockets: `bind_listener` now accepts `@name` (abstract); the guest path `/run/host-xdg/ahb.sock` is rewritten by u2a to `@/run/host-xdg/ahb.sock`.
+3. `#[cfg(target_os = "linux")]` gates excluded the AHB serve loop and allocators on Android (`LODOS_WSI_PATH=shm reason=hello_failed:Broken pipe` -> fallback): now `any(linux, android)`.
+4. bionic `ioctl` takes an `int` request: `UDMABUF_CREATE as _`.
+Also: stop `org.lodos.app` first (its `@lodos-wayland-0` collides with phoc's own socket -> segfault); clients need `unset EGL_PLATFORM` (phoc exports `surfaceless`).
+
+## Caveats
+- The app launcher path is not wired: `DesktopLaunchPlan` sets no `LODOS_WLR_AHB` and uses pixman on panvk; the app rootfs lacks `/opt/wlr-lodos`; the app's lodos-wl needs `LODOS_AHB_DMAHEAP` (and the abstract `@` AHB socket).
+- `AHB_WSI_SUM` logs only every 60 frames; content check is the screenshot (non-black in both modes).
+- `Basic output test failed for WL-1` appears in on and off mode (pre-existing).
+
+## Recommendation
+Keep the `zeroCopy` default OFF. The path works and is stable (no fallback/crash over 10 s) but shows no measurable gain yet; revisit with a GPU (dmabuf) client and CPU-load measurement before enabling.

@@ -17,7 +17,7 @@ use std::{
     thread::{self, JoinHandle},
 };
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
 use crate::ahb_pool::MemfdAllocator;
 use crate::ahb_server::{serve, AhbConnection, PresentSink, PresentedFrame};
 
@@ -60,12 +60,16 @@ pub fn read_slot(buf: &crate::ahb_pool::AllocatedBuffer) -> io::Result<Vec<u8>> 
     if p == libc::MAP_FAILED {
         return Err(io::Error::last_os_error());
     }
+    // T289: dma-buf CPU access bracket; ENOTTY (memfd) ignored.
+    let sync = |flags: u64| unsafe { libc::ioctl(buf.as_fd().as_raw_fd(), 0x4008_6200u32 as libc::Ioctl, &flags) };
+    sync(1); // START|READ
     // SAFETY: `p` maps `len` readable bytes.
     let src = unsafe { std::slice::from_raw_parts(p as *const u8, len) };
     let mut out = Vec::with_capacity(row * buf.height as usize);
     for y in 0..buf.height as usize {
         out.extend_from_slice(&src[y * stride..y * stride + row]);
     }
+    sync(4 | 1); // END|READ
     unsafe { libc::munmap(p, len) };
     Ok(out)
 }
@@ -180,7 +184,7 @@ pub fn run_listener_at(path: &Path) -> Result<JoinHandle<()>, String> {
                     continue;
                 }
 
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_os = "android"))] // bionic is linux too: AHB serve + allocators must build on the phone
                 {
                     let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink.clone());
                     if let Err(e) = serve(conn_fd.as_fd(), &mut conn) {
@@ -246,7 +250,11 @@ fn bind_listener(path: &Path) -> io::Result<OwnedFd> {
         );
     }
 
-    let addr_len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len()) as libc::socklen_t;
+    let mut addr_len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len()) as libc::socklen_t;
+    if path_str.starts_with('@') { // abstract name: the Android shell uid cannot create path sockets
+        addr.sun_path[0] = 0;
+        addr_len = (std::mem::size_of::<libc::sa_family_t>() + bytes.len() - 1) as libc::socklen_t;
+    }
     let rc = unsafe {
         libc::bind(
             fd.as_raw_fd(),
@@ -381,6 +389,21 @@ mod tests {
         if let Ok(v) = old {
             std::env::set_var("LODOS_AHB_WSI_SOCK", v);
         }
+    }
+
+    #[test]
+    fn bind_listener_abstract_name() {
+        let name = format!("@lodos-ahb-test-{}", std::process::id());
+        let l = bind_listener(Path::new(&name)).expect("abstract bind");
+        let c = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
+        let mut a: libc::sockaddr_un = unsafe { std::mem::zeroed() };
+        a.sun_family = libc::AF_UNIX as libc::sa_family_t;
+        for (i, b) in name.bytes().enumerate().skip(1) { a.sun_path[i] = b as libc::c_char; }
+        let len = (std::mem::size_of::<libc::sa_family_t>() + name.len()) as libc::socklen_t;
+        let rc = unsafe { libc::connect(c, &a as *const _ as *const libc::sockaddr, len) };
+        assert_eq!(rc, 0, "connect via abstract name");
+        unsafe { libc::close(c) };
+        drop(l);
     }
 
     #[test]
