@@ -36,6 +36,29 @@ class GuestLaunchTest {
         assertEquals("/cache/tmp", e["PROOT_TMP_DIR"])
     }
 
+    @Test fun tawcrootRunnerBuildsSupportedArgvAndOmitsProotHostEnv() {
+        val s = spec(cmd = listOf("/bin/sh", "-c", "id")).copy(
+            runner = GuestRunner.TAWCROOT,
+            identity = GuestIdentity.LODOS,
+        )
+        val a = GuestLaunch.buildArgv(s)
+        assertEquals("/nlib/libtawcroot.so", a[0])
+        assertEquals(listOf("-i", "1000:1000"), a.subList(1, 3))
+        assertTrue("-r" in a)
+        assertTrue(a.hasBind("/dev:/dev"))
+        assertTrue(a.hasBind("/proc:/proc"))
+        assertEquals(listOf("/bin/sh", "-c", "id"), a.takeLast(3))
+        assertFalse(GuestLaunch.hostEnv(s).keys.any { it.startsWith("PROOT_") })
+    }
+
+    @Test fun packageManagerFallsBackToProotAndRunnerPropDefaultsToProot() {
+        val s = GuestSpec(paths(), listOf("apt-get", "update"), runner = GuestRunner.TAWCROOT)
+        assertEquals("/nlib/libproot.so", GuestLaunch.buildArgv(s)[0])
+        assertEquals(GuestRunner.PROOT, GuestLaunch.runnerFromProp("unknown"))
+        assertEquals(GuestRunner.PROOT, GuestLaunch.runnerFromProp(null))
+        assertEquals(GuestRunner.TAWCROOT, GuestLaunch.runnerFromProp("tawcroot"))
+    }
+
     @Test fun standardBinds() {
         val a = GuestLaunch.buildArgv(spec())
         listOf("/dev", "/proc", "/sys", "/cache/tmp:/dev/shm", "/files/run:/run/lodos").forEach {

@@ -56,11 +56,16 @@ data class GuestSpec(
     val prootFastFstat: Boolean = false,
     /** Guest user identity: ROOT (`-0`) for apt/dpkg/setup; LODOS (`-i 1000:1000`) for desktop/app sessions. */
     val identity: GuestIdentity = GuestIdentity.ROOT,
+    /** Guest execution backend; package manager and setup commands always use proot. */
+    val runner: GuestRunner = GuestRunner.PROOT,
 )
+
+enum class GuestRunner { PROOT, TAWCROOT }
 
 /** Pure builder for the app-uid proot guest command (T046). No process spawn here. */
 object GuestLaunch {
     const val PROOT = "libproot.so"
+    const val TAWCROOT = "libtawcroot.so"
     const val LOADER = "libproot_loader.so"
     const val GUEST_RUN = "/run/lodos"
     /** Private session bus socket, created by the lodos-sessbus unit; never the Android host bus. */
@@ -119,7 +124,16 @@ object GuestLaunch {
         workDir = workDir,
         prootFastFstat = false,
         identity = GuestIdentity.ROOT,
+        runner = GuestRunner.PROOT,
     )
+
+    /** Parse the future settings/property override. Unknown and absent values retain the safe default. */
+    fun runnerFromProp(value: String?): GuestRunner =
+        if (value.equals("tawcroot", ignoreCase = true)) GuestRunner.TAWCROOT else GuestRunner.PROOT
+
+    fun effectiveRunner(spec: GuestSpec): GuestRunner =
+        if (spec.runner == GuestRunner.TAWCROOT && !isPackageManagerCmd(effectiveCmd(spec))) GuestRunner.TAWCROOT
+        else GuestRunner.PROOT
 
     fun isPackageManagerCmd(cmd: List<String>): Boolean {
         val bin = cmd.firstOrNull()?.substringAfterLast('/') ?: return false
@@ -155,14 +169,20 @@ object GuestLaunch {
     fun effectiveCmd(spec: GuestSpec): List<String> = if (spec.lodosInit) listOf(LODOS_INIT) + spec.lodosInitArgs else spec.cmd
 
     fun prootPath(p: GuestPaths) = "${p.nativeLibDir}/$PROOT"
+    fun tawcrootPath(p: GuestPaths) = "${p.nativeLibDir}/$TAWCROOT"
+    fun executablePath(spec: GuestSpec) = when (effectiveRunner(spec)) {
+        GuestRunner.PROOT -> prootPath(spec.paths)
+        GuestRunner.TAWCROOT -> tawcrootPath(spec.paths)
+    }
     fun loaderPath(p: GuestPaths) = "${p.nativeLibDir}/$LOADER"
 
     /** Env for the proot process itself (host side). */
-    fun hostEnv(spec: GuestSpec): Map<String, String> = linkedMapOf(
-        "PROOT_LOADER" to loaderPath(spec.paths),
-        "PROOT_TMP_DIR" to spec.paths.tmpDir,
-    ).apply {
-        if (effectiveFastFstat(spec)) put(PROOT_FAST_FSTAT_ENV, "1")
+    fun hostEnv(spec: GuestSpec): Map<String, String> = linkedMapOf<String, String>().apply {
+        if (effectiveRunner(spec) == GuestRunner.PROOT) {
+            put("PROOT_LOADER", loaderPath(spec.paths))
+            put("PROOT_TMP_DIR", spec.paths.tmpDir)
+            if (effectiveFastFstat(spec)) put(PROOT_FAST_FSTAT_ENV, "1")
+        }
         putAll(org.lodos.app.device.TurnipIcd.hostEnv(
             spec.paths.filesDir,
             spec.settingsEnv["LODOS_GPU_DRIVER"],
@@ -221,16 +241,18 @@ object GuestLaunch {
         validate(spec)
         val p = spec.paths
         val id = effectiveIdentity(spec)
-        val a = mutableListOf(prootPath(p))
-        a += id.prootArgs()
-        a += listOf(
-            "-r", p.rootfsDir,
-            "--link2symlink", "--sysvipc", "--kill-on-exit",
-            "-b", "/dev",
-            "-b", "${p.shmDir ?: p.tmpDir}:/dev/shm",
-            "-b", "/proc",
-            "-b", "/sys",
-            "-b", "${p.runDir}:$GUEST_RUN",
+        val runner = effectiveRunner(spec)
+        val a = mutableListOf(executablePath(spec))
+        if (runner == GuestRunner.PROOT) a += id.prootArgs()
+        else if (!id.isRoot) a += listOf("-i", "${id.uid}:${id.gid}")
+        a += listOf("-r", p.rootfsDir)
+        if (runner == GuestRunner.PROOT) a += listOf("--link2symlink", "--sysvipc", "--kill-on-exit")
+        val binds = mutableListOf(
+            "/dev" to "/dev",
+            (p.shmDir ?: p.tmpDir) to "/dev/shm",
+            "/proc" to "/proc",
+            "/sys" to "/sys",
+            p.runDir to GUEST_RUN,
         )
         // Android SELinux denies several /proc files and /sys/devices/system/cpu to apps; libgtop
         // (GNOME Console) aborts, btop/fastfetch/top fail. Bind static fakes like Termux proot-distro.
@@ -251,7 +273,7 @@ object GuestLaunch {
             if (!runCatching { File(path).readBytes() }.isSuccess) runCatching {
                 val f = File(fakeDir, path.removePrefix("/").replace('/', '_'))
                 f.parentFile?.mkdirs(); f.writeText(body)
-                a += listOf("-b", "${f.absolutePath}:$path")
+                binds += f.absolutePath to path
             }
         }
         // btop lists /sys/devices itself (denied on Android): bind a fake listing, then re-bind the
@@ -260,25 +282,27 @@ object GuestLaunch {
             val dev = File(fakeDir, "sys_devices")
             val kids = listOf("system", "platform", "virtual", "soc0", "armv8_pmuv3")
             kids.forEach { File(dev, it).mkdirs() }
-            a += listOf("-b", "${dev.absolutePath}:/sys/devices")
-            kids.filter { File("/sys/devices/$it").exists() }.forEach { a += listOf("-b", "/sys/devices/$it") }
+            binds += dev.absolutePath to "/sys/devices"
+            kids.filter { File("/sys/devices/$it").exists() }.forEach { binds += "/sys/devices/$it" to "/sys/devices/$it" }
         }
         if (File("/sys/devices/system/cpu").list() == null) runCatching {
             val cpu = File(fakeDir, "sys_cpu")
             for (i in 0 until n) File(cpu, "cpu$i").mkdirs()
             listOf("online", "possible", "present").forEach { File(cpu, it).writeText("0-${n - 1}\n") }
-            a += listOf("-b", "${cpu.absolutePath}:/sys/devices/system/cpu")
+            binds += cpu.absolutePath to "/sys/devices/system/cpu"
         }
-        p.sdcard?.let { a += listOf("-b", "$it:/sdcard") }
-        guestGpuPlan(spec).binds.forEach { device -> a += listOf("-b", device) }
-        spec.extraBinds.forEach { (h, g) -> a += listOf("-b", "$h:$g") }
+        p.sdcard?.let { binds += it to "/sdcard" }
+        guestGpuPlan(spec).binds.forEach { device -> binds += device to device }
+        spec.extraBinds.forEach { binds += it }
         spec.lite?.let { profile ->
             val override = File(p.filesDir, "lite/99-lodos.gschema.override")
             override.parentFile?.mkdirs()
             override.writeText(LiteMode.toGsettings(profile).joinToString("\n", postfix = "\n"))
-            a += listOf("-b", "${override.absolutePath}:$GUEST_SCHEMA_DIR/99-lodos.gschema.override")
+            binds += override.absolutePath to "$GUEST_SCHEMA_DIR/99-lodos.gschema.override"
         }
-        a += listOf("-w", effectiveWorkDir(spec), "/usr/bin/env", "-i")
+        binds.forEach { (h, g) -> a += listOf("-b", if (runner == GuestRunner.PROOT && h == g) h else "$h:$g") }
+        if (runner == GuestRunner.PROOT) a += listOf("-w", effectiveWorkDir(spec))
+        a += listOf("/usr/bin/env", "-i")
         guestEnv(spec).forEach { (k, v) -> a += "$k=$v" }
         a += effectiveCmd(spec)
         return a
