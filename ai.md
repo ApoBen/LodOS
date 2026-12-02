@@ -472,3 +472,4 @@ P5 generalize + github + CI
 - 12-02 15:52 T316 deps +T339 (after a3, Plan B gets phone first)
 - 12-02 16:25 user: Codex may use all monthly quota (caps 100/100); agy resumes after cooldown
 - 12-02 16:45 T327/T337/T338 DONE (codex). T336 a2 codex running (holds pcdisplay); T339 set doing -> next
+- 12-02 17:05 +orch/durum.sh (zero-Claude status). REVIEW_EVERY stays 6. GPU chain T340->T339->T316
