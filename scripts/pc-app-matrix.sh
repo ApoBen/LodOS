@@ -20,7 +20,8 @@ H=${PC_DESKTOP_H:-1600}
 RUNS=${PC_APP_MATRIX_RUNS:-3}
 APP_TIMEOUT=${PC_APP_MATRIX_TIMEOUT:-35}
 APP_UID=${APP_UID:-0}
-RFS=$ROOT/build/pc-rootfs
+RFS=${PC_APP_MATRIX_ROOTFS:-$ROOT/build/pc-rootfs}
+RUNNER=${PC_APP_MATRIX_RUNNER:-proot}
 OUT=$ROOT/build/pc-app-matrix
 BASE=${XDG_RUNTIME_DIR:-}
 if [ -n "$BASE" ]; then
@@ -36,6 +37,7 @@ SOCK=lodos-wl
 
 log() { echo "[pc-app-matrix] $*" >&2; }
 
+[ "$RUNNER" = proot ] || [ "$RUNNER" = tawcroot ] || { log "unknown runner $RUNNER"; exit 2; }
 [ -x "$RFS/usr/bin/phoc" ] || { log "guest missing phoc -> run scripts/pc-guest.sh setup"; exit 1; }
 [ -x "$RFS/usr/libexec/phosh" ] || { log "guest missing phosh -> run scripts/pc-guest.sh setup"; exit 1; }
 [ "$APP_UID" = 0 ] || grep -qE "^[^:]+:[^:]*:${APP_UID}:" "$RFS/etc/passwd" || {
@@ -138,6 +140,9 @@ APPS = [
     ("papers", ["papers", "evince"]),
     ("file-roller", ["file-roller"]),
 ]
+selected = {n for n in os.environ.get("PC_APP_MATRIX_APPS", "").split(",") if n}
+if selected:
+    APPS = [(n, c) for n, c in APPS if n in selected]
 
 wl_re = re.compile(r"^\[[ 0-9]+\.[0-9]+\]\s")
 get_xdg_re = re.compile(r"xdg_wm_base[#@]\d+\.get_xdg_surface\(new id xdg_surface[#@](\d+),\s*wl_surface[#@](\d+)\)")
@@ -409,7 +414,14 @@ if slowest:
         os.killpg(mon_p.pid, signal.SIGTERM)
     except ProcessLookupError:
         pass
-    mon_p.wait(timeout=3)
+    try:
+        mon_p.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(mon_p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        mon_p.wait(timeout=2)
     mon_f.close()
     fc_after = fontconfig_snapshot(c_mon)
     fc_rebuilt = (fc_before[0] != fc_after[0]) or bool(fc_after[1])
@@ -459,6 +471,8 @@ with open(os.path.join(L, "summary.json"), "w") as f:
 print("=== SUMMARY ===", flush=True)
 for r in results:
     print(f"APP={r['app']} STATUS={r['status']} COLD_MS={r['cold_ms']} WARM_MS={r['warm_ms']}", flush=True)
+    if r["status"] == "OK" and isinstance(r["cold_ms"], int) and isinstance(r["warm_ms"], int):
+        print(f"APP={r['app']} RUNNER={os.environ.get('PC_APP_MATRIX_RUNNER', 'proot')} COLD_MS={r['cold_ms']} WARM_MS={r['warm_ms']}", flush=True)
 
 if slowest:
     sname = slowest["app"]
@@ -477,7 +491,7 @@ if slowest:
     else:
         print(f"TOP_CAUSE={sname} startup bottleneck cold={base_cold}ms warm={base_warm}ms ({gsk_renderer_msg or 'non-GSK / multi-process init'})", flush=True)
     print(
-        f"TOP_CAUSE=proot ptrace overhead + dynamic linking on {sname} "
+        f"TOP_CAUSE={os.environ.get('PC_APP_MATRIX_RUNNER', 'proot')} startup + dynamic linking on {sname} "
         f"(dbus max_wait={dbus_info.get('max_wait_ms', 0)}ms no_reply={dbus_info.get('no_reply', 0)} fc_rebuilt={fc_rebuilt})",
         flush=True,
     )
@@ -494,12 +508,36 @@ log "launching nested phoc + phosh guest session (runs=$RUNS uid=$APP_UID)"
 (
   unset WAYLAND_DISPLAY DISPLAY WAYLAND_SOCKET
   export XDG_RUNTIME_DIR=$RUN
-  export APP_UID
-  exec setsid bash scripts/pc-guest.sh run /usr/bin/env \
-    WAYLAND_DISPLAY=$SOCK WLR_BACKENDS=wayland WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 \
-    LODOS_SESSION_CLIENT=/tmp/lodos-app-matrix-driver.sh \
-    PC_APP_MATRIX_RUNS="$RUNS" PC_APP_MATRIX_TIMEOUT="$APP_TIMEOUT" \
-    /tmp/lodos-app-matrix-phosh.sh /tmp/lodos-app-matrix-phoc.ini
+  if [ "$RUNNER" = proot ]; then
+    local_pw=$(awk -F: -v u="$APP_UID" '$3 == u { print; exit }' "$RFS/etc/passwd")
+    [ -n "$local_pw" ] || { log "guest uid $APP_UID missing"; exit 1; }
+    IFS=: read -r local_user _ _ local_gid _ local_home _ <<<"$local_pw"
+    mkdir -p "$ROOT/build/t360-proot-tmp" "$ROOT/build/t360-proot-shm"; chmod 1777 "$ROOT/build/t360-proot-shm"
+    PROOT_TMP_DIR="$ROOT/build/t360-proot-tmp" exec setsid "$ROOT/build/proot/x86_64/proot" \
+      -i "$APP_UID:$local_gid" -r "$RFS" --link2symlink --sysvipc --kill-on-exit \
+      -b /dev -b "$ROOT/build/t360-proot-shm:/dev/shm" -b /proc -b /sys -b "$RUN:/run/host-xdg" \
+      -w "$local_home" /usr/bin/env -i HOME="$local_home" USER="$local_user" LOGNAME="$local_user" \
+      PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TERM=xterm LANG=C.UTF-8 \
+      XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY="$SOCK" \
+      WLR_BACKENDS=wayland WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 \
+      LODOS_SESSION_CLIENT=/tmp/lodos-app-matrix-driver.sh \
+      PC_APP_MATRIX_RUNS="$RUNS" PC_APP_MATRIX_TIMEOUT="$APP_TIMEOUT" \
+      PC_APP_MATRIX_APPS="${PC_APP_MATRIX_APPS:-}" \
+      PC_APP_MATRIX_RUNNER="$RUNNER" \
+      /tmp/lodos-app-matrix-phosh.sh /tmp/lodos-app-matrix-phoc.ini
+  else
+    [ -x "$ROOT/build/tawcroot/x86_64/tawcroot" ] || { log "build tawcroot x86_64 first"; exit 1; }
+    (cd / && exec setsid "$ROOT/build/tawcroot/x86_64/tawcroot" -r "$RFS" \
+      -b /dev:/dev -b /proc:/proc -b /sys:/sys -b "$RUN:/run/host-xdg" -- \
+      /usr/bin/env -i HOME=/home/lodos USER=lodos LOGNAME=lodos PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+      TERM=xterm LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY="$SOCK" \
+      WLR_BACKENDS=wayland WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 \
+      LODOS_SESSION_CLIENT=/tmp/lodos-app-matrix-driver.sh \
+      PC_APP_MATRIX_RUNS="$RUNS" PC_APP_MATRIX_TIMEOUT="$APP_TIMEOUT" \
+      PC_APP_MATRIX_APPS="${PC_APP_MATRIX_APPS:-}" \
+      PC_APP_MATRIX_RUNNER="$RUNNER" \
+      /tmp/lodos-app-matrix-phosh.sh /tmp/lodos-app-matrix-phoc.ini)
+  fi
 ) >"$OUT/guest.log" 2>&1 &
 G_PID=$!
 

@@ -158,6 +158,18 @@ COMPAT_box64=fail:box64 is absent from app rootfs
 VERDICT: proot-stays — app startup measurements are not available for tawcroot, Phosh did not survive its Wayland connection, and PanVK/Box64 could not be checked on this installed rootfs. Tawcroot's successful apt update and one live GTK app process are not enough evidence to select it as the desktop backend.
 
 ## PC tawcroot session T360
-ROOT_CAUSE: The PC reproduction reached the host Wayland socket (lodos-wl logged a client connection and new xdg_toplevel), and Phosh logged `Phosh ready`; Wayland AF_UNIX path translation and initial connection therefore worked. Phosh's D-Bus calls repeatedly failed with `Error sending credentials: Invalid argument`, while phoc reported output test failures. Evidence points to tawcroot's virtual identity/SCM_CREDENTIALS handling; this run did not isolate the exact failing syscall or validate a fix. App startup timings were not collected because the session did not provide a valid configured output.
 
-App timing comparison: unavailable in this reproduction. Do not interpret the session as a successful tawcroot app-start measurement.
+ROOT_CAUSE: tawcroot virtualizes guest IDs to root, but forwarded outgoing SCM_CREDENTIALS unchanged. On AF_UNIX sends, D-Bus supplies uid/gid 0 from the guest view; Linux validates those explicit credentials against tawcroot's real host uid and rejects sendmsg with EINVAL. Wayland path translation and the initial surface worked; the D-Bus failure was the client side of the dying session. Patch `patches/tawc/0002-tawcroot-drop-invalid-virtual-scm-credentials.patch` removes only SCM_CREDENTIALS from a copied ancillary buffer so SO_PASSCRED receivers get kernel-generated host credentials. With the patch, the same session logged `Phosh ready after 0.27s`, with no D-Bus `Invalid argument` errors, and all four tested clients mapped a toplevel.
+
+Measured on PC x86_64, Debian trixie throwaway copy `build/t360-rootfs-a2b`, 720x1600 headless Wayland, `APP_UID=1000`, three app launches per runner. Cold is the first launch; warm is the median of the next two. tawcroot currently presents virtual uid 0 to guests, even with `APP_UID=1000` in the harness, so treat these as runner timings rather than a strict identity-parity comparison.
+
+```text
+APP=gnome-text-editor RUNNER=proot COLD_MS=154 WARM_MS=160
+APP=gnome-console RUNNER=proot COLD_MS=132 WARM_MS=129
+APP=gnome-calculator RUNNER=proot COLD_MS=146 WARM_MS=140
+APP=loupe RUNNER=proot COLD_MS=130 WARM_MS=137
+APP=gnome-text-editor RUNNER=tawcroot COLD_MS=140 WARM_MS=144
+APP=gnome-console RUNNER=tawcroot COLD_MS=105 WARM_MS=109
+APP=gnome-calculator RUNNER=tawcroot COLD_MS=130 WARM_MS=129
+APP=loupe RUNNER=tawcroot COLD_MS=126 WARM_MS=113
+```
