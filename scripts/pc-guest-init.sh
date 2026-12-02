@@ -4,7 +4,7 @@
 # T045: install lodos-init (musl x86_64, D3) + phosh session units into the PC guest rootfs.
 # usage: scripts/pc-guest-init.sh            (idempotent; host side, no root)
 # installs: /sbin/lodos-init, /bin/systemctl.lodos (shim, not on the default path),
-#           /usr/local/lib/lodos/{wait-for,sysbus-prep},
+#           /usr/local/lib/lodos/{wait-for,sysbus-prep,session-env},
 #           /etc/systemd/system/{dbus,elogind,lodos-sessbus,lodos-phoc,lodos-phosh}.service
 #           /etc/systemd/system/lodos-phosh.target.wants/* (enable links)
 # run:   lodos-init --target=lodos-phosh.target (scripts/pc-desktop.sh init-phosh)
@@ -53,7 +53,13 @@ sed -e '/<user>messagebus<\/user>/d' -e '/<pidfile>/d' \
     -e 's#<includedir>system.d</includedir>#<includedir>/usr/share/dbus-1/system.d</includedir>#' \
     /usr/share/dbus-1/system.conf >/run/lodos/system.conf
 EOF
-chmod 755 "$L/wait-for" "$L/sysbus-prep"
+# T329: fast GTK4/GLib startup on software-rendered sessions (override via LODOS_GSK_RENDERER)
+cat >"$L/session-env" <<'EOF'
+#!/bin/sh
+export GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo} GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local
+exec "$@"
+EOF
+chmod 755 "$L/wait-for" "$L/sysbus-prep" "$L/session-env"
 
 SYSBUS=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
 SESBUS=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
@@ -65,7 +71,9 @@ if lodos_osk_on; then
 ExecStartPre=/usr/bin/gsettings set org.gnome.desktop.input-sources sources \"[('xkb','us'),('xkb','tr')]\""
 fi
 XKB_LAYOUT=$(lodos_xkb_layout)
-DESK="$GSETTINGS_BACKEND XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh"
+GSK_ENV=
+[ -n "${LODOS_GSK_RENDERER:-}" ] && GSK_ENV="LODOS_GSK_RENDERER=$LODOS_GSK_RENDERER"
+DESK="$GSETTINGS_BACKEND XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=phosh${GSK_ENV:+ $GSK_ENV}"
 
 cat >"$U/dbus.service" <<EOF
 # lodos-init (T045) override of the stock unit: no socket activation, no messagebus user
@@ -97,8 +105,8 @@ Description=D-Bus session bus for the phosh session (lodos)
 After=dbus.service
 [Service]
 Type=simple
-Environment=$SYSBUS
-ExecStart=/usr/bin/dbus-daemon --session --address=unix:path=/run/lodos/session_bus --nofork --nopidfile
+Environment=$SYSBUS${GSK_ENV:+ $GSK_ENV}
+ExecStart=/usr/local/lib/lodos/session-env /usr/bin/dbus-daemon --session --address=unix:path=/run/lodos/session_bus --nofork --nopidfile
 [Install]
 WantedBy=lodos-phosh.target
 EOF
@@ -114,7 +122,7 @@ Environment=$SYSBUS $SESBUS $DESK XKB_DEFAULT_LAYOUT=$XKB_LAYOUT
 ExecStartPre=/usr/local/lib/lodos/wait-for bus system org.freedesktop.login1
 ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos/session_bus
 ExecStartPre=/bin/sh -c 'rm -f "\$XDG_RUNTIME_DIR"/wayland-0 "\$XDG_RUNTIME_DIR"/wayland-0.lock; exec /usr/local/lib/lodos/wait-for sock "\$XDG_RUNTIME_DIR/\$WAYLAND_DISPLAY"'
-ExecStart=/usr/bin/phoc -C /tmp/lodos-desk-phoc.ini
+ExecStart=/usr/local/lib/lodos/session-env /usr/bin/phoc -C /tmp/lodos-desk-phoc.ini
 [Install]
 WantedBy=lodos-phosh.target
 EOF
@@ -128,7 +136,7 @@ Type=simple
 Environment=$SYSBUS $SESBUS $DESK WAYLAND_DISPLAY=wayland-0
 ExecStartPre=/bin/sh -c 'exec /usr/local/lib/lodos/wait-for sock "\$XDG_RUNTIME_DIR/wayland-0"'
 $OSK_PHOSH_PRE
-ExecStart=/usr/libexec/phosh
+ExecStart=/usr/local/lib/lodos/session-env /usr/libexec/phosh
 [Install]
 WantedBy=lodos-phosh.target
 EOF
@@ -146,7 +154,7 @@ Requires=lodos-phosh.service
 Type=simple
 Environment=$SYSBUS $SESBUS $DESK WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland
 ExecStartPre=/bin/sh -c 'exec /usr/local/lib/lodos/wait-for sock "\$XDG_RUNTIME_DIR/wayland-0"'
-ExecStart=/usr/bin/squeekboard
+ExecStart=/usr/local/lib/lodos/session-env /usr/bin/squeekboard
 [Install]
 WantedBy=lodos-phosh.target
 EOF
@@ -163,7 +171,7 @@ After=lodos-phosh.service
 [Service]
 Type=simple
 Environment=$SYSBUS $SESBUS $DESK WAYLAND_DISPLAY=wayland-0
-ExecStart=/usr/local/bin/lodos-ime
+ExecStart=/usr/local/lib/lodos/session-env /usr/local/bin/lodos-ime
 Restart=on-failure
 [Install]
 WantedBy=lodos-phosh.target
