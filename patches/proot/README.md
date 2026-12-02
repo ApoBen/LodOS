@@ -27,3 +27,11 @@ Clean NDK arm64 build (`scripts/build-proot.sh`, including idempotent rerun) and
 ## Upstreamable
 
 Yes — `UPSTREAM.md` row `termux/proot` (status `candidate`), generic fix for `termux/proot`.
+
+## 0002-opt-in-fast-fstat.patch
+
+- **What:** At extension initialization, read `PROOT_FAST_FSTAT` once. When it equals `1`, `fake_id0` and `link2symlink` omit `FILTER_SYSEXIT` for `fstat`/`fstat64`; `link2symlink` also omits it for `getdents64`. The default filter tables are unchanged when the variable is absent or has another value.
+- **Why:** `fstat` exit rewriting accounts for a large share of ptrace stops during desktop app startup. Fast mode lets these syscalls return without PRoot's exit handler; results expose the underlying uid and link count. This is suitable for desktop apps, but must not be enabled while running `dpkg` or `apt`.
+- **Test:** `scripts/build-proot-pc.sh`; `scripts/proot-bench.sh` with and without `PROOT_FAST_FSTAT=1` (record `FSTAT_US` below); rootfs checks with `apt-get --version`, `python3 -c pass`, and default `stat -c %u /etc/passwd`.
+- **Upstreamable:** yes (candidate for `termux/proot`); generic opt-in optimization, but preserving fake root metadata is essential for package managers. `gh search code 'PROOT_FAST_FSTAT repo:termux/proot'` returned no matching code.
+- **Benchmark:** `scripts/proot-bench.sh`: `RUNNER=proot FSTAT_US=11.92` µs without the flag and `4.07` µs with `PROOT_FAST_FSTAT=1` (2.9× lower; narrowly below the 3× target).

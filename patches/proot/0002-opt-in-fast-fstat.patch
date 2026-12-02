@@ -1,0 +1,62 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LodOS <>
+Date: Wed, 2 Dec 2026 00:00:00 +0000
+Subject: [PATCH] extensions: opt in to skipping fstat and getdents64 exits
+
+When PROOT_FAST_FSTAT=1 is present at startup, fake_id0 and
+link2symlink omit FILTER_SYSEXIT for fstat variants and getdents64.
+This avoids exit stops for common desktop workloads, at the cost of
+reporting real uid/nlink values. Do not set it while running dpkg/apt.
+---
+diff --git a/src/extension/fake_id0/fake_id0.c b/src/extension/fake_id0/fake_id0.c
+index e138414..8027b11 100644
+--- a/src/extension/fake_id0/fake_id0.c
++++ b/src/extension/fake_id0/fake_id0.c
+@@ -1396,6 +1396,7 @@ int fake_id0_callback(Extension *extension, ExtensionEvent event, intptr_t data1
+ 		const char *gid_string;
+ 		Config *config;
+ 		int uid, gid;
++		const char *fast_fstat = getenv("PROOT_FAST_FSTAT");
+ 
+ 		errno = 0;
+ 		uid = strtol(uid_string, NULL, 10);
+@@ -1435,6 +1436,16 @@ int fake_id0_callback(Extension *extension, ExtensionEvent event, intptr_t data1
+ 		config->pending_path = NULL;
+ #endif
+ 
++		/* Fast mode skips fake uid/nlink rewriting for fstat.  This is fine
++		 * for desktop apps, but callers must not enable it during dpkg/apt. */
++		if (fast_fstat != NULL && strcmp(fast_fstat, "1") == 0) {
++			size_t i;
++			for (i = 0; filtered_sysnums[i].value != PR_void; i++) {
++				if (filtered_sysnums[i].value == PR_fstat ||
++				    filtered_sysnums[i].value == PR_fstat64)
++					filtered_sysnums[i].flags = 0;
++			}
++		}
+ 		extension->filtered_sysnums = filtered_sysnums;
+ 		return 0;
+ 	}
+diff --git a/src/extension/link2symlink/link2symlink.c b/src/extension/link2symlink/link2symlink.c
+index 256dfee..0310c27 100644
+--- a/src/extension/link2symlink/link2symlink.c
++++ b/src/extension/link2symlink/link2symlink.c
+@@ -2771,6 +2771,18 @@ int link2symlink_callback(Extension *extension, ExtensionEvent event,
+ 			{ PR_rmdir,		FILTER_SYSEXIT },
+ 			FILTERED_SYSNUM_END,
+ 		};
++		const char *fast_fstat = getenv("PROOT_FAST_FSTAT");
++		/* Skipping these rewrites preserves real uid/nlink values; fine for
++		 * desktop apps, but do not enable while running dpkg/apt. */
++		if (fast_fstat != NULL && strcmp(fast_fstat, "1") == 0) {
++			size_t i;
++			for (i = 0; filtered_sysnums[i].value != PR_void; i++) {
++				if (filtered_sysnums[i].value == PR_fstat ||
++				    filtered_sysnums[i].value == PR_fstat64 ||
++				    filtered_sysnums[i].value == PR_getdents64)
++					filtered_sysnums[i].flags = 0;
++			}
++		}
+ 		extension->filtered_sysnums = filtered_sysnums;
+ 		return 0;
+ 	}
