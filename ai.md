@@ -526,3 +526,4 @@ P5 generalize + github + CI
 - 12-02 20:32 T372 README EN reviewed ok, pushed.
 - 12-02 20:36 coord: phone order for email screenshot: T316 -> T357 -> T371 (T353 deps +T371).
 - 12-02 20:45 user saw red GitHub CI -> +T376 (codex): fix CI (cargo-ndk, strings, strncpy, link, Pages guard).
+- 12-02 21:25 user switched Codex account; codex_limited_until removed.
