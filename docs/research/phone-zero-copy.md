@@ -31,3 +31,15 @@ Also: stop `org.lodos.app` first (its `@lodos-wayland-0` collides with phoc's ow
 
 ## Recommendation
 Keep the `zeroCopy` default OFF. The path works and is stable (no fallback/crash over 10 s) but shows no measurable gain yet; revisit with a GPU (dmabuf) client and CPU-load measurement before enabling.
+
+## GPU clients (T316)
+
+Patch `patches/wlroots/0004-lodos-nodrm-linux-dmabuf-v3.patch`: NODRM phoc now advertises `zwp_linux_dmabuf_v1` **v3** (format/modifier events, no feedback, no main device; 50 formats from zink EGL). Verified on phone: clients bind it (`wl_registry.bind(... "zwp_linux_dmabuf_v1", 3)` and receive `modifier` events). Mesa WSI binds dmabuf for version >= 3 and reads feedback only for >= 4, so no DRM device is needed.
+
+| mode | CLIENT_RENDERER | DMABUF | FPS |
+|---|---|---|---|
+| Debian Mesa 25.0.7 EGL, zink/PanVK | zink Vulkan 1.4 (PanVK-G720 MC7) | 0 (EGL swrast path: GPU render + wl_shm copy) | 13-15 |
+| LIBGL_ALWAYS_SOFTWARE=1 | llvmpipe | 0 | 11-14 |
+| patched Mesa 26.2.5 EGL (LIBGL_KOPPER_DRI2=1, `/opt/mesa-lodos`) | pending (phone left adb during the run) | pending | pending |
+
+Finding: the compositor side is not the only blocker. Debian's Mesa 25.0.7 `libEGL` wayland platform needs a DRM render node for its drm/dmabuf path; the guest has none (`/dev/dri/card0` is system-owned and unreadable by the shell uid), so it silently falls back to swrast (`mesa egl swrast display queue`, `wl_shm` buffers) even with zink on PanVK, which is why FPS stays ~14. `scripts/phone-mesa-egl-build.sh` builds the repo's patched Mesa 26.2.5 (`patches/mesa/0001`, kopper Vulkan WSI without a render node) into `/opt/mesa-lodos` (build OK, ~15 min); `scripts/phone-gpu-client.sh` uses it for the GPU run.
