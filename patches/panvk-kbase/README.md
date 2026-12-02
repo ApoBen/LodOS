@@ -32,7 +32,16 @@ Deliberately skipped: `android/` (bionic AHB/gralloc), `wsi/` (Android swapchain
 
 ## LodOS patches
 
-None yet. The script applies `patches/panvk-kbase/*.patch` after the series (sorted order, fails on drift). Glue (glibc vs bionic, cross build) only where the build needs it. Each one must be documented here with: what / why / test / upstreamable. Also "LOCAL-ONLY until license cleared" if it touches kbase code.
+The script applies `patches/panvk-kbase/*.patch` after the series (sorted order, fails on drift). Glue (glibc vs bionic, cross build) only where the build needs it. Changes here affect Mesa code, not the separately licensed kbase backend.
+
+### `0003-csf-preserve-provoking-vertex-address.patch`
+
+- **What**: keep `fn_addr` as `uint64_t` before passing it to `cs_move64_to()` in the provoking-vertex helper call path.
+- **Why**: the kbase GPU virtual address can exceed 32 bits. Truncation makes the CS prefetcher call an unmapped low address and raises CSF translation fault `0xc1`, followed by queue timeout and `VK_ERROR_DEVICE_LOST`.
+- **How to reproduce**: on Mali-G720/kbase, run a Zink/PanVK workload that starts a render pass before provoking-vertex mode is known (for example `glmark2-es2-wayland -b build:duration=10.0`); before this patch, the first helper call faults.
+- **Reuse**: same one-line correction reported in [DroidDeck issue #9 correction](https://github.com/wonderkast02/panvk-g720-kbase-csf/issues/9#issuecomment-5977983155), adapted to the pinned Mesa source path.
+- **Test**: `scripts/build-panvk-kbase-glibc.sh` cross-build, then `bash orch/accept/T316.sh` on the Mali-G720 phone.
+- **Upstreamable**: yes; the 32-bit temporary truncates an address passed to a 64-bit CS call, independent of kbase.
 
 ## Reuse scan (2026-11-28, `gh`)
 

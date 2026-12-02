@@ -1,0 +1,82 @@
+--- a/src/syscall/seccomp.c
++++ b/src/syscall/seccomp.c
+@@ -308,6 +308,35 @@
+ 	program->len = 0;
+ }
+ 
++typedef struct { word_t nr; int flag; Sysnum sysnum; size_t order; } FilterNode;
++
++static int compare_filter_nodes(const void *a, const void *b)
++{
++ const FilterNode *x = a, *y = b;
++ if (x->nr != y->nr) return x->nr < y->nr ? -1 : 1;
++ return x->order < y->order ? -1 : x->order > y->order;
++}
++
++static int emit_tree(struct sock_fprog *p, FilterNode *v, size_t first, size_t n)
++{
++ size_t mid, start; int status;
++ if (n == 1) {
++#ifdef __ANDROID__
++  if (v[first].sysnum == PR_ioctl) return add_trace_ioctl(p, v[first].nr, v[first].flag);
++#endif
++  return add_trace_syscall(p, v[first].nr, v[first].flag);
++ }
++ mid = first + n / 2; start = talloc_array_length(p->filter);
++ { struct sock_filter h[3] = {
++   BPF_JUMP(BPF_JMP + BPF_JGE + BPF_K, v[mid].nr, 1, 0),
++   BPF_STMT(BPF_JMP + BPF_JA + BPF_K, 1),
++   BPF_STMT(BPF_JMP + BPF_JA + BPF_K, 0) };
++   status = add_statements(p, 3, h); if (status < 0) return status; }
++ status = emit_tree(p, v, first, mid-first); if (status < 0) return status;
++ p->filter[start+2].k = talloc_array_length(p->filter) - (start + 3);
++ return emit_tree(p, v, mid, first+n-mid);
++}
++
+ /**
+  * Convert the given @sysnums into BPF filters according to the
+  * following pseudo-code, then enabled them for the given @tracee and
+@@ -355,23 +384,26 @@
+ 		if (status < 0)
+ 			goto end;
+ 
+-		for (j = 0; j < seccomp_archs[i].nb_abis; j++) {
+-			for (k = 0; sysnums[k].value != PR_void; k++) {
+-				/* Get the architecture specific syscall number.  */
+-				syscall = detranslate_sysnum(seccomp_archs[i].abis[j], sysnums[k].value);
+-				if (syscall == SYSCALL_AVOIDER)
+-					continue;
+-
+-				/* Filter: trace if handled syscall */
+-#ifdef __ANDROID__
+-				if (sysnums[k].value == PR_ioctl)
+-					status = add_trace_ioctl(&program, syscall, sysnums[k].flags);
+-				else
+-#endif
+-					status = add_trace_syscall(&program, syscall, sysnums[k].flags);
+-				if (status < 0)
+-					goto end;
+-			}
++		{
++			size_t count = 0, n = 0;
++			FilterNode *nodes;
++			for (j = 0; j < seccomp_archs[i].nb_abis; j++)
++				for (k = 0; sysnums[k].value != PR_void; k++)
++					if (detranslate_sysnum(seccomp_archs[i].abis[j], sysnums[k].value) != SYSCALL_AVOIDER) count++;
++			nodes = talloc_array(NULL, FilterNode, count);
++			if (!nodes) { status = -ENOMEM; goto end; }
++			for (j = 0; j < seccomp_archs[i].nb_abis; j++)
++				for (k = 0; sysnums[k].value != PR_void; k++) {
++					syscall = detranslate_sysnum(seccomp_archs[i].abis[j], sysnums[k].value);
++					if (syscall != SYSCALL_AVOIDER) nodes[n++] = (FilterNode){syscall, sysnums[k].flags, sysnums[k].value, j * 65536 + k};
++				}
++			qsort(nodes, count, sizeof(*nodes), compare_filter_nodes);
++			{ size_t in, out = 0; for (in = 0; in < count; in++)
++				if (out == 0 || nodes[in].nr != nodes[out-1].nr) nodes[out++] = nodes[in];
++			  count = out; }
++			status = emit_tree(&program, nodes, 0, count);
++			TALLOC_FREE(nodes);
++			if (status < 0) goto end;
+ 		}
+ 
+ 		/* Filter: allow untraced syscalls for this architecture */
