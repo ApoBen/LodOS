@@ -379,6 +379,8 @@ P5 generalize + github + CI
 [x] T339 (phone GPU sw-WSI 31 vs SW 10 FPS, phoc pixman) T343 (PanVK -Dplatforms=wayland) T344 (uid1000 nautilus 7s->0.18s) T346 (fc-cache stamp)  [~] T347  [ ] T345 T348 T316(deps +T351) T313  [ ] T349 PHONE APK session GPU e2e (deps T345,T347)  [ ] T350 PC basic apps firefox/libreoffice/papers/file-roller (pcdisplay, agy)  [ ] T351 RESEARCH T316 zero-copy plan onn-native-gpu (PC, agy)
 [x] T345 GPU ladder a-e ok (zink/PanVK G720) [x] T351 zero-copy plan=adapt onn-native-gpu [x] T352 038 crc munmap [x] T355 [x] T356 | [~] T316 a4 DMABUF=0 (client binds wl_shm only) [ ] T358 DIAG Mesa WSI shm choice+patch (codex PC) [ ] T359 120Hz code half (codex gradle) [ ] T353 phone measure (deps T359) [ ] T348 T357 phone [ ] T354 research
 
+[x] T348 (tawcroot phone: phosh dies on Wayland conn -> T360 PC) T354 (DroidDeck/Steam ARM64 research) T358 (kbase_dmabuf gated on DRI3 opt-in -> patch 0001) T359 (120Hz code)  [~] T360  [ ] T316 a6 (phone, max9) T353 T357 (phone)  [ ] T361 kbase BO export FD audit (PC, agy)  [ ] T362 phone-gpu-client reconnect retry (free)
+
 ## OPEN (need user)
 - 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
 - 2026-12-02 USER PRIORITY: game center (launcher UI T315 + game-mode backend from docs/research/game-mode.md) is LATER. First: GPU clients (T316), perf parity (T313), then proot overhead reduction/bypass research. Reviewer: do not queue game-mode/launcher tasks until those are done; T315 retries wait (deps T313).
@@ -401,6 +403,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-12-02 19:00 review: T348/T354/T358/T359 PASS ok (T358 root cause panvk_wsi.c kbase_dmabuf needed DRI3 opt-in -> sw WSI -> wl_shm). T316 a5 lost to device drop -> max 9 + REVIEW. Phone off. +T361 (T351 plan step1 audit, PC agy), +T362 reconnect retry (free).
 2026-12-02 18:30 review: T347/T349/T350 PASS ok (11/11 PC apps). T345 blocked = PanVK 038 crc munmap missing -> T352 (accept fixed, PASS now). T347 enabled fast-fstat vs T337 UNSAFE -> +T355 (PC codex). +T356 app env MOZ/SAL (gradle codex).
 2026-12-02 17:45 review: T339/T343/T344/T346 PASS ok (GPU 31 vs SW 10 FPS phone; nautilus uid1000 182ms). T347/T348 already queued. +T349 app-session GPU e2e (phone), +T350 basic apps matrix (pcdisplay), +T351 reuse plan zero-copy (PC; onn-native-gpu, zenithblue 008); T316 deps +T351.
 2026-12-02 17:15 review: T336/T340/T341/T342 PASS ok. T340 root cause: PanVK -Dplatforms= empty -> zink kopper NULL vkCreate*SurfaceKHR (D38). T336: nautilus 7s = UID-0 sleep(7) (R84). T342 verdict none fits. +T343 driver rebuild (PC codex), +T344 uid1000 apps (pcdisplay agy), +T345 phone ladder (deps T343), +T346 fc-cache (gradle codex); T339/T316 deps +T345 (T339 a2 running w/o fix, REVIEW hint). Reuse: T342 doc, proot-distro login --user.
