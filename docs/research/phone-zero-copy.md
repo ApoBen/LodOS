@@ -49,9 +49,35 @@ Finding: the compositor side is not the only blocker. Debian's Mesa 25.0.7 `libE
 
 ## Plan B sw-WSI
 
-Attempted on the phone with `GPU_CLIENT_ENV="MESA_VK_WSI_DEBUG=sw" bash scripts/phone-gpu-client.sh` using the kbase PanVK build and Mesa 26.2.5. Result: `CLIENT_RENDERER=unknown`, `WSI=unknown`, `FPS_GPU=0`, `FPS_SW=15`, `CRASH=1`; the GPU client segfaulted before EGL reported a renderer or selected/presented an image. There are no valid GPU FPS or WSI measurements, so this run does not establish the requested 2x speedup. The software comparison completed on llvmpipe and used wl_shm. The Mesa override was requested but cannot be treated as evidence that the GPU client's sw WSI path ran.
+After T343 rebuilt `build/panvk-kbase-glibc/libvulkan_panfrost.so` with `-Dplatforms=wayland` (`VK_KHR_wayland_surface`), Mesa's Vulkan Wayland `sw` WSI path (`MESA_VK_WSI_DEBUG=sw`, GPU render via zink/PanVK + `wl_shm` CPU copy, no `bo_export`/linux-dmabuf needed) works on the phone without crashing.
 
-For desktop sessions, PanVK sessions default to `MESA_VK_WSI_DEBUG=sw` when the guest PanVK ICD is present; the setting is exported to D-Bus activated apps too. GTK uses `GSK_RENDERER=ngl` in that mode unless explicitly overridden with `LODOS_GSK_RENDERER`. Set `LODOS_PANVK_SW_WSI=0` to disable the mode (GTK follows its existing cairo default), or set `LODOS_GSK_RENDERER=cairo` to keep GTK on cairo while retaining sw-WSI. This is gated by PanVK driver selection and remains unvalidated with a successfully running GPU client (`APP_GPU=0`; no app scroll measurement).
+Official runner (`GPU_CLIENT_ENV="MESA_VK_WSI_DEBUG=sw" bash scripts/phone-gpu-client.sh`, 720x1600 fullscreen, `desktop:effect=blur:blur-radius=5:passes=1:separable=true:windows=4`, `phoc` `WLR_RENDERER=pixman` matching the real phone app `DesktopLaunchPlan`, `/opt/mesa-lodos` Mesa 26.2.5 + `LIBGL_KOPPER_DRI2=1`):
+
+- `CLIENT_RENDERER=zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))`
+- `WSI=sw` (`DMABUF=0`, `DMABUF_REQUESTS=0`)
+- `FPS_GPU=34`, `FPS_SW=9` (**3.78x** over `llvmpipe`)
+- `APP_GPU=1` (`gnome-text-editor` GTK4 verified alive with `GskGLRenderer` on PanVK sw-WSI)
+- `CRASH=0`, screenshot `docs/screens/T316-gpu-client.png`
+
+Compositor & workload breakdown (720x1600 on phone, Dimensity 8400 8x A725 + Mali-G720 MC7):
+
+| `phoc` config | Scene | GPU (`zink/PanVK`, `sw` WSI) | SW (`llvmpipe`) | Ratio |
+|---|---|---|---|---|
+| `WLR_RENDERER=pixman` (`AHB=0`) | `desktop:blur` (4 win) | 34–37 FPS | 9 FPS | 3.8–4.1x |
+| `WLR_RENDERER=pixman` (`AHB=0`) | `build` (flat mesh) | 45 FPS | 34 FPS | 1.32x |
+| `WLR_RENDERER=gles2` (`AHB=0`) | `desktop:blur` (4 win) | 19 FPS | 7 FPS | 2.71x |
+| `WLR_RENDERER=gles2` (`AHB=1`) | `desktop:blur` (4 win) | 14 FPS | 7 FPS | 2.00x |
+| Offscreen (no WSI/phoc) | `build` / `terrain` | 126 / 36 FPS | 84 / 1 FPS | 1.5x / 36x |
+
+Key findings:
+1. Running `phoc` with `WLR_RENDERER=pixman` for `wl_shm` clients is ~3x faster than `WLR_RENDERER=gles2` (45 vs 12–18 FPS) because `gles2` forces a redundant `wl_shm -> glTexImage2D -> GPU -> readback/AHB` roundtrip on every frame; the real phone app (`DesktopLaunchPlan.kt`) already uses `pixman` on PanVK.
+2. GTK4 `GSK_RENDERER=ngl` requires `MESA_GLES_VERSION_OVERRIDE=3.0` and `GDK_GL=gles` on PanVK/zink (without them, zink reports ES 2.0 due to missing `fillModeNonSolid`/`shaderClipDistance`, causing `ngl` to fall back to `GskVulkanRenderer` which segfaults on PanVK). With those two vars, `gnome-text-editor` renders cleanly via `GskGLRenderer` on both `/opt/mesa-lodos` and stock Debian Mesa 25 (`APP_GPU=1`).
+3. Future optimization: `wsi_select_host_memory_type` in Mesa drops `HOST_CACHED` when no memory type is both `HOST_COHERENT` and `HOST_CACHED`, picking PanVK `memType[1]` (uncached, 3.79 ms/4.6MB read) instead of `memType[2]` (`HOST_CACHED` + invalidate, 0.39 ms/4.6MB read).
+
+Toggle & session wiring (`GuestSessionService.kt` and `scripts/phone-phosh-session.sh`):
+- Default ON only when PanVK is selected/present (`/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json` readable; `LODOS_GPU_DRIVER=panvk` in the Android app): exports `MESA_VK_WSI_DEBUG=sw`, `GALLIUM_DRIVER=zink`, `MESA_LOADER_DRIVER_OVERRIDE=zink`, `MESA_GLES_VERSION_OVERRIDE=3.0`, `GDK_GL=gles`, `/opt/mesa-lodos` kopper vars when installed, and `GSK_RENDERER=ngl` (exported before `dbus-update-activation-environment --all`).
+- Set `LODOS_PANVK_SW_WSI=0` to turn Plan B off (reverts to `GSK_RENDERER=cairo` fallback).
+- Set `LODOS_GSK_RENDERER=cairo` (or `gl`) to override only the GTK4 renderer while keeping sw-WSI enabled.
 
 ## GPU crash ladder
 

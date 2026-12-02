@@ -72,7 +72,12 @@ export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER
 $SESSION_GTK_ENV
 # PanVK uses Mesa's wl_shm WSI path (no dma-buf export). Disable with LODOS_PANVK_SW_WSI=0.
 if [ "${'$'}{LODOS_GPU_DRIVER:-}" = panvk ] && [ "${'$'}{LODOS_PANVK_SW_WSI:-1}" != 0 ] && [ -r /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json ]; then
-  export MESA_VK_WSI_DEBUG=sw
+  export MESA_VK_WSI_DEBUG=sw GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink
+  export MESA_GLES_VERSION_OVERRIDE=3.0 GDK_GL=gles
+  if [ -r /opt/mesa-lodos/lib/libEGL.so.1 ]; then
+    export LIBGL_KOPPER_DRI2=1 LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
+    export LD_LIBRARY_PATH="/opt/mesa-lodos/lib:${'$'}{LD_LIBRARY_PATH:-/usr/lib/aarch64-linux-gnu}"
+  fi
   [ -n "${'$'}{LODOS_GSK_RENDERER:-}" ] || export GSK_RENDERER=ngl
 fi
 dbus-update-activation-environment --all 2>/dev/null || true
@@ -444,8 +449,11 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 })
             }
         }.onFailure { Log.w(TAG, "phoc.ini regen failed", it) }
-        // T254: Turkish XDG dirs in /root, linked to /sdcard when bound; Files sidebar gets "Telefon"
-        runCatching { HomeLinks.apply(File(rootfs, "root"), storage) }
+        // T347: idempotently ensure non-root desktop user lodos (uid/gid 1000, HOME=/home/lodos) exists on upgrade.
+        runCatching { org.lodos.app.guest.GuestUserSetup.ensureLodosUser(rootfs) }
+            .onFailure { Log.w(TAG, "lodos user setup failed", it) }
+        // T254/T347: Turkish XDG dirs in /home/lodos, linked to /sdcard when bound; Files sidebar gets "Telefon"
+        runCatching { HomeLinks.apply(File(rootfs, "home/lodos"), storage) }
             .onFailure { Log.w(TAG, "home dirs setup failed", it) }
         // T246: GNOME-like home: favorites limited to apps present in the guest
         val wanted = listOf(
@@ -460,8 +468,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         val gnomeMode = runCatching { File(filesDir, "session-mode").readText().trim() == "gnome-shell" }.getOrDefault(false)
         // Terminal opens with a short fastfetch (logo on top for portrait): OS, RAM, storage only
         runCatching {
-            File(rootfs, "root/.config/fastfetch").mkdirs()
-            File(rootfs, "root/.config/fastfetch/config.jsonc").writeText("""{
+            val fastfetchConfig = """{
   "logo": { "source": "debian", "position": "top", "padding": { "top": 0, "left": 2 } },
   "display": { "separator": "  ", "key": { "width": 10 } },
   "modules": [
@@ -470,11 +477,21 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     { "type": "disk", "key": "Depolama", "folders": "/", "format": "{size-used} / {size-total} ({size-percentage})" }
   ]
 }
-""")
-            val rc = File(rootfs, "root/.bashrc")
+"""
             val line = "[ -n \"${'$'}PS1\" ] && command -v fastfetch >/dev/null && fastfetch # lodos"
-            if (!(rc.takeIf { it.isFile }?.readText() ?: "").contains("fastfetch # lodos")) rc.appendText("\n$line\n")
+            for (homeRel in listOf("home/lodos", "root")) {
+                val home = File(rootfs, homeRel)
+                File(home, ".config/fastfetch").mkdirs()
+                File(home, ".config/fastfetch/config.jsonc").writeText(fastfetchConfig)
+                val rc = File(home, ".bashrc")
+                if (!(rc.takeIf { it.isFile }?.readText() ?: "").contains("fastfetch # lodos")) rc.appendText("\n$line\n")
+            }
         }.onFailure { Log.w(TAG, "fastfetch setup failed", it) }
+        // T344/T347: elogind exits under uid 1000; drop hard elogind/login1 gating from lodos-phoc.service.
+        val phocUnit = File(rootfs, "etc/systemd/system/lodos-phoc.service")
+        if (phocUnit.isFile) {
+            phocUnit.writeText(org.lodos.app.guest.GuestUserSetup.patchPhocUnitForNonRoot(phocUnit.readText()))
+        }
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
         script.writeText(if (gnomeMode) gnomeShellScript(favs) else mobileShellScript(favs))
@@ -533,6 +550,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 cmd = listOf("/bin/bash", "-lc", testCommand),
                 extraBinds = listOf(applicationInfo.nativeLibraryDir + "/liblodos_audio_relay.so" to "/run/lodos-audio-relay"),
                 extraEnv = mapOf("LODOS_AUDIO_RELAY" to "/run/lodos-audio-relay"),
+                prootFastFstat = false,
+                identity = org.lodos.app.guest.GuestIdentity.ROOT,
             )
             val argv = org.lodos.app.guest.GuestLaunch.buildArgv(spec)
             val env = org.lodos.app.guest.GuestLaunch.buildEnv(spec)

@@ -59,7 +59,7 @@ class SettingsActivity : Activity() {
         val layoutLabels = listOf("Auto (from device language)") + KeyboardLayout.values().map { it.displayName }
         val layoutSpinner = addSpinner(layout, "Hardware keyboard layout", layoutLabels, layoutValues.indexOf(current.keyboardLayout).coerceAtLeast(0))
         val zeroCopy = addSpinner(layout, "Zero-copy GPU present (experimental)", listOf("off", "on"), if (current.zeroCopy) "on" else "off")
-        val prootFastFstat = addSpinner(layout, "Proot fast fstat (experimental; may show hidden .l2s files)", listOf("off", "on"), if (current.prootFastFstat) "on" else "off")
+        val prootFastFstat = addSpinner(layout, "Proot fast fstat (faster apps; disable if hidden .l2s files appear)", listOf("off", "on"), if (current.prootFastFstat) "on" else "off")
         val sharpnessLabel = TextView(this).apply { text = "Upscale sharpness: ${current.fgSharpness}" }
         layout.addView(sharpnessLabel)
         val sharpness = SeekBar(this).apply {
