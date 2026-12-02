@@ -47,6 +47,7 @@ HOST=/data/local/tmp/lodos/phone-phosh; RUN=$HOST/run        # bound into the gu
 SOCKET=lodos-wl-t316
 GT=/tmp/lodos-t316-$$; GTH=$RFS$GT
 HEAP=${LODOS_AHB_DMAHEAP:-mtk_mm}
+AHB_SOCKET=/run/host-xdg/ahb-t316.sock
 EXTRA_BINDS="-b $RUN:/run/host-xdg"; export EXTRA_BINDS
 OUT=build/t316; PNG=docs/screens/T316-gpu-client.png
 mkdir -p "$OUT" docs/screens
@@ -82,7 +83,7 @@ guest 'command -v glmark2-es2-wayland >/dev/null || { export DEBIAN_FRONTEND=non
 sleep 2
 "${ADB[@]}" shell "rm -f $RUN/$SOCKET $RUN/$SOCKET.lock $RUN/$SOCKET.log $RUN/$SOCKET.pid $RUN/t316.ppm"
 "${ADB[@]}" push build/rs/arm64/lodos-wl "$HOST/bin/$SOCKET" >/dev/null
-"${ADB[@]}" shell "chmod 755 $HOST/bin/$SOCKET; XKB_CONFIG_ROOT=$RFS/usr/share/X11/xkb LODOS_WL_NO_DMABUF=1 LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP=$RUN/t316.ppm LODOS_AHB_WSI_SOCK=@/run/host-xdg/ahb.sock LODOS_AHB_DMAHEAP=$HEAP nohup $HOST/bin/$SOCKET $RUN/$SOCKET >$RUN/$SOCKET.log 2>&1 </dev/null & echo \$! >$RUN/$SOCKET.pid"
+"${ADB[@]}" shell "chmod 755 $HOST/bin/$SOCKET; XKB_CONFIG_ROOT=$RFS/usr/share/X11/xkb LODOS_WL_NO_DMABUF=1 LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP=$RUN/t316.ppm LODOS_AHB_WSI_SOCK=@$AHB_SOCKET LODOS_AHB_DMAHEAP=$HEAP nohup $HOST/bin/$SOCKET $RUN/$SOCKET >$RUN/$SOCKET.log 2>&1 </dev/null & echo \$! >$RUN/$SOCKET.pid"
 for _ in $(seq 50); do "${ADB[@]}" shell "grep -q 'listening on abstract @lodos-lodos-wl-t316' $RUN/$SOCKET.log" 2>/dev/null && break; sleep .1; done
 PID_WL=$("${ADB[@]}" shell "cat $RUN/$SOCKET.pid" | tr -d '\r')
 "${ADB[@]}" shell "kill -0 $PID_WL" || { echo 'lodos-wl did not start' >&2; exit 1; }
@@ -132,7 +133,7 @@ cat > "$OUT/session.sh" <<EOS
 echo \$\$ > $GT/phoc.pid
 export XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl-t316
 export WLR_BACKENDS=wayland WLR_NO_HARDWARE_CURSORS=1 WLR_RENDERER=$PHOC_RENDERER LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1
-export LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
+export LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=$AHB_SOCKET
 export SW_WSI=$SW_WSI GLMARK_BENCH='$GLMARK_BENCH'
 export T316_TMP=$GT
 export GPU_CLIENT_ENV='${GPU_CLIENT_ENV:-}' GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless PANVK_KBASE_DMA_HEAP=/dev/dma_heap/$HEAP PANVK_DEBUG=no_crc

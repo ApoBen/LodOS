@@ -511,3 +511,6 @@ P5 generalize + github + CI
 - 12-02 19:25 review: T363/T364 ok (accept PASS). Phone unplugged, all todo phone-bound -> +T366 tawcroot -i (codex PC) +T367 PC matrix rerun (agy pcdisplay); T365 deps +T366
 - 12-02 19:35 review: T366/T367 ok. Phone away -> +T368 tawcroot epiphany fix (agy pcdisplay) +T369 proot BPF bsearch (codex PC) +T370 app opt-in tawcroot runner (codex gradle). D41.
 - 12-02 19:55 user: keep PC+phone parallel, Codex may run out (user swaps account). run.sh: phone/tablet tasks no longer take pcdisplay (line 33); restart_request set.
+- 12-02 20:12 user: wants MangoHud-style overlay screenshot (GPU/CPU/RAM + models) for promo -> +T371 (agy, phone, deps T357). Gaben email drafted in browser, user sends.
+- 12-02 20:20 user: outreach to tech communities now; +T372 README English (codex, doing). Push to GitHub after T372 (user asked).
+- 12-02 20:30 pushed 204 commits to origin (user asked). 4 outreach drafts open in browser (tawc issue, zenithblue issue, FEX + GameNative show-and-tell); user must sign in to GitHub in browser pane.
