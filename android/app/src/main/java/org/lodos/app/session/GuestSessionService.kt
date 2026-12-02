@@ -210,6 +210,7 @@ class GuestSessionService : Service() {
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
             val planText = plan.steps.joinToString("\n") { step ->
                 when (step) {
+                    is DesktopLaunchPlan.Step.InstallSystemdShim -> "InstallSystemdShim(${step.rootfs})"
                     is DesktopLaunchPlan.Step.EnsureRunDir -> "EnsureRunDir(${step.directory})"
                     is DesktopLaunchPlan.Step.StartDisplayActivity -> "StartDisplayActivity(${step.client})"
                     is DesktopLaunchPlan.Step.WaitForSocket -> "WaitForSocket(${step.socket}, ${step.timeoutMs}ms)"
@@ -220,6 +221,13 @@ class GuestSessionService : Service() {
                 planText, org.lodos.app.guest.GuestLaunch.buildEnv(spec))
             File(filesDir, "logs/desktop-launch.log").apply { parentFile?.mkdirs(); writeText(snapshot) }
             for (step in plan.steps) when (step) {
+                is DesktopLaunchPlan.Step.InstallSystemdShim -> {
+                    runCatching {
+                        org.lodos.app.guest.SystemdUserShim.install(step.rootfs) {
+                            try { assets.open(org.lodos.app.guest.SystemdUserShim.ASSET) } catch (_: java.io.FileNotFoundException) { null }
+                        }
+                    }.onFailure { Log.w(TAG, "systemd-user-shim install failed", it) }
+                }
                 is DesktopLaunchPlan.Step.EnsureRunDir -> {
                     if (!step.directory.isDirectory && !step.directory.mkdirs()) error("cannot create run directory")
                     File(filesDir, "run").apply {
@@ -346,11 +354,6 @@ class GuestSessionService : Service() {
         runCatching {
             org.lodos.app.guest.SystemctlShim.install(rootfs) { assets.open(org.lodos.app.guest.SystemctlShim.ASSET) }
         }.onFailure { Log.w(TAG, "systemctl shim install failed", it) }
-        runCatching {
-            org.lodos.app.guest.SystemdUserShim.install(rootfs) {
-                try { assets.open(org.lodos.app.guest.SystemdUserShim.ASSET) } catch (_: java.io.FileNotFoundException) { null }
-            }
-        }.onFailure { Log.w(TAG, "systemd-user-shim install failed", it) }
         val wallpaper = File(rootfs, "usr/share/backgrounds/lodos-default.svg")
         wallpaper.parentFile?.mkdirs()
         wallpaper.writeText("""<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400">

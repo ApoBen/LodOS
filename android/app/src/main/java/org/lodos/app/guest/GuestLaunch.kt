@@ -42,6 +42,9 @@ object GuestLaunch {
     const val PROOT = "libproot.so"
     const val LOADER = "libproot_loader.so"
     const val GUEST_RUN = "/run/lodos"
+    /** Private session bus socket, created by the lodos-sessbus unit; never the Android host bus. */
+    const val GUEST_SESSION_BUS = "$GUEST_RUN/session_bus"
+    const val GUEST_SESSION_BUS_ADDRESS = "unix:path=$GUEST_SESSION_BUS"
     const val GUEST_AUDIO_SOCKET = "$GUEST_RUN/audio.sock"
     const val GUEST_PULSE_SOCKET = "$GUEST_RUN/pulse/native.sock"
     const val LODOS_INIT = "/sbin/lodos-init"
@@ -81,6 +84,7 @@ object GuestLaunch {
             "TERM" to "xterm",
             "LANG" to "C.UTF-8",
             "XDG_RUNTIME_DIR" to GUEST_RUN,
+            "DBUS_SESSION_BUS_ADDRESS" to GUEST_SESSION_BUS_ADDRESS,
             "WAYLAND_DISPLAY" to spec.waylandDisplay,
             "PULSE_SERVER" to "unix:$GUEST_PULSE_SOCKET",
         )

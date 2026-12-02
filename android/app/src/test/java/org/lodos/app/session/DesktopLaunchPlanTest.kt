@@ -29,11 +29,12 @@ class DesktopLaunchPlanTest {
 
     @Test fun stepsAreOrderedAndWaitTenSeconds() {
         val steps = plan().steps
-        assertTrue(steps[0] is DesktopLaunchPlan.Step.EnsureRunDir)
-        assertEquals(DesktopLaunchPlan.Step.StartDisplayActivity("session"), steps[1])
-        assertTrue(steps[2] is DesktopLaunchPlan.Step.WaitForSocket)
-        assertEquals(10_000L, (steps[2] as DesktopLaunchPlan.Step.WaitForSocket).timeoutMs)
-        assertTrue(steps[3] is DesktopLaunchPlan.Step.StartGuest)
+        assertTrue(steps[0] is DesktopLaunchPlan.Step.InstallSystemdShim)
+        assertTrue(steps[1] is DesktopLaunchPlan.Step.EnsureRunDir)
+        assertEquals(DesktopLaunchPlan.Step.StartDisplayActivity("session"), steps[2])
+        assertTrue(steps[3] is DesktopLaunchPlan.Step.WaitForSocket)
+        assertEquals(10_000L, (steps[3] as DesktopLaunchPlan.Step.WaitForSocket).timeoutMs)
+        assertTrue(steps[4] is DesktopLaunchPlan.Step.StartGuest)
     }
 
     @Test fun socketTimeoutBecomesFailureState() {
@@ -67,7 +68,7 @@ class DesktopLaunchPlanTest {
     }
 
     @Test fun sessionDisplayExtraAndGuestInitAreSet() {
-        assertEquals(DesktopLaunchPlan.Step.StartDisplayActivity("session"), plan().steps[1])
+        assertEquals(DesktopLaunchPlan.Step.StartDisplayActivity("session"), plan().steps[2])
         val spec = guest().spec
         assertEquals("/run/lodos-host/wayland-0", GuestLaunch.guestEnv(spec)["WAYLAND_DISPLAY"])
         assertEquals("/run/lodos", GuestLaunch.guestEnv(spec)["XDG_RUNTIME_DIR"])

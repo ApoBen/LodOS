@@ -1,0 +1,363 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LodOS <lodos@localhost>
+Date: Wed, 2 Dec 2026 12:00:00 +0300
+Subject: [PATCH] systemd1: track transient scopes; add ListUnits and KillUnit
+
+StartTransientUnit now registers the .scope in the manager, so GetUnit
+returns an object path with ActiveState=active, ListUnits lists it, and
+StopUnit/KillUnit drop it again. UnitInterface gains an is_transient flag
+for the state properties. ListUnits returns loaded units (tracked scopes
+plus supervised services); KillUnit removes a scope or signals a service
+process. No process is spawned for a scope (still a stub).
+
+ src/dbus/manager.rs   | 161 ++++++++++++++++++++++++++++++++++++++++++++++++--
+ src/dbus/unit.rs      |  13 +++-
+ tests/manager_test.rs |  35 +++++++++++
+ 3 files changed, 201 insertions(+), 8 deletions(-)
+
+diff --git a/src/dbus/manager.rs b/src/dbus/manager.rs
+index b6261f0..8bde099 100644
+--- a/src/dbus/manager.rs
++++ b/src/dbus/manager.rs
+@@ -24,6 +24,8 @@ pub struct Manager {
+     registry: Arc<UnitRegistry>,
+     supervisor: Arc<Supervisor>,
+     environment: Mutex<HashMap<String, String>>,
++    /// Transient scopes from StartTransientUnit: name -> description
++    transient: Mutex<HashMap<String, String>>,
+ }
+ 
+ impl Manager {
+@@ -33,6 +35,7 @@ impl Manager {
+             registry,
+             supervisor,
+             environment: Mutex::new(HashMap::new()),
++            transient: Mutex::new(HashMap::new()),
+         }
+     }
+ 
+@@ -41,6 +44,33 @@ impl Manager {
+         self.environment.lock().unwrap().clone()
+     }
+ 
++    /// Registers a transient scope; no process is spawned
++    pub fn add_transient_unit(&self, name: &str, description: &str) {
++        self.transient
++            .lock()
++            .unwrap()
++            .insert(name.to_string(), description.to_string());
++    }
++
++    /// Removes a transient scope; returns true if it was tracked
++    pub fn remove_transient_unit(&self, name: &str) -> bool {
++        self.transient.lock().unwrap().remove(name).is_some()
++    }
++
++    /// Active transient scopes as (name, description)
++    pub fn transient_units(&self) -> Vec<(String, String)> {
++        self.transient
++            .lock()
++            .unwrap()
++            .iter()
++            .map(|(name, desc)| (name.clone(), desc.clone()))
++            .collect()
++    }
++
++    fn transient_description(&self, name: &str) -> Option<String> {
++        self.transient.lock().unwrap().get(name).cloned()
++    }
++
+     /// Parses a "KEY=VALUE" assignment; the key must be non-empty
+     pub fn parse_assignment(assignment: &str) -> Result<(String, String), String> {
+         match assignment.split_once('=') {
+@@ -58,9 +88,11 @@ impl Manager {
+         Ok((job_id, path))
+     }
+ 
+-    /// A unit is known when it has a unit file in the search path or is currently supervised
++    /// A unit is known when it has a unit file in the search path, is supervised, or is a tracked transient scope
+     pub fn is_known_unit(&self, name: &str) -> bool {
+-        self.supervisor.is_running(name) || self.registry.find_unit(name).is_some()
++        self.supervisor.is_running(name)
++            || self.registry.find_unit(name).is_some()
++            || self.transient.lock().unwrap().contains_key(name)
+     }
+ 
+     /// Exports the unit object at its path (shared by GetUnit and LoadUnit)
+@@ -74,15 +106,19 @@ impl Manager {
+         let unit_path = OwnedObjectPath::try_from(unit_path_str.as_str())
+             .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
+ 
++        let transient_description = self.transient_description(&name);
+         let description = self
+             .registry
+             .find_unit(&name)
+             .map(|u| u.description().to_string())
++            .or(transient_description)
+             .unwrap_or_else(|| name.clone());
+         let is_target = name.ends_with(".target");
++        let is_transient = self.transient.lock().unwrap().contains_key(&name);
+ 
+         let unit_iface =
+-            UnitInterface::new(name, description, Arc::clone(&self.supervisor), is_target);
++            UnitInterface::new(name, description, Arc::clone(&self.supervisor), is_target)
++                .with_transient(is_transient);
+ 
+         let _ = conn
+             .object_server()
+@@ -92,6 +128,47 @@ impl Manager {
+         Ok(unit_path)
+     }
+ 
++    /// Builds one ListUnits row for an active unit
++    #[allow(clippy::type_complexity)]
++    fn list_units_entry(
++        &self,
++        name: &str,
++        description: &str,
++        job_path: OwnedObjectPath,
++    ) -> zbus::fdo::Result<(
++        String,
++        String,
++        String,
++        String,
++        String,
++        String,
++        OwnedObjectPath,
++        u32,
++        String,
++        OwnedObjectPath,
++    )> {
++        let unit_path = OwnedObjectPath::try_from(
++            format!(
++                "/org/freedesktop/systemd1/unit/{}",
++                Self::sanitize_unit_name(name)
++            )
++            .as_str(),
++        )
++        .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
++        Ok((
++            name.to_string(),
++            description.to_string(),
++            "loaded".to_string(),
++            "active".to_string(),
++            "running".to_string(),
++            String::new(),
++            unit_path,
++            0,
++            String::new(),
++            job_path,
++        ))
++    }
++
+     /// Pure function that sanitizes unit names into valid D-Bus object paths
+     pub fn sanitize_unit_name(name: &str) -> String {
+         name.replace('.', "_2e")
+@@ -152,10 +229,18 @@ impl Manager {
+                     }
+                 }
+             } else if unit_name.ends_with(".target") {
+-                info!("Virtual target '{}' marked as reached", unit_name);
++                // Unknown dependencies are tolerated, but a requested target with no unit file
++                // must fail like systemd does: callers (gnome-session) treat a successful
++                // StartUnit as "systemd runs the session" and wait forever for a leader we
++                // never spawn instead of falling back to direct startup.
+                 if unit_name == name {
+-                    root_started = true;
++                    warn!("Target '{}' not found", name);
++                    return Err(zbus::fdo::Error::FileNotFound(format!(
++                        "Unit '{}' not found",
++                        name
++                    )));
+                 }
++                info!("Virtual target '{}' marked as reached", unit_name);
+             } else if unit_name == name {
+                 warn!("Root unit '{}' not found", name);
+                 return Err(zbus::fdo::Error::FileNotFound(format!(
+@@ -183,7 +268,8 @@ impl Manager {
+         Ok(job_path)
+     }
+ 
+-    /// Starts a transient unit. Only ".scope" units are accepted; no process is spawned (stub).
++    /// Starts a transient unit. Only ".scope" units are accepted; the scope is tracked
++    /// (GetUnit/ListUnits/StopUnit) but no process is spawned.
+     async fn start_transient_unit(
+         &self,
+         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+@@ -203,6 +289,7 @@ impl Manager {
+             )));
+         }
+ 
++        self.add_transient_unit(&name, &name);
+         let (job_id, job_path) = self.next_job()?;
+         if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
+         {
+@@ -281,6 +368,9 @@ impl Manager {
+         if let Err(e) = self.supervisor.stop_unit(&name) {
+             warn!("Error stopping unit '{}': {}", name, e);
+         }
++        if self.remove_transient_unit(&name) {
++            info!("Removed transient scope '{}'", name);
++        }
+ 
+         if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
+         {
+@@ -290,6 +380,65 @@ impl Manager {
+         Ok(job_path)
+     }
+ 
++    /// Sends a signal to a unit's main process; a transient scope is removed (no process)
++    async fn kill_unit(
++        &self,
++        name: String,
++        whom: String,
++        signal: i32,
++    ) -> zbus::fdo::Result<()> {
++        info!(
++            "KillUnit called: name='{}', whom='{}', signal={}",
++            name, whom, signal
++        );
++        if self.remove_transient_unit(&name) {
++            info!("Removed transient scope '{}'", name);
++            return Ok(());
++        }
++        match self.supervisor.get_pid(&name) {
++            Some(pid) => {
++                unsafe {
++                    libc::kill(pid as libc::pid_t, signal);
++                }
++                Ok(())
++            }
++            None => Err(zbus::fdo::Error::Failed(format!(
++                "Unit {} has no running process.",
++                name
++            ))),
++        }
++    }
++
++    /// Lists loaded units: supervised services and tracked transient scopes
++    #[allow(clippy::type_complexity)]
++    async fn list_units(
++        &self,
++    ) -> zbus::fdo::Result<
++        Vec<(
++            String,
++            String,
++            String,
++            String,
++            String,
++            String,
++            OwnedObjectPath,
++            u32,
++            String,
++            OwnedObjectPath,
++        )>,
++    > {
++        let no_job = OwnedObjectPath::try_from("/org/freedesktop/systemd1/job/0")
++            .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
++        let mut units = Vec::new();
++        for (name, description) in self.transient_units() {
++            units.push(self.list_units_entry(&name, &description, no_job.clone())?);
++        }
++        for process in self.supervisor.running_units() {
++            units.push(self.list_units_entry(&process.name, &process.name, no_job.clone())?);
++        }
++        Ok(units)
++    }
++
+     /// Restarts a unit
+     async fn restart_unit(
+         &self,
+diff --git a/src/dbus/unit.rs b/src/dbus/unit.rs
+index b680aee..7a2b6e5 100644
+--- a/src/dbus/unit.rs
++++ b/src/dbus/unit.rs
+@@ -7,6 +7,8 @@ pub struct UnitInterface {
+     pub description: String,
+     pub supervisor: Arc<Supervisor>,
+     pub is_target: bool,
++    /// True for a tracked transient scope (no process behind it)
++    pub is_transient: bool,
+ }
+ 
+ impl UnitInterface {
+@@ -21,8 +23,15 @@ impl UnitInterface {
+             description,
+             supervisor,
+             is_target,
++            is_transient: false,
+         }
+     }
++
++    /// Marks the unit as an active transient scope
++    pub fn with_transient(mut self, is_transient: bool) -> Self {
++        self.is_transient = is_transient;
++        self
++    }
+ }
+ 
+ #[interface(name = "org.freedesktop.systemd1.Unit")]
+@@ -39,7 +48,7 @@ impl UnitInterface {
+ 
+     #[zbus(property)]
+     pub fn active_state(&self) -> &str {
+-        if self.is_target || self.supervisor.is_running(&self.name) {
++        if self.is_target || self.is_transient || self.supervisor.is_running(&self.name) {
+             "active"
+         } else {
+             "inactive"
+@@ -50,7 +59,7 @@ impl UnitInterface {
+     pub fn sub_state(&self) -> &str {
+         if self.is_target {
+             "active"
+-        } else if self.supervisor.is_running(&self.name) {
++        } else if self.is_transient || self.supervisor.is_running(&self.name) {
+             "running"
+         } else {
+             "dead"
+diff --git a/tests/manager_test.rs b/tests/manager_test.rs
+index 745c801..46be822 100644
+--- a/tests/manager_test.rs
++++ b/tests/manager_test.rs
+@@ -19,6 +19,41 @@ fn test_unit_interface_state_reporting() {
+     assert_eq!(unit_iface.load_state(), "loaded");
+ }
+ 
++#[test]
++fn test_transient_scope_is_tracked_and_removed() {
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::new()),
++        Arc::new(Supervisor::new()),
++    );
++    assert!(!manager.is_known_unit("app-lodos-test.scope"));
++    manager.add_transient_unit("app-lodos-test.scope", "LodOS test scope");
++    assert!(manager.is_known_unit("app-lodos-test.scope"));
++    assert_eq!(
++        manager.transient_units(),
++        vec![(
++            "app-lodos-test.scope".to_string(),
++            "LodOS test scope".to_string()
++        )]
++    );
++    assert!(manager.remove_transient_unit("app-lodos-test.scope"));
++    assert!(!manager.is_known_unit("app-lodos-test.scope"));
++    assert!(!manager.remove_transient_unit("app-lodos-test.scope"));
++}
++
++#[test]
++fn test_transient_unit_interface_reports_active() {
++    let supervisor = Arc::new(Supervisor::new());
++    let unit_iface = UnitInterface::new(
++        "app-lodos-test.scope".to_string(),
++        "LodOS test scope".to_string(),
++        supervisor,
++        false,
++    )
++    .with_transient(true);
++    assert_eq!(unit_iface.active_state(), "active");
++    assert_eq!(unit_iface.sub_state(), "running");
++}
++
+ #[test]
+ fn test_sanitize_unit_name_escapes_special_characters() {
+     assert_eq!(

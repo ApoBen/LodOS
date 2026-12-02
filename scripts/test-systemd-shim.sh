@@ -94,9 +94,29 @@ if [ -n "$svc_pid" ]; then echo "PASS: StartUnit spawned child of shim ($svc_pid
 r="$(call GetUnit "'lodos-smoke.service'")"
 check "GetUnit running unit -> object path" "$r" "/org/freedesktop/systemd1/unit/"
 
-# 4. StartTransientUnit (scope stub, T299 patch).
+# 4. StartTransientUnit (scope stub, T299 patch) + transient scope tracking (T310, patch 0005).
 r="$(call StartTransientUnit "'lodos-smoke-tr.scope'" "'replace'" "@a(sv) []" "@a(sa(sv)) []")"
 check "StartTransientUnit scope -> job path" "$r" "/org/freedesktop/systemd1/job/"
+r="$(call GetUnit "'lodos-smoke-tr.scope'" 2>&1 || true)"
+check "GetUnit transient scope -> object path" "$r" "/org/freedesktop/systemd1/unit/"
+r="$(gdbus call --session --dest "$DEST" --object-path /org/freedesktop/systemd1/unit/lodos_2dsmoke_2dtr_2escope \
+     --method org.freedesktop.DBus.Properties.Get org.freedesktop.systemd1.Unit ActiveState)"
+check "transient scope ActiveState -> active" "$r" "active"
+r="$(call ListUnits)"
+check "ListUnits contains transient scope" "$r" "lodos-smoke-tr.scope"
+# KillUnit also drops a tracked transient scope.
+r="$(call StartTransientUnit "'lodos-kill-tr.scope'" "'replace'" "@a(sv) []" "@a(sa(sv)) []")"
+check "StartTransientUnit kill fixture -> job path" "$r" "/org/freedesktop/systemd1/job/"
+r="$(call KillUnit "'lodos-kill-tr.scope'" "'all'" "15")"
+check "KillUnit transient scope -> empty reply" "$r" "()"
+r="$(call GetUnit "'lodos-kill-tr.scope'" 2>&1 || true)"
+check "GetUnit after KillUnit -> NoSuchUnit" "$r" "org.freedesktop.systemd1.Error.NoSuchUnit"
+# StopUnit on a tracked transient scope removes it.
+call StopUnit "'lodos-smoke-tr.scope'" "'replace'" >/dev/null || fail=1
+r="$(call GetUnit "'lodos-smoke-tr.scope'" 2>&1 || true)"
+check "GetUnit after StopUnit -> NoSuchUnit" "$r" "org.freedesktop.systemd1.Error.NoSuchUnit"
+r="$(call ListUnits)"
+if grep -qF "lodos-smoke-tr.scope" <<<"$r"; then echo "FAIL: ListUnits still has stopped scope -- got: $r"; fail=1; else echo "PASS: stopped scope gone from ListUnits"; fi
 
 # 5. SetEnvironment (T299 patch).
 r="$(call SetEnvironment "@as ['LODOS_T301=1']")"
