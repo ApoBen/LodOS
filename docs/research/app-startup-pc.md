@@ -110,6 +110,22 @@ Full A/B table (`proot` session, fresh per-app `XDG_CACHE_HOME` for cold Run 1, 
 | Tracker off (`*_SPARQL_BACKEND=dummy`) | 875 / 528 ms | 897 / 262 ms | 991 / 259 ms | Neutral on PC (`tinysparql`/`localsearch` not installed); **critical on phone** with `nautilus` |
 | Combined (`cairo` + `GTK_A11Y=none` + `NO_AT_BRIDGE=1` + `GIO_USE_VFS=local`) | **410 / 394 ms** | **168 / 161 ms** | **145 / 133 ms** | Best overall (-625 ms cold / -157 ms warm on `gcc`) |
 
+## Applied (T329)
+
+The PC Phosh session now exports `GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}`, `GTK_A11Y=none`, `NO_AT_BRIDGE=1`, and `GIO_USE_VFS=local` before starting the session client. The generated guest session environment applies the same values to the session bus and desktop services, so D-Bus-activated clients inherit them. Matrix results below use three runs per app; warm is the median of runs 2–3. Baseline values are from the original T321 default-renderer matrix above.
+
+| App | Before Cold / Warm (ms) | After Cold / Warm (ms) | Status |
+|---|---:|---:|---|
+| `nautilus` | — / — | — / — | MISSING |
+| `gnome-text-editor` | 913 / 277 | 155 / 155 | OK |
+| `gnome-console` | — / — | — / — | MISSING |
+| `gnome-control-center` | 1032 / 574 | 408 / 391 | OK |
+| `gnome-calculator` | 1051 / 249 | 136 / 144 | OK |
+| `loupe` | — / — | — / — | MISSING |
+| `epiphany` | — / — | — / — | MISSING |
+
+The matrix reported `GskCairoRenderer`, zero D-Bus `NoReply` responses, and no fontconfig rebuild. The GTK accessibility warning was absent. The first invocation could not create a runtime directory under the container's read-only `/run/user`; it passed when rerun with `XDG_RUNTIME_DIR=/tmp/lodos-t329-runtime`.
+
 ---
 
 ## Fix tasks
