@@ -346,6 +346,8 @@ P5 generalize + github + CI
 
 [ ] T304 shim NoSuchUnit patch0002 (PC)  [ ] T305 app shim Exec/args verify (gradle)  [ ] T306 phone shim smoke (phone, deps T304,T305)  [ ] T307 shim gaps patch0003 (PC)  [ ] T308 PC phosh session w/ shim (pcdisplay)  [ ] T309 app stage shim into guest (gradle)
 
+[x] T302-T309 shim chain done (T308 patch0004 StartUnit target w/o unit->FileNotFound)  [ ] T306 PHONE shim smoke (phone off adb)  [ ] T310 scope tracking patch0005 (PC)  [ ] T311 unit loading Wants= patch0006 (PC, carbon, deps T310)  [ ] T312 app shim bus env wiring test (gradle)
+
 ## OPEN (need user)
 - 2026-12-01 USER DIRECTIVE systemd HYBRID, HIGH PRIORITY: build a hybrid so apps needing systemd run comfortably (shim e.g. docker-systemctl-replacement for packaged units/systemctl + user manager for GNOME 49+ session: real systemd --user if T276 shows it works, else lodos-init D-Bus org.freedesktop.systemd1 subset). Reviewer: when T276 is done, split its VERDICT into small implementation tasks (PC guest first, then rootfs/app integration, then phone) and queue them ahead of other non-blocking work. T274 (Flatpak) now deps T276.
 - 2026-12-01 RESOLVED 9router: local key OK again, ROUTER_OFF removed. 1 upstream gemini key in 9router panel still 401 (user: replace in panel localhost:20128).
@@ -365,6 +367,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 review: T308 PASS (a3 via opencode, real root cause fixed). Phone not on adb -> T306/T289 wait. +T310 PC, +T311 PC carbon, +T312 gradle. Reuse: systemd-user-shim, gdraheim docker-systemctl-replacement (T311 start).
 - 12-02 11:00 coord: user set orch/NO_SHUTDOWN (phone charging, keep PC up). Remove when done.
 - 12-02 01:58 coord: user shutting PC down. Next: phone tasks T289/T288/T306 wait for phone; check T290/T293/T274 quality; T292 APK verify on phone.
 - 12-02 01:55 coord: BUG fixed: haiku_pace_off applied pacing-off to ALL tasks while target not done (T281/T273/T289 boosts ran whole queue unpaced; 7d .15->.17). Now only when run_task id == target. Runner restart queued after T308. T290-T309 mostly done (systemd1 shim chain fast).
