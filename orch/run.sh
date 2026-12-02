@@ -22,7 +22,7 @@ deps_done(){ # $1 task file
   local d; for d in $(field "$1" deps | tr ',' ' '); do
     [ "$(field "$T/$d.md" status)" = done ] || return 1; done; return 0; }
 
-LANES=${LANES:-3}   # parallel task lanes; phone/gradle/pc-display tasks never overlap
+LANES=${LANES:-4}   # parallel task lanes; phone/gradle/pc-display tasks never overlap
 RUN_D=$S/running
 # resources a task needs exclusively (from needs_phone + its accept script)
 task_res(){ local f=$1 a; a=$(field "$f" accept)
@@ -137,7 +137,7 @@ oc_pick(){ local m k; [ -f "$O/OC_OFF" ] && return 1; command -v opencode >/dev/
   for m in $OC_MODELS; do k="$S/oc_limited_until.$(echo "$m" | tr '/' '_')"; { [ -f "$k" ] && [ "$(date +%s)" -lt "$(cat "$k")" ]; } || { echo "$m"; return 0; }; done; return 1; }
 
 # Antigravity Claude models (separate quota from agy Gemini): escalation for hard/failing tasks. touch orch/AGYC_OFF to disable
-AGYC_SONNET=${AGYC_SONNET:-claude-sonnet-4-6}; AGYC_OPUS=${AGYC_OPUS:-claude-opus-4-6-thinking}
+AGYC_SONNET=${AGYC_SONNET:-claude-sonnet-5-5-high}; AGYC_OPUS=${AGYC_OPUS:-claude-opus-5-5-high}
 agyc_ok(){ [ ! -f "$O/AGYC_OFF" ] && [ -x "$AGY" ] && ! { [ -f "$S/agyc_limited_until.$1" ] && [ "$(date +%s)" -lt "$(cat "$S/agyc_limited_until.$1")" ]; }; }
 
 review(){
@@ -157,8 +157,9 @@ $(tail -40 "$L/$id.accept.log")"
   prompt="You are a LodOS implementation agent. First read /mnt/SSD/LodOS/GEMINI.md (rules). Your task file: $f (attempt $att/$max). Do the task described in it. Acceptance is checked afterwards by: $acc
 $prev"
   out="$L/$id.a$att.json"
-  local AGYC=""
-  if [ "$att" -ge "$max" ] && agyc_ok "$AGYC_OPUS"; then AGYC=$AGYC_OPUS
+  local AGYC="" ot; ot=$(cat "$S/opus_task" 2>/dev/null)
+  if [ "$id" = "$ot" ]; then :   # opus_task: Claude Opus lead (haiku branch) even when agy/codex are up
+  elif [ "$att" -ge "$max" ] && agyc_ok "$AGYC_OPUS"; then AGYC=$AGYC_OPUS
   elif [ "$att" -ge 3 ] && agyc_ok "$AGYC_SONNET"; then AGYC=$AGYC_SONNET; fi
   if [ -n "$AGYC" ]; then
     log "RUN $id a$att implementer=agy-claude ($AGYC, escalation)"
@@ -170,7 +171,7 @@ $prev"
       echo $(( $(date +%s) + 21600 )) > "$S/agyc_limited_until.$AGYC"
       log "agy-claude quota $AGYC -> off 6h"; return 0
     fi
-  elif agy_limited && codex_limited && haiku_ok; then
+  elif { { agy_limited && codex_limited; } || [ "$id" = "$ot" ]; } && haiku_ok; then
     # state/opus_until = epoch: retries (attempt>=2) use Opus until then (user boost window for stuck tasks)
     local hm=${HAIKU_MODEL:-haiku} ou; ou=$(cat "$S/opus_until" 2>/dev/null)
     # state/opus_task = <task id>: that task's retries always use Opus (user-approved per task)

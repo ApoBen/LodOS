@@ -119,6 +119,17 @@ check "GetUnit Wants= service -> object path" "$r" "/org/freedesktop/systemd1/un
 r="$(gdbus call --session --dest "$DEST" --object-path /org/freedesktop/systemd1/unit/lodos_2dwanted_2eservice \
      --method org.freedesktop.DBus.Properties.Get org.freedesktop.systemd1.Unit ActiveState)"
 check "Wants= service ActiveState -> active" "$r" "active"
+r="$(call GetUnit "'lodos-target.target'")"
+check "GetUnit target -> object path" "$r" "/org/freedesktop/systemd1/unit/"
+tprop() { gdbus call --session --dest "$DEST" --object-path /org/freedesktop/systemd1/unit/lodos_2dtarget_2etarget \
+     --method org.freedesktop.DBus.Properties.Get org.freedesktop.systemd1.Unit ActiveState; }
+r="$(tprop)"
+check "started target ActiveState -> active" "$r" "'active'"
+r="$(call ListUnits)"
+check "ListUnits contains started target" "$r" "lodos-target.target"
+call StopUnit "'lodos-target.target'" "'replace'" >/dev/null || fail=1
+r="$(tprop)"
+check "stopped target ActiveState -> inactive" "$r" "'inactive'"
 
 # 4. StartTransientUnit (scope stub, T299 patch) + transient scope tracking (T310, patch 0005).
 r="$(call StartTransientUnit "'lodos-smoke-tr.scope'" "'replace'" "@a(sv) []" "@a(sa(sv)) []")"

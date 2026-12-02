@@ -28,6 +28,7 @@ Not called in this session: `LoadUnit`, `RestartUnit`, `Unsubscribe`, `Version`/
 
 ## Unimplemented / gaps (feed the next patch task)
 1. **No unit loading or execution for a requested target.** `StartUnit` on a target with a unit file only marks it "reached" and returns a job; no service is started, so a caller that expects systemd to own the session (gnome-session `systemd_leader_run`) would still block. This is the reason gnome-session falls back today. Next step if the hybrid directive wants systemd-owned sessions: load unit files, start `Wants=`/`Requires=` services, and provide the leader FIFO/`sd_notify` contract.
+   - Status (T311, patch 0006): unit loading + `Wants=`/`Requires=` service start for targets with a unit file is done (Type=simple/oneshot; dbus/notify run like simple; reached targets report `ActiveState=active`). Still open: leader FIFO / `sd_notify` readiness, oneshot completion wait.
 2. **`StartTransientUnit` is a stub**: returns a job and `JobRemoved(done)` but does not create a scope/cgroup or spawn anything; `GetUnit` on those scopes returns `NoSuchUnit`. gnome-session issues one per app it launches (23 here) and does not depend on the scope existing, so apps still start.
 3. **`StopUnit`/`ResetFailed` are unconditional**: `StopUnit` on `gnome-user-share-webdav.service`/`rygel.service` (not loaded) reports success; no failed-unit state is tracked.
 4. **`Subscribe` is a no-op**: no `UnitNew`/`JobNew`/`PropertiesChanged` signals are ever emitted; clients that wait for them would hang.

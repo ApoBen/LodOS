@@ -328,6 +328,10 @@ P5 generalize + github + CI
 [ ] T287 gradle health: testDebugUnitTest+assembleDebug green (gradle lane)
 [ ] T288 PHONE ArtCraft install+run (phone)
 [ ] T289 PHONE zero-copy present AHB->PanVK, FPS on/off (phone, opus retries)
+[ ] T316 PHONE linux-dmabuf in NODRM phoc -> GPU clients (zink/PanVK) present, glmark2 GPU FPS (opus-lead)
+[ ] T313 PHONE perf parity: glmark2+vkmark guest vs Winlator/GameHub (user runs those), deps T289
+[ ] T314 RESEARCH game mode backend (direct lodos-wl present, gamescope, LAUNCH intent backend)
+[ ] T315 APP game launcher UI per docs/game-launcher/ai.md (gradle)
 [ ] T290 wine anon-copy patch + apply-check + README/UPSTREAM (pure PC, carbon, deps T279)
 [ ] T291 native cargo test+clippy health (pure PC)
 [x] T290 wine anon-copy patch+README+UPSTREAM (a2) accept PASS
@@ -349,6 +353,7 @@ P5 generalize + github + CI
 [x] T302-T309 shim chain done (T308 patch0004 StartUnit target w/o unit->FileNotFound)  [ ] T306 PHONE shim smoke (phone off adb)  [ ] T310 scope tracking patch0005 (PC)  [ ] T311 unit loading Wants= patch0006 (PC, carbon, deps T310)  [ ] T312 app shim bus env wiring test (gradle)
 
 ## OPEN (need user)
+- 2026-12-02 USER: game launcher UI = T315 (runner agent, spec docs/game-launcher/ai.md). Backend = T314 + follow-ups (contract: intent org.lodos.app.game.LAUNCH extras exe,args,name).
 - 2026-12-01 USER DIRECTIVE systemd HYBRID, HIGH PRIORITY: build a hybrid so apps needing systemd run comfortably (shim e.g. docker-systemctl-replacement for packaged units/systemctl + user manager for GNOME 49+ session: real systemd --user if T276 shows it works, else lodos-init D-Bus org.freedesktop.systemd1 subset). Reviewer: when T276 is done, split its VERDICT into small implementation tasks (PC guest first, then rootfs/app integration, then phone) and queue them ahead of other non-blocking work. T274 (Flatpak) now deps T276.
 - 2026-12-01 RESOLVED 9router: local key OK again, ROUTER_OFF removed. 1 upstream gemini key in 9router panel still 401 (user: replace in panel localhost:20128).
 - 2026-11-28 review68: labwc-android (zero-copy ref) is GPL-2.0-only -> default = clean-room reimplement in LodOS (MIT); say if you prefer asking upstream to relicense.
@@ -367,6 +372,10 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 12:20 coord: T289 result: zero-copy path OK (zink/PanVK, no fallback) but FPS 14=14, clients are llvmpipe (no linux-dmabuf in NODRM phoc). +T316 (opus_task, opus-lead) linux-dmabuf for GPU clients; T313 now deps T316.
+- 12-02 12:10 coord: T289 DONE (opus-lead). agy+codex quota reset -> AGY_OFF/CODEX_OFF removed. run.sh: LANES 4, agy-claude models -> claude-sonnet/opus-5-5-high, opus_task stays on Claude Opus lead even with agy up. +T315 launcher UI (agent), T314 deps dropped. Runner restarted.
+- 12-02 12:15 coord: +T314 game-mode backend research (deps T313). docs/game-launcher/ai.md brief for user-driven launcher UI.
+- 12-02 12:00 coord: +T313 PHONE perf parity synthetic (glmark2+vkmark in guest, Winlator/GameHub steps for user), deps T289.
 - 12-02 11:55 coord: USER perf target = at least Winlator/GameHub on same phone (not laptop parity; rootless). Use as benchmark baseline.
 - 12-02 11:40 coord: T288 parked (status user, user: much later). run.sh: opus_task now runs Opus LEAD from a1, delegates to sonnet/haiku subagents (Agent tool); opus_until still = retries opus. Runner restarted; T289 a1 opus-lead running.
 - 12-02 11:20 coord: user OK opus boost T289 (opus_task+haiku_pace_off=T289 already set). T288 deps T289 so phone lane takes T289 first.
