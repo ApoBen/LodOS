@@ -14,9 +14,14 @@ process. No process is spawned for a scope (still a stub).
  src/dbus/unit.rs      |  13 +++-
  tests/manager_test.rs |  35 +++++++++++
  3 files changed, 201 insertions(+), 8 deletions(-)
+---
+ src/dbus/manager.rs   | 149 ++++++++++++++++++++++++++++++++++++++++--
+ src/dbus/unit.rs      |  13 +++-
+ tests/manager_test.rs |  35 ++++++++++
+ 3 files changed, 191 insertions(+), 6 deletions(-)
 
 diff --git a/src/dbus/manager.rs b/src/dbus/manager.rs
-index b6261f0..8bde099 100644
+index 139ca1c..8bde099 100644
 --- a/src/dbus/manager.rs
 +++ b/src/dbus/manager.rs
 @@ -24,6 +24,8 @@ pub struct Manager {
@@ -153,28 +158,7 @@ index b6261f0..8bde099 100644
      /// Pure function that sanitizes unit names into valid D-Bus object paths
      pub fn sanitize_unit_name(name: &str) -> String {
          name.replace('.', "_2e")
-@@ -152,10 +229,18 @@ impl Manager {
-                     }
-                 }
-             } else if unit_name.ends_with(".target") {
--                info!("Virtual target '{}' marked as reached", unit_name);
-+                // Unknown dependencies are tolerated, but a requested target with no unit file
-+                // must fail like systemd does: callers (gnome-session) treat a successful
-+                // StartUnit as "systemd runs the session" and wait forever for a leader we
-+                // never spawn instead of falling back to direct startup.
-                 if unit_name == name {
--                    root_started = true;
-+                    warn!("Target '{}' not found", name);
-+                    return Err(zbus::fdo::Error::FileNotFound(format!(
-+                        "Unit '{}' not found",
-+                        name
-+                    )));
-                 }
-+                info!("Virtual target '{}' marked as reached", unit_name);
-             } else if unit_name == name {
-                 warn!("Root unit '{}' not found", name);
-                 return Err(zbus::fdo::Error::FileNotFound(format!(
-@@ -183,7 +268,8 @@ impl Manager {
+@@ -191,7 +268,8 @@ impl Manager {
          Ok(job_path)
      }
  
@@ -184,7 +168,7 @@ index b6261f0..8bde099 100644
      async fn start_transient_unit(
          &self,
          #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
-@@ -203,6 +289,7 @@ impl Manager {
+@@ -211,6 +289,7 @@ impl Manager {
              )));
          }
  
@@ -192,7 +176,7 @@ index b6261f0..8bde099 100644
          let (job_id, job_path) = self.next_job()?;
          if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
          {
-@@ -281,6 +368,9 @@ impl Manager {
+@@ -289,6 +368,9 @@ impl Manager {
          if let Err(e) = self.supervisor.stop_unit(&name) {
              warn!("Error stopping unit '{}': {}", name, e);
          }
@@ -202,7 +186,7 @@ index b6261f0..8bde099 100644
  
          if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
          {
-@@ -290,6 +380,65 @@ impl Manager {
+@@ -298,6 +380,65 @@ impl Manager {
          Ok(job_path)
      }
  
@@ -361,3 +345,6 @@ index 745c801..46be822 100644
  #[test]
  fn test_sanitize_unit_name_escapes_special_characters() {
      assert_eq!(
+-- 
+2.56.1
+

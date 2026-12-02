@@ -1,0 +1,783 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LodOS <lodos@localhost>
+Date: Wed, 2 Dec 2026 12:30:00 +0300
+Subject: [PATCH] StartUnit: start Wants=/Requires= of targets with unit files;
+ track reached targets
+
+Factor the StartUnit activation plan into Manager::activate. Services pulled in by
+a target's Wants=/Requires= (unit files and <unit>.wants/ / <unit>.requires/ dirs)
+are started via the supervisor (Type=simple/oneshot; dbus/notify run like simple);
+unsupported types (forking, ...) are refused. A failing Requires= dependency of the
+requested unit fails the job, a failing Wants= dependency is tolerated.
+
+Targets with a unit file are recorded when reached: their ActiveState is active
+only after StartUnit and until StopUnit, and ListUnits lists them. The search path
+follows systemd's user path (XDG_CONFIG_HOME, /etc, XDG_RUNTIME_DIR, XDG_DATA_HOME,
+XDG_DATA_DIRS, /usr/local/lib, /usr/lib) and SYSTEMD_UNIT_PATH replaces it (an empty
+component splices in the defaults).
+---
+ src/dbus/manager.rs   | 226 ++++++++++++++++++++++++++++--------------
+ src/dbus/unit.rs      |  26 ++++-
+ src/unit/model.rs     |   7 ++
+ src/unit/registry.rs  | 117 ++++++++++++++++++++--
+ tests/manager_test.rs |  87 ++++++++++++++++
+ tests/unit_test.rs    |  86 +++++++++++++++-
+ 6 files changed, 462 insertions(+), 87 deletions(-)
+
+diff --git a/src/dbus/manager.rs b/src/dbus/manager.rs
+index 8bde099..77cffed 100644
+--- a/src/dbus/manager.rs
++++ b/src/dbus/manager.rs
+@@ -1,7 +1,7 @@
+ use super::unit::UnitInterface;
+ use crate::supervisor::Supervisor;
+-use crate::unit::{Unit, UnitRegistry, resolve_activation_order};
+-use std::collections::HashMap;
++use crate::unit::{ServiceType, Unit, UnitRegistry, resolve_activation_order};
++use std::collections::{HashMap, HashSet};
+ use std::sync::atomic::{AtomicU32, Ordering};
+ use std::sync::{Arc, Mutex};
+ use tracing::{debug, info, warn};
+@@ -26,6 +26,8 @@ pub struct Manager {
+     environment: Mutex<HashMap<String, String>>,
+     /// Transient scopes from StartTransientUnit: name -> description
+     transient: Mutex<HashMap<String, String>>,
++    /// Targets with a unit file that were reached by StartUnit (until StopUnit)
++    active_targets: Arc<Mutex<HashSet<String>>>,
+ }
+ 
+ impl Manager {
+@@ -36,9 +38,125 @@ impl Manager {
+             supervisor,
+             environment: Mutex::new(HashMap::new()),
+             transient: Mutex::new(HashMap::new()),
++            active_targets: Arc::new(Mutex::new(HashSet::new())),
+         }
+     }
+ 
++    /// True when a target was reached by StartUnit and not stopped since
++    pub fn is_target_active(&self, name: &str) -> bool {
++        self.active_targets.lock().unwrap().contains(name)
++    }
++
++    /// Runs the activation plan for `name`: Wants=/Requires= dependencies (unit files and
++    /// `.wants/`/`.requires/` dirs) are started through the supervisor in dependency order,
++    /// targets with a unit file are marked active. Errors mirror StartUnit's D-Bus errors.
++    pub fn activate(&self, name: &str) -> zbus::fdo::Result<()> {
++        let plan = resolve_activation_order(name, |dep| self.registry.find_unit(dep));
++        info!("Activation plan for '{}': {:?}", name, plan);
++
++        // Hard dependencies of the requested unit: their failure fails the job (systemd: "dependency")
++        let root_requires: Vec<String> = self
++            .registry
++            .find_unit(name)
++            .map(|u| u.requires().to_vec())
++            .unwrap_or_default();
++
++        let mut root_started = false;
++
++        for unit_name in plan {
++            let is_root = unit_name == name;
++            if let Some(unit) = self.registry.find_unit(&unit_name) {
++                debug!(
++                    "Processing unit '{}' ('{}')",
++                    unit.name(),
++                    unit.description()
++                );
++                match unit {
++                    Unit::Service(service) => {
++                        let result = match &service.service_type {
++                            // dbus/notify are run like simple: no readiness wait (upstream behaviour)
++                            ServiceType::Simple
++                            | ServiceType::Oneshot
++                            | ServiceType::Dbus
++                            | ServiceType::Notify => {
++                                info!("Starting service '{}'...", service.name());
++                                self.supervisor
++                                    .start_service_with_env(&service, &self.environment())
++                                    .map(|_| ())
++                            }
++                            ServiceType::Unknown(t) => Err(format!(
++                                "Service '{}' has unsupported Type={}",
++                                service.name(),
++                                t
++                            )),
++                        };
++                        match result {
++                            Ok(()) if is_root => root_started = true,
++                            Ok(()) => {}
++                            Err(e) => {
++                                warn!("Error starting service '{}': {}", service.name(), e);
++                                if is_root {
++                                    return Err(zbus::fdo::Error::Failed(e));
++                                }
++                                if root_requires.contains(&unit_name) {
++                                    return Err(zbus::fdo::Error::Failed(format!(
++                                        "Dependency '{}' of '{}' failed: {}",
++                                        unit_name, name, e
++                                    )));
++                                }
++                            }
++                        }
++                    }
++                    Unit::Target(target) => {
++                        info!("Target '{}' reached successfully", target.name());
++                        self.active_targets
++                            .lock()
++                            .unwrap()
++                            .insert(target.name().to_string());
++                        if is_root {
++                            root_started = true;
++                        }
++                    }
++                }
++            } else if unit_name.ends_with(".target") {
++                // Unknown dependencies are tolerated, but a requested target with no unit file
++                // must fail like systemd does: callers (gnome-session) treat a successful
++                // StartUnit as "systemd runs the session" and wait forever for a leader we
++                // never spawn instead of falling back to direct startup.
++                if is_root {
++                    warn!("Target '{}' not found", name);
++                    return Err(zbus::fdo::Error::FileNotFound(format!(
++                        "Unit '{}' not found",
++                        name
++                    )));
++                }
++                info!("Virtual target '{}' marked as reached", unit_name);
++            } else if is_root {
++                warn!("Root unit '{}' not found", name);
++                return Err(zbus::fdo::Error::FileNotFound(format!(
++                    "Unit '{}' not found",
++                    name
++                )));
++            } else if root_requires.contains(&unit_name) {
++                warn!("Required dependency '{}' not found", unit_name);
++                return Err(zbus::fdo::Error::FileNotFound(format!(
++                    "Unit '{}' required by '{}' not found",
++                    unit_name, name
++                )));
++            } else {
++                warn!("Optional dependency '{}' not found on system", unit_name);
++            }
++        }
++
++        if !root_started {
++            return Err(zbus::fdo::Error::FileNotFound(format!(
++                "Unit '{}' not found",
++                name
++            )));
++        }
++        Ok(())
++    }
++
+     /// Manager environment set via SetEnvironment (not yet applied to spawned units)
+     pub fn environment(&self) -> HashMap<String, String> {
+         self.environment.lock().unwrap().clone()
+@@ -93,6 +211,7 @@ impl Manager {
+         self.supervisor.is_running(name)
+             || self.registry.find_unit(name).is_some()
+             || self.transient.lock().unwrap().contains_key(name)
++            || self.is_target_active(name)
+     }
+ 
+     /// Exports the unit object at its path (shared by GetUnit and LoadUnit)
+@@ -118,7 +237,8 @@ impl Manager {
+ 
+         let unit_iface =
+             UnitInterface::new(name, description, Arc::clone(&self.supervisor), is_target)
+-                .with_transient(is_transient);
++                .with_transient(is_transient)
++                .with_active_targets(Arc::clone(&self.active_targets));
+ 
+         let _ = conn
+             .object_server()
+@@ -134,6 +254,7 @@ impl Manager {
+         &self,
+         name: &str,
+         description: &str,
++        sub_state: &str,
+         job_path: OwnedObjectPath,
+     ) -> zbus::fdo::Result<(
+         String,
+@@ -160,7 +281,7 @@ impl Manager {
+             description.to_string(),
+             "loaded".to_string(),
+             "active".to_string(),
+-            "running".to_string(),
++            sub_state.to_string(),
+             String::new(),
+             unit_path,
+             0,
+@@ -193,71 +314,8 @@ impl Manager {
+         let job_path = OwnedObjectPath::try_from(job_path_str.as_str())
+             .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
+ 
+-        // 1. Resolve activation plan considering Wants, Requires, After and Before
+-        let plan = resolve_activation_order(&name, |dep| self.registry.find_unit(dep));
+-        info!("Activation plan for '{}': {:?}", name, plan);
+-
+-        let mut root_started = false;
+-
+-        for unit_name in plan {
+-            if let Some(unit) = self.registry.find_unit(&unit_name) {
+-                debug!(
+-                    "Processing unit '{}' ('{}')",
+-                    unit.name(),
+-                    unit.description()
+-                );
+-                match unit {
+-                    Unit::Service(service) => {
+-                        info!("Starting service '{}'...", service.name());
+-                        if let Err(e) = self
+-                            .supervisor
+-                            .start_service_with_env(&service, &self.environment())
+-                        {
+-                            warn!("Error starting service '{}': {}", service.name(), e);
+-                            if unit_name == name {
+-                                return Err(zbus::fdo::Error::Failed(e));
+-                            }
+-                        } else if unit_name == name {
+-                            root_started = true;
+-                        }
+-                    }
+-                    Unit::Target(target) => {
+-                        info!("Target '{}' reached successfully", target.name());
+-                        if unit_name == name {
+-                            root_started = true;
+-                        }
+-                    }
+-                }
+-            } else if unit_name.ends_with(".target") {
+-                // Unknown dependencies are tolerated, but a requested target with no unit file
+-                // must fail like systemd does: callers (gnome-session) treat a successful
+-                // StartUnit as "systemd runs the session" and wait forever for a leader we
+-                // never spawn instead of falling back to direct startup.
+-                if unit_name == name {
+-                    warn!("Target '{}' not found", name);
+-                    return Err(zbus::fdo::Error::FileNotFound(format!(
+-                        "Unit '{}' not found",
+-                        name
+-                    )));
+-                }
+-                info!("Virtual target '{}' marked as reached", unit_name);
+-            } else if unit_name == name {
+-                warn!("Root unit '{}' not found", name);
+-                return Err(zbus::fdo::Error::FileNotFound(format!(
+-                    "Unit '{}' not found",
+-                    name
+-                )));
+-            } else {
+-                warn!("Optional dependency '{}' not found on system", unit_name);
+-            }
+-        }
+-
+-        if !root_started && !name.ends_with(".target") {
+-            return Err(zbus::fdo::Error::FileNotFound(format!(
+-                "Unit '{}' not found",
+-                name
+-            )));
+-        }
++        // Resolve the activation plan (Wants, Requires, After, Before) and start it
++        self.activate(&name)?;
+ 
+         // Emit JobRemoved signal indicating the job completed ("done")
+         if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
+@@ -371,6 +429,9 @@ impl Manager {
+         if self.remove_transient_unit(&name) {
+             info!("Removed transient scope '{}'", name);
+         }
++        if self.active_targets.lock().unwrap().remove(&name) {
++            info!("Target '{}' stopped", name);
++        }
+ 
+         if let Err(e) = Self::job_removed(&emitter, job_id, job_path.as_ref(), &name, "done").await
+         {
+@@ -381,12 +442,7 @@ impl Manager {
+     }
+ 
+     /// Sends a signal to a unit's main process; a transient scope is removed (no process)
+-    async fn kill_unit(
+-        &self,
+-        name: String,
+-        whom: String,
+-        signal: i32,
+-    ) -> zbus::fdo::Result<()> {
++    async fn kill_unit(&self, name: String, whom: String, signal: i32) -> zbus::fdo::Result<()> {
+         info!(
+             "KillUnit called: name='{}', whom='{}', signal={}",
+             name, whom, signal
+@@ -431,10 +487,26 @@ impl Manager {
+             .map_err(|e| zbus::fdo::Error::Failed(e.to_string()))?;
+         let mut units = Vec::new();
+         for (name, description) in self.transient_units() {
+-            units.push(self.list_units_entry(&name, &description, no_job.clone())?);
++            units.push(self.list_units_entry(&name, &description, "running", no_job.clone())?);
+         }
+         for process in self.supervisor.running_units() {
+-            units.push(self.list_units_entry(&process.name, &process.name, no_job.clone())?);
++            units.push(self.list_units_entry(
++                &process.name,
++                &process.name,
++                "running",
++                no_job.clone(),
++            )?);
++        }
++        let mut targets: Vec<String> = self
++            .active_targets
++            .lock()
++            .unwrap()
++            .iter()
++            .cloned()
++            .collect();
++        targets.sort();
++        for name in targets {
++            units.push(self.list_units_entry(&name, &name, "active", no_job.clone())?);
+         }
+         Ok(units)
+     }
+diff --git a/src/dbus/unit.rs b/src/dbus/unit.rs
+index 7a2b6e5..60a1faa 100644
+--- a/src/dbus/unit.rs
++++ b/src/dbus/unit.rs
+@@ -1,5 +1,6 @@
+ use crate::supervisor::Supervisor;
+-use std::sync::Arc;
++use std::collections::HashSet;
++use std::sync::{Arc, Mutex};
+ use zbus::interface;
+ 
+ pub struct UnitInterface {
+@@ -9,6 +10,8 @@ pub struct UnitInterface {
+     pub is_target: bool,
+     /// True for a tracked transient scope (no process behind it)
+     pub is_transient: bool,
++    /// Manager's set of reached targets; without it a target always reads as active (legacy)
++    pub active_targets: Option<Arc<Mutex<HashSet<String>>>>,
+ }
+ 
+ impl UnitInterface {
+@@ -24,6 +27,7 @@ impl UnitInterface {
+             supervisor,
+             is_target,
+             is_transient: false,
++            active_targets: None,
+         }
+     }
+ 
+@@ -32,6 +36,20 @@ impl UnitInterface {
+         self.is_transient = is_transient;
+         self
+     }
++
++    /// Reports a target as active only while it is in the manager's reached-target set
++    pub fn with_active_targets(mut self, active_targets: Arc<Mutex<HashSet<String>>>) -> Self {
++        self.active_targets = Some(active_targets);
++        self
++    }
++
++    fn target_reached(&self) -> bool {
++        self.is_target
++            && self
++                .active_targets
++                .as_ref()
++                .is_none_or(|set| set.lock().unwrap().contains(&self.name))
++    }
+ }
+ 
+ #[interface(name = "org.freedesktop.systemd1.Unit")]
+@@ -48,7 +66,7 @@ impl UnitInterface {
+ 
+     #[zbus(property)]
+     pub fn active_state(&self) -> &str {
+-        if self.is_target || self.is_transient || self.supervisor.is_running(&self.name) {
++        if self.target_reached() || self.is_transient || self.supervisor.is_running(&self.name) {
+             "active"
+         } else {
+             "inactive"
+@@ -57,8 +75,10 @@ impl UnitInterface {
+ 
+     #[zbus(property)]
+     pub fn sub_state(&self) -> &str {
+-        if self.is_target {
++        if self.target_reached() {
+             "active"
++        } else if self.is_target {
++            "dead"
+         } else if self.is_transient || self.supervisor.is_running(&self.name) {
+             "running"
+         } else {
+diff --git a/src/unit/model.rs b/src/unit/model.rs
+index e495714..0414361 100644
+--- a/src/unit/model.rs
++++ b/src/unit/model.rs
+@@ -67,6 +67,13 @@ impl Unit {
+         }
+     }
+ 
++    pub fn common_mut(&mut self) -> &mut CommonUnit {
++        match self {
++            Unit::Service(s) => &mut s.common,
++            Unit::Target(t) => &mut t.common,
++        }
++    }
++
+     pub fn name(&self) -> &str {
+         &self.common().name
+     }
+diff --git a/src/unit/registry.rs b/src/unit/registry.rs
+index ae4a516..b532cc8 100644
+--- a/src/unit/registry.rs
++++ b/src/unit/registry.rs
+@@ -9,6 +9,49 @@ pub struct UnitRegistry {
+ 
+ impl UnitRegistry {
+     pub fn new() -> Self {
++        let unit_path = std::env::var("SYSTEMD_UNIT_PATH").ok();
++        Self::with_search_paths(Self::parse_unit_path(
++            unit_path.as_deref(),
++            Self::xdg_search_paths(),
++        ))
++    }
++
++    /// Builds a registry over an explicit directory list (tests, and SYSTEMD_UNIT_PATH)
++    pub fn with_search_paths(paths: Vec<PathBuf>) -> Self {
++        Self {
++            search_paths: paths,
++            context: SpecifierContext::current(),
++        }
++    }
++
++    /// Directories searched for unit files, highest priority first
++    pub fn search_paths(&self) -> &[PathBuf] {
++        &self.search_paths
++    }
++
++    /// Applies SYSTEMD_UNIT_PATH like systemd: a set value replaces the default path, and an
++    /// empty component (e.g. a trailing ':') splices the defaults in at that position.
++    pub fn parse_unit_path(unit_path: Option<&str>, defaults: Vec<PathBuf>) -> Vec<PathBuf> {
++        let Some(value) = unit_path else {
++            return defaults;
++        };
++        let mut paths = Vec::new();
++        let mut defaults_added = false;
++        for component in value.split(':') {
++            if component.is_empty() {
++                if !defaults_added {
++                    paths.extend(defaults.iter().cloned());
++                    defaults_added = true;
++                }
++            } else {
++                paths.push(PathBuf::from(component));
++            }
++        }
++        paths
++    }
++
++    /// systemd user unit search path (XDG dirs), highest priority first
++    fn xdg_search_paths() -> Vec<PathBuf> {
+         let mut paths = Vec::new();
+ 
+         if let Ok(config_home) = std::env::var("XDG_CONFIG_HOME") {
+@@ -18,29 +61,91 @@ impl UnitRegistry {
+         }
+ 
+         paths.push(PathBuf::from("/etc/systemd/user"));
++
++        if let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") {
++            paths.push(PathBuf::from(runtime_dir).join("systemd/user"));
++        }
++
++        if let Ok(data_home) = std::env::var("XDG_DATA_HOME") {
++            paths.push(PathBuf::from(data_home).join("systemd/user"));
++        } else if let Ok(home) = std::env::var("HOME") {
++            paths.push(PathBuf::from(home).join(".local/share/systemd/user"));
++        }
++
++        let data_dirs = std::env::var("XDG_DATA_DIRS")
++            .ok()
++            .filter(|d| !d.is_empty())
++            .unwrap_or_else(|| "/usr/local/share:/usr/share".to_string());
++        for dir in data_dirs.split(':').filter(|d| !d.is_empty()) {
++            paths.push(PathBuf::from(dir).join("systemd/user"));
++        }
++
+         paths.push(PathBuf::from("/usr/local/lib/systemd/user"));
+         paths.push(PathBuf::from("/usr/lib/systemd/user"));
+ 
+-        Self {
+-            search_paths: paths,
+-            context: SpecifierContext::current(),
+-        }
++        let mut seen = std::collections::HashSet::new();
++        paths.retain(|p| seen.insert(p.clone()));
++        paths
+     }
+ 
+-    /// Discovers and loads a unit from standard systemd directories
++    /// Discovers and loads a unit from the search path. Dependencies from `<name>.wants/` and
++    /// `<name>.requires/` directories in every search dir are merged into Wants=/Requires=.
+     pub fn find_unit(&self, name: &str) -> Option<Unit> {
+         for search_dir in &self.search_paths {
+             let candidate = search_dir.join(name);
+             if candidate.exists() {
+                 debug!("Unit '{}' found at: {}", name, candidate.display());
+                 match Unit::parse_file(&candidate, &self.context) {
+-                    Ok(unit) => return Some(unit),
++                    Ok(mut unit) => {
++                        self.merge_dependency_dirs(&mut unit);
++                        return Some(unit);
++                    }
+                     Err(e) => warn!("Error parsing {}: {}", candidate.display(), e),
+                 }
+             }
+         }
+         None
+     }
++
++    fn merge_dependency_dirs(&self, unit: &mut Unit) {
++        let name = unit.name().to_string();
++        let wants = self.dependency_dir_entries(&name, "wants");
++        let requires = self.dependency_dir_entries(&name, "requires");
++        let common = unit.common_mut();
++        for dep in wants {
++            if !common.wants.contains(&dep) {
++                common.wants.push(dep);
++            }
++        }
++        for dep in requires {
++            if !common.requires.contains(&dep) {
++                common.requires.push(dep);
++            }
++        }
++    }
++
++    /// Unit names listed (usually as symlinks) in `<dir>/<name>.<kind>/`, sorted per dir
++    fn dependency_dir_entries(&self, name: &str, kind: &str) -> Vec<String> {
++        let mut deps = Vec::new();
++        for search_dir in &self.search_paths {
++            let dir = search_dir.join(format!("{}.{}", name, kind));
++            let Ok(entries) = std::fs::read_dir(&dir) else {
++                continue;
++            };
++            let mut names: Vec<String> = entries
++                .filter_map(|e| e.ok())
++                .filter_map(|e| e.file_name().into_string().ok())
++                .filter(|n| n.contains('.'))
++                .collect();
++            names.sort();
++            for n in names {
++                if !deps.contains(&n) {
++                    deps.push(n);
++                }
++            }
++        }
++        deps
++    }
+ }
+ 
+ impl Default for UnitRegistry {
+diff --git a/tests/manager_test.rs b/tests/manager_test.rs
+index 46be822..fbb40a5 100644
+--- a/tests/manager_test.rs
++++ b/tests/manager_test.rs
+@@ -136,3 +136,90 @@ async fn test_reset_failed_is_noop() {
+     );
+     assert!(manager.reset_failed().await.is_ok());
+ }
++
++fn unit_dir(tag: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
++    let dir = std::env::temp_dir().join(format!("lodos-shim-{}-{}", tag, std::process::id()));
++    let _ = std::fs::remove_dir_all(&dir);
++    std::fs::create_dir_all(&dir).expect("create unit dir");
++    for (name, content) in files {
++        std::fs::write(dir.join(name), content).expect("write unit");
++    }
++    dir
++}
++
++#[test]
++fn test_start_target_starts_wanted_services() {
++    let dir = unit_dir(
++        "target",
++        &[
++            (
++                "t311a.target",
++                "[Unit]\nDescription=T311 a\nWants=t311b.service t311missing.service\n",
++            ),
++            (
++                "t311b.service",
++                "[Service]\nType=simple\nExecStart=/bin/sleep 30\n",
++            ),
++        ],
++    );
++    let supervisor = Arc::new(Supervisor::new());
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::with_search_paths(
++            vec![dir.clone()],
++        )),
++        Arc::clone(&supervisor),
++    );
++    assert!(!manager.is_target_active("t311a.target"));
++    manager.activate("t311a.target").expect("target starts");
++    assert!(manager.is_target_active("t311a.target"));
++    assert!(supervisor.is_running("t311b.service"));
++
++    supervisor.stop_unit("t311b.service").unwrap();
++    let _ = std::fs::remove_dir_all(&dir);
++}
++
++#[test]
++fn test_start_target_fails_on_required_service_failure() {
++    let dir = unit_dir(
++        "requires",
++        &[
++            ("t311r.target", "[Unit]\nRequires=t311bad.service\n"),
++            ("t311w.target", "[Unit]\nWants=t311bad.service\n"),
++            (
++                "t311bad.service",
++                "[Service]\nExecStart=/nonexistent/t311-binary\n",
++            ),
++        ],
++    );
++    let manager = Manager::new(
++        Arc::new(systemd_user_shim::unit::UnitRegistry::with_search_paths(
++            vec![dir.clone()],
++        )),
++        Arc::new(Supervisor::new()),
++    );
++    assert!(manager.activate("t311r.target").is_err());
++    assert!(!manager.is_target_active("t311r.target"));
++    // A failing Wants= dependency is tolerated
++    manager
++        .activate("t311w.target")
++        .expect("wants failure tolerated");
++    assert!(manager.is_target_active("t311w.target"));
++    let _ = std::fs::remove_dir_all(&dir);
++}
++
++#[test]
++fn test_target_unit_interface_follows_active_set() {
++    let set = Arc::new(std::sync::Mutex::new(std::collections::HashSet::new()));
++    let iface = UnitInterface::new(
++        "t311.target".to_string(),
++        "T311".to_string(),
++        Arc::new(Supervisor::new()),
++        true,
++    )
++    .with_active_targets(Arc::clone(&set));
++    assert_eq!(iface.active_state(), "inactive");
++    assert_eq!(iface.sub_state(), "dead");
++    set.lock().unwrap().insert("t311.target".to_string());
++    assert_eq!(iface.active_state(), "active");
++    assert_eq!(iface.sub_state(), "active");
++}
+diff --git a/tests/unit_test.rs b/tests/unit_test.rs
+index e4a6ac7..2729721 100644
+--- a/tests/unit_test.rs
++++ b/tests/unit_test.rs
+@@ -1,6 +1,7 @@
+ use std::fs;
+ use systemd_user_shim::unit::{
+-    ParseError, ServiceType, SpecifierContext, Unit, parse_env_file, resolve_activation_order,
++    ParseError, ServiceType, SpecifierContext, Unit, UnitRegistry, parse_env_file,
++    resolve_activation_order,
+ };
+ 
+ fn test_context() -> SpecifierContext {
+@@ -31,6 +32,36 @@ EMPTY=
+     assert_eq!(env.get("NON_EXISTENT"), None);
+ }
+ 
++#[test]
++fn test_registry_loads_target_and_wanted_service_from_dir() {
++    let dir = std::env::temp_dir().join(format!("lodos-shim-registry-{}", std::process::id()));
++    fs::create_dir_all(&dir).expect("create temp unit dir");
++    fs::write(
++        dir.join("t311.target"),
++        "[Unit]\nDescription=T311 target\nWants=t311-wanted.service\n",
++    )
++    .expect("write target");
++    fs::write(
++        dir.join("t311-wanted.service"),
++        "[Service]\nType=simple\nExecStart=/bin/sleep 311\n",
++    )
++    .expect("write service");
++
++    let registry = UnitRegistry::with_search_paths(vec![dir.clone()]);
++    assert!(matches!(
++        registry.find_unit("t311.target"),
++        Some(Unit::Target(_))
++    ));
++    assert!(matches!(
++        registry.find_unit("t311-wanted.service"),
++        Some(Unit::Service(_))
++    ));
++    let plan = resolve_activation_order("t311.target", |name| registry.find_unit(name));
++    assert_eq!(plan, vec!["t311-wanted.service", "t311.target"]);
++
++    let _ = fs::remove_dir_all(&dir);
++}
++
+ #[test]
+ fn test_resolve_activation_order_pure() {
+     let ctx = test_context();
+@@ -243,3 +274,56 @@ fn test_unsupported_unit_extension_rejected() {
+     let result = Unit::parse_content("sample.timer", content, &ctx);
+     assert!(matches!(result, Err(ParseError::UnsupportedUnitType(_))));
+ }
++
++#[test]
++fn test_parse_unit_path_replaces_or_extends_defaults() {
++    use std::path::PathBuf;
++    let defaults = vec![PathBuf::from("/d1"), PathBuf::from("/d2")];
++    assert_eq!(
++        UnitRegistry::parse_unit_path(None, defaults.clone()),
++        defaults
++    );
++    assert_eq!(
++        UnitRegistry::parse_unit_path(Some("/a:/b"), defaults.clone()),
++        vec![PathBuf::from("/a"), PathBuf::from("/b")]
++    );
++    // An empty component (trailing ':') splices in the defaults, like systemd
++    assert_eq!(
++        UnitRegistry::parse_unit_path(Some("/a:"), defaults.clone()),
++        vec![
++            PathBuf::from("/a"),
++            PathBuf::from("/d1"),
++            PathBuf::from("/d2")
++        ]
++    );
++}
++
++#[test]
++fn test_registry_merges_wants_directory() {
++    let dir = std::env::temp_dir().join(format!("lodos-shim-wantsdir-{}", std::process::id()));
++    let _ = fs::remove_dir_all(&dir);
++    fs::create_dir_all(dir.join("t311w.target.wants")).expect("create wants dir");
++    fs::write(
++        dir.join("t311w.target"),
++        "[Unit]\nDescription=T311 wants-dir target\n",
++    )
++    .expect("write target");
++    fs::write(
++        dir.join("t311w-dep.service"),
++        "[Service]\nExecStart=/bin/sleep 311\n",
++    )
++    .expect("write service");
++    std::os::unix::fs::symlink(
++        dir.join("t311w-dep.service"),
++        dir.join("t311w.target.wants/t311w-dep.service"),
++    )
++    .expect("symlink");
++
++    let registry = UnitRegistry::with_search_paths(vec![dir.clone()]);
++    let target = registry.find_unit("t311w.target").expect("target");
++    assert_eq!(target.wants(), ["t311w-dep.service".to_string()]);
++    let plan = resolve_activation_order("t311w.target", |name| registry.find_unit(name));
++    assert_eq!(plan, vec!["t311w-dep.service", "t311w.target"]);
++
++    let _ = fs::remove_dir_all(&dir);
++}
+-- 
+2.56.1
+
