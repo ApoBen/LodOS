@@ -498,3 +498,5 @@ P5 generalize + github + CI
 - 12-02 18:25 coord: T352 accept bug (searched build/ only, Mesa tree is third_party/src) fixed; accept PASS by coord.
 - 12-02 18:35 coord: ID clash: my T349 (Settings) overwrote reviewer T349 (PHONE APK GPU clients e2e) -> restored as T357. Zero-copy plan = T351 (running), not T350.
 - 12-02 18:45 review: T345/T351/T352/T355/T356 ok. T316 a4 DMABUF=0 -> +T358 (Mesa WSI shm diag+patch, codex PC). T353 split -> +T359 code (gradle), T353=phone measure. R86 closed.
+- 12-02 18:58 coord: phone unplugged; T316 a5 FAIL (phone drop/T358 not applied) -> max 6->8. NO_SHUTDOWN set by user (remove later).
+- 12-02 19:00 user: PC stays on, keep PC work going (phone away). +T360 PC tawcroot+phosh root cause + timings (codex). T358 done (WSI dmabuf patch), T348 VERDICT proot-stays (phosh dies under tawcroot).
