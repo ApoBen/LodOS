@@ -127,7 +127,7 @@ EOF
 adbd push "$MALI_TMP/mali0probe.c" "$RFS/tmp/mali0probe.c" >/dev/null
 rm -rf "$MALI_TMP"
 
-guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in gcc libc6-dev libvulkan1 vulkan-tools libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; }'
+guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in gcc libc6-dev libvulkan1 vulkan-tools libwayland-client0 libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; }'
 guest 'gcc -O2 -o /tmp/mali0probe /tmp/mali0probe.c && gcc -O2 -o /tmp/glesprobe /tmp/glesprobe.c -lEGL -lGLESv2'
 
 # 4. Open /dev/mali0 from the guest; stop on failure (no fallback).

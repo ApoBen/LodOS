@@ -39,7 +39,7 @@ bash scripts/phone-mesa-egl-build.sh
 "${ADB[@]}" shell "mkdir -p $HOST/bin $RUN $GTH $RFS/usr/local/lib/lodos && chmod 700 $RUN"
 guest 'export DEBIAN_FRONTEND=noninteractive
 need=""
-for p in vulkan-tools mesa-utils mesa-utils-bin gdb glmark2-es2-wayland; do
+for p in libwayland-client0 vulkan-tools mesa-utils mesa-utils-bin gdb glmark2-es2-wayland; do
   dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"
 done
 if [ -n "$need" ]; then
