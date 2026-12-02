@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: LodOS <lodos@localhost>
+Date: Wed, 2 Dec 2026 08:00:00 +0300
+Subject: [PATCH] StartUnit: requested target with no unit file returns
+ FileNotFound
+
+---
+ src/dbus/manager.rs | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/src/dbus/manager.rs b/src/dbus/manager.rs
+index b6261f0..139ca1c 100644
+--- a/src/dbus/manager.rs
++++ b/src/dbus/manager.rs
+@@ -152,10 +152,18 @@ impl Manager {
+                     }
+                 }
+             } else if unit_name.ends_with(".target") {
+-                info!("Virtual target '{}' marked as reached", unit_name);
++                // Unknown dependencies are tolerated, but a requested target with no unit file
++                // must fail like systemd does: callers (gnome-session) treat a successful
++                // StartUnit as "systemd runs the session" and wait forever for a leader we
++                // never spawn instead of falling back to direct startup.
+                 if unit_name == name {
+-                    root_started = true;
++                    warn!("Target '{}' not found", name);
++                    return Err(zbus::fdo::Error::FileNotFound(format!(
++                        "Unit '{}' not found",
++                        name
++                    )));
+                 }
++                info!("Virtual target '{}' marked as reached", unit_name);
+             } else if unit_name == name {
+                 warn!("Root unit '{}' not found", name);
+                 return Err(zbus::fdo::Error::FileNotFound(format!(
+-- 
+2.47.3
+

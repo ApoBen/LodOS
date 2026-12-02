@@ -143,6 +143,7 @@ GENV=()
 # T308: passthrough to the guest env (pc-guest.sh uses env -i)
 [ -n "${LODOS_DBUS_MONITOR:-}" ] && GENV+=(LODOS_DBUS_MONITOR=$LODOS_DBUS_MONITOR)
 [ -n "${LODOS_GUEST_RUST_LOG:-}" ] && GENV+=(RUST_LOG=$LODOS_GUEST_RUST_LOG)
+[ -n "${LODOS_GNOME_SESSION:-}" ] && GENV+=(LODOS_GNOME_SESSION=$LODOS_GNOME_SESSION)
 if [ "$MODE" = init-phosh ] || [ "$MODE" = apps ] || [ "$MODE" = xwayland ] || [ "$MODE" = osk ]; then
   if [ "$MODE" = osk ]; then
     LODOS_OSK=squeekboard bash scripts/pc-guest-init.sh

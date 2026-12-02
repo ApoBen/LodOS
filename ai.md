@@ -365,6 +365,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 11:00 coord: user set orch/NO_SHUTDOWN (phone charging, keep PC up). Remove when done.
 - 12-02 01:58 coord: user shutting PC down. Next: phone tasks T289/T288/T306 wait for phone; check T290/T293/T274 quality; T292 APK verify on phone.
 - 12-02 01:55 coord: BUG fixed: haiku_pace_off applied pacing-off to ALL tasks while target not done (T281/T273/T289 boosts ran whole queue unpaced; 7d .15->.17). Now only when run_task id == target. Runner restart queued after T308. T290-T309 mostly done (systemd1 shim chain fast).
 - 12-02 01:50 review: T298-T305 accepts PASS, quality ok (runs ~1min each; shim device-untested). Phone not on adb -> T306 dep on T289 dropped. +T307 PC patch, +T308 PC session consumer test, +T309 gradle wiring. Reuse: systemd-user-shim (already).
