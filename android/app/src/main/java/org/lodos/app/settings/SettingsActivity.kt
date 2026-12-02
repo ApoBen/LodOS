@@ -59,6 +59,7 @@ class SettingsActivity : Activity() {
         val layoutLabels = listOf("Auto (from device language)") + KeyboardLayout.values().map { it.displayName }
         val layoutSpinner = addSpinner(layout, "Hardware keyboard layout", layoutLabels, layoutValues.indexOf(current.keyboardLayout).coerceAtLeast(0))
         val zeroCopy = addSpinner(layout, "Zero-copy GPU present (experimental)", listOf("off", "on"), if (current.zeroCopy) "on" else "off")
+        val prootFastFstat = addSpinner(layout, "Proot fast fstat (experimental; may show hidden .l2s files)", listOf("off", "on"), if (current.prootFastFstat) "on" else "off")
         val sharpnessLabel = TextView(this).apply { text = "Upscale sharpness: ${current.fgSharpness}" }
         layout.addView(sharpnessLabel)
         val sharpness = SeekBar(this).apply {
@@ -75,6 +76,7 @@ class SettingsActivity : Activity() {
                 keyboardLayout = layoutValues[layoutSpinner.selectedItemPosition.coerceIn(0, layoutValues.size - 1)],
                 lodosImeEnabled = current.lodosImeEnabled,
                 zeroCopy = zeroCopy.selectedItem.toString() == "on",
+                prootFastFstat = prootFastFstat.selectedItem.toString() == "on",
             ))
         }
         lite.onItemSelected = { save() }
@@ -82,6 +84,7 @@ class SettingsActivity : Activity() {
         keyboard.onItemSelected = { save() }
         layoutSpinner.onItemSelected = { save() }
         zeroCopy.onItemSelected = { save() }
+        prootFastFstat.onItemSelected = { save() }
         sharpness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                 sharpnessLabel.text = "Upscale sharpness: ${value / 100f}"

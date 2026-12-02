@@ -134,6 +134,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             extraBinds: List<Pair<String, String>> = emptyList(),
             extraEnvOverride: Map<String, String> = emptyMap(),
             zeroCopy: Boolean = false,
+            prootFastFstat: Boolean = false,
         ): DesktopLaunchPlan {
             val (paths, displayDir) = buildPaths(filesDir, nativeLibDir, sdcardGrant, tmpDir)
             val settingsEnv = baseSettingsEnv(fgPreset, fgSharpness, deviceEnv, zeroCopy)
@@ -161,6 +162,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 ) + rendererEnv + extraEnvOverride,
                 waylandDisplay = GUEST_WAYLAND_DISPLAY,
                 lodosInit = true,
+                prootFastFstat = prootFastFstat,
                 lodosInitArgs = listOf(
                     "--target=$DESKTOP_TARGET",
                     "--log=/tmp/lodos-desk/init.log",
