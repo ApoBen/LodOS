@@ -4,7 +4,7 @@ set -u
 R=/mnt/SSD/LodOS; O=$R/orch; T=$O/tasks; S=$O/state; L=$O/logs
 AGY=$HOME/.gemini/bin/agy
 PHONE=${ANDROID_SERIAL:-}
-REVIEW_EVERY=${REVIEW_EVERY:-4}
+REVIEW_EVERY=${REVIEW_EVERY:-6}   # user 12-02: Claude only when needed
 mkdir -p "$S" "$L"
 exec 9>"$S/lock"; flock -n 9 || { echo "runner already running"; exit 0; }
 cd "$R" || exit 1
@@ -163,6 +163,8 @@ $prev"
   # Honored on attempts 1-2 (opus-lead always); unavailable or a3+ -> normal chain. Skips are dynamic-scope locals.
   local impl AGY_SKIP="" CODEX_SKIP="" HAIKU_SKIP=""; impl=$(field "$f" impl)
   [ "$impl" = opus-lead ] && ot=$id
+  # user 12-02: minimal Claude -> Claude implementer only for impl=haiku or the opus-lead task
+  [ "$impl" = haiku ] || [ "$id" = "$ot" ] || HAIKU_SKIP=1
   if [ "$att" -lt 3 ]; then case "$impl" in
     codex) codex_limited || AGY_SKIP=1 ;;
     haiku) haiku_ok && { AGY_SKIP=1; CODEX_SKIP=1; } ;;

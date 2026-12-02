@@ -330,6 +330,7 @@ P5 generalize + github + CI
 [ ] T289 PHONE zero-copy present AHB->PanVK, FPS on/off (phone, opus retries)
 [ ] T316 PHONE linux-dmabuf in NODRM phoc -> GPU clients (zink/PanVK) present, glmark2 GPU FPS (opus-lead)
 [ ] T320 PHONE app startup profiling (Files/editor/settings slow: D-Bus waits, proot syscalls, fonts, GSK) -> fix tasks
+[ ] T321 PC app matrix + startup (pcdisplay, agy)  [ ] T322 RESEARCH proot overhead microbench + tawcroot/alternatives (PC, agy)
 [ ] T313 PHONE perf parity: glmark2+vkmark guest vs Winlator/GameHub (user runs those), deps T289
 [ ] T314 RESEARCH game mode backend (direct lodos-wl present, gamescope, LAUNCH intent backend)
 [ ] T315 APP game launcher UI per docs/game-launcher/ai.md (gradle)
@@ -376,6 +377,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-02 13:05 coord: +T321 PC app matrix/startup, +T322 proot overhead research (both agy, free lanes). USER: minimal Claude -> run.sh (next start) Claude implementer only impl=haiku/opus-lead, REVIEW_EVERY 6; review_prompt opus-lead only after cheaper fails.
 - 12-02 12:55 coord: +T320 phone app startup profiling (impl agy). User order: smooth UI > basic apps fast > parity/proot > GNOME49/Flatpak/game center last.
 - 12-02 12:45 coord: USER: game center later. T315 current a2 finishes, retries deps T313. Order now: T316 -> T313 -> proot bypass research -> game mode.
 - 12-02 12:40 coord: USER best-fit model per task (not fallback order). run.sh: task field impl: agy|codex|haiku|free|opus-lead honored a1-a2 (dynamic AGY/CODEX/HAIKU_SKIP), graceful restart via touch state/restart_request. review_prompt sets impl per task type. NOT restarted (user): active from next runner start.

@@ -40,21 +40,29 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 - **Known limits:** one nested output per socket; host copies the slot synchronously on present (headless mock) so no release-fence backpressure yet (T260-4); phone/tablet build scripts do not apply 0003 yet.
 - **Upstreamable:** no. LodOS host protocol specific.
 
+## 0004-lodos-nodrm-linux-dmabuf-v3.patch
+
+- **What changed:** in `LODOS_WLR_NODRM=1` mode `wlr_renderer_init_wl_display()` no longer skips linux-dmabuf; `wlr_linux_dmabuf_v1_create_with_renderer()` builds a default feedback by hand (one tranche = the renderer's EGL dmabuf texture formats/modifiers, `main_device = 0`) and creates the global at **version 3** (format/modifier events, no feedback object). `set_default_feedback()` skips `drmGetDeviceFromDevId`/render-node open in this mode (no prime import check). Guards kept: no formats -> no global (no `feedback_compile` assert); `LODOS_WLR_DMABUF=0` disables; a NULL result is not fatal for the display init. Logs `LODOS_NODRM linux-dmabuf v3 global (<n> formats)` at WLR_ERROR.
+- **Why:** 0001 removed the global, so zink/PanVK Wayland clients had no dmabuf path and drew on llvmpipe/wl_shm (T289). PanVK-kbase has no DRM render node, so `wlr_renderer_get_drm_fd()` fails and v4 feedback cannot name a main device. Mesa WSI (`wsi_common_wayland.c`) binds `zwp_linux_dmabuf_v1` for version >= 3 and only reads feedback (`main_device`, `same_gpu` check against `drm_info`) when the version is >= 4; with v3 it uses the format/modifier events and `same_gpu` stays true.
+- **How tested:** `scripts/phone-gpu-client.sh` (T316, `orch/accept/T316.sh`): glmark2-es2-wayland on zink/PanVK against phoc; `WAYLAND_DEBUG=client` shows `zwp_linux_buffer_params_v1` create/add; see docs/research/phone-zero-copy.md section "GPU clients".
+- **Upstreamable:** partly. A v3 global without a DRM main device is useful for rootless/no-DRM compositors; the `LODOS_WLR_NODRM` switch is local and upstream would need a proper API (e.g. a dmabuf global created from an explicit format set without a device).
+
 ## What
 
 - 0001: `LODOS_WLR_NODRM=1` GLES2 without a DRM fd (SHM render targets, readback, Wayland backend state fixes). Details above.
 - 0002: reverts the layer-shell 0-dimension anchor check (Debian patch).
 - 0003: `LODOS_WLR_AHB=1` renders into host AHB slots and presents with `ZERO_COPY_PRESENT` (no SHM copy).
+- 0004: `LODOS_WLR_NODRM=1` advertises a linux-dmabuf v3 global (no feedback, no DRM device) so GPU clients present dma-bufs.
 - `lodos_ahb` (D34): injected by `scripts/wlr-ahb-inject.sh`, not a patch.
 
 ## Why
 
-0001: nested no-DRM output otherwise black or rejected. 0002: phosh 0.46 home surface triggers a protocol error on upstream 0.18.2. `lodos_ahb`: single AHB allocator source (D34).
+0001: nested no-DRM output otherwise black or rejected. 0002: phosh 0.46 home surface triggers a protocol error on upstream 0.18.2. 0004: zink/PanVK clients need a dmabuf global. `lodos_ahb`: single AHB allocator source (D34).
 
 ## Test
 
-0001: applies to the pinned source; the runtime proof is pending a rerun of `orch/accept/T089.sh` and `orch/accept/T164.sh` on the Arc runner. 0002: T192 `scripts/tablet-phosh-gpu.sh` (`PHOSH_ALIVE=1`). `lodos_ahb`: `orch/accept/T270.sh`.
+0001: applies to the pinned source; the runtime proof is pending a rerun of `orch/accept/T089.sh` and `orch/accept/T164.sh` on the Arc runner. 0002: T192 `scripts/tablet-phosh-gpu.sh` (`PHOSH_ALIVE=1`). 0004: `orch/accept/T316.sh`. `lodos_ahb`: `orch/accept/T270.sh`.
 
 ## Upstreamable
 
-0001: yes (general wlroots capabilities; `LODOS_WLR_NODRM` switch is local). 0002: no (phosh client bug). `lodos_ahb`: no (LodOS host protocol).
+0001: yes (general wlroots capabilities; `LODOS_WLR_NODRM` switch is local). 0002: no (phosh client bug). 0004: partly (v3 global without DRM device). `lodos_ahb`: no (LodOS host protocol).

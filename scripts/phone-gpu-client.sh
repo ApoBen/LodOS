@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# T316: GPU (zink/PanVK) Wayland client against NODRM phoc (patch 0004 linux-dmabuf v3), zero-copy AHB on.
+# Derived from phone-phoc-ahb.sh (T289). One session: glmark2 (build scene, 10 s) on zink/PanVK, then with
+# LIBGL_ALWAYS_SOFTWARE=1. DMABUF=1 iff the GPU run sent zwp_linux_buffer_params_v1 requests (WAYLAND_DEBUG=client).
+# Prints CLIENT_RENDERER=, DMABUF=, FPS_GPU=, FPS_SW=, CRASH=. Logs build/t316/. Uses ANDROID_SERIAL only.
+set -euo pipefail
+export LC_ALL=C
+MODE=gpu; AHB=${LODOS_WLR_AHB:-1}
+source "$(dirname "$0")/phone-guest-lib.sh"
+
+W=${PHONE_PHOC_W:-720}; H=${PHONE_PHOC_H:-1600}
+HOST=/data/local/tmp/lodos/phone-phosh; RUN=$HOST/run        # bound into the guest as /run/host-xdg
+GT=/tmp/lodos-t316; GTH=$RFS$GT
+HEAP=${LODOS_AHB_DMAHEAP:-mtk_mm}
+EXTRA_BINDS="-b $RUN:/run/host-xdg"; export EXTRA_BINDS
+OUT=build/t316; PNG=docs/screens/T316-gpu-client.png
+mkdir -p "$OUT" docs/screens
+rm -f "$OUT"/phoc.log "$OUT"/wl.log "$OUT"/frame.ppm
+
+[ -f build/rs/arm64/lodos-wl ] || { echo 'build/rs/arm64/lodos-wl missing: bash scripts/build-rs.sh native/lodos-wl --features headless' >&2; exit 1; }
+[ -s build/u2a/libunix2abstract.so ] || { echo 'build/u2a/libunix2abstract.so missing (T043)' >&2; exit 1; }
+
+PID_WL=; GPID=
+cleanup() {
+  set +e
+  [ -z "$PID_WL" ] || "${ADB[@]}" shell "kill $PID_WL" >/dev/null 2>&1
+  [ -z "$GPID" ] || guest 'kill $(cat /tmp/lodos-t316/phoc.pid 2>/dev/null) 2>/dev/null; true' >/dev/null 2>&1
+  [ -z "$GPID" ] || { sleep 1; kill "$GPID" 2>/dev/null; wait "$GPID" 2>/dev/null; }
+}
+trap cleanup EXIT INT TERM
+
+# 1. Guest prerequisites (idempotent): patched wlroots (patch 0003), glmark2, u2a shim.
+bash scripts/phone-wlroots-build.sh
+bash scripts/phone-mesa-egl-build.sh
+"${ADB[@]}" shell "mkdir -p $HOST/bin $RUN $GTH $RFS/usr/local/lib/lodos && chmod 700 $RUN"
+guest 'command -v glmark2-es2-wayland >/dev/null || { export DEBIAN_FRONTEND=noninteractive; apt-get update -q >/dev/null; apt-get install -y -q --no-install-recommends glmark2-es2-wayland >/dev/null; }; command -v glmark2-es2-wayland' | tail -1
+"${ADB[@]}" push build/u2a/libunix2abstract.so "$RFS/usr/local/lib/lodos/libunix2abstract.so" >/dev/null
+"${ADB[@]}" shell "chmod 755 $RFS/usr/local/lib/lodos/libunix2abstract.so"
+
+# 2. Host: headless lodos-wl. Name must be lodos-wl (u2a maps it to @lodos-lodos-wl); AHB socket is abstract
+# ('@' + the guest-visible path, which u2a rewrites to) because the shell uid cannot create path sockets.
+"${ADB[@]}" shell am force-stop org.lodos.app >/dev/null 2>&1 || true
+sleep 2
+"${ADB[@]}" shell "rm -f $RUN/lodos-wl $RUN/lodos-wl.lock $RUN/lodos-wl.log $RUN/lodos-wl.pid $RUN/t316.ppm"
+"${ADB[@]}" push build/rs/arm64/lodos-wl "$HOST/bin/lodos-wl" >/dev/null
+"${ADB[@]}" shell "chmod 755 $HOST/bin/lodos-wl; XKB_CONFIG_ROOT=$RFS/usr/share/X11/xkb LODOS_WL_NO_DMABUF=1 LODOS_WL_WIDTH=$W LODOS_WL_HEIGHT=$H LODOS_WL_DUMP=$RUN/t316.ppm LODOS_AHB_WSI_SOCK=@/run/host-xdg/ahb.sock LODOS_AHB_DMAHEAP=$HEAP nohup $HOST/bin/lodos-wl $RUN/lodos-wl >$RUN/lodos-wl.log 2>&1 </dev/null & echo \$! >$RUN/lodos-wl.pid"
+for _ in $(seq 50); do "${ADB[@]}" shell "grep -q 'listening on abstract @lodos-lodos-wl' $RUN/lodos-wl.log" 2>/dev/null && break; sleep .1; done
+PID_WL=$("${ADB[@]}" shell "cat $RUN/lodos-wl.pid" | tr -d '\r')
+"${ADB[@]}" shell "kill -0 $PID_WL" || { echo 'lodos-wl did not start' >&2; exit 1; }
+
+# 3. Guest session: phoc -E wrapper (R59: client must start inside phoc's session).
+printf '[core]\nxwayland=false\n\n[output:WL-1]\nmode=%dx%d\nscale=1\n' "$W" "$H" > "$OUT/phoc.ini"
+"${ADB[@]}" push "$OUT/phoc.ini" "$GTH/phoc.ini" >/dev/null
+cat > "$OUT/client.sh" <<'EOS'
+#!/bin/sh
+# phoc keeps surfaceless+zink; the client needs the wayland platform and zink on PanVK (dma-buf via linux-dmabuf v3).
+unset EGL_PLATFORM
+# Debian Mesa 25.0.7 EGL has no render node -> swrast/wl_shm; the patched Mesa 26.2.5 (patches/mesa/0001, LIBGL_KOPPER_DRI2) uses zink/kopper Vulkan WSI -> dma-buf.
+export GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+export EGL_PLATFORM=wayland LIBGL_KOPPER_DRI2=1 LD_LIBRARY_PATH=/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib/dri
+[ -z "$GPU_CLIENT_ENV" ] || export $GPU_CLIENT_ENV
+gm() { # $1 tag; wayland-debug lines ([ <ts>] ...) are counted, glmark2 output passes through
+  WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b build:duration=10.0 2>&1 | tee /tmp/lodos-t316/wl_$1.log | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
+}
+echo "T316_CLIENT_START"
+gm GPU
+echo "T316_SW_START"
+unset EGL_PLATFORM LIBGL_KOPPER_DRI2 LIBGL_DRIVERS_PATH; LD_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe MESA_LOADER_DRIVER_OVERRIDE= gm SW
+echo "T316_CLIENT_DONE"
+exec sleep 100000
+EOS
+cat > "$OUT/session.sh" <<EOS
+#!/bin/sh
+echo \$\$ > $GT/phoc.pid
+export XDG_RUNTIME_DIR=/run/host-xdg WAYLAND_DISPLAY=lodos-wl
+export WLR_BACKENDS=wayland WLR_NO_HARDWARE_CURSORS=1 WLR_RENDERER=gles2 LODOS_WLR_NODRM=1 WLR_RENDERER_ALLOW_SOFTWARE=1
+export LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
+export GPU_CLIENT_ENV='${GPU_CLIENT_ENV:-}' GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json EGL_PLATFORM=surfaceless
+export LODOS_U2A_PREFIX=/run/host-xdg LD_PRELOAD=/usr/local/lib/lodos/libunix2abstract.so
+export LD_LIBRARY_PATH=/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu G_MESSAGES_DEBUG=all WLR_DEBUG=1
+exec phoc -C $GT/phoc.ini -E $GT/client.sh
+EOS
+"${ADB[@]}" push "$OUT/client.sh" "$GTH/client.sh" >/dev/null
+"${ADB[@]}" push "$OUT/session.sh" "$GTH/session.sh" >/dev/null
+"${ADB[@]}" shell "chmod 755 $GTH/client.sh $GTH/session.sh; rm -f $GTH/phoc.log"
+guest "cd /tmp && exec $GT/session.sh >$GT/phoc.log 2>&1" &
+GPID=$!
+
+phoc_log() { "${ADB[@]}" shell "cat $GTH/phoc.log 2>/dev/null" | tr -d '\r'; }
+# 4. Wait for the client window, dump mid-run, wait for glmark2 to finish.
+DUMPED=0; T_START=
+for _ in $(seq 300); do
+  S=$(phoc_log || true)
+  if [ -z "$T_START" ] && grep -q 'T316_CLIENT_START' <<<"$S"; then T_START=$(date +%s); fi
+  if [ "$DUMPED" = 0 ] && [ -n "$T_START" ] && [ $(( $(date +%s) - T_START )) -ge 6 ]; then
+    "${ADB[@]}" shell "rm -f $RUN/t316.ppm; kill -USR1 $PID_WL"
+    for _ in $(seq 50); do "${ADB[@]}" shell "test -s $RUN/t316.ppm" >/dev/null 2>&1 && break; sleep .2; done
+    sleep 1; "${ADB[@]}" pull "$RUN/t316.ppm" "$OUT/frame.ppm" >/dev/null && python3 -I scripts/ppm2png.py "$OUT/frame.ppm" "$PNG"
+    DUMPED=1
+  fi
+  grep -q 'T316_CLIENT_DONE' <<<"$S" && break
+  kill -0 "$GPID" 2>/dev/null || break
+  sleep 1
+done
+sleep 1
+phoc_log > "$OUT/phoc.log" || true
+for t in GPU SW; do "${ADB[@]}" pull "$GTH/wl_$t.log" "$OUT/wl_$t.log" >/dev/null 2>&1 || true; done
+"${ADB[@]}" shell "cat $RUN/lodos-wl.log" > "$OUT/wl.log" 2>/dev/null || true
+CRASH=0
+grep -qiE 'segmentation fault|core dumped|Failed to create server' "$OUT/phoc.log" && CRASH=1
+"${ADB[@]}" shell "kill -0 $PID_WL" 2>/dev/null || CRASH=1
+grep -q T316_CLIENT_DONE "$OUT/phoc.log" || CRASH=1
+
+# 5. Metrics.
+grep -q 'linux-dmabuf v3 global' "$OUT/phoc.log" || echo "note: phoc log has no linux-dmabuf v3 global line" >&2
+R=$(sed -n 's/.*T316_GLMARK_GPU .*GL_RENDERER: *//p' "$OUT/phoc.log" | tail -1 | tr -d '\r')
+FG=$(sed -n 's/.*T316_GLMARK_GPU.*FPS: \([0-9][0-9.]*\).*/\1/p' "$OUT/phoc.log" | tail -1)
+FS=$(sed -n 's/.*T316_GLMARK_SW.*FPS: \([0-9][0-9.]*\).*/\1/p' "$OUT/phoc.log" | tail -1)
+NREQ=$(sed -n 's/.*T316_DMABUFREQ_GPU=\([0-9]*\).*/\1/p' "$OUT/phoc.log" | tail -1)
+echo "CLIENT_RENDERER=${R:-unknown}"
+echo "DMABUF=$([ "${NREQ:-0}" -gt 0 ] && echo 1 || echo 0)"
+echo "DMABUF_REQUESTS=${NREQ:-0}"
+echo "FPS_GPU=${FG:-0}"
+echo "FPS_SW=${FS:-0}"
+echo "ZC_COUNT=$(grep -c 'ZERO_COPY_PRESENT slot=' "$OUT/phoc.log" || true)"
+echo "CRASH=$CRASH"
+echo "screenshot: $PNG (dumped=$DUMPED)"
