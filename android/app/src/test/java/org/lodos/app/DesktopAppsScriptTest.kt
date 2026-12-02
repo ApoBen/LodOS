@@ -17,6 +17,6 @@ class DesktopAppsScriptTest {
         assertTrue("Tracker3 service handling follows package install", tracker > install)
         assertTrue("LocalSearch3 service handling follows package install", localSearch > install)
         assertTrue("service handling precedes apt cleanup", clean > tracker && clean > localSearch)
-        assertTrue("service files are disabled idempotently", script.contains("if [ -f \"$f\" ]; then mv \"$f\" \"$f.disabled\"; fi"))
+        assertTrue("service files are disabled idempotently", script.contains("if [ -f \"${'$'}f\" ]; then mv \"${'$'}f\" \"${'$'}f.disabled\"; fi"))
     }
 }

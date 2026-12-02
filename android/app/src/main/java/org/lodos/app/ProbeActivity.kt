@@ -18,7 +18,7 @@ import org.lodos.app.guest.GuestSpec
 import org.lodos.app.guest.SystemctlShim
 import org.lodos.app.session.CompositorIni
 
-internal const val DESKTOP_APPS_SCRIPT = """
+internal val DESKTOP_APPS_SCRIPT = """
     set -e
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -q
@@ -28,7 +28,7 @@ internal const val DESKTOP_APPS_SCRIPT = """
       systemd- systemd-sysv- dbus-user-session- libpam-systemd-
     # Disable unsupported Tracker3 and LocalSearch3 D-Bus activation.
     for f in /usr/share/dbus-1/services/org.freedesktop.Tracker3*.service /usr/share/dbus-1/services/org.freedesktop.LocalSearch3*.service; do
-      if [ -f "$f" ]; then mv "$f" "$f.disabled"; fi
+      if [ -f "${'$'}f" ]; then mv "${'$'}f" "${'$'}f.disabled"; fi
     done
     grep -q '^tr_TR.UTF-8' /etc/locale.gen 2>/dev/null || echo 'tr_TR.UTF-8 UTF-8' >> /etc/locale.gen
     locale-gen tr_TR.UTF-8 || true
