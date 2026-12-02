@@ -21,10 +21,15 @@ CC=${CC:-cc}
 
 mkdir -p "$SRC"
 [ -d "$PROOT_SRC/.git" ] || git clone "$PROOT_URL" "$PROOT_SRC"
-if [ "$(git -C "$PROOT_SRC" rev-parse HEAD)" != "$PROOT_COMMIT" ]; then
+if ! git -C "$PROOT_SRC" cat-file -e "$PROOT_COMMIT^{commit}" 2>/dev/null; then
   git -C "$PROOT_SRC" fetch origin "$PROOT_COMMIT" 2>/dev/null || git -C "$PROOT_SRC" fetch origin
-  git -C "$PROOT_SRC" -c advice.detachedHead=false checkout "$PROOT_COMMIT"
 fi
+git -C "$PROOT_SRC" -c advice.detachedHead=false checkout -f "$PROOT_COMMIT"
+git -C "$PROOT_SRC" reset --hard "$PROOT_COMMIT"
+for p in "$ROOT"/patches/proot/*.patch; do
+  [ -f "$p" ] || continue
+  git -C "$PROOT_SRC" apply "$p"
+done
 if [ ! -f "$TALLOC_SRC/talloc.c" ]; then
   tgz=$SRC/talloc-$TALLOC_VER.tar.gz
   curl -fsSL -o "$tgz" "$TALLOC_URL"
