@@ -62,6 +62,7 @@ D39 2026-12-02 T347 made PROOT_FAST_FSTAT=1 default for app sessions (apt/setup 
 D40 2026-12-02 D39 active: T355 landed (fast fstat default safe); WSI zero-copy blocker = Mesa WL WSI chose shm on PanVK-kbase -> T358 source diag before more T316 phone reruns
 D37 2026-12-02 PROOT_FAST_FSTAT (0002): T337 no gain (GTK import 97->105ms) + leaks .l2s.* -> keep default off (T338 opt-in), no further work. Proot ioctl filter 0001 kept (T327 phone 130->0.36us/call).
 D41 2026-12-02 T367: tawcroot -i 1000 = 10/11 PC apps, 25-50% faster than proot (nautilus 142 vs 172ms, settings 219 vs 397); proot stays default until Epiphany fixed (T368) + phone A/B (T365); app opt-in runner T370
+D43 2026-12-02 proot 0003 BPF bsearch: equiv OK (451) but T374 no measurable gain -> kept applied, proot seccomp perf work closed.
 D42 tawcroot Epiphany NO_WINDOW = known limitation (opt-in runner only); tawc 0004 CLONE_FS removed (ineffective). T368 parked.
 
 ## HARD LIMITS (unsolvable rootless)
@@ -79,6 +80,7 @@ R68 reviewer-written tasks can duplicate existing features (T204 vs T040 bugrepo
 R86 CLOSED (T355: getdents64 kept filtered, L2S_VISIBLE_ON=0, SAFE_FOR_SESSION)
 R85 T339 deps (T345) were added while a2 ran -> it passed without T345; harmless (used T343 build). Runner does not re-check deps of running tasks.
 R87 T316 a7: AHB zero-copy OK (3 frames) then Mali CSF exception 0xc1 stalls glmark2 -> T375 research; T316 a8 = last attempt.
+R88 T316 a8-a9: 0003 provoking-vertex 64-bit fix did not stop 0xc1 (sideband 0x6e000) -> no more blind driver patches; need fault VA->BO map (T379) first.
 
 ## PHASES
 P0 spikes: S1 mali bridge vkcube+zink glxgears | S2 wayland host+nested phoc+zero-copy | S3 phosh/gnome48 w/ elogind+mini-init (+test systemd --user standalone) | S4 box64+wine arm64ec in proot, Hades
@@ -388,6 +390,8 @@ P5 generalize + github + CI
 [x] T348 (tawcroot phone: phosh dies on Wayland conn -> T360 PC) T354 (DroidDeck/Steam ARM64 research) T358 (kbase_dmabuf gated on DRI3 opt-in -> patch 0001) T359 (120Hz code)  [~] T360  [ ] T316 a6 (phone, max9) T353 T357 (phone)  [ ] T361 kbase BO export FD audit (PC, agy)  [ ] T362 phone-gpu-client reconnect retry (free)
 [x] T370 app tawcroot opt-in  [x] T372 README EN  [-] T368 parked (D42)  [-] T369 blocked 3x (codex benched, never coded) -> [ ] T373 proot 0003 patch+equiv (PC, codex)  [ ] T374 bench+VERDICT (PC, agy, deps T373)  [ ] T375 RESEARCH CSF 0xc1 (PC, agy)  [~] T316 a8/9
 
+[x] T373 proot 0003 (equiv 451) [x] T374 no-gain [x] T375 0xc1=L1 translation fault | [ ] T316 todo deps T379 (max11) [ ] T377 RESEARCH upstream kbase fork diff (PC agy) [ ] T378 PanVK 0004 faultlog (PC codex) [ ] T379 PHONE fault VA->BO (deps T377,T378) [~] T357 [ ] T376 CI
+
 ## OPEN (need user)
 - 2026-12-02 USER PRIORITY ORDER: 1) smooth UI (T316 GPU clients) 2) basic apps work + open fast (T320 profiling -> fixes; Files etc very slow) 3) perf parity T313 / proot overhead. LAST (cosmetic/convenience): GNOME 49+ upgrade, Flatpak host-side spawner (DroidDeck pattern), game center (T315/game mode). Reviewer follows this order.
 - 2026-12-02 USER PRIORITY: game center (launcher UI T315 + game-mode backend from docs/research/game-mode.md) is LATER. First: GPU clients (T316), perf parity (T313), then proot overhead reduction/bypass research. Reviewer: do not queue game-mode/launcher tasks until those are done; T315 retries wait (deps T313).
@@ -410,6 +414,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+2026-12-02 21:10 review: T373/T374/T375 PASS ok (T374 no-gain -> D43). T316 blocked a9 (CSF 0xc1 after 3 ZC frames) -> todo deps T379, max 11. Reuse: gh 'panvk kbase' -> zenithblue HEAD newer than pinned cf70e02, g925/Basalt/slim forks -> T377 diff. +T378 faultlog patch (codex), +T379 phone capture.
 2026-12-02 20:30 review: T370/T372 PASS ok. T369 blocked (no code, 3x bench) -> split T373 code+equiv / T374 bench; reuse: gh none, libseccomp gen_bpf. T368 blocked -> parked D42, tawc 0004 removed. T316 a7 CSF 0xc1 after 3 ZC frames -> +T375 research.
 2026-12-02 19:15 review: T360/T361/T362 PASS ok (T360 root cause tawcroot fwd virtual-root SCM_CREDENTIALS -> EINVAL; patch tawc 0002 + UPSTREAM candidate row). Phone off adb -> +T363 kbase NEED_MMAP free (PC codex, T361 verdict), +T364 tawcroot full app matrix (pcdisplay agy), +T365 phone tawcroot A/B (deps T364). Reuse: existing tawcroot/pc-app-matrix harness.
 2026-12-02 19:00 review: T348/T354/T358/T359 PASS ok (T358 root cause panvk_wsi.c kbase_dmabuf needed DRI3 opt-in -> sw WSI -> wl_shm). T316 a5 lost to device drop -> max 9 + REVIEW. Phone off. +T361 (T351 plan step1 audit, PC agy), +T362 reconnect retry (free).
