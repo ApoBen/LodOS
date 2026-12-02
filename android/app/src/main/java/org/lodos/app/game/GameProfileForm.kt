@@ -11,6 +11,8 @@ data class GameProfileForm(
     val sharpness: String = "",
     val frameGen: Boolean = false,
     val compatPresetId: String = "",
+    val thermalAuto: Boolean = false,
+    val autoFps: Boolean = false,
 ) {
     fun toProfile(): Result<GameProfile> = runCatching {
         val cleanId = id.trim()
@@ -23,7 +25,17 @@ data class GameProfileForm(
         require(sharp == null || sharp in 0.0f..2.0f) { "Sharpness must be between 0.0 and 2.0" }
         require(fgPreset in setOf(GameProfile.FG_OFF, GameProfile.FG_QUALITY, GameProfile.FG_BALANCED, GameProfile.FG_PERFORMANCE)) { "Unknown frame generation preset" }
         require(upscaleMode in setOf(GameProfile.UPSCALE_FSR, GameProfile.UPSCALE_BLIT)) { "Unknown upscale mode" }
-        GameProfile(cleanId, cap, fgPreset, compatPresetId = compatPresetId.trim().ifEmpty { null }, sharpness = sharp, upscaleMode = upscaleMode, frameGen = frameGen)
+        GameProfile(
+            id = cleanId,
+            fpsCap = cap,
+            fgPreset = fgPreset,
+            thermalAuto = thermalAuto,
+            compatPresetId = compatPresetId.trim().ifEmpty { null },
+            sharpness = sharp,
+            upscaleMode = upscaleMode,
+            frameGen = frameGen,
+            autoFps = autoFps,
+        )
     }
 
     companion object {
@@ -35,6 +47,8 @@ data class GameProfileForm(
             sharpness = p.sharpness?.toString().orEmpty(),
             frameGen = p.frameGen,
             compatPresetId = p.compatPresetId.orEmpty(),
+            thermalAuto = p.thermalAuto,
+            autoFps = p.autoFps,
         )
     }
 }

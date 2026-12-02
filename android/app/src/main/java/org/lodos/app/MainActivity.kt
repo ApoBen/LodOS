@@ -6,10 +6,12 @@ import android.app.Activity
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
+import android.widget.Button
 import android.widget.TextView
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import org.lodos.app.LaunchRouter.Destination
+import org.lodos.app.launcher.GameLauncherActivity
 import org.lodos.app.onboarding.OnboardingActivity
 import org.lodos.app.bugreport.BugReportCollector
 import org.lodos.app.settings.SettingsActivity
@@ -25,6 +27,16 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+        findViewById<Button>(R.id.main_btn_game_launcher).setOnClickListener {
+            startActivity(Intent(this, GameLauncherActivity::class.java))
+        }
+        findViewById<Button>(R.id.main_btn_desktop).setOnClickListener {
+            routeFromSavedState()
+        }
+        findViewById<Button>(R.id.main_btn_settings).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
     }
 
     override fun onResume() {
@@ -60,7 +72,8 @@ class MainActivity : Activity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, "Settings")
+        menu.add(Menu.NONE, MENU_LAUNCHER, Menu.NONE, getString(R.string.launcher_open_button))
+        menu.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, getString(R.string.main_btn_settings))
         BugReportCollector.addMenuItem(menu)
         menu.add(Menu.NONE, MENU_TERMINAL, Menu.NONE, "Linux Terminal")
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -71,11 +84,11 @@ class MainActivity : Activity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
+            MENU_LAUNCHER -> startActivity(Intent(this, GameLauncherActivity::class.java))
             MENU_SETTINGS -> startActivity(Intent(this, SettingsActivity::class.java))
             MENU_TERMINAL -> startActivity(Intent(this, TerminalActivity::class.java))
             MENU_DEBUG -> {
                 System.loadLibrary("lodos_native")
-                setContentView(R.layout.activity_main)
                 findViewById<TextView>(R.id.status_text).text = stringFromJNI()
             }
             else -> {
@@ -94,6 +107,7 @@ class MainActivity : Activity() {
     private external fun stringFromJNI(): String
 
     companion object {
+        private const val MENU_LAUNCHER = 0x10D05
         private const val MENU_SETTINGS = 0x10D06
         private const val MENU_TERMINAL = 0x10D07
         private const val MENU_DEBUG = 0x10D08
