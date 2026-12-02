@@ -35,6 +35,8 @@ data class GuestSpec(
     val kgslPresent: Boolean? = null,
     /** Optional /dev/mali0 presence override (T183); null probes the host device. */
     val maliPresent: Boolean? = null,
+    /** Experimental fast fstat mode, explicitly enabled for desktop session launches only. */
+    val prootFastFstat: Boolean = false,
 )
 
 /** Pure builder for the app-uid proot guest command (T046). No process spawn here. */
@@ -69,6 +71,7 @@ object GuestLaunch {
         "PROOT_LOADER" to loaderPath(spec.paths),
         "PROOT_TMP_DIR" to spec.paths.tmpDir,
     ).apply {
+        if (spec.prootFastFstat) put("PROOT_FAST_FSTAT", "1")
         putAll(org.lodos.app.device.TurnipIcd.hostEnv(
             spec.paths.filesDir,
             spec.settingsEnv["LODOS_GPU_DRIVER"],

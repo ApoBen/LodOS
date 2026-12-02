@@ -13,6 +13,7 @@ data class LodosSettings(
     val keyboardLayout: String = org.lodos.app.input.KeyboardLayout.AUTO_PREF,
     val lodosImeEnabled: Boolean = false,
     val zeroCopy: Boolean = false,
+    val prootFastFstat: Boolean = false,
 ) {
     companion object {
         const val LITE_AUTO = "auto"
@@ -42,6 +43,7 @@ class LodosSettingsStore(context: Context) {
             ?: org.lodos.app.input.KeyboardLayout.AUTO_PREF,
         lodosImeEnabled = prefs.getBoolean(KEY_IME, false),
         zeroCopy = prefs.getBoolean(KEY_ZERO_COPY, false),
+        prootFastFstat = prefs.getBoolean(KEY_PROOT_FAST_FSTAT, false),
     )
 
     fun write(settings: LodosSettings) {
@@ -54,6 +56,7 @@ class LodosSettingsStore(context: Context) {
             .putString(KEY_KEYBOARD_LAYOUT, settings.keyboardLayout)
             .putBoolean(KEY_IME, settings.lodosImeEnabled)
             .putBoolean(KEY_ZERO_COPY, settings.zeroCopy)
+            .putBoolean(KEY_PROOT_FAST_FSTAT, settings.prootFastFstat)
             .apply()
     }
 
@@ -66,6 +69,7 @@ class LodosSettingsStore(context: Context) {
         const val KEY_KEYBOARD_LAYOUT = "keyboard_layout"
         const val KEY_IME = "lodos_ime_enabled"
         const val KEY_ZERO_COPY = "zero_copy"
+        const val KEY_PROOT_FAST_FSTAT = "proot_fast_fstat"
     }
 }
 
