@@ -3,171 +3,90 @@
 <h1 align="center">LodOS</h1>
 
 <p align="center">
-  Android için root gerektirmeyen, tek APK ile çalışan tam Linux masaüstü.<br>
-  Debian 13 &middot; Wayland &middot; Phosh dokunmatik arayüz &middot; Mali GPU için Vulkan köprüsü &middot; Box64 / Wine
+  A rootless Linux desktop for Android, designed to ship as a single APK.<br>
+  Debian 13 · Wayland · Phosh · open Mali GPU drivers · x86_64 app compatibility
 </p>
 
 <p align="center">
-  <img alt="Durum" src="https://img.shields.io/badge/durum-geli%C5%9Ftirme%20a%C5%9Famas%C4%B1nda-orange?style=flat-square">
-  <img alt="Lisans" src="https://img.shields.io/badge/lisans-GPL--3.0--or--later-blue?style=flat-square">
+  <img alt="Status" src="https://img.shields.io/badge/status-in%20development-orange?style=flat-square">
+  <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Android%2010%2B%20arm64-3DDC84?style=flat-square&logo=android&logoColor=white">
-  <img alt="Debian" src="https://img.shields.io/badge/misafir-Debian%2013%20trixie-A81D33?style=flat-square&logo=debian&logoColor=white">
-  <img alt="Wayland" src="https://img.shields.io/badge/g%C3%B6r%C3%BCnt%C3%BC-Wayland-FFBC00?style=flat-square&logo=wayland&logoColor=black">
-  <img alt="Vulkan" src="https://img.shields.io/badge/GPU-Vulkan-AC162C?style=flat-square&logo=vulkan&logoColor=white">
-  <img alt="Rust" src="https://img.shields.io/badge/yap%C4%B1-Rust%20%2B%20Kotlin-000000?style=flat-square&logo=rust&logoColor=white">
+  <img alt="Guest" src="https://img.shields.io/badge/guest-Debian%2013%20trixie-A81D33?style=flat-square&logo=debian&logoColor=white">
+  <img alt="Display" src="https://img.shields.io/badge/display-Wayland-FFBC00?style=flat-square&logo=wayland&logoColor=black">
+  <img alt="GPU" src="https://img.shields.io/badge/GPU-Vulkan-AC162C?style=flat-square&logo=vulkan&logoColor=white">
+  <img alt="Built with" src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Kotlin-000000?style=flat-square&logo=rust&logoColor=white">
 </p>
 
-> **Uyarı:** LodOS henüz alpha sürümü değildir. Kurulabilir bir APK yayımlanmadı; depo, geliştirme sürecini açık yürütmek için paylaşılıyor.
+> **Development status:** No APK has been released. This repository documents active development; features and device support are still evolving.
 
-Belgeler: [Desteklenen Cihazlar](docs/DEVICES.md) · [FAQ (EN)](docs/FAQ.md) · [SSS (TR)](docs/FAQ.tr.md) · [Troubleshooting (EN)](docs/TROUBLESHOOTING.md) · [Sorun Giderme (TR)](docs/TROUBLESHOOTING.tr.md) · [Değişiklik Günlüğü](CHANGELOG.md) · [Sürüm Kontrol Listesi](docs/RELEASE.md) · [Mimari](docs/ARCHITECTURE.md) · [Derleme](docs/BUILDING.md) · [Web Sayfası](docs/site/index.html)
+Docs: [Devices](docs/DEVICES.md) · [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Build guide](docs/BUILDING.md)
 
 ---
 
-## Ne yapar
+## What is LodOS?
 
-LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb.) kurmadan ve root gerektirmeden gerçek bir Debian sistemi getirmeyi hedefler.
+LodOS aims to provide a Debian desktop on Android without root or companion apps such as Termux, Termux:X11, or VNC. Its Wayland host, `lodos-wl`, displays a Linux desktop in the Android app.
 
-| | Özellik | Durum |
-|---|---|---|
-| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Debian 13 (proot ile, root gerekmez) | Çalışıyor |
-| <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | Kendi Wayland sunucumuz `lodos-wl` (Rust, Smithay) | Çalışıyor |
-| <img src="https://cdn.simpleicons.org/gnome/4A86CF" width="18"> | Phosh dokunmatik masaüstü | PC'de ve telefonda açılıyor |
-| <img src="https://cdn.simpleicons.org/vulkan/AC162C" width="18"> | Mali GPU için Vulkan köprüsü, üstünde Zink (OpenGL) | PC'de çalışıyor, telefonda test ediliyor |
-| <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Box64 / FEX ile x86_64 Linux uygulamaları | Deneme aşamasında |
-| <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Wine ile Windows uygulamaları ve oyun modu | Planlandı |
-| <img src="https://cdn.simpleicons.org/gnometerminal/241F31" width="18"> | Ayrı "Linux Terminali" ikonu (grafik olmadan kabuk) | Planlandı |
-| <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | Düşük donanımlı cihazlar için hafif mod | Çekirdek hazır |
+Most Android PC-gaming projects focus on Adreno. LodOS also targets Mali with open drivers, while keeping the system rootless and aiming for a single APK.
 
-## Ekran görüntüleri
+| Component | Current status |
+|---|---|
+| Debian 13 | Runs rootless with proot; tawcroot is an experimental fast backend. |
+| `lodos-wl` | Wayland host runs on Android. |
+| Phosh | Phone desktop runs on the POCO X7 Pro. |
+| Mali GPU | Mesa PanVK uses kbase directly on `/dev/mali0` (Mali-G720); Zink provides OpenGL. A GPU desktop runs on the phone, and GTK apps render on the GPU at about 30–45 FPS. Zero-copy presentation is in progress. |
+| Adreno GPU | Turnip is the target for Adreno tablets. |
+| x86_64 Linux apps | Box64 and FEX support is under development. |
+| Windows apps and games | Hangover + FEX + DXVK integration is in progress and not yet running on the phone. |
+| `lodos-fg` | Early FSR 1 upscaling and frame-generation work. |
+
+## Screenshots
 
 <p align="center">
-  <img src="docs/screens/T043-phone-phosh.png" width="220" alt="Telefonda Phosh kilit ekranı">
+  <img src="docs/screens/T254-files-home.png" width="240" alt="Files app on the LodOS phone desktop">
   &nbsp;
-  <img src="docs/screens/T042-phosh-grid.png" width="220" alt="Phosh uygulama ızgarası">
+  <img src="docs/screens/T202-phone-phosh-gpu.png" width="240" alt="Phosh desktop running with Mali GPU acceleration on a phone">
   &nbsp;
-  <img src="docs/screens/T050-gnome-calculator.png" width="220" alt="Phosh içinde GNOME Hesap Makinesi">
+  <img src="docs/screens/T050-gnome-calculator.png" width="240" alt="GNOME Calculator running in the desktop">
 </p>
-<p align="center"><sub>Soldan sağa: POCO X7 Pro üzerinde Phosh, uygulama ızgarası, ızgaradan açılan bir uygulama</sub></p>
 
-## Mimari
+## Architecture
 
-Ayrıntılı teknik mimari belgesi: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+See the [architecture guide](docs/ARCHITECTURE.md) for details. At a glance, the Android app hosts the display and session, Debian runs in proot, and the guest loads the appropriate GPU driver directly.
 
-```
-Android uygulaması (Kotlin)
- ├─ DisplayActivity ── lodos-wl (Rust Wayland sunucusu) ── ekran / dokunmatik
- ├─ GuestSessionService ── proot ── Debian 13
- │                                    ├─ lodos-init (PID 1) ── dbus, elogind
- │                                    ├─ phoc (wlroots) ── phosh, uygulamalar
- │                                    └─ libvulkan_lodos.so (Vulkan ICD)
- └─ vk-bridge sunucusu ── Android Vulkan sürücüsü (Mali)
-```
-
-| Klasör | İçerik |
+| Path | Purpose |
 |---|---|
-| `android/` | APK: kurulum sihirbazı, oturum servisi, ekran, log toplayıcı, hafif mod |
-| `native/lodos-wl` | Wayland sunucusu (Smithay) |
-| `native/vk-bridge` | Vulkan API köprüsü (misafir ICD + Android tarafı sunucu) |
-| `native/lodos-init` | Misafir içinde PID 1 olarak çalışan küçük init |
-| `native/lodos-rootfs`, `lodos-audio`, `elogind-shim`, `unix2abstract` | Rootfs kurulumu, ses, oturum ve soket yardımcıları |
-| `scripts/` | Derleme, PC ve telefon test betikleri |
-| `docs/research/` | Ölçümler ve teknik notlar |
-| `patches/` | Kullandığımız açık kaynak projelere yaptığımız değişiklikler |
-| `orch/` | Görev kuyruğu ve otomatik geliştirme döngüsü |
+| `android/` | Android app, setup, session lifecycle, and display |
+| `native/lodos-wl/` | Wayland host |
+| `native/lodos-init/` | Lightweight guest init |
+| `native/lodos-rootfs/`, `lodos-audio/`, `elogind-shim/` | Root filesystem, audio, and session helpers |
+| `scripts/` | Build and device workflows |
+| `docs/research/` | Measurements and technical notes |
+| `patches/` | Documented changes to upstream projects |
 
-## Gereksinimler
+## Build
 
-- Linux bilgisayar (geliştirme için)
-- Android SDK + NDK r30, CMake, JDK 17
-- Rust (stable) ve `cargo-ndk`
-- Test için: USB hata ayıklaması açık arm64 Android cihaz (Android 10+)
+The [build guide](docs/BUILDING.md) has the complete setup. Development requires Linux, Android SDK/NDK, JDK 17, Rust stable, and `cargo-ndk`. For a local build:
 
-## Derleme
-
-Ayrıntılı derleme kılavuzu: [docs/BUILDING.md](docs/BUILDING.md).
-
-Ortamı yükleyin:
-
-```bash
+```sh
 source orch/env.sh
-```
-
-Yerel ayar dosyası oluşturun. Bu dosya git'e eklenmez:
-
-```bash
-mkdir -p orch/local && echo 'export ANDROID_SERIAL=<cihaz-seri-no>' > orch/local/env
-```
-
-proot ve Rust bileşenlerini Android için derleyin:
-
-```bash
 scripts/build-proot.sh
-```
-
-```bash
 scripts/build-rs.sh native/lodos-wl --features headless
-```
-
-Yerel kütüphaneleri APK'ya yerleştirin ve APK'yı derleyin:
-
-```bash
 scripts/stage-jnilibs.sh
-```
-
-```bash
 cd android && ./gradlew assembleDebug
 ```
 
-## Tests
+## Try on a PC
 
-- Host native testleri: `bash scripts/ci-native.sh` (cargo, GPU/ekran/adb/gradle gerektirmez; çıktı `CRATE <ad> PASS|FAIL` satırları).
-- JVM birim testleri: `cd android && ./gradlew testDebugUnitTest`. CI: `.github/workflows/ci.yml`.
-
-## Telefon olmadan PC'de deneme
-
-PC'de root gerektirmeyen bir Debian misafiri kurun:
-
-```bash
+```sh
 scripts/pc-guest.sh setup
-```
-
-Phosh'u PC'de, `lodos-wl` üzerinde başlatın. Ekran görüntüsü `docs/screens/` altına düşer:
-
-```bash
 scripts/pc-desktop.sh phosh
 ```
 
-## Telefonda deneme (adb)
+## Upstream contributions
 
-Debian rootfs'i telefona aktarın:
+LodOS documents reusable fixes for upstream projects. See the [tawcroot notes](patches/tawc/README.md) and [PanVK-kbase notes](patches/panvk-kbase/README.md). The project’s upstreaming status is tracked in [UPSTREAM.md](UPSTREAM.md).
 
-```bash
-scripts/phone-rootfs.sh
-```
+## Contributing and license
 
-Telefondaki Debian içinde komut çalıştırın:
-
-```bash
-scripts/phone-run.sh 'cat /etc/debian_version'
-```
-
-Phosh'u telefonda başlatın:
-
-```bash
-scripts/phone-desktop.sh
-```
-
-## Yol haritası
-
-1. Telefonda ilk kullanılabilir sürüm: kurulum, Phosh, dokunmatik, ses, terminal
-2. GPU hızlandırma (Zink), Box64 / Wine, uygulama başlatıcı
-3. Oyun modu ve `lodos-fg`: FSR 1/2/3 ölçekleme ve kare üretimi katmanı
-4. Adreno tabletler (Turnip), daha geniş cihaz desteği, F-Droid / GitHub sürümleri
-
-## Katkı
-
-Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına bakın. Hata bildirimi ve önerilerinizi Issues bölümüne yazabilirsiniz. Kullandığımız açık kaynak projelerde bulduğumuz düzeltmeler `patches/` altında belgelenir ve uygun olanlar ilgili projeye geri gönderilir (`UPSTREAM.md`).
-
-## Lisans
-
-LodOS, [GPL-3.0-or-later](LICENSE) lisansıyla dağıtılır. Kullanılan üçüncü taraf bileşenler ve lisansları [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında listelenmiştir.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get involved. LodOS is licensed under [GPL-3.0-or-later](LICENSE); third-party components and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
