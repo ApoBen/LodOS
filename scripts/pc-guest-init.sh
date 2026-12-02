@@ -57,6 +57,7 @@ EOF
 cat >"$L/session-env" <<'EOF'
 #!/bin/sh
 export GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo} GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local
+export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=${SAL_USE_VCLPLUGIN:-gtk3}
 exec "$@"
 EOF
 chmod 755 "$L/wait-for" "$L/sysbus-prep" "$L/session-env"

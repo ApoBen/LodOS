@@ -18,7 +18,7 @@ RFS=$ROOT/build/pc-rootfs
 TARBALL=$ROOT/build/rootfs/debian-trixie-amd64.tar.xz
 PROOT=$ROOT/build/proot/x86_64/proot
 STATE=$ROOT/build/pc-guest          # proot tmp + /dev/shm backing
-PKGS=${PKGS:-"phoc phosh squeekboard foot wayland-utils weston dbus elogind gnome-settings-daemon-common librsvg2-common gnome-text-editor gnome-calculator nautilus gnome-console epiphany-browser loupe wlrctl xwayland xterm x11-apps python3-minimal gnome-session-bin"}
+PKGS=${PKGS:-"phoc phosh squeekboard foot wayland-utils weston dbus elogind gnome-settings-daemon-common librsvg2-common gnome-text-editor gnome-calculator nautilus gnome-console epiphany-browser loupe firefox-esr libreoffice-writer libreoffice-gtk3 papers file-roller wlrctl xwayland xterm x11-apps python3-minimal gnome-session-bin"}
 # D3 systemd-free swap (same as phone scripts/guest-init.sh): elogind Conflicts systemd
 INIT_PKGS="sysvinit-core libpam-elogind dbus-x11"
 DROP_PKGS="systemd systemd-sysv dbus-user-session libpam-systemd"
@@ -67,7 +67,9 @@ exec_guest() { # args: command argv
 
   local guest_env=(HOME="$home" USER="$user" LOGNAME="$user"
     PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-    TERM="${TERM:-xterm}" LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/host-xdg)
+    TERM="${TERM:-xterm}" LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/host-xdg
+    MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1
+    SAL_USE_VCLPLUGIN="${SAL_USE_VCLPLUGIN:-gtk3}")
   [ -n "${WAYLAND_DISPLAY:-}" ] && guest_env+=(WAYLAND_DISPLAY="$WAYLAND_DISPLAY")
   [ -n "${DISPLAY:-}" ] && guest_env+=(DISPLAY="$DISPLAY")
 

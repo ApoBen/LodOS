@@ -488,3 +488,5 @@ P5 generalize + github + CI
 - 12-02 18:08 T339 DONE: Plan B GPU desktop 30-45 FPS (vs 9 SW), GTK4 GskGL needs MESA_GLES_VERSION_OVERRIDE=3.0 GDK_GL=gles (wired). T345 root cause: panvk_image.c raw os_munmap (CRC init) -> fix = zenithblue csf-v11/038 -> +T352 (codex, build); T345 deps +T352 (reset attempts if blocked).
 - 12-02 18:15 user: wants 120 FPS + low UI power -> +T353 (codex, phone, deps T345): real refresh (was hardcoded 60), setFrameRate, AChoreographer pacing, idle 0 frames, mA A/B vs Android home.
 - 12-02 18:12 user: zero-copy next. T345 reset todo a0 (deps T352). T316 deps -> T345,T350 (T351 removed: unrelated).
+- 12-02 18:25 user: video (Valve arm64 Steam on Android) -> +T354 research (agy, PC): find the Android Steam project, Valve arm64 Steam/Proton/FEX + gamescope reuse for LodOS.
+- 12-02 18:25 coord: T352 accept bug (searched build/ only, Mesa tree is third_party/src) fixed; accept PASS by coord.
