@@ -1,0 +1,136 @@
+diff --git a/tawcroot/include/identity.h b/tawcroot/include/identity.h
+index 0a25ab41..6248a18e 100644
+--- a/tawcroot/include/identity.h
++++ b/tawcroot/include/identity.h
+@@ -33,6 +33,8 @@ void tawcroot_identity_register(void);
+ 
+ /* Reset to root defaults. Test hook + register() helper. */
+ void tawcroot_identity_reset(void);
++/* Select the initial virtual identity used by the production -i option. */
++void tawcroot_identity_set_initial(uint32_t uid, uint32_t gid);
+ 
+ /* Torn-free snapshot of the current identity (seqlock read). */
+ void tawcroot_identity_get(tawc_identity *out);
+diff --git a/tawcroot/src/identity.c b/tawcroot/src/identity.c
+index 8508ff68..bff6aae0 100644
+--- a/tawcroot/src/identity.c
++++ b/tawcroot/src/identity.c
+@@ -52,6 +52,13 @@ _Static_assert(sizeof(tawc_identity) % sizeof(uint32_t) == 0,
+ 
+ static uint32_t      g_ident_seq;  /* even=stable, odd=writing */
+ static tawc_identity g_ident;      /* protected by g_ident_seq */
++static uint32_t g_initial_uid, g_initial_gid;
++
++void tawcroot_identity_set_initial(uint32_t uid, uint32_t gid)
++{
++	g_initial_uid = uid;
++	g_initial_gid = gid;
++}
+ 
+ /* (uid_t)-1: "keep" in the setre*id/setres*id families, invalid in
+  * set[ug]id. */
+@@ -122,8 +129,10 @@ void tawcroot_identity_load(const tawc_identity *in)
+ void tawcroot_identity_reset(void)
+ {
+ 	tawc_identity id = { 0 };
++	id.ruid = id.euid = id.suid = id.fsuid = g_initial_uid;
++	id.rgid = id.egid = id.sgid = id.fsgid = g_initial_gid;
+ 	id.ngroups   = 1;
+-	id.groups[0] = 0;
++	id.groups[0] = g_initial_gid;
+ 	uint32_t s = ident_writer_acquire();
+ 	ident_writer_release(s, &id);
+ }
+diff --git a/tawcroot/src/syscalls_stat.c b/tawcroot/src/syscalls_stat.c
+index 0ca8d2d2..e26ed428 100644
+--- a/tawcroot/src/syscalls_stat.c
++++ b/tawcroot/src/syscalls_stat.c
+@@ -12,6 +12,7 @@
+ #include "errno_neg.h"
+ #include "fdtab.h"
+ #include "io.h"
++#include "identity.h"
+ #include "linkstore.h"
+ #include "path_scratch.h"
+ #include "proc_shadow.h"
+@@ -99,8 +100,16 @@ static unsigned long fd_object_nlink(int fd, unsigned int mode,
+  * output layout — bionic's `struct stat` is defined to match. */
+ static void decorate_stat(struct stat *st)
+ {
+-	st->st_uid = 0;
+-	st->st_gid = 0;
++	tawc_identity id;
++	tawcroot_identity_get(&id);
++	if (id.euid != 0) {
++		/* -i maps the host-owned rootfs entries to the requested user. */
++		st->st_uid = id.euid;
++		st->st_gid = id.egid;
++	} else {
++		st->st_uid = 0;
++		st->st_gid = 0;
++	}
+ }
+ 
+ /* Shared tail for the stat-shaped handlers: on kernel success,
+@@ -403,8 +412,10 @@ static long finish_statx(long rv, struct statx *local,
+ 			 struct statx *guest_out)
+ {
+ 	if (rv != 0) return rv;
+-	local->stx_uid = 0;
+-	local->stx_gid = 0;
++	tawc_identity id;
++	tawcroot_identity_get(&id);
++	local->stx_uid = id.euid;
++	local->stx_gid = id.egid;
+ 	local->stx_mask |= STATX_UID | STATX_GID;
+ 	long ce = tawc_copy_to_guest(guest_out, local, sizeof *local);
+ 	return ce < 0 ? ce : 0;
+diff --git a/tawcroot/src/main.c b/tawcroot/src/main.c
+index 8b27b529..e5d32aa7 100644
+--- a/tawcroot/src/main.c
++++ b/tawcroot/src/main.c
+@@ -39,6 +39,7 @@
+ 
+ #include "tawcroot.h"
+ #include "dispatch.h"
++#include "identity.h"
+ #include "exec_handler.h"
+ #include "filter.h"
+ #include "io.h"
+@@ -451,6 +452,7 @@ __attribute__((noreturn)) static void prod_main(int argc, char **argv)
+ 	size_t      n_binds   = 0;
+ 	int         cmd_start = -1;
+ 	int         new_session = 0;
++	uint32_t guest_uid = 0, guest_gid = 0;
+ 
+ 	int i = 1;
+ 	while (i < argc) {
+@@ -458,6 +460,20 @@ __attribute__((noreturn)) static void prod_main(int argc, char **argv)
+ 		if (tawc_streq(argv[i], "-s")) {
+ 			new_session = 1;
+ 			i++;
++		} else if (tawc_streq(argv[i], "-i")) {
++			if (i + 1 >= argc) usage(2);
++			const char *p = argv[++i];
++			uint32_t *v = &guest_uid;
++			uint32_t n = 0;
++			int digits = 0, colon = 0;
++			for (; *p; p++) {
++				if (*p == ':' && !colon) { if (!digits) usage(2); guest_uid = n; v = &guest_gid; n = 0; digits = 0; colon = 1; continue; }
++				if (*p < '0' || *p > '9' || n > (UINT32_MAX - (*p - '0')) / 10) usage(2);
++				n = n * 10 + (*p - '0'); digits = 1;
++			}
++			if (!colon || !digits) usage(2);
++			*v = n;
++			i++;
+ 		} else if (tawc_streq(argv[i], "-r")) {
+ 			if (i + 1 >= argc) usage(2);
+ 			rootfs = argv[++i];
+@@ -478,6 +494,7 @@ __attribute__((noreturn)) static void prod_main(int argc, char **argv)
+ 		}
+ 	}
+ 	if (!rootfs || cmd_start < 0 || cmd_start >= argc) usage(2);
++	tawcroot_identity_set_initial(guest_uid, guest_gid);
+ 
+ 	/* `-s` replaces a `/system/bin/setsid` prefix: toybox 0.8.3-0.8.5
+ 	 * (Android 11/12) always forks there and the parent exits 0, so the

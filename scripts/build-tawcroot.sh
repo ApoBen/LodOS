@@ -54,7 +54,7 @@ if [ "$(git -C "$SRC" rev-parse HEAD)" != "$TAWC_COMMIT" ]; then
 fi
 [ -n "${TAWC_NO_PATCH:-}" ] && git -C "$SRC" checkout -q -- .
 
-# 2. Apply LodOS patches matching the pin (idempotent, same selector as scripts/tawcroot-spike.sh).
+# 2. Apply LodOS patches matching the pin, including 0003 guest identity (idempotent).
 for p in "$ROOT"/patches/tawc/*.patch; do
   [ -e "$p" ] || continue
   [ -n "${TAWC_NO_PATCH:-}" ] && continue
