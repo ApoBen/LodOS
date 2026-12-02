@@ -6,7 +6,7 @@ Status: **glibc aarch64 PanVK with the kbase (/dev/mali0) backend builds — LOC
 
 The kbase backend source is **not LodOS code and has no LICENSE file upstream**. Per coordinator decision (review69, ai.md D31, OPEN review66):
 
-- The kbase series is taken at build time from `zenithblue-oss/panvk-kbase-android` into `third_party/src/panvk-kbase-android/` (gitignored). It is applied onto the pinned Mesa tree in `third_party/src/panvk-kbase/` (gitignored).
+- The kbase series is taken at build time from `zenithblue-oss/panvk-kbase-android` into `third_party/src/panvk-kbase-android/` (gitignored). It is applied onto a git worktree staged at `build/panvk-kbase-src/src/` from the pinned Mesa clone in `third_party/src/panvk-kbase/` (both gitignored).
 - Nothing from that series is copied into `patches/`, `src/` or any tracked path. `orch/accept/T181.sh` checks that no `KBASE_IOCTL_` code is tracked.
 - Built artifacts (`build/panvk-kbase-glibc/`) are for private device testing only. Do not put them in the APK or distribute them until the license question is answered.
 - Upstream's own `LICENSES/README.md` says the tree is not uniformly MIT and that the kbase UAPI headers are GPL-2.0 WITH Linux-syscall-note.
@@ -46,7 +46,7 @@ None yet. The script applies `patches/panvk-kbase/*.patch` after the series (sor
   1. Native (x86_64, in rootfs) build dir `build/panvk-kbase-clc-native`: LLVM 19 + SPIRV-LLVM-Translator + clang headers from Debian; builds `mesa_clc`, `vtn_bindgen2`, `panfrost_compile` (`-Dtools=panfrost`).
   2. Cross build uses them: `-Dmesa-clc=system -Dprecomp-compiler=system` (PATH=native tool dirs). Cross build does not link LLVM.
 - `precomp-compiler=auto` mixes host `panfrost_compiler` with a build-machine exe in cross builds → configure error; `=system` avoids it.
-- The Mesa tree is reset to the pinned commit and the series is re-applied whenever the series identity changes (`third_party/src/panvk-kbase/.lodos-series-id`).
+- The Mesa worktree (`build/panvk-kbase-src/src/`) is reset to the pinned commit and the series is re-applied whenever the series identity or build script changes (`build/panvk-kbase-src/src/.lodos-series-id`).
 - Verified 2026-11-28: cross build with the series compiles (986/986 targets), kbase path `/dev/mali%d` present in the `.so`.
 
 ## Changes we made to Mesa
@@ -58,7 +58,7 @@ None yet (only the kbase series above, applied at build time).
 1. T171 (phone): install the `.so` in the guest on a Mali device, probe `/dev/mali0`. Risks: SELinux, kbase UAPI version.
 2. Own-written or license-cleared backend (T182 research). Then replace the local-only series.
 
-Wayland/X11 platforms: left disabled (`-Dplatforms=`), same as `scripts/build-turnip-glibc.sh`. The target dev packages are not in the rootfs.
+Wayland WSI platform: enabled (`-Dplatforms=wayland`, T343) on the aarch64 target build so `libvulkan_panfrost.so` exports `VK_KHR_wayland_surface`.
 
 upstreamable: n/a for the series (not LodOS code; license unknown). No LodOS glue patches yet.
 
