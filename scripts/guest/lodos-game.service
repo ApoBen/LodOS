@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+[Unit]
+Description=LodOS Game Runner
+After=lodos-sessbus.service
+Wants=lodos-sessbus.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/lodos-game-run /run/lodos/game.json
+Restart=no
+
+[Install]
+WantedBy=lodos-game.target
