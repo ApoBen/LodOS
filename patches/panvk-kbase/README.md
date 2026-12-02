@@ -109,3 +109,11 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Why**: `kbase_kmod_import_dmabuf()` previously classified `NEED_MMAP` as `SAME_VA` and stored the mmap address as `gpu_va`; `kbase_kmod_bo_free()` then skipped `MEM_FREE`, leaking one GPU VA reservation for each imported buffer, including every zero-copy present frame buffer.
 - **Test**: `scripts/build-panvk-kbase-glibc.sh` aarch64 cross-build; compilation is the PC-only validation. No device run.
 - **Upstreamable**: yes; this fixes generic kbase dma-buf import VA lifetime handling in zenithblue `panvk-kbase-android` (`cf70e02b918e1864cbcd746a7fefa57b96c673ce`).
+
+### `0005-fd-props-no-import.patch`
+
+- **Source / license**: port of `yo-www/panvk-patches` commit `c8e8b8ca1bb85d9550bb9ec34a932ae91d90ffd7`, patch `patches/kbase-common/014-fd-props-no-import.patch` ([source](https://github.com/yo-www/panvk-patches/commit/c8e8b8ca1bb85d9550bb9ec34a932ae91d90ffd7)). The patch modifies Mesa's `panvk_device_memory.c`, whose SPDX identifier is MIT. The pinned `panvk-kbase-android` `NOTICE.md` says Mesa-derived patches keep Mesa's upstream license.
+- **What**: on kbase, retain the no-import kbase property-query path from upstream 014 and validate seekability with `SEEK_CUR`, which does not alter the caller's shared fd offset. Keep the existing import-based path for other backends. The pinned backend series already contains the core no-import logic; this minimal port resolves its overlap and avoids changing the fd offset.
+- **Why**: T316's repeated dma-buf property queries can make temporary imports alias one GPU VA; freeing them can tear down PTEs and leave the later real import faulting with `0xc1`. T377 verdict `port-1` identified upstream 014 as addressing that churn. On this stack 014 is already applied by the pinned series, so this port keeps that logic and preserves the fd offset during validation.
+- **Test**: `bash scripts/build-panvk-kbase-glibc.sh` cross-build. Runtime confirmation is not part of this PC-only task.
+- **Upstreamable**: no; it relies on kbase-specific import assumptions and a downstream-only backend selector.
