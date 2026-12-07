@@ -11,6 +11,7 @@ import android.widget.TextView
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import org.lodos.app.LaunchRouter.Destination
+import org.lodos.app.launcher.GameLaunchContract
 import org.lodos.app.launcher.GameLauncherActivity
 import org.lodos.app.onboarding.OnboardingActivity
 import org.lodos.app.bugreport.BugReportCollector
@@ -28,6 +29,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        GameLaunchContract.handleDebugAddIntent(this, intent)
         findViewById<Button>(R.id.main_btn_game_launcher).setOnClickListener {
             startActivity(Intent(this, GameLauncherActivity::class.java))
         }
@@ -37,6 +39,12 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.main_btn_settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        GameLaunchContract.handleDebugAddIntent(this, intent)
     }
 
     override fun onResume() {
@@ -52,12 +60,13 @@ class MainActivity : Activity() {
             SharedPreferencesSetupStore(state),
             rootfsInstalled = { rootfsPresent() }
         ).state
-        when (LaunchRouter.route(LaunchRouter.State(
+        val launchState = LaunchRouter.State(
             onboardingComplete = getSharedPreferences(ONBOARDING_PREFS, MODE_PRIVATE)
                 .getBoolean(ONBOARDING_DONE, false),
             setup = setup,
             rootfsPresent = rootfsPresent()
-        ))) {
+        )
+        when (LaunchRouter.route(launchState)) {
             Destination.Onboarding -> startActivityForResult(Intent(this, OnboardingActivity::class.java), REQUEST_ONBOARDING)
             Destination.Setup -> startActivity(Intent(this, SetupActivity::class.java))
             Destination.Desktop -> startActivity(Intent(this, DisplayActivity::class.java)

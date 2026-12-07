@@ -33,13 +33,17 @@ ZB_SRC="$ROOT/third_party/src/panvk-kbase-android"
 # pinned tree has no csf-v12 family yet, and the target is G720 = arch 12).
 # Single exception from csf-v11: 038-crc-init-kmod-munmap.patch (generic kbase SAME_VA
 # fix so CRC-init unmap uses pan_kmod_bo_munmap instead of raw os_munmap, T352).
+# csf-v11/075 kmod hunks add kbase_kmod_csf_export_cqs64_fence() (T389 async WSI fences;
+# Mesa hunks live in patches/panvk-kbase/0008-* because 0006/0007 sit ahead of them).
 ZB_SERIES=""
 ZB_EXTRA=""
+ZB_KMOD_EXTRA=""
 MESON_KMDS=()
 case "$KBASE_SRC" in
     zenithblue)
         ZB_SERIES="common kbase-common app-loader csf"
         ZB_EXTRA="csf-v11/038-crc-init-kmod-munmap.patch"
+        ZB_KMOD_EXTRA="csf-v11/075-export-kbase-sync-file-fences-through-a-kcpu-queue.patch"
         MESON_KMDS=(-Dpanfrost-kmds=panfrost,panthor,kbase)
         ;;
     none) ;;
@@ -82,7 +86,7 @@ series_id() {
                 (cd "$ZB_SRC/patches/$fam/files" && find . -type f ! -name README -exec sha256sum {} + | sort)
             fi
         done
-        for rel in $ZB_EXTRA; do
+        for rel in $ZB_EXTRA $ZB_KMOD_EXTRA; do
             sha256sum "$ZB_SRC/patches/$rel"
         done
         for p in "$PATCH_DIR"/*.patch; do sha256sum "$p"; done
@@ -126,6 +130,12 @@ if [ "$(cat "$WORK/.lodos-series-id" 2>/dev/null || true)" != "$want_id" ] || [ 
     for rel in $ZB_EXTRA; do
         apply_one "$WORK" "$ZB_SRC/patches/$rel"
         echo "applied [extra] $rel"
+    done
+    for rel in $ZB_KMOD_EXTRA; do
+        git -C "$WORK" apply --include="src/panfrost/lib/kmod/*" "$ZB_SRC/patches/$rel" || \
+            git -C "$WORK" apply --recount --include="src/panfrost/lib/kmod/*" "$ZB_SRC/patches/$rel" || \
+            { echo "PATCH-DRIFT: $rel (kmod)" >&2; exit 1; }
+        echo "applied [kmod-extra] $rel"
     done
     for p in "$PATCH_DIR"/*.patch; do
         apply_one "$WORK" "$p"

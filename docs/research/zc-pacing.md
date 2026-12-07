@@ -1,0 +1,9 @@
+SEARCHED=wlroots-android-bridge buffer_presenter, termux-x11, Android BufferQueue, and the local ASurfaceTransaction path in `native/lodos-wl/src/ahb_zc.rs`.
+Android's transaction completion callback is the available per-transaction signal; API 31 also exposes commit callbacks and per-surface previous-release fences.
+BufferQueue and common Wayland compositors queue multiple buffers and return a buffer only after the compositor releases it.
+Chosen queue depth: `LODOS_ZC_INFLIGHT` (default 2, bounded 1..4) and four negotiated slots, leaving a spare producer slot.
+Guest frame callbacks remain driven by the existing AChoreographer `vsync_ready` path; transaction callbacks only account for host transactions.
+The current AHB-WSI wire protocol uses `Release` as the synchronous Present reply, so it cannot yet represent an early Present acknowledgement plus a later ownership release.
+wlroots now exports an EGL native sync fence after `glFlush()` and sends it as the optional `OP_PRESENT` acquire fd. The protocol and lodos-wl accept either zero fds (old phoc compatibility) or one fence fd; Android's `ASurfaceTransaction_setBuffer` receives it. Missing `EGL_ANDROID_native_fence_sync` or fence creation failure keeps the `glFinish()` fallback. `LODOS_AHB_FENCE=1|0` records runtime capability, and the PC harness reports fence versus finish presents.
+Local PC attempt built wlroots and rendered with llvmpipe, but zero-copy slot allocation fell back because `/dev/udmabuf` is unavailable in this environment; therefore no local fence-present count was measured. `orch/accept/T400.sh` remains the PC-runner proof for positive fence presents and legacy no-fd coverage.
+The synchronous `Release` reply still prevents early Present acknowledgement plus later ownership release, so true deferred slot reuse requires a protocol handshake extension before host transaction depth is increased asynchronously.

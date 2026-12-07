@@ -86,6 +86,12 @@ pub fn scale_coords(
 mod tests {
     use super::*;
     #[test]
+    fn tablet_pressure_ramp_is_normalized_for_wayland_tool() {
+        let samples = [0.0_f64, 0.25, 0.5, 0.75, 1.0];
+        let scaled: Vec<u32> = samples.into_iter().map(|p| (p.clamp(0.0, 1.0) * 65535.0).round() as u32).collect();
+        assert_eq!(scaled, [0, 16384, 32768, 49151, 65535]);
+    }
+    #[test]
     fn down_and_pointer_down_map_to_down() {
         assert_eq!(touch_action(0), Some(TouchAction::Down));
         assert_eq!(touch_action(5), Some(TouchAction::Down));

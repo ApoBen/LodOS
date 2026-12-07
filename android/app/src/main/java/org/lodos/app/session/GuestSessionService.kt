@@ -21,7 +21,11 @@ import java.io.File
 import java.util.concurrent.Executors
 import org.lodos.app.R
 import org.lodos.app.DisplayActivity
+import org.lodos.app.GameActivity
 import org.lodos.app.guest.GuestSpec
+import org.lodos.app.launcher.GameLaunchBridge
+import org.lodos.app.launcher.GameLaunchContract
+import org.lodos.app.launcher.GameLaunchSocketServer
 import org.lodos.app.lite.AndroidDeviceSpec
 import org.lodos.app.lite.LiteMode
 import org.lodos.app.device.AndroidDeviceFacts
@@ -75,9 +79,16 @@ export ADW_DEBUG_COLOR_SCHEME=prefer-dark
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 $SESSION_GTK_ENV
 $SESSION_APP_ENV
-# PanVK uses Mesa's wl_shm WSI path (no dma-buf export). Disable with LODOS_PANVK_SW_WSI=0.
-if [ "${'$'}{LODOS_GPU_DRIVER:-}" = panvk ] && [ "${'$'}{LODOS_PANVK_SW_WSI:-1}" != 0 ] && [ -r /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json ]; then
-  export MESA_VK_WSI_DEBUG=sw GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink
+export GIO_USE_VOLUME_MONITOR=unix TRACKER_DISABLE=1
+# Zero-copy (default) uses PanVK dmabuf WSI; sw-WSI only when LODOS_ZERO_COPY=0 or LODOS_PANVK_SW_WSI=1.
+if [ "${'$'}{LODOS_GPU_DRIVER:-}" = panvk ] && [ -r /opt/lodos-gpu/panvk/panfrost_icd.aarch64.json ]; then
+  export GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink
+  export PANVK_DEBUG="${'$'}{PANVK_DEBUG:-no_crc}" PANVK_KBASE_DMA_HEAP="${'$'}{PANVK_KBASE_DMA_HEAP:-/dev/dma_heap/mtk_mm}"
+  if [ "${'$'}{LODOS_PANVK_SW_WSI:-}" = 1 ] || { [ -z "${'$'}{LODOS_PANVK_SW_WSI:-}" ] && [ "${'$'}{LODOS_ZERO_COPY:-1}" = 0 ]; }; then
+    export MESA_VK_WSI_DEBUG=sw
+  else
+    unset MESA_VK_WSI_DEBUG
+  fi
   export MESA_GLES_VERSION_OVERRIDE=3.0 GDK_GL=gles
   if [ -r /opt/mesa-lodos/lib/libEGL.so.1 ]; then
     export LIBGL_KOPPER_DRI2=1 LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
@@ -85,17 +96,39 @@ if [ "${'$'}{LODOS_GPU_DRIVER:-}" = panvk ] && [ "${'$'}{LODOS_PANVK_SW_WSI:-1}"
   fi
   [ -n "${'$'}{LODOS_GSK_RENDERER:-}" ] || export GSK_RENDERER=ngl
 fi
+# Propagate Xwayland DISPLAY from phoc (separate lodos-init unit) before D-Bus activation update.
+if grep -q '^xwayland=true$' /tmp/lodos-desk-phoc.ini 2>/dev/null; then
+  xw_i=0
+  while [ "${'$'}xw_i" -lt 30 ]; do
+    for f in /proc/[0-9]*/cmdline; do
+      case "${'$'}(tr '\000' ' ' <"${'$'}f" 2>/dev/null)" in
+        */usr/bin/phoc*|phoc*)
+          p=${'$'}{f#/proc/}; p=${'$'}{p%/cmdline}
+          d=${'$'}(tr '\000' '\n' <"/proc/${'$'}p/environ" 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -n 1)
+          if [ -n "${'$'}d" ]; then export DISPLAY="${'$'}d"; break 2; fi
+          ;;
+      esac
+    done
+    for s in /tmp/.X11-unix/X[0-9]*; do
+      [ -S "${'$'}s" ] && { export DISPLAY=":${'$'}{s##*X}"; break 2; }
+    done
+    xw_i=${'$'}((xw_i + 1))
+    sleep 0.1
+  done
+fi
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true || true
+gsettings set sm.puri.phoc scale-to-fit true || true
 # Android back (DisplayActivity) -> OSK hide: state file + command FIFO in /run/lodos (= app filesDir/run)
 mkdir -p /run/lodos
 rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
 ( last=x; while :; do v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) || v=""; case "${'$'}v" in *true) n=1;; *) n=0;; esac; if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi; sleep 0.4; done ) &
 ( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
+if command -v lodos-gamecenter >/dev/null 2>&1; then (lodos-gamecenter --list >/tmp/lodos-gc-preseed.log 2>&1 || true) & fi
 if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
 exec /usr/libexec/phosh --unlocked
 """
@@ -108,6 +141,27 @@ export ADW_DEBUG_COLOR_SCHEME=prefer-dark
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 $SESSION_GTK_ENV
 $SESSION_APP_ENV
+export GIO_USE_VOLUME_MONITOR=unix TRACKER_DISABLE=1
+# Propagate Xwayland DISPLAY from phoc (separate lodos-init unit) before D-Bus activation update.
+if grep -q '^xwayland=true$' /tmp/lodos-desk-phoc.ini 2>/dev/null; then
+  xw_i=0
+  while [ "${'$'}xw_i" -lt 30 ]; do
+    for f in /proc/[0-9]*/cmdline; do
+      case "${'$'}(tr '\000' ' ' <"${'$'}f" 2>/dev/null)" in
+        */usr/bin/phoc*|phoc*)
+          p=${'$'}{f#/proc/}; p=${'$'}{p%/cmdline}
+          d=${'$'}(tr '\000' '\n' <"/proc/${'$'}p/environ" 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -n 1)
+          if [ -n "${'$'}d" ]; then export DISPLAY="${'$'}d"; break 2; fi
+          ;;
+      esac
+    done
+    for s in /tmp/.X11-unix/X[0-9]*; do
+      [ -S "${'$'}s" ] && { export DISPLAY=":${'$'}{s##*X}"; break 2; }
+    done
+    xw_i=${'$'}((xw_i + 1))
+    sleep 0.1
+  done
+fi
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set org.gnome.desktop.screensaver lock-enabled false || true
 gsettings set org.gnome.desktop.session idle-delay 0 || true
@@ -161,6 +215,24 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     private val audioBridge by lazy {
         AudioBridge(JvmProcessRunner(), File(filesDir, "logs"), File(filesDir, "run"), applicationInfo.nativeLibraryDir)
     }
+    private val gameLaunchServer by lazy {
+        GameLaunchSocketServer(
+            socketFile = File(filesDir, "run/${GameLaunchBridge.SOCKET_NAME}"),
+            allowedPrefixes = GameLaunchBridge.defaultAllowedPrefixes(filesDir, packageName),
+            onLaunch = { req ->
+                val launchIntent = Intent(this, GameActivity::class.java)
+                    .putExtra(GameLaunchContract.EXTRA_EXE, req.exe)
+                    .putExtra(GameLaunchContract.EXTRA_NAME, req.name)
+                    .putExtra(GameLaunchContract.EXTRA_ARGS, req.args.toTypedArray())
+                    .putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, req.profileJson)
+                    .putExtra(GameLaunchContract.EXTRA_ENV, android.os.Bundle().apply {
+                        req.env.forEach { (k, v) -> putString(k, v) }
+                    })
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(launchIntent)
+            },
+        )
+    }
     lateinit var controller: SessionController
         private set
     private val listener: (SessionState) -> Unit = { s -> onState(s) }
@@ -189,6 +261,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 controller.stop()
                 fpsAutoController?.stop()
                 fpsAutoController = null
+                gameLaunchServer.close()
                 audioBridge.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -212,7 +285,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     override fun onDestroy() {
         controller.removeListener(listener)
-        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); fpsAutoController?.stop(); audioBridge.stop() }
+        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); fpsAutoController?.stop(); gameLaunchServer.close(); audioBridge.stop() }
         worker.shutdown()
         super.onDestroy()
     }
@@ -252,6 +325,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             extraEnvOverride = imeGuestEnv(deviceEnv),
             zeroCopy = settings.zeroCopy,
             prootFastFstat = settings.prootFastFstat,
+            fastRunner = settings.fastRunner,
         )
     }
 
@@ -308,13 +382,15 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     if (!step.directory.isDirectory && !step.directory.mkdirs()) error("cannot create run directory")
                     File(filesDir, "run").apply {
                         mkdirs()
-                        setReadable(true, false)
-                        setWritable(true, false)
-                        setExecutable(true, false)
+                        setReadable(false, false); setWritable(false, false); setExecutable(false, false)
+                        setReadable(true, true); setWritable(true, true); setExecutable(true, true)
                     }
                     // The visible DisplayActivity creates its Wayland socket while the
                     // service starts. Keep that socket when the activity owns the host.
-                    if (!displayHostStarted) File(step.directory, DesktopLaunchPlan.SOCKET_NAME).delete()
+                    if (!displayHostStarted) {
+                        File(step.directory, DesktopLaunchPlan.SOCKET_NAME).delete()
+                        File(step.directory, "surface_size").delete()
+                    }
                     File(filesDir, "rootfs/tmp/lodos-desk").mkdirs()
                 }
                 is DesktopLaunchPlan.Step.StartDisplayActivity -> {
@@ -327,10 +403,13 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 is DesktopLaunchPlan.Step.WaitForSocket -> {
                     if (!DesktopLaunchPlan.awaitSocket(step.socket, step.timeoutMs)) {
                         controller.fail("display socket timeout: ${step.socket.name}")
+                        gameLaunchServer.close()
                         audioBridge.stop()
                         return
                     }
                     audioBridge.start()
+                    runCatching { gameLaunchServer.start() }
+                        .onFailure { Log.w(TAG, "game launch bridge start failed: ${it.message}") }
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
@@ -350,6 +429,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         } catch (t: Throwable) {
             Log.e(TAG, "start failed", t)
             controller.fail("desktop start: ${t.message ?: t.javaClass.simpleName}")
+            gameLaunchServer.close()
             audioBridge.stop()
         }
     }
@@ -439,6 +519,13 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 <path d="m0 1770 300-470 260 420 300-540 220 420v800H0Z" fill="#172d40"/>
 <path d="M0 2020q270-160 540 0t540 0v380H0Z" fill="#101f30"/>
 </svg>""")
+        // T248: alt session mode (default phosh). Marker file: files/session-mode = gnome-shell
+        val gnomeMode = runCatching { File(filesDir, "session-mode").readText().trim() == "gnome-shell" }.getOrDefault(false)
+        val hasXwayland = !gnomeMode && File(rootfs, "usr/bin/Xwayland").isFile
+        if (hasXwayland) {
+            File(rootfs, "tmp").listFiles { f -> f.name.startsWith(".X") && f.name.endsWith("-lock") }?.forEach { it.delete() }
+            File(rootfs, "tmp/.X11-unix").listFiles()?.forEach { it.delete() }
+        }
         // T246: regenerate phoc output config every start (was stale from first provisioning:
         // wrong mode + scale=1 -> tiny UI). Scale from Android density, see CompositorIni.
         runCatching {
@@ -446,14 +533,22 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             val dmgr = getSystemService(android.hardware.display.DisplayManager::class.java)
             @Suppress("DEPRECATION")
             dmgr.getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(dm)
-            // T281/T292: phones portrait (min/max), tablets keep their starting size
+            // T281/T292/T448: use the exact SurfaceView pixel size (recorded by DisplayActivity)
+            // so phoc mode, lodos-wl output, and touch coordinates share one 1:1 coordinate space.
             val profile = org.lodos.app.device.DeviceClass.classify(AndroidDeviceFacts.read(this))
-            val (w, h) = org.lodos.app.device.DisplayOrientation.size(profile, dm.widthPixels, dm.heightPixels)
+            val surfaceSize = File(filesDir, "${DesktopLaunchPlan.DISPLAY_DIR_NAME}/surface_size")
+                .takeIf { it.isFile }?.readText()?.trim()?.split('x')
+                ?.takeIf { it.size == 2 }
+                ?.let { parts ->
+                    val sw = parts[0].toIntOrNull(); val sh = parts[1].toIntOrNull()
+                    if (sw != null && sh != null && sw > 0 && sh > 0) sw to sh else null
+                }
+            val (w, h) = surfaceSize ?: org.lodos.app.device.DisplayOrientation.size(profile, dm.widthPixels, dm.heightPixels)
             File(rootfs, "tmp/lodos-desk-phoc.ini").apply {
                 parentFile?.mkdirs()
-                writeText(CompositorIni.render(w, h, dm.densityDpi, profile).let { ini ->
+                writeText(CompositorIni.render(w, h, dm.densityDpi, profile, xwayland = hasXwayland).let { ini ->
                     // T248: gnome-shell mode runs Xwayland at physical size; mutter scales the UI itself
-                    if (File(filesDir, "session-mode").takeIf { it.isFile }?.readText()?.trim() == "gnome-shell") ini.replace(Regex("scale=\\d+"), "scale=1") else ini
+                    if (gnomeMode) ini.replace(Regex("scale=\\d+"), "scale=1") else ini
                 })
             }
         }.onFailure { Log.w(TAG, "phoc.ini regen failed", it) }
@@ -463,8 +558,11 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         // T254/T347: Turkish XDG dirs in /home/lodos, linked to /sdcard when bound; Files sidebar gets "Telefon"
         runCatching { HomeLinks.apply(File(rootfs, "home/lodos"), storage) }
             .onFailure { Log.w(TAG, "home dirs setup failed", it) }
+        runCatching { installGameCenterIntoRootfs(rootfs) }
+            .onFailure { Log.w(TAG, "gamecenter install failed", it) }
         // T246: GNOME-like home: favorites limited to apps present in the guest
         val wanted = listOf(
+            "org.lodos.GameCenter",
             "org.gnome.Nautilus", "firefox-esr", "org.gnome.Epiphany", "org.gnome.Console",
             "org.gnome.TextEditor", "org.gnome.Settings", "org.gnome.Calculator", "org.gnome.clocks", "foot",
         )
@@ -473,7 +571,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         val tz = java.util.TimeZone.getDefault().id.takeIf { it.matches(Regex("[A-Za-z0-9_+/-]+")) && File(rootfs, "usr/share/zoneinfo/$it").isFile } ?: "UTC"
         val lang = if (java.util.Locale.getDefault().language == "tr" && File(rootfs, "usr/lib/locale/locale-archive").isFile) "tr_TR.UTF-8" else "C.UTF-8"
         // T248: alt session mode (default phosh). Marker file: files/session-mode = gnome-shell
-        val gnomeMode = runCatching { File(filesDir, "session-mode").readText().trim() == "gnome-shell" }.getOrDefault(false)
+        // (computed earlier for CompositorIni)
         // Terminal opens with a short fastfetch (logo on top for portrait): OS, RAM, storage only
         runCatching {
             val fastfetchConfig = """{
@@ -498,7 +596,16 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         // T344/T347: elogind exits under uid 1000; drop hard elogind/login1 gating from lodos-phoc.service.
         val phocUnit = File(rootfs, "etc/systemd/system/lodos-phoc.service")
         if (phocUnit.isFile) {
-            phocUnit.writeText(org.lodos.app.guest.GuestUserSetup.patchPhocUnitForNonRoot(phocUnit.readText()))
+            val ahbWlr = LodosSettingsStore(this).read().zeroCopy &&
+                File(filesDir, "gpu/wlr-lodos/lib").isDirectory
+            var unitText = org.lodos.app.guest.GuestUserSetup.patchPhocUnitForNonRoot(phocUnit.readText())
+            unitText = unitText.lines().filterNot {
+                it == "Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1"
+            }.joinToString("\n")
+            if (ahbWlr) {
+                unitText = unitText.replace("[Service]\n", "[Service]\nEnvironment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1\n")
+            }
+            phocUnit.writeText(unitText)
         }
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
@@ -513,6 +620,42 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             text = text.replace("[Service]\n", "[Service]\nEnvironment=TZ=$tz\nEnvironment=LANG=$lang\n")
             unit.writeText(text)
         }
+    }
+
+    /** Sync bundled guest/gamecenter files from APK assets into the guest rootfs. */
+    private fun installGameCenterIntoRootfs(rootfs: File) {
+        fun copyAsset(assetPath: String, dest: File, executable: Boolean) {
+            dest.parentFile?.let { p ->
+                p.mkdirs()
+                p.setReadable(true, false)
+                p.setExecutable(true, false)
+            }
+            assets.open(assetPath).use { input ->
+                dest.outputStream().use { output -> input.copyTo(output) }
+            }
+            dest.setReadable(true, false)
+            if (executable) dest.setExecutable(true, false)
+        }
+        val pkgDir = File(rootfs, "opt/lodos-gamecenter/lodos_gamecenter")
+        pkgDir.parentFile?.apply { mkdirs(); setReadable(true, false); setExecutable(true, false) }
+        pkgDir.apply { mkdirs(); setReadable(true, false); setExecutable(true, false) }
+        assets.list("gamecenter/lodos_gamecenter")?.forEach { name ->
+            if (name.endsWith(".py")) {
+                copyAsset("gamecenter/lodos_gamecenter/$name", File(pkgDir, name), executable = false)
+            }
+        }
+        copyAsset("gamecenter/lodos-gamecenter", File(rootfs, "usr/local/bin/lodos-gamecenter"), executable = true)
+        copyAsset("gamecenter/lodos-launch-game", File(rootfs, "usr/local/bin/lodos-launch-game"), executable = true)
+        copyAsset(
+            "gamecenter/data/org.lodos.GameCenter.desktop",
+            File(rootfs, "usr/share/applications/org.lodos.GameCenter.desktop"),
+            executable = false,
+        )
+        copyAsset(
+            "gamecenter/data/org.lodos.GameCenter.svg",
+            File(rootfs, "usr/share/icons/hicolor/scalable/apps/org.lodos.GameCenter.svg"),
+            executable = false,
+        )
     }
 
     private fun runAudioTest() {
@@ -597,6 +740,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         if (s is SessionState.Stopped || s is SessionState.Failed) {
             fpsAutoController?.stop()
             fpsAutoController = null
+            gameLaunchServer.close()
             audioBridge.stop()
             if (s is SessionState.Failed) publishInstall(installProgress.fail(s.reason))
             return

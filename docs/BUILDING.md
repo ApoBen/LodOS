@@ -2,6 +2,8 @@
 
 This guide documents how to build the LodOS Android APK, native C/Rust components, Debian guest rootfs, and GPU drivers directly from the scripts in this repository.
 
+The `play` flavor targets API 35. The `games` flavor targets API 28 for the Wine W^X execution path, uses the `LodOS Games` label, and is for sideloading only; do not distribute it through Google Play. Build it with `:app:assembleGamesDebug`.
+
 ---
 
 ## Prerequisites
@@ -62,10 +64,10 @@ bash scripts/build-shm-fill.sh
 bash scripts/stage-jnilibs.sh
 
 # 4. Assemble the debug APK (Gradle also stages audio, IME, Termux JNI, and optional Turnip)
-cd android && ./gradlew assembleDebug
+cd android && ./gradlew assemblePlayDebug
 ```
 
-Approximate output: `<repo>/android/app/build/outputs/apk/debug/app-debug.apk` (size depends on whether optional GPU drivers are staged; base native jniLibs add roughly ~15–20 MB).
+Approximate output: `<repo>/android/app/build/outputs/apk/play/debug/app-play-debug.apk` (size depends on whether optional GPU drivers are staged; base native jniLibs add roughly ~15–20 MB).
 
 ---
 
@@ -76,7 +78,7 @@ The Android Gradle project lives under `android/` (`android/build.gradle.kts`, `
 ### Key Gradle tasks & properties
 - **Standard debug build**:
   ```bash
-  cd android && ./gradlew assembleDebug
+  cd android && ./gradlew assemblePlayDebug
   ```
 - **JVM unit tests** (no Android device or emulator required):
   ```bash
@@ -89,7 +91,7 @@ The Android Gradle project lives under `android/` (`android/build.gradle.kts`, `
   - `stageTurnip`: copies `<repo>/build/turnip/libvulkan_freedreno.so` if already built (logs a warning and continues if absent).
 - **Opt-in bundled PanVK driver**:
   ```bash
-  cd android && ./gradlew assembleDebug -Plodos.panvkDir=/path/to/panvk-dir
+  cd android && ./gradlew assemblePlayDebug -Plodos.panvkDir=/path/to/panvk-dir
   ```
   Requires `libvulkan_panfrost.so` and one `*icd*.json` in that directory; `stagePanvkAssets` embeds them with a SHA-256 `manifest.txt` into APK assets (`panvk/`).
 - **16 KB page-size flags**: `android/app/build.gradle.kts` passes `-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384` to CMake (`android/app/src/main/cpp/CMakeLists.txt`).
@@ -225,7 +227,7 @@ Mesa driver builds are cross-compiled inside `<repo>/build/pc-rootfs` (run `scri
    ```
 2. Install the debug APK:
    ```bash
-   adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+   adb install -r android/app/build/outputs/apk/play/debug/app-play-debug.apk
    ```
    *(First-time installation on Xiaomi/HyperOS devices may require manual confirmation on the phone screen.)*
 3. For standalone `adb` shell-uid spikes (without APK UI):

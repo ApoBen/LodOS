@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.Switch
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
@@ -59,8 +60,13 @@ class SettingsActivity : Activity() {
         val layoutValues = listOf(KeyboardLayout.AUTO_PREF) + KeyboardLayout.values().map { it.pref }
         val layoutLabels = listOf("Auto (from device language)") + KeyboardLayout.values().map { it.displayName }
         val layoutSpinner = addSpinner(layout, "Hardware keyboard layout", layoutLabels, layoutValues.indexOf(current.keyboardLayout).coerceAtLeast(0))
-        val zeroCopy = addSpinner(layout, "Zero-copy GPU present (experimental)", listOf("off", "on"), if (current.zeroCopy) "on" else "off")
+        val zeroCopy = addSpinner(layout, "Zero-copy GPU present", listOf("off", "on"), if (current.zeroCopy) "on" else "off")
         val prootFastFstat = addSpinner(layout, "Proot fast fstat (faster apps; disable if hidden .l2s files appear)", listOf("off", "on"), if (current.prootFastFstat) "on" else "off")
+        val fastRunner = Switch(this).apply {
+            text = getString(R.string.settings_fast_runner)
+            isChecked = current.fastRunner
+        }
+        layout.addView(fastRunner)
         val sharpnessLabel = TextView(this).apply { text = "Upscale sharpness: ${current.fgSharpness}" }
         layout.addView(sharpnessLabel)
         val sharpness = SeekBar(this).apply {
@@ -78,6 +84,7 @@ class SettingsActivity : Activity() {
                 lodosImeEnabled = current.lodosImeEnabled,
                 zeroCopy = zeroCopy.selectedItem.toString() == "on",
                 prootFastFstat = prootFastFstat.selectedItem.toString() == "on",
+                fastRunner = fastRunner.isChecked,
             ))
         }
         lite.onItemSelected = { save() }
@@ -86,6 +93,7 @@ class SettingsActivity : Activity() {
         layoutSpinner.onItemSelected = { save() }
         zeroCopy.onItemSelected = { save() }
         prootFastFstat.onItemSelected = { save() }
+        fastRunner.setOnCheckedChangeListener { _, _ -> save() }
         sharpness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                 sharpnessLabel.text = "Upscale sharpness: ${value / 100f}"

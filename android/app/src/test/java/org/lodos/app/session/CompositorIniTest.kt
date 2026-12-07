@@ -18,6 +18,12 @@ class CompositorIniTest {
         assertTrue(ini.contains("scale=2.75\n"))
     }
 
+    @Test fun phone520DpiUsesThree() {
+        val ini = CompositorIni.render(1220, 2712, 520, profile(FormFactor.PHONE))
+        assertTrue(ini.contains("mode=1220x2712\n"))
+        assertTrue(ini.contains("scale=3\n"))
+    }
+
     @Test fun tabletScaleIsCappedAtTwo() {
         val ini = CompositorIni.render(1848, 2960, 360, profile(FormFactor.TABLET))
         assertTrue(ini.contains("mode=1848x2960\n"))
@@ -60,5 +66,10 @@ class CompositorIniTest {
         } finally {
             Locale.setDefault(previous)
         }
+    }
+
+    @Test fun xwaylandCanBeEnabled() {
+        val ini = CompositorIni.render(1220, 2712, 520, profile(FormFactor.PHONE), xwayland = true)
+        assertTrue(ini.contains("xwayland=true\n"))
     }
 }

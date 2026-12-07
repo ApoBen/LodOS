@@ -1,0 +1,295 @@
+From: LodOS contributors
+Subject: [PATCH] panvk/kbase: export sync_file fences asynchronously via KCPU queue
+
+Origin: https://github.com/zenithblue-oss/panvk-kbase-android/blob/cf70e02b918e1864cbcd746a7fefa57b96c673ce/patches/csf-v11/075-export-kbase-sync-file-fences-through-a-kcpu-queue.patch
+Origin commit: cf70e02b918e1864cbcd746a7fefa57b96c673ce
+What: pass subqueue seqno GPU addresses with pending kbase syncs and export pollable sync_file FDs through kbase_kmod_csf_export_cqs64_fence() (with CPU-wait -1 fallback on non-CSF/unsupported kernels).
+Why: 0006 CPU-waited inside vkGetSemaphoreFdKHR and returned -1, stalling Zink glFlush/SwapBuffers on the CPU and forcing wlroots glFinish fallback instead of SurfaceFlinger acquire fences.
+Mesa base range: 5a07217f034b3e50d8c7c7794f97a2df1742613b
+
+---
+diff --git a/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
+--- a/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
+@@ -2823,12 +2823,17 @@
+ panvk_queue_submit_process_signals_kbase(struct panvk_queue_submit *submit,
+                                          const struct vk_queue_submit *vk_submit)
+ {
++   uint64_t addrs[PANVK_KBASE_SYNC_TARGET_COUNT] = {0};
++
++   for (uint32_t i = 0; i < PANVK_SUBQUEUE_COUNT; i++)
++      addrs[i] = kbase_subqueue_seqno_dev_addr(submit->queue, i);
++
+    for (uint32_t i = 0; i < vk_submit->signal_count; i++) {
+       const struct vk_sync_signal *signal = &vk_submit->signals[i];
+       assert(signal->signal_value == 0);
+       panvk_kbase_sync_set_pending(signal->sync, submit->queue,
+                                    kbase_wait_sync_targets,
+-                                   submit->kbase_target_seqnos);
++                                   submit->kbase_target_seqnos, addrs);
+    }
+ }
+ #endif /* HAVE_PAN_KMOD_KBASE */
+diff --git a/src/panfrost/vulkan/panvk_physical_device.c b/src/panfrost/vulkan/panvk_physical_device.c
+--- a/src/panfrost/vulkan/panvk_physical_device.c
++++ b/src/panfrost/vulkan/panvk_physical_device.c
+@@ -648,6 +648,7 @@
+    void *pending_data;
+    panvk_kbase_sync_wait_func pending_wait;
+    uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT];
++   uint64_t target_addrs[PANVK_KBASE_SYNC_TARGET_COUNT];
+ };
+ 
+ static VkResult
+@@ -670,6 +671,7 @@
+    ks->pending_data = NULL;
+    ks->pending_wait = NULL;
+    memset(ks->targets, 0, sizeof(ks->targets));
++   memset(ks->target_addrs, 0, sizeof(ks->target_addrs));
+    return VK_SUCCESS;
+ }
+ 
+@@ -711,6 +713,7 @@
+    ks->pending_data = NULL;
+    ks->pending_wait = NULL;
+    memset(ks->targets, 0, sizeof(ks->targets));
++   memset(ks->target_addrs, 0, sizeof(ks->target_addrs));
+    mtx_unlock(&ks->mutex);
+    return VK_SUCCESS;
+ }
+@@ -724,7 +727,8 @@
+ void
+ panvk_kbase_sync_set_pending(
+    struct vk_sync *sync, void *data, panvk_kbase_sync_wait_func wait,
+-   const uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT])
++   const uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT],
++   const uint64_t target_addrs[PANVK_KBASE_SYNC_TARGET_COUNT])
+ {
+    struct kbase_cpu_sync *ks = container_of(sync, struct kbase_cpu_sync, sync);
+ 
+@@ -738,6 +742,10 @@
+    ks->pending_data = data;
+    ks->pending_wait = wait;
+    memcpy(ks->targets, targets, sizeof(ks->targets));
++   if (target_addrs)
++      memcpy(ks->target_addrs, target_addrs, sizeof(ks->target_addrs));
++   else
++      memset(ks->target_addrs, 0, sizeof(ks->target_addrs));
+    ks->result = VK_SUCCESS;
+    ks->state = KBASE_CPU_SYNC_PENDING;
+    u_cnd_monotonic_broadcast(&ks->cond);
+@@ -878,12 +886,15 @@
+    ks_dst->pending_data = ks_src->pending_data;
+    ks_dst->pending_wait = ks_src->pending_wait;
+    memcpy(ks_dst->targets, ks_src->targets, sizeof(ks_dst->targets));
++   memcpy(ks_dst->target_addrs, ks_src->target_addrs,
++          sizeof(ks_dst->target_addrs));
+ 
+    ks_src->state = KBASE_CPU_SYNC_RESET;
+    ks_src->result = VK_SUCCESS;
+    ks_src->pending_data = NULL;
+    ks_src->pending_wait = NULL;
+    memset(ks_src->targets, 0, sizeof(ks_src->targets));
++   memset(ks_src->target_addrs, 0, sizeof(ks_src->target_addrs));
+    u_cnd_monotonic_broadcast(&ks_dst->cond);
+    u_cnd_monotonic_broadcast(&ks_src->cond);
+    mtx_unlock(&second->mutex);
+@@ -975,119 +986,82 @@
+    kbase_sync_file_waiter_free(ks);
+    mtx_unlock(&ks->mutex);
+ 
+-   panvk_kbase_sync_set_pending(sync, waiter, kbase_sync_file_wait_func, targets);
++   panvk_kbase_sync_set_pending(sync, waiter, kbase_sync_file_wait_func, targets,
++                                NULL);
+ 
+    return VK_SUCCESS;
+ }
+ 
+-#ifndef SW_SYNC_IOC_CREATE_FENCE
+-struct sw_sync_create_fence_data {
+-   __u32 value;
+-   char name[32];
+-   __s32 fence;
+-};
+-#define SW_SYNC_IOC_MAGIC 'W'
+-#define SW_SYNC_IOC_CREATE_FENCE _IOWR(SW_SYNC_IOC_MAGIC, 0, struct sw_sync_create_fence_data)
+-#define SW_SYNC_IOC_INC          _IOW(SW_SYNC_IOC_MAGIC, 1, __u32)
+-#endif
+-
+-static void *
+-kbase_export_signaler_thread(void *arg)
+-{
+-   struct {
+-      struct vk_device *device;
+-      struct kbase_cpu_sync *ks;
+-      int timeline_fd;
+-   } *ctx = arg;
+-
+-   struct vk_sync_wait wait = {
+-      .sync = &ctx->ks->sync,
+-      .wait_value = 0,
+-   };
+-
+-   VkResult res = kbase_cpu_sync_wait_many(ctx->device, 1, &wait,
+-                                           VK_SYNC_WAIT_COMPLETE,
+-                                           0xFFFFFFFFFFFFFFFFULL);
+-   if (res == VK_SUCCESS) {
+-      uint32_t inc = 1;
+-      ioctl(ctx->timeline_fd, SW_SYNC_IOC_INC, &inc);
+-   }
+-
+-   close(ctx->timeline_fd);
+-   free(ctx);
+-   return NULL;
+-}
+-
+ static VkResult
+ kbase_cpu_sync_export_sync_file(struct vk_device *device,
+                                 struct vk_sync *sync,
+                                 int *sync_file)
+ {
+    struct kbase_cpu_sync *ks = container_of(sync, struct kbase_cpu_sync, sync);
++   struct panvk_device *dev = to_panvk_device(device);
++   uint64_t addrs[PANVK_KBASE_SYNC_TARGET_COUNT];
++   uint64_t vals[PANVK_KBASE_SYNC_TARGET_COUNT];
++   unsigned count = 0;
++   int fd;
+ 
+-   /* If already signaled, return an already-signaled sync_file FD using sw_sync */
+-   int timeline_fd = open("/dev/sw_sync", O_RDWR | O_CLOEXEC);
+-   if (timeline_fd < 0) {
+-      /* Unrooted Android has no /dev/sw_sync. Block until the CPU sync
+-       * completes and return -1, which Vulkan defines as "already signaled"
+-       * for sync-fd export. */
+-      struct vk_sync_wait wait = { .sync = &ks->sync, .wait_value = 0 };
+-      VkResult res = kbase_cpu_sync_wait_many(device, 1, &wait,
+-                                              VK_SYNC_WAIT_COMPLETE,
+-                                              UINT64_MAX);
+-      if (res != VK_SUCCESS)
+-         return res;
+-      *sync_file = -1;
+-      return VK_SUCCESS;
+-   }
+-
+-   struct sw_sync_create_fence_data create_fence = {
+-      .value = 1,
+-      .name = "panvk_signal_fence",
+-      .fence = -1,
+-   };
+-
+-   if (ioctl(timeline_fd, SW_SYNC_IOC_CREATE_FENCE, &create_fence) < 0) {
+-      close(timeline_fd);
+-      return vk_errorf(device, VK_ERROR_OUT_OF_HOST_MEMORY,
+-                       "SW_SYNC_IOC_CREATE_FENCE failed: %m");
+-   }
++   VkResult result =
++      kbase_cpu_sync_wait_one(device, ks, VK_SYNC_WAIT_PENDING, UINT64_MAX);
++   if (result != VK_SUCCESS)
++      return result;
+ 
+    mtx_lock(&ks->mutex);
+-   bool already_signaled = (ks->state == KBASE_CPU_SYNC_SIGNALED);
++   if (ks->state == KBASE_CPU_SYNC_PENDING ||
++       ks->state == KBASE_CPU_SYNC_WAITING) {
++      if (ks->pending_wait == kbase_sync_file_wait_func) {
++         struct kbase_sync_file_waiter *waiter = ks->pending_data;
++         fd = dup(waiter->fd);
++         mtx_unlock(&ks->mutex);
++         goto out;
++      }
++      for (unsigned i = 0; i < PANVK_KBASE_SYNC_TARGET_COUNT; i++) {
++         if (!ks->targets[i])
++            continue;
++         if (!ks->target_addrs[i]) {
++            count = UINT32_MAX;
++            break;
++         }
++         addrs[count] = ks->target_addrs[i];
++         vals[count++] = ks->targets[i] - 1;
++      }
++   }
+    mtx_unlock(&ks->mutex);
+ 
+-   if (already_signaled) {
+-      uint32_t inc = 1;
+-      ioctl(timeline_fd, SW_SYNC_IOC_INC, &inc);
+-      close(timeline_fd);
+-      *sync_file = create_fence.fence;
+-      return VK_SUCCESS;
++   if (count == UINT32_MAX) {
++      result = kbase_cpu_sync_wait_one(device, ks, VK_SYNC_WAIT_COMPLETE,
++                                       UINT64_MAX);
++      if (result != VK_SUCCESS)
++         return result;
++      count = 0;
+    }
+ 
+-   /* Spawn worker thread to signal fence when CPU sync completes */
+-   pthread_t thread;
+-   typedef void *(*pthread_func)(void *);
+-
+-   struct {
+-      struct vk_device *device;
+-      struct kbase_cpu_sync *ks;
+-      int timeline_fd;
+-   } *ctx = malloc(sizeof(*ctx));
+-
+-   ctx->device = device;
+-   ctx->ks = ks;
+-   ctx->timeline_fd = timeline_fd;
+-
+-   if (pthread_create(&thread, NULL, (pthread_func)kbase_export_signaler_thread, ctx) != 0) {
+-      free(ctx);
+-      close(create_fence.fence);
+-      close(timeline_fd);
+-      return vk_errorf(device, VK_ERROR_OUT_OF_HOST_MEMORY, "pthread_create failed");
++   fd = kbase_kmod_csf_export_cqs64_fence(dev->kmod.dev, addrs, vals, count);
++
++out:
++   if (fd < 0) {
++      if (errno == EMFILE || errno == ENFILE)
++         return vk_errorf(device, VK_ERROR_TOO_MANY_OBJECTS,
++                          "sync_file export failed: %m");
++      /* Fall back to synchronous CPU wait + -1 on non-CSF/restricted kernels. */
++      if (errno == ENOTSUP || errno == ENOENT || errno == EINVAL) {
++         struct vk_sync_wait wait = { .sync = &ks->sync, .wait_value = 0 };
++         VkResult res = kbase_cpu_sync_wait_many(device, 1, &wait,
++                                                 VK_SYNC_WAIT_COMPLETE,
++                                                 UINT64_MAX);
++         if (res != VK_SUCCESS)
++            return res;
++         *sync_file = -1;
++         return VK_SUCCESS;
++      }
++      return vk_errorf(device, VK_ERROR_OUT_OF_HOST_MEMORY,
++                       "sync_file export failed: %m");
+    }
+-   pthread_detach(thread);
+ 
+-   *sync_file = create_fence.fence;
++   *sync_file = fd;
+    return VK_SUCCESS;
+ }
+ 
+@@ -1123,6 +1097,8 @@
+    uint32_t sync_type_count = 0;
+ 
+    device->drm_syncobj_type = kbase_cpu_sync_type;
++   if (pan_arch(device->kmod.dev->props.gpu_id) < 10)
++      device->drm_syncobj_type.export_sync_file = NULL;
+ 
+    /* Binary CPU sync first (fences need a binary type with CPU_RESET),
+     * software timeline emulation second (timeline semaphores).  Submitted
+diff --git a/src/panfrost/vulkan/panvk_physical_device.h b/src/panfrost/vulkan/panvk_physical_device.h
+--- a/src/panfrost/vulkan/panvk_physical_device.h
++++ b/src/panfrost/vulkan/panvk_physical_device.h
+@@ -114,7 +114,8 @@
+ 
+ void panvk_kbase_sync_set_pending(
+    struct vk_sync *sync, void *data, panvk_kbase_sync_wait_func wait,
+-   const uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT]);
++   const uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT],
++   const uint64_t target_addrs[PANVK_KBASE_SYNC_TARGET_COUNT]);
+ #endif
+ 
+ void panvk_physical_device_finish(struct panvk_physical_device *device);

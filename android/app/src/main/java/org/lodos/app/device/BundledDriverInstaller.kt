@@ -12,9 +12,8 @@ import java.security.MessageDigest
  * Installs the opt-in PanVK driver bundled under `assets/panvk/` into `<filesDir>/gpu/panvk/`
  * (T190). Pure Kotlin, no Android imports: the caller passes the asset names and an opener.
  *
- * Ownership: a driver the user imported via Settings is never overwritten. The marker file
- * `.source` records the owner (`source=user` or `source=bundled`). Files with no marker are a
- * legacy user import (written before the marker existed) and count as user-owned.
+ * The marker file `.source` records the owner (`source=user` or `source=bundled`). A bundled
+ * manifest is authoritative: stale and legacy copies are refreshed to the APK's exact build.
  *
  * Install: the library is copied to a temp name and its ELF header is checked with
  * [DriverImport.validateLib]; the ICD json is checked and rewritten with [DriverImport.validateIcd].
@@ -114,8 +113,6 @@ class BundledDriverInstaller(
         if (libAsset == null || icdCandidates.size != 1) {
             return Outcome.Rejected("bundled driver incomplete: need ${GuestGpuEnv.PANVK_LIB} and one *icd*.json")
         }
-        if (ownedByUser()) return Outcome.UserDriver
-
         val icdText = try {
             openAsset(icdCandidates.single()).use { String(it.readBytes(), Charsets.UTF_8) }
         } catch (e: IOException) {
@@ -130,6 +127,10 @@ class BundledDriverInstaller(
         if (manifest != null && isCurrentByManifest(manifest, icdBytes.size.toLong())) {
             return Outcome.Unchanged
         }
+        // Preserve a deliberately imported user driver only when this APK has no manifest.
+        // With a manifest, the app must repair stale/unmarked files and ensure the exact
+        // bundled SHA is what the guest loads (T390).
+        if (manifest == null && readMarker("source") == SOURCE_USER) return Outcome.UserDriver
 
         targetDir.mkdirs()
         val libTmp = File(targetDir, libFile.name + ".tmp")
@@ -194,12 +195,25 @@ class BundledDriverInstaller(
     private fun isCurrentByManifest(m: Manifest, icdSize: Long): Boolean =
         readMarker("source") == SOURCE_BUNDLED && libFile.isFile && icdFile.isFile &&
             libFile.length() == m.libBytes && icdFile.length() == icdSize &&
-            readMarker(KEY_SHA) == m.libSha256
+            sha256File(libFile) == m.libSha256
 
     /** Legacy check (no manifest): installed bundled files already have these sizes. */
     private fun isCurrentLegacy(libSize: Long, icdSize: Long): Boolean =
         readMarker("source") == SOURCE_BUNDLED && libFile.isFile && icdFile.isFile &&
             libFile.length() == libSize && icdFile.length() == icdSize
+
+    private fun sha256File(file: File): String? = try {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        hex(digest.digest())
+    } catch (_: IOException) { null }
 
     private fun readMarker(key: String): String? = readMarkerKey(markerFile, key)
 

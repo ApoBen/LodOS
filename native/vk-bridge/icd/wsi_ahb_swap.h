@@ -26,6 +26,9 @@ struct wsi_ahb_swap {
  * n>AHB_WSI_CLIENT_MAX_SLOTS, w/h==0). */
 int  wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
                          uint32_t h, uint32_t n);
+/* Direct-render consumers import slots as dma-bufs and do not CPU-map them. */
+int  wsi_ahb_swap_create_dmabuf(struct wsi_ahb_swap *s, uint32_t surface_id,
+                                uint32_t w, uint32_t h, uint32_t n);
 /* Frees slots (ahb_wsi_client_free), unmaps slot mappings, destroys select
  * result; idempotent. */
 void wsi_ahb_swap_destroy(struct wsi_ahb_swap *s);

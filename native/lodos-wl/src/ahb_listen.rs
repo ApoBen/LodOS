@@ -22,9 +22,6 @@ use std::{
 use crate::ahb_pool::MemfdAllocator;
 use crate::ahb_server::{serve, AhbConnection, PresentSink, PresentedFrame};
 
-/// Maximum number of AHB connections to serve simultaneously.
-const MAX_CONN_LIMIT: usize = 4;
-
 /// Counter for AHB_WSI_CONN debug messages.
 static CONN_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -126,6 +123,15 @@ fn composite_headless(buf: &crate::ahb_pool::AllocatedBuffer) {
 #[derive(Clone)]
 struct ImmediateReleaseSink {
     slot_counter: Arc<AtomicUsize>,
+    /// T389: slots are AHardwareBuffers shown via ASurfaceControl instead of being dropped/copied.
+    zc: bool,
+}
+
+/// App session on Android (no headless framebuffer, no test allocator overrides) uses real AHBs.
+fn zero_copy_display() -> bool {
+    cfg!(all(target_os = "android", not(feature = "headless")))
+        && env::var_os("LODOS_AHB_DMAHEAP").is_none()
+        && env::var_os("LODOS_AHB_UDMABUF").is_none()
 }
 
 impl PresentSink for ImmediateReleaseSink {
@@ -139,7 +145,7 @@ impl PresentSink for ImmediateReleaseSink {
         }
 
         // T257: checksum first presented frame of the process and every 60th (env-overridable) frame
-        if frame_num.is_multiple_of(sum_interval()) {
+        if !self.zc && frame_num.is_multiple_of(sum_interval()) {
             match slot_checksum(frame.buffer) {
                 Ok(sum) => eprintln!("AHB_WSI_SUM slot={} sum={:016x}", slot_id, sum),
                 Err(e) => eprintln!("AHB_WSI_SUM slot={} err={}", slot_id, e),
@@ -148,6 +154,13 @@ impl PresentSink for ImmediateReleaseSink {
 
         #[cfg(feature = "headless")]
         composite_headless(frame.buffer);
+
+        #[cfg(target_os = "android")]
+        if self.zc {
+            crate::ahb_zc::present(frame.buffer, frame.acquire_fence)?;
+            crate::note_frame_posted();
+            crate::ahb_zc::count_frame();
+        }
 
         // Release immediately (headless copies synchronously above)
         self.slot_counter.fetch_add(1, Ordering::Relaxed);
@@ -166,7 +179,13 @@ pub fn run_listener_at(path: &Path) -> Result<JoinHandle<()>, String> {
 
     let sink = ImmediateReleaseSink {
         slot_counter: Arc::new(AtomicUsize::new(0)),
+        zc: zero_copy_display(),
     };
+    if !sink.zc && cfg!(target_os = "android") {
+        crate::ahb_zc::fallback(
+            "LODOS_AHB_DMAHEAP/UDMABUF or headless build overrides the AHB allocator",
+        );
+    }
 
     let handle = thread::Builder::new()
         .name("ahb-wsi-listener".into())
@@ -193,16 +212,25 @@ pub fn run_listener_at(path: &Path) -> Result<JoinHandle<()>, String> {
                 let n = CONN_COUNTER.fetch_add(1, Ordering::SeqCst) + 1;
                 eprintln!("AHB_WSI_CONN n={n}");
 
-                if n > MAX_CONN_LIMIT {
-                    drop(conn_fd);
-                    continue;
-                }
-
                 #[cfg(any(target_os = "linux", target_os = "android"))]
                 // bionic is linux too: AHB serve + allocators must build on the phone
                 {
-                    let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink.clone());
-                    if let Err(e) = serve(conn_fd.as_fd(), &mut conn) {
+                    let res = if sink.zc {
+                        #[cfg(target_os = "android")]
+                        {
+                            let mut conn = AhbConnection::with_defaults(
+                                crate::ahb_zc::AhbAllocator,
+                                sink.clone(),
+                            );
+                            serve(conn_fd.as_fd(), &mut conn)
+                        }
+                        #[cfg(not(target_os = "android"))]
+                        unreachable!("zero_copy_display() is android-only")
+                    } else {
+                        let mut conn = AhbConnection::with_defaults(MemfdAllocator, sink.clone());
+                        serve(conn_fd.as_fd(), &mut conn)
+                    };
+                    if let Err(e) = res {
                         eprintln!("AHB_WSI_CONN n={} session error: {}", n, e);
                     }
                 }
@@ -352,7 +380,7 @@ mod tests {
         // Wait for Hello reply
         let (reply, fds) = recv_msg(client_sock.as_fd()).expect("recv hello");
         assert_eq!(reply.opcode, Opcode::Hello);
-        assert_eq!(reply.slot_id, 3, "should negotiate to max_slots=3");
+        assert_eq!(reply.slot_id, 4, "should negotiate to max_slots=4");
         assert!(fds.is_empty());
 
         // Send AllocSlot for 3 slots

@@ -13,7 +13,7 @@ WORK=build/phone-artcraft
 mkdir -p "$WORK" docs/screens
 
 # Build and install the deb package
-APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apK"
+APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 (cd android && ./gradlew -q :app:assembleDebug) || { echo "BUILD_FAILED"; exit 1; }
 adb install -r "$APK" || { echo "INSTALL_FAILED"; exit 1; }
 RUN() { adb shell "run-as org.lodos.app sh -c '$1'" | tr -d '\r'; return "${PIPESTATUS[0]}"; }

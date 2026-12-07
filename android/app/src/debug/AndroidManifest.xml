@@ -4,6 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- T103 device harness: allow adb shell to invoke the real Start action. -->
     <application>
+        <activity android:name=".WineLauncherActivity" android:exported="true" />
         <service android:name=".session.GuestSessionService" android:exported="true"
             tools:replace="android:exported" />
     </application>

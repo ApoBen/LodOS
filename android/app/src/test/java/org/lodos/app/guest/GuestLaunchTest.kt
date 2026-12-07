@@ -40,6 +40,13 @@ class GuestLaunchTest {
         val s = spec(cmd = listOf("/bin/sh", "-c", "id")).copy(
             runner = GuestRunner.TAWCROOT,
             identity = GuestIdentity.LODOS,
+            maliPresent = true,
+            settingsEnv = mapOf("LODOS_GPU_DRIVER" to "panvk"),
+            extraBinds = listOf(
+                "/files/run/audio.sock" to GuestLaunch.GUEST_AUDIO_SOCKET,
+                "/files/display/wayland-0" to "/run/lodos-host/wayland-0",
+                "/files/display/ahb-wsi.sock" to "/run/lodos-host/ahb-wsi.sock",
+            ),
         )
         val a = GuestLaunch.buildArgv(s)
         assertEquals("/nlib/libtawcroot.so", a[0])
@@ -47,6 +54,10 @@ class GuestLaunchTest {
         assertTrue("-r" in a)
         assertTrue(a.hasBind("/dev:/dev"))
         assertTrue(a.hasBind("/proc:/proc"))
+        assertTrue(a.hasBind("/files/display:/run/lodos-host"))
+        assertFalse(a.any { it.contains("/dev/mali0") || it.contains("audio.sock") || it.contains("proc_stat") })
+        assertTrue("--" in a)
+        assertEquals("/usr/bin/env", a[a.indexOf("--") + 1])
         assertEquals(listOf("/bin/sh", "-c", "id"), a.takeLast(3))
         assertFalse(GuestLaunch.hostEnv(s).keys.any { it.startsWith("PROOT_") })
     }

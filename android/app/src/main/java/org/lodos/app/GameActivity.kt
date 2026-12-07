@@ -1,0 +1,575 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
+package org.lodos.app
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Color
+import android.hardware.input.InputManager
+import android.os.Bundle
+import android.system.Os
+import android.util.Log
+import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.widget.Button
+import android.widget.FrameLayout
+import com.winlator.PrefManager
+import com.winlator.alsaserver.ALSAClient
+import com.winlator.box86_64.Box86_64Preset
+import com.winlator.box86_64.Box86_64PresetManager
+import com.winlator.container.Container
+import com.winlator.contents.ContentsManager
+import com.winlator.core.DXVKHelper
+import com.winlator.core.DefaultVersion
+import com.winlator.core.FileUtils
+import com.winlator.core.GPUInformation
+import com.winlator.core.OnExtractFileListener
+import com.winlator.core.ProcessHelper
+import com.winlator.core.SharedComponents
+import com.winlator.core.TarCompressorUtils
+import com.winlator.core.WineInfo
+import com.winlator.core.envvars.EnvVars
+import com.winlator.fexcore.FEXCorePreset
+import org.lodos.app.game.GameLaunchConfig
+import org.lodos.app.game.GameProfile
+import com.winlator.inputcontrols.ControllerManager
+import com.winlator.inputcontrols.ControlsProfile
+import com.winlator.inputcontrols.ExternalController
+import com.winlator.inputcontrols.InputControlsManager
+import com.winlator.renderer.VulkanRenderer
+import com.winlator.widget.FrameRating
+import com.winlator.widget.InputControlsView
+import com.winlator.widget.TouchpadView
+import com.winlator.widget.XServerView
+import com.winlator.winhandler.WinHandler
+import com.winlator.xconnector.UnixSocketConfig
+import com.winlator.xenvironment.ImageFs
+import com.winlator.xenvironment.XEnvironment
+import com.winlator.xenvironment.components.ALSAServerComponent
+import com.winlator.xenvironment.components.BionicProgramLauncherComponent
+import com.winlator.xenvironment.components.NetworkInfoUpdateComponent
+import com.winlator.xenvironment.components.SysVSharedMemoryComponent
+import com.winlator.xenvironment.components.WineRequestComponent
+import com.winlator.xenvironment.components.XServerComponent
+import com.winlator.xserver.Keyboard
+import com.winlator.xserver.ScreenInfo
+import com.winlator.xserver.Window
+import com.winlator.xserver.WindowManager
+import com.winlator.xserver.XServer
+import org.lodos.app.hud.PerformanceHudView
+import org.lodos.app.hud.SystemMetrics
+import org.lodos.app.launcher.GameLaunchContract
+import java.io.File
+import java.util.concurrent.Executors
+
+/** GameNative Bionic launcher, Vulkan XServer view, and vendored inputcontrols host. */
+class GameActivity : Activity() {
+    private val io = Executors.newSingleThreadExecutor()
+    private lateinit var environment: XEnvironment
+    private lateinit var xServer: XServer
+    private lateinit var xServerView: XServerView
+    private lateinit var touchpadView: TouchpadView
+    private lateinit var inputControlsView: InputControlsView
+    private lateinit var vpadToggleButton: Button
+    private lateinit var keyboard: Keyboard
+    private lateinit var launcher: BionicProgramLauncherComponent
+    private lateinit var performanceHud: PerformanceHudView
+    private lateinit var frameRating: FrameRating
+    private var defaultProfile: ControlsProfile? = null
+    private var controlsVisible = false
+    private var inputManager: InputManager? = null
+    private var inputDeviceListener: InputManager.InputDeviceListener? = null
+    private var slotsChangedListener: ControllerManager.OnSlotsChangedListener? = null
+    private val hudHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val metrics = SystemMetrics()
+    private var previousFrames = 0L
+    private var previousSampleNs = 0L
+    private var startNs = 0L
+    private var renderingStarted = false
+    private var totalSamples = 0
+    private var fpsTotal = 0.0
+    private val hudRefresh = object : Runnable {
+        override fun run() {
+            if (!::frameRating.isInitialized) return
+            val now = System.nanoTime()
+            val frames = frameRating.totalFrames
+            val elapsed = now - previousSampleNs
+            val rawFps = if (previousSampleNs != 0L && elapsed > 0 && frames >= previousFrames)
+                (frames - previousFrames) * 1_000_000_000.0 / elapsed else null
+            if (!renderingStarted && rawFps != null && rawFps >= 20.0) renderingStarted = true
+            val fps = if (renderingStarted) rawFps else null
+            if (fps != null) {
+                totalSamples++
+                fpsTotal += fps
+                Log.i(TAG, "FPS_SAMPLE=${"%.2f".format(java.util.Locale.US, fps)}")
+            }
+            previousFrames = frames
+            previousSampleNs = now
+            val frameMs = if (fps != null && fps > 0.0) 1000.0 / fps else null
+            performanceHud.render(fps, frameMs, metrics, metrics.cpuLoadPercent())
+            hudHandler.postDelayed(this, 1000)
+        }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Must run before WinHandler loads libevshim.so so Java and Wine mmap the same gamepad_shm dir.
+        Os.setenv("EVSHIM_BASE_PATH", applicationContext.filesDir.absolutePath, true)
+        val launchConfig = GameLaunchConfig.parse(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE))
+        launchConfig.appliedLogLines().forEach { Log.i(TAG, it) }
+        PrefManager.init(this)
+        val controllerManager = ControllerManager.getInstance()
+        controllerManager.init(this)
+        controllerManager.scanForDevices()
+        controllerManager.autoAssignConnectedDevices()
+
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        window.decorView.systemUiVisibility = 5894 or 512 or 1024
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        val root = FrameLayout(this)
+        val screen = ScreenInfo(launchConfig.width, launchConfig.height)
+        xServer = XServer(screen, false)
+        xServer.pointer.setPosition(screen.width / 2, screen.height / 2)
+        xServer.windowManager.addOnWindowModificationListener(object : WindowManager.OnWindowModificationListener {
+            override fun onMapWindow(window: Window) { Log.i(TAG, "HADES_WINDOW=1 mapped=${window.handle}") }
+        })
+        xServerView = XServerView(this, xServer, "vulkan")
+        xServer.setRenderer(xServerView.renderer)
+        val winHandler = WinHandler(xServer, xServerView)
+        xServer.setWinHandler(winHandler)
+        frameRating = FrameRating(this)
+        xServerView.renderer.setFrameRating(frameRating)
+        root.addView(xServerView, FrameLayout.LayoutParams(-1, -1))
+
+        touchpadView = TouchpadView(this, xServer, true).apply {
+            setMoveCursorToTouchpoint(PrefManager.getBoolean("move_cursor_to_touchpoint", false))
+        }
+        root.addView(touchpadView, FrameLayout.LayoutParams(-1, -1))
+        keyboard = Keyboard(xServer)
+
+        val inputControlsManager = InputControlsManager(this)
+        val profiles = inputControlsManager.getProfiles(false)
+        defaultProfile = inputControlsManager.getProfile(launchConfig.controlsProfileId)
+            ?: inputControlsManager.getProfile(0)
+            ?: profiles.getOrNull(2)
+            ?: profiles.firstOrNull()
+        inputControlsView = InputControlsView(this).apply {
+            setXServer(this@GameActivity.xServer)
+            setTouchpadView(this@GameActivity.touchpadView)
+            setOverlayOpacity(InputControlsView.DEFAULT_OVERLAY_OPACITY)
+            defaultProfile?.let { prof ->
+                prof.loadControllers()
+                setProfile(prof)
+            }
+        }
+        winHandler.setInputControlsView(inputControlsView)
+        root.addView(inputControlsView, FrameLayout.LayoutParams(-1, -1))
+
+        vpadToggleButton = Button(this).apply {
+            text = "PAD"
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            setBackgroundColor(0x88222222.toInt())
+            setPadding(20, 8, 20, 8)
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            isAllCaps = false
+            setOnClickListener { setControlsVisible(!controlsVisible) }
+        }
+        val toggleParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+            topMargin = 12
+        }
+        root.addView(vpadToggleButton, toggleParams)
+
+        performanceHud = PerformanceHudView(this, GPUInformation.getRenderer(this)).apply {
+            visibility = if (launchConfig.mangohud) View.VISIBLE else View.GONE
+        }
+        root.addView(performanceHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+        setContentView(root)
+
+        registerInputDeviceListeners(controllerManager)
+        inputControlsView.post {
+            controllerManager.scanForDevices()
+            val hasPhysicalController = controllerManager.getDetectedDevices().isNotEmpty()
+            Log.i(TAG, "INPUT_CONTROLLER_COUNT=${controllerManager.getDetectedDevices().size}")
+            val showControls = launchConfig.showControls
+                ?: intent.getBooleanExtra("show_controls", !hasPhysicalController)
+            setControlsVisible(showControls)
+        }
+
+        val exePath = intent.getStringExtra(GameLaunchContract.EXTRA_EXE)
+        val extraArgs = intent.getStringArrayExtra(GameLaunchContract.EXTRA_ARGS)?.toList().orEmpty()
+        val gameName = intent.getStringExtra(GameLaunchContract.EXTRA_NAME)?.takeIf { it.isNotBlank() } ?: "Hades"
+        val extraEnv = intent.getBundleExtra(GameLaunchContract.EXTRA_ENV)
+        val game = exePath?.let { File(it).also { f -> check(f.isFile) { "Executable is not readable: $f" } } }
+        com.winlator.core.ProcessHelper.addDebugCallback { line -> Log.i(TAG, "WINE: $line") }
+        (xServerView.renderer as? VulkanRenderer)?.apply {
+            setVkPresentMode(2)
+            setUnviewableWMClasses("explorer.exe")
+            if (game != null) forceFullscreenWMClass = game.name
+            val effectId = if (launchConfig.upscaleMode == GameProfile.UPSCALE_FSR) {
+                VulkanRenderer.EFFECT_FSR
+            } else {
+                VulkanRenderer.EFFECT_NONE
+            }
+            setEffect(effectId, 0.2f, VulkanRenderer.SCALE_FIT)
+        }
+        val context = object : ContextWrapper(this) {
+            override fun getFilesDir() = File(super.getFilesDir(), "gn")
+        }
+        val imageFs = ImageFs.find(context)
+        val prefix = File(imageFs.home_path, ".wine")
+        val wineRoot = File(filesDir, "gn/wine")
+        check(File(imageFs.winePath, "bin/wine").canExecute()) { "T440 Proton runtime is not staged" }
+        check(File(imageFs.rootDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json").isFile) { "GameNative system Vulkan wrapper is not staged" }
+
+        val manager = ContentsManager(context)
+        val profile = manager.getProfileByEntryName(launchConfig.wineVersion)
+            ?: manager.getProfileByEntryName("proton-11.0-2-arm64ec-13")
+        val container = Container("lodos-hades")
+        container.name = gameName
+        container.setContainerVariant(Container.BIONIC)
+        container.setScreenSize(launchConfig.resolution)
+        container.setRootDir(File(imageFs.home_path))
+        container.setWineVersion(launchConfig.wineVersion)
+        container.setEmulator(launchConfig.emulator)
+        container.setBox64Preset(launchConfig.box64Preset)
+        container.setFEXCorePreset(launchConfig.fexcorePreset)
+        container.setGraphicsDriver(launchConfig.graphicsDriver)
+        container.setDXWrapper(if (launchConfig.dxvkVersion == "none") "none" else "dxvk")
+        container.setDXWrapperConfig(launchConfig.dxvkConfigString())
+        container.setExecArgs("")
+
+        val guestExe = if (game != null) {
+            val escapedExe = "Z:${game.absolutePath.replace(" ", "\\ ")}"
+            val escapedArgs = extraArgs.joinToString(" ") { it.replace(" ", "\\ ") }
+            if (escapedArgs.isNotEmpty()) "wine explorer /desktop=shell,$screen $escapedExe $escapedArgs"
+            else "wine explorer /desktop=shell,$screen $escapedExe"
+        } else {
+            "wine explorer /desktop=shell,$screen winecfg"
+        }
+        launcher = BionicProgramLauncherComponent(manager, profile).apply {
+            setContainer(container)
+            setWineInfo(WineInfo("proton", "11.0", "2", "arm64ec", wineRoot.path))
+            setWoW64Mode(true)
+            setBox64Preset(launchConfig.box64Preset)
+            setFEXCorePreset(launchConfig.fexcorePreset)
+            setWorkingDir(game?.parentFile ?: imageFs.rootDir)
+            setGuestExecutable(guestExe)
+            setEnvVars(EnvVars().apply {
+                extraEnv?.keySet()?.forEach { key ->
+                    extraEnv.getString(key)?.takeIf { it.isNotEmpty() }?.let { put(key, it) }
+                }
+                put("WINEPREFIX", prefix.path)
+                put("DISPLAY", ":0")
+                put("WINEESYNC", "1")
+                put("EVSHIM_BASE_PATH", applicationContext.filesDir.absolutePath)
+                put("SDL_XINPUT_ENABLED", "1")
+                put("SDL_DIRECTINPUT_ENABLED", "1")
+                put("SDL_JOYSTICK_HIDAPI", "1")
+                put("SDL_JOYSTICK_WGI", "0")
+                put("SDL_JOYSTICK_RAWINPUT", "0")
+                put("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1")
+                put("SDL_HINT_FORCE_RAISEWINDOW", "0")
+                put("SDL_ALLOW_TOPMOST", "0")
+                put("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1")
+                put("ANDROID_ALSA_SERVER", imageFs.rootDir.path + UnixSocketConfig.ALSA_SERVER_PATH)
+                put("ANDROID_ASERVER_USE_SHM", "true")
+                put("MESA_VK_WSI_PRESENT_MODE", "mailbox")
+                put("WRAPPER_MAX_IMAGE_COUNT", "0")
+                put("WRAPPER_VK_VERSION", "1.3.${com.winlator.core.GPUHelper.vkVersionPatch()}")
+                put("WRAPPER_EXTENSION_BLACKLIST", "")
+                put("WRAPPER_RESOURCE_TYPE", "auto")
+                put("WRAPPER_DISABLE_PRESENT_WAIT", "0")
+                put("ENABLE_BCN_COMPUTE", "1")
+                put("BCN_COMPUTE_AUTO", "1")
+                put("WRAPPER_EMULATE_BCN", "3")
+                put("WRAPPER_USE_BCN_CACHE", "1")
+                put("WRAPPER_BCN_GPU", "0")
+                put("WRAPPER_ASTC_BLOCK", "8x8")
+                put("GALLIUM_DRIVER", "zink")
+                put("LIBGL_KOPPER_DISABLE", "true")
+                put("LD_LIBRARY_PATH", "${imageFs.libDir}:/system/lib64:${wineRoot.path}/lib")
+                put("VK_ICD_FILENAMES", File(imageFs.rootDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json").path)
+                put("WINE_NO_DUPLICATE_EXPLORER", "1")
+                put("WINE_DISABLE_FULLSCREEN_HACK", "1")
+                put("DXVK_LOG_LEVEL", "none")
+                put("WINEDEBUG", "err+seh")
+                applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
+            })
+            setTerminationCallback { status -> Log.i(TAG, "GUEST_EXIT=$status") }
+        }
+        environment = XEnvironment(context, imageFs).apply {
+            addComponent(SysVSharedMemoryComponent(xServer, UnixSocketConfig.createSocket(imageFs.rootDir.path, UnixSocketConfig.SYSVSHM_SERVER_PATH)))
+            addComponent(XServerComponent(xServer, UnixSocketConfig.createSocket(imageFs.rootDir.path, UnixSocketConfig.XSERVER_PATH)))
+            addComponent(ALSAServerComponent(UnixSocketConfig.createSocket(imageFs.rootDir.path, UnixSocketConfig.ALSA_SERVER_PATH), ALSAClient.Options.fromKeyValueSet(null)))
+            addComponent(NetworkInfoUpdateComponent())
+            addComponent(launcher)
+            addComponent(WineRequestComponent())
+        }
+        io.execute {
+            try {
+                winHandler.start()
+                environment.startEnvironmentComponents()
+                startNs = System.nanoTime()
+                val gpuName = GPUInformation.getRenderer(this).replace(" ", "_")
+                Log.i(TAG, "HADES_LAUNCH=1 RES=${launchConfig.resolution} GPU=$gpuName")
+                runOnUiThread { hudHandler.post(hudRefresh) }
+                Thread.sleep(2000)
+                xServerView.renderer.let { (it as? VulkanRenderer)?.dumpRendererInfo() }
+            } catch (e: Exception) {
+                Log.e(TAG, "HADES_LAUNCH=0", e)
+            }
+        }
+    }
+
+    private fun applyLaunchSettings(
+        gnContext: Context,
+        imageFs: ImageFs,
+        wineRoot: File,
+        config: GameLaunchConfig,
+        guestExe: String,
+        envVars: EnvVars,
+    ) {
+        val windowsDir = File(imageFs.home_path, ".wine/drive_c/windows")
+        val system32Dir = File(windowsDir, "system32")
+        val unlinkListener = OnExtractFileListener { dest, _ ->
+            if (dest != null && FileUtils.isSymlink(dest)) dest.delete()
+            dest
+        }
+        val dxvkKv = DXVKHelper.parseConfig(config.dxvkConfigString())
+
+        if (config.dxvkVersion != "none") {
+            SharedComponents.extractAndLink(
+                gnContext,
+                "dxvk-${config.dxvkVersion}",
+                TarCompressorUtils.Type.ZSTD,
+                "dxwrapper/dxvk-${config.dxvkVersion}.tzst",
+                windowsDir,
+                unlinkListener,
+            )
+            DXVKHelper.setEnvVars(gnContext, dxvkKv, envVars)
+            if (config.dxvkVersion == "1.11.1-sarek") {
+                envVars.put("WRAPPER_NO_PATCH_OPCONSTCOMP", "1")
+            }
+            val cacheDir = File(imageFs.rootDir, ImageFs.CACHE_PATH).apply { mkdirs() }
+            envVars.put("DXVK_STATE_CACHE_PATH", cacheDir.absolutePath)
+        } else {
+            restoreWineDllLinks(wineRoot, system32Dir, listOf("d3d9.dll", "d3d10.dll", "d3d10_1.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll"))
+        }
+
+        if (config.vkd3dVersion != "none") {
+            SharedComponents.extractAndLink(
+                gnContext,
+                "vkd3d-${config.vkd3dVersion}",
+                TarCompressorUtils.Type.ZSTD,
+                "dxwrapper/vkd3d-${config.vkd3dVersion}.tzst",
+                windowsDir,
+                unlinkListener,
+            )
+            DXVKHelper.setVKD3DEnvVars(gnContext, dxvkKv, envVars)
+        } else {
+            restoreWineDllLinks(wineRoot, system32Dir, listOf("d3d12.dll", "d3d12core.dll"))
+        }
+
+        if (config.fpsCap > 0) {
+            envVars.put("DXVK_FRAME_RATE", config.fpsCap.toString())
+            envVars.put("MANGOHUD_CONFIG", "fps_limit=${config.fpsCap}")
+        }
+        if (config.mangohud) {
+            envVars.put("MANGOHUD", "1")
+        }
+        if (config.videoMemorySize != "0") {
+            envVars.put("WRAPPER_VMEM_MAX_SIZE", config.videoMemorySize)
+        }
+        if (config.gpuName != "Device") {
+            val spoofName = GPUInformation.getCardNameFromGPUName(gnContext, config.gpuName)
+            val spoofDev = GPUInformation.getDeviceIdFromGPUName(gnContext, config.gpuName)
+            val spoofVen = GPUInformation.getVendorIdFromGPUName(gnContext, config.gpuName)
+            if (spoofName.isNotEmpty()) envVars.put("WRAPPER_DEVICE_NAME", spoofName)
+            if (spoofDev.isNotEmpty()) envVars.put("WRAPPER_DEVICE_ID", spoofDev)
+            if (spoofVen.isNotEmpty()) envVars.put("WRAPPER_VENDOR_ID", spoofVen)
+        }
+        if (config.emulator.equals("Box64", ignoreCase = true)) {
+            SharedComponents.extractAndLink(
+                gnContext,
+                "wowbox64-${DefaultVersion.BOX64}",
+                TarCompressorUtils.Type.ZSTD,
+                "wowbox64/wowbox64-${DefaultVersion.BOX64}.tzst",
+                system32Dir,
+                unlinkListener,
+            )
+            envVars.putAll(Box86_64PresetManager.getEnvVars("box64", gnContext, config.box64Preset))
+            envVars.put("HODLL", "wowbox64.dll")
+        } else {
+            envVars.put("HODLL", "libwow64fex.dll")
+        }
+        if (config.cpuList.isNotBlank()) {
+            runCatching { ProcessHelper.getAffinityMaskAsHexString(config.cpuList) }.getOrNull()?.let { hexMask ->
+                envVars.put("GUEST_PROGRAM_LAUNCHER_COMMAND", "/system/bin/taskset $hexMask ${wineRoot.path}/bin/$guestExe")
+            }
+        }
+    }
+
+    private fun restoreWineDllLinks(wineRoot: File, system32Dir: File, dlls: List<String>) {
+        val archDllDir = File(wineRoot, "lib/wine/aarch64-windows")
+        for (dll in dlls) {
+            if (!File(archDllDir, dll).isFile) continue
+            val dst = File(system32Dir, dll)
+            if (dst.exists() || FileUtils.isSymlink(dst)) dst.delete()
+            FileUtils.symlink("../../../../../../opt/wine/lib/wine/aarch64-windows/$dll", dst.absolutePath)
+        }
+    }
+
+    private fun setControlsVisible(visible: Boolean) {
+        controlsVisible = visible
+        val profile = defaultProfile
+        if (visible && profile != null) {
+            if (!profile.isElementsLoaded && inputControlsView.width > 0 && inputControlsView.height > 0) {
+                profile.loadElements(inputControlsView)
+            }
+            inputControlsView.setProfile(profile)
+            inputControlsView.isShowTouchscreenControls = true
+            inputControlsView.visibility = View.VISIBLE
+            inputControlsView.requestFocus()
+            inputControlsView.invalidate()
+            if (profile.isVirtualGamepad) {
+                ControllerManager.getInstance().setSlotEnabled(0, true)
+                ControllerManager.getInstance().unassignSlot(0)
+                xServer.winHandler.refreshControllerMappings()
+            }
+            touchpadView.setSensitivity(profile.cursorSpeed)
+        } else {
+            inputControlsView.isShowTouchscreenControls = false
+            inputControlsView.visibility = View.GONE
+            inputControlsView.hideProfileForOverlay()
+            ControllerManager.getInstance().autoAssignConnectedDevices()
+            xServer.winHandler.refreshControllerMappingsForHotplug()
+            touchpadView.setSensitivity(ControlsProfile.DEFAULT_CURSOR_SPEED)
+            touchpadView.setPointerButtonLeftEnabled(true)
+            touchpadView.setPointerButtonRightEnabled(true)
+            inputControlsView.invalidate()
+        }
+        vpadToggleButton.alpha = if (visible) 0.9f else 0.55f
+    }
+
+    private fun registerInputDeviceListeners(controllerManager: ControllerManager) {
+        val slotsListener = ControllerManager.OnSlotsChangedListener {
+            inputControlsView.post { xServer.winHandler.refreshControllerMappingsForHotplug() }
+        }
+        slotsChangedListener = slotsListener
+        controllerManager.addOnSlotsChangedListener(slotsListener)
+
+        val im = getSystemService(Context.INPUT_SERVICE) as InputManager
+        inputManager = im
+        val deviceListener = object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = onDeviceChanged(deviceId, removed = false)
+            override fun onInputDeviceRemoved(deviceId: Int) = onDeviceChanged(deviceId, removed = true)
+            override fun onInputDeviceChanged(deviceId: Int) = onDeviceChanged(deviceId, removed = false)
+
+            private fun onDeviceChanged(deviceId: Int, removed: Boolean) {
+                if (removed) controllerManager.onDeviceDisconnected(deviceId) else controllerManager.onDeviceConnected(deviceId)
+                controllerManager.scanForDevices()
+                controllerManager.autoAssignConnectedDevices()
+                val hasPhysical = controllerManager.getDetectedDevices().isNotEmpty()
+                if (hasPhysical && controlsVisible) {
+                    runOnUiThread { setControlsVisible(false) }
+                } else {
+                    xServer.winHandler.refreshControllerMappingsForHotplug()
+                }
+            }
+        }
+        inputDeviceListener = deviceListener
+        im.registerInputDeviceListener(deviceListener, null)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val device = event.device
+        val isGamepad = ExternalController.isGameController(device)
+        val isKeyboard = Keyboard.isKeyboardDevice(device)
+        var handled = false
+        if (isGamepad && device != null) {
+            val winHandler = xServer.winHandler
+            val cm = ControllerManager.getInstance()
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && cm.noteGamepadButton(device.id)) {
+                winHandler.refreshControllerMappingsForHotplug()
+            }
+            val assignedSlot = cm.getSlotForDevice(device.id)
+            if (assignedSlot > 0) {
+                handled = winHandler.onKeyEvent(event)
+            } else {
+                winHandler.setCurrentController(device.id)
+                handled = inputControlsView.onKeyEvent(event)
+                if (!handled) handled = winHandler.onKeyEvent(event)
+            }
+        }
+        if (!handled && isKeyboard) {
+            handled = if (device?.isVirtual == true) keyboard.onVirtualKeyEvent(event) else keyboard.onKeyEvent(event)
+        }
+        return if (handled) true else super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        val device = event.device
+        if (ExternalController.isGameController(device) && device != null) {
+            val winHandler = xServer.winHandler
+            val cm = ControllerManager.getInstance()
+            cm.noteGamepadActivity(event)
+            val assignedSlot = cm.getSlotForDevice(device.id)
+            val handled = if (assignedSlot > 0) {
+                winHandler.onGenericMotionEvent(event)
+            } else {
+                winHandler.setCurrentController(device.id)
+                inputControlsView.onGenericMotionEvent(event) || winHandler.onGenericMotionEvent(event)
+            }
+            if (handled) return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::xServer.isInitialized) {
+            xServer.winHandler?.reassertPrimaryController()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::xServerView.isInitialized) xServerView.onResume()
+        if (startNs != 0L) {
+            hudHandler.removeCallbacks(hudRefresh)
+            hudHandler.post(hudRefresh)
+        }
+    }
+
+    override fun onPause() {
+        hudHandler.removeCallbacks(hudRefresh)
+        if (::xServerView.isInitialized) xServerView.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        inputDeviceListener?.let { inputManager?.unregisterInputDeviceListener(it) }
+        slotsChangedListener?.let { ControllerManager.getInstance().removeOnSlotsChangedListener(it) }
+        if (::xServer.isInitialized) xServer.winHandler?.stop()
+        if (::environment.isInitialized) environment.stopEnvironmentComponents()
+        io.shutdownNow()
+        if (startNs != 0L) Log.i(TAG, "RUN_S=${(System.nanoTime() - startNs) / 1_000_000_000L} FPS_AVG=${if (totalSamples > 0) fpsTotal / totalSamples else 0.0}")
+        super.onDestroy()
+    }
+
+    companion object { private const val TAG = "T410-Hades" }
+}

@@ -2,7 +2,7 @@ set -e
 source /mnt/SSD/LodOS/orch/env.sh
 cd /mnt/SSD/LodOS/android
 ./gradlew -q assembleDebug
-apk=app/build/outputs/apk/debug/app-debug.apk; test -f $apk
+apk=app/build/outputs/apk/play/debug/app-play-debug.apk; test -f $apk
 D="adb"
 $D install -r $apk
 $D shell am force-stop org.lodos.app

@@ -73,8 +73,10 @@ source orch/env.sh
 scripts/build-proot.sh
 scripts/build-rs.sh native/lodos-wl --features headless
 scripts/stage-jnilibs.sh
-cd android && ./gradlew assembleDebug
+cd android && ./gradlew :app:assembleDebug
 ```
+
+LodOS currently ships as one sideloadable app (`org.lodos.app`) with targetSdk 28 for Wine's executable memory requirements. For a Play Store release, apply the Wine compatibility patch tracked by T290 and restore targetSdk 35.
 
 ## Try on a PC
 

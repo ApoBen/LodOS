@@ -12,7 +12,7 @@ use std::{
 };
 
 /// Default triple-buffered slot count per surface (`docs/design/wsi-ahb-export.md`).
-pub const DEFAULT_MAX_SLOTS: usize = 3;
+pub const DEFAULT_MAX_SLOTS: usize = 4;
 
 /// Buffer metadata + backing dma-buf / memfd handle returned by [`BufferAllocator::alloc`].
 #[derive(Debug)]
@@ -24,6 +24,37 @@ pub struct AllocatedBuffer {
     pub format: u32,
     pub modifier: u64,
     pub size_bytes: usize,
+    /// Host object that must outlive the fd (e.g. the `AHardwareBuffer*` behind a gralloc dma-buf).
+    pub host: Option<HostHandle>,
+}
+
+/// Opaque host pointer + its release fn, dropped together with the slot (T389 AHardwareBuffer).
+pub struct HostHandle {
+    ptr: usize,
+    release: unsafe fn(usize),
+}
+
+impl HostHandle {
+    pub fn new(ptr: usize, release: unsafe fn(usize)) -> Self {
+        Self { ptr, release }
+    }
+
+    pub fn ptr(&self) -> usize {
+        self.ptr
+    }
+}
+
+impl fmt::Debug for HostHandle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "HostHandle({:#x})", self.ptr)
+    }
+}
+
+impl Drop for HostHandle {
+    fn drop(&mut self) {
+        // SAFETY: `release` was paired with `ptr` at construction and runs exactly once.
+        unsafe { (self.release)(self.ptr) }
+    }
 }
 
 impl AllocatedBuffer {
@@ -221,6 +252,7 @@ impl BufferAllocator for MemfdAllocator {
                 format,
                 modifier: 0,
                 size_bytes,
+                host: None,
             });
         }
         let name = b"lodos_ahb_slot\0";
@@ -264,6 +296,7 @@ impl BufferAllocator for MemfdAllocator {
             format,
             modifier: 0,
             size_bytes,
+            host: None,
         })
     }
 }
@@ -742,6 +775,7 @@ mod tests {
                 format,
                 modifier: 0,
                 size_bytes: (w as usize) * (h as usize) * 4,
+                host: None,
             })
         }
     }

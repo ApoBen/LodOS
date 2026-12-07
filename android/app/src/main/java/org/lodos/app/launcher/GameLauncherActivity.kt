@@ -54,10 +54,17 @@ class GameLauncherActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        GameLaunchContract.handleDebugAddIntent(this, intent)
         liteMode = LauncherUiSupport.isLiteMode(this)
         compatPresets = LauncherUiSupport.loadCompatPresets(this)
         title = getString(R.string.launcher_title)
         buildRootLayout()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (GameLaunchContract.handleDebugAddIntent(this, intent)) reloadAll()
     }
 
     override fun onResume() {

@@ -4,7 +4,7 @@ set -u
 R=/mnt/SSD/LodOS; O=$R/orch; T=$O/tasks; S=$O/state; L=$O/logs
 AGY=$HOME/.gemini/bin/agy
 PHONE=${ANDROID_SERIAL:-}
-REVIEW_EVERY=${REVIEW_EVERY:-6}   # user 12-02: Claude only when needed
+REVIEW_EVERY=${REVIEW_EVERY:-10}   # user 12-03: Claude weekly 50% -> fewer reviews
 mkdir -p "$S" "$L"
 exec 9>"$S/lock"; flock -n 9 || { echo "runner already running"; exit 0; }
 cd "$R" || exit 1
@@ -36,11 +36,13 @@ res_busy(){ local r; for r in $(task_res "$1" | sort -u); do grep -qsx "$r" "$RU
 
 next_task(){
   local f st id
+  [ -f "$O/PAUSE" ] && return 1   # user pause: start nothing new (rm orch/PAUSE to resume)
   for st in doing todo; do
     for f in $(ls "$T"/T*.md 2>/dev/null | sort); do
       [ "$(field "$f" status)" = "$st" ] || continue
       id=$(basename "$f" .md); [ -e "$RUN_D/$id" ] && continue
       deps_done "$f" || continue
+      if [ "${id#T}" -ge 441 ] 2>/dev/null && ! grep -qE '^REUSE=.{10,}' "$f"; then log "SKIP $id: no REUSE= line (user rule: vendor existing code, don't reimplement)"; continue; fi
       if [ "$(field "$f" needs_phone)" = yes ] && ! phone_ok; then continue; fi
       if [ "$(field "$f" needs_tablet)" = yes ] && ! tablet_ok; then continue; fi
       res_busy "$f" && continue
@@ -64,7 +66,9 @@ PY
 
 maybe_shutdown(){ # $1 reason
   log "SHUTDOWN-CHECK reason=$1"; checklist; commit "runner: $1"
-  if [ -f "$O/NO_SHUTDOWN" ]; then log "NO_SHUTDOWN present -> exit"; exit 0; fi
+  if [ -f "$O/NO_SHUTDOWN" ]; then # idle-wait (no exit): phone tasks resume on replug; re-review every 2h
+    log "NO_SHUTDOWN present -> idle wait"; local i=0
+    until next_task >/dev/null || [ -f "$S/restart_request" ] || [ $i -ge 120 ]; do sleep 60; i=$((i+1)); done; return 0; fi
   if [ -f "$S/hold_shutdown_until" ] && [ "$(date +%s)" -lt "$(cat "$S/hold_shutdown_until")" ]; then
     log "HOLD shutdown (codex hesap degisimi bekleniyor, until $(date -d @"$(cat "$S/hold_shutdown_until")" +%H:%M))"; sleep 300; return 0; fi
   local a
@@ -113,7 +117,7 @@ try:
 except Exception: sys.exit(1)' > "$S/claude_util.tmp" && mv "$S/claude_util.tmp" "$S/claude_util"; rm -f "$S/claude_util.tmp"; }
 haiku_hit(){ grep '"rate_limit_event"' "$1" | tail -1 | grep -q '"status":"rejected"' \
   || grep '"type":"result"' "$1" | tail -1 | grep -qiE '"is_error":true.*(usage limit|limit reached|out of (extra )?usage)'; }
-haiku_ok(){ [ -n "${HAIKU_SKIP:-}" ] && return 1; [ -f "$O/HAIKU_OFF" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
+haiku_ok(){ [ -n "${HAIKU_SKIP:-}" ] && return 1; [ -f "$O/HAIKU_OFF" ] && [ "${id:-}" != "${ot:-$(cat "$S/opus_task" 2>/dev/null)}" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
   [ -f "$S/haiku_limited_until" ] && [ "$now" -lt "$(cat "$S/haiku_limited_until")" ] && return 1
   [ -s "$S/claude_util" ] && read -r u5 r5 u7 r7 < "$S/claude_util"
   [ "$now" -ge "${r5%.*}" ] && u5=0; [ "$now" -ge "${r7%.*}" ] && u7=0
@@ -123,8 +127,9 @@ haiku_ok(){ [ -n "${HAIKU_SKIP:-}" ] && return 1; [ -f "$O/HAIKU_OFF" ] && retur
   # $id is run_task's local (bash dynamic scope); unset in lane selection -> paced there
   local po=0 pt; pt=$(cat "$S/haiku_pace_off" 2>/dev/null) && [ -n "$pt" ] && [ "${id:-}" = "$pt" ] && po=1
   # state/haiku_pace_until = epoch: pacing off for ALL tasks until then (user boost window)
+  [ -n "${ot:-}" ] && [ "${id:-}" = "$ot" ] && po=1   # opus lead/escalation: flat weekly cap HAIKU_7D_CAP (user 12-03: 0.60)
   pt=$(cat "$S/haiku_pace_until" 2>/dev/null) && [ -n "$pt" ] && [ "$now" -lt "$pt" ] && po=1
-  awk -v a="$u5" -v b="$u7" -v c="${HAIKU_5H_CAP:-0.85}" -v d="${HAIKU_7D_CAP:-0.60}" -v e="$el" -v po="$po" \
+  awk -v a="$u5" -v b="$u7" -v c="$( [ "${id:-}" = "${ot:-$(cat "$S/opus_task" 2>/dev/null)}" ] && echo "${OPUS_5H_SOFT:-0.90}" || echo "${HAIKU_5H_CAP:-0.85}")" -v d="${HAIKU_7D_CAP:-0.60}" -v e="$el" -v po="$po" \
     'BEGIN{p=0.05+d*e/604800; if(p>d||e<=0||po==1||ENVIRON["HAIKU_PACE"]=="0")p=d; exit !(a<c && b<p)}'; }
 
 # Gemini CLI (official, AI Pro OAuth; login via orch/gemini-login.sh); touch orch/GEMINI_OFF to disable
@@ -151,6 +156,7 @@ run_task(){
   id=$(field "$f" id); att=$(field "$f" attempts); max=$(field "$f" max)
   model=$(field "$f" model); acc=$(field "$f" accept)
   att=$((att+1)); setf "$f" attempts "$att"; setf "$f" status doing; checklist
+  local t0; t0=$(date +%s)   # logcat-check window (phone tasks)
   # cheapest first (user 12-02): a1-a2 neon, a3+ carbon, last attempt agy Sonnet (fallback carbon); no agy Opus
   if [ "$att" -ge 3 ]; then model=gemini-4-carbon-high; else model=gemini-4-neon-high; fi
   prev=""; [ -f "$L/$id.accept.log" ] && prev="Previous attempt's accept-script output (tail):
@@ -163,6 +169,8 @@ $prev"
   # Honored on attempts 1-2 (opus-lead always); unavailable or a3+ -> normal chain. Skips are dynamic-scope locals.
   local impl AGY_SKIP="" CODEX_SKIP="" HAIKU_SKIP=""; impl=$(field "$f" impl)
   [ "$impl" = opus-lead ] && ot=$id
+  # user 12-03: ids in state/opus_escalate -> Opus lead from attempt 3 (after 2 non-Claude fails); haiku_ok keeps weekly < HAIKU_7D_CAP
+  [ "$att" -ge 3 ] && grep -qxF "$id" "$S/opus_escalate" 2>/dev/null && ot=$id
   # user 12-02: minimal Claude -> Claude implementer only for impl=haiku or the opus-lead task
   [ "$impl" = haiku ] || [ "$id" = "$ot" ] || HAIKU_SKIP=1
   if [ "$att" -lt 3 ]; then case "$impl" in
@@ -189,12 +197,19 @@ $prev"
     # state/opus_task = <task id>: that task's retries always use Opus (user-approved per task)
     [ "$att" -ge 2 ] && [ -n "$ou" ] && [ "$(date +%s)" -lt "$ou" ] && hm=opus
     # opus_task: Opus LEADS from attempt 1 and delegates the work to sonnet/haiku subagents (user 12-02)
-    local lead=""; if [ "$id" = "$(cat "$S/opus_task" 2>/dev/null)" ]; then hm=opus
+    local lead=""; if [ "$id" = "$ot" ]; then hm=opus
       lead="LEAD MODE: you are the Opus lead. Do NOT write code, edit files or run long builds yourself. Read the task, make a short plan, then delegate each concrete step to a subagent via the Agent tool with model \"sonnet\" (hard steps: GPU/EGL/Vulkan debugging, patches, design) or model \"haiku\" (mechanical steps: scripts, builds, running commands, collecting logs). Give each subagent exact file paths, commands, the GEMINI.md rules and the expected output. Review their reports, verify key results cheaply yourself (read logs, run the accept script), then iterate until accept PASS or you hit a real blocker (write it to the task NOTES). "; fi
+    # user 12-02: opus lead soft cap = 5h utilization 0.90; watcher flags it, lead may exceed only to finish
+    local wpid=""; if [ -n "$lead" ]; then rm -f "$S/opus_soft_stop"
+      lead="${lead}BUDGET: before every new subagent delegation run \`test -f $S/opus_soft_stop\`. If it exists the user's Claude budget passed (5h ${OPUS_5H_SOFT:-0.90} or weekly ${HAIKU_7D_CAP:-0.60}): continue ONLY if the task is about to finish (accept likely PASS within one more short step); otherwise write progress + exact next step to the task NOTES and end now. "
+      ( while sleep 30; do u=$(grep -o '"five_hour":{"utilization":[0-9.]*' "$out" 2>/dev/null | tail -1 | cut -d: -f3)
+          w=$(grep -o '"seven_day":{"utilization":[0-9.]*' "$out" 2>/dev/null | tail -1 | cut -d: -f3)
+          [ -n "$u" ] && awk -v u="$u" -v w="${w:-0}" -v c="${OPUS_5H_SOFT:-0.90}" -v d="${HAIKU_7D_CAP:-0.60}" 'BEGIN{exit !(u>=c || w>=d)}' && { touch "$S/opus_soft_stop"; log "OPUS $id util 5h=$u 7d=$w >= soft cap -> opus_soft_stop"; exit; }
+        done ) & wpid=$!; fi
     log "RUN $id a$att implementer=haiku model=$hm ($(cat "$S/claude_util" 2>/dev/null))"
     ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): ${lead:-you implement this task yourself. }$prompt" --model "$hm" \
        --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
-    local hrc=$?; claude_util_save "$out"
+    local hrc=$?; [ -n "$wpid" ] && kill "$wpid" 2>/dev/null; claude_util_save "$out"
     if haiku_hit "$out"; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo
       cp "$out" "$L/$id.a$att.haikulimit.json"; echo $(( $(date +%s) + 3600 )) > "$S/haiku_limited_until"
@@ -328,10 +343,13 @@ $prev"
       log "agy quota -> claude takes over for ${AGY_COOLDOWN}s"; return 0
     fi
   fi
-  if LC_ALL=C timeout 1h bash "$acc" >"$L/$id.accept.log" 2>&1; then
+  if LC_ALL=C timeout 1h bash "$acc" >"$L/$id.accept.log" 2>&1 && \
+     { [ "$(field "$f" needs_phone)" != yes ] || bash "$O/phone/logcat-check.sh" "$t0" >>"$L/$id.accept.log" 2>&1; }; then
     setf "$f" status done; log "DONE $id"; commit "$id: done (a$att)"
-  elif [ "$att" -ge "$max" ]; then
+    [ "$(field "$f" needs_phone)" = yes ] && bash "$O/phone/push.sh" "LodOS $id HAZIR - telefonda dene, onayla" "$(field "$f" title | cut -c1-80) | $(tail -2 "$L/$id.accept.log" | tr '\n' ' ' | cut -c1-150)" >/dev/null 2>&1 &
+  elif [ "$att" -ge "$max" ] || [ "$(field "$f" status)" = blocked ]; then   # implementer may self-block (no blind retries)
     setf "$f" status blocked; log "BLOCKED $id"; commit "$id: blocked"
+    [ "$(field "$f" needs_phone)" = yes ] && bash "$O/phone/push.sh" "LodOS $id BLOKE" "$(field "$f" title | cut -c1-80) | $(tail -2 "$L/$id.accept.log" | tr '\n' ' ' | cut -c1-150)" >/dev/null 2>&1 &
   else
     setf "$f" status todo; log "FAIL $id a$att"; commit "$id: wip a$att"; return 0
   fi
@@ -363,6 +381,7 @@ while true; do
   fi
   if [ "${#PIDS[@]}" -gt 0 ] || [ $started = 1 ]; then sleep 30; continue; fi
   # nothing running and nothing runnable: let Claude plan more work
+  if [ -f "$O/PAUSE" ]; then sleep 60; continue; fi   # paused: no review, no shutdown
   review; rc=$?
   next_task >/dev/null && continue
   if [ $rc -eq 2 ]; then maybe_shutdown "is yok, Claude limiti dolu"; fi

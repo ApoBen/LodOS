@@ -14,11 +14,11 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-RFS=$ROOT/build/pc-rootfs
+RFS=${PC_GUEST_ROOTFS:-$ROOT/build/pc-rootfs}
 TARBALL=$ROOT/build/rootfs/debian-trixie-amd64.tar.xz
 PROOT=$ROOT/build/proot/x86_64/proot
 STATE=$ROOT/build/pc-guest          # proot tmp + /dev/shm backing
-PKGS=${PKGS:-"phoc phosh squeekboard foot wayland-utils weston dbus elogind gnome-settings-daemon-common librsvg2-common gnome-text-editor gnome-calculator nautilus gnome-console epiphany-browser loupe firefox-esr libreoffice-writer libreoffice-gtk3 papers file-roller wlrctl xwayland xterm x11-apps python3-minimal gnome-session-bin"}
+PKGS=${PKGS:-"phoc phosh squeekboard foot wayland-utils weston dbus elogind gnome-settings-daemon-common librsvg2-common gnome-text-editor gnome-calculator nautilus gnome-console epiphany-browser loupe firefox-esr libreoffice-writer libreoffice-gtk3 papers file-roller wlrctl xwayland xterm x11-apps python3-minimal python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gnome-session-bin"}
 # D3 systemd-free swap (same as phone scripts/guest-init.sh): elogind Conflicts systemd
 INIT_PKGS="sysvinit-core libpam-elogind dbus-x11"
 DROP_PKGS="systemd systemd-sysv dbus-user-session libpam-systemd"
@@ -136,6 +136,7 @@ done'
   install -D -m 644 "$ROOT/scripts/guest/lodos-game.service" "$RFS/etc/systemd/system/lodos-game.service"
   mkdir -p "$RFS/etc/systemd/system/lodos-game.target.wants"
   ln -sfn /etc/systemd/system/lodos-game.service "$RFS/etc/systemd/system/lodos-game.target.wants/lodos-game.service"
+  bash "$ROOT/scripts/install-gamecenter.sh" "$RFS"
   # T344: non-root guest user (uid/gid 1000) for desktop sessions/apps; setup/apt keeps fake root.
   "$0" run /bin/sh -c '
 set -e

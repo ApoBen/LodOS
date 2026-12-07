@@ -31,6 +31,12 @@ import android.system.OsConstants
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Button
+import android.view.InputDevice
+import org.lodos.app.input.StylusInputMapper
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
@@ -41,6 +47,9 @@ import org.lodos.app.input.TouchMapper
 import org.lodos.app.input.EdgeBand
 import org.lodos.app.input.TouchSample
 import org.lodos.app.input.TouchPointer
+import org.lodos.app.input.GamepadState
+import org.lodos.app.input.GamepadOverlayView
+import org.lodos.app.input.GamepadLayout
 import org.lodos.app.input.ImeMsg
 import org.lodos.app.input.ImeSession
 import org.lodos.app.input.ImeSocketServer
@@ -56,6 +65,11 @@ import org.lodos.app.setup.InstallProgressStore
 import org.lodos.app.setup.InstallStage
 import org.lodos.app.setup.InstallStageUi
 import org.lodos.app.setup.StageStatus
+import org.lodos.app.setup.InstallOverlayMode
+import org.lodos.app.hud.FrameCountSource
+import org.lodos.app.hud.FrameStats
+import org.lodos.app.hud.PerformanceHudView
+import org.lodos.app.hud.SystemMetrics
 
 /**
  * T022 (S2 v0): Fullscreen Wayland SurfaceView host.
@@ -80,6 +94,39 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     /** T166: enable IME by default in DEBUG builds. */
     private fun imeOn(): Boolean = if (BuildConfig.DEBUG) true else LodosSettingsStore(this).read().lodosImeEnabled
     private lateinit var displaySurface: SurfaceView
+    private var gamepadOverlay: GamepadOverlayView? = null
+    private var performanceHud: PerformanceHudView? = null
+    private val hudMetrics = SystemMetrics()
+    private val hudFrameStats = FrameStats()
+    private var lastHudFrameCount: Long? = null
+    private var lastHudSampleNs: Long? = null
+    private val frameCountSource = FrameCountSource { presentedFrames() }
+    private val hudHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val hudRefresh = object : Runnable {
+        override fun run() {
+            val view = performanceHud ?: return
+            val frames = frameCountSource.presentedFrames()
+            val fps = if (frames < 0) null else {
+                val now = System.nanoTime()
+                val oldCount = lastHudFrameCount
+                val oldTime = lastHudSampleNs
+                if (oldCount != null && oldTime != null && frames > oldCount) {
+                    val countDelta = (frames - oldCount).coerceAtMost(120)
+                    val elapsed = now - oldTime
+                    for (i in 1..countDelta) hudFrameStats.addFrame(oldTime + elapsed * i / countDelta)
+                }
+                lastHudFrameCount = frames
+                lastHudSampleNs = now
+                hudFrameStats.fps()
+            }
+            view.render(fps, hudFrameStats.lastFrameTimeMs, hudMetrics, hudMetrics.cpuLoadPercent())
+            hudHandler.postDelayed(this, 500)
+        }
+    }
+    private var gamepadMap: java.nio.MappedByteBuffer? = null
+    private val hardwareButtons = mutableSetOf<String>()
+    private var hardwareAxes = floatArrayOf(0f,0f,0f,0f)
+    private var hardwareTriggers = floatArrayOf(0f,0f)
     @Volatile private var imeSession: ImeSession? = null
     @Volatile private var imeInputType = android.text.InputType.TYPE_CLASS_TEXT
     private var imeServer: ImeSocketServer? = null
@@ -94,14 +141,17 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var installProgressBar: ProgressBar
     private lateinit var installPercent: TextView
     private lateinit var installError: TextView
+    private lateinit var installTitle: TextView
     @Volatile private var firstFrameSeen = false
     @Volatile private var installFailed = false
     @Volatile private var sawActiveProgress = false
     private var firstBootAtMs = 0L
+    private var displayActivityStartedAtMs = 0L
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag") // pre-33 branch: the export flag does not exist there
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        displayActivityStartedAtMs = android.os.SystemClock.elapsedRealtime()
         Log.i(TAG, "DisplayActivity onCreate")
         // T292: guest output size is fixed at session start, so phones pin portrait and tablets lock the start orientation
         val formFactor = org.lodos.app.device.DeviceClass.classify(org.lodos.app.device.AndroidDeviceFacts.read(this)).formFactor
@@ -115,6 +165,18 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
             setTurnScreenOn(true)
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(false)
+        }
         val display = windowManager.defaultDisplay
         val curMode = display.mode
         val selectedMode = DisplayModePicker.pick(
@@ -151,20 +213,42 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         installOverlay = layoutInflater.inflate(R.layout.overlay_install_progress, root, false)
         root.addView(installOverlay, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        runCatching {
+                val dir = File(filesDir, "gamepad_shm").apply { mkdirs() }
+                val file = File(dir, "gamepad.mem")
+                RandomAccessFile(file, "rw").use { it.setLength(64); gamepadMap = it.channel.map(java.nio.channels.FileChannel.MapMode.READ_WRITE, 0, 64).order(ByteOrder.LITTLE_ENDIAN) as java.nio.MappedByteBuffer }
+                System.loadLibrary("lodos_native")
+            }.onFailure { Log.e(TAG, "gamepad shared memory unavailable", it) }
+            val gamepadLayout = runCatching { assets.open("gamepad/xbox.json").bufferedReader().use { GamepadLayout.parse(it.readText()) } }.getOrDefault(GamepadLayout.XBOX)
+            val pad = GamepadOverlayView(this, gamepadLayout) { publishGamepad(it) }.apply {
+                visibility = View.GONE
+                opacity = getPreferences(MODE_PRIVATE).getFloat("gamepad_opacity", .68f)
+            }
+            gamepadOverlay = pad
+            root.addView(pad, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            val toggle = Button(this).apply {
+                text = "🎮"; alpha = .78f
+                visibility = View.GONE // docs/plan/lodosplan.md: virtual buttons are AŞAMA 2 (locked)
+                setOnClickListener { pad.visibility = if (pad.visibility == View.VISIBLE) View.GONE else View.VISIBLE; if (pad.visibility != View.VISIBLE) publishGamepad(GamepadState()) }
+                setOnLongClickListener { pad.opacity = if (pad.opacity > .5f) .4f else .68f; getPreferences(MODE_PRIVATE).edit().putFloat("gamepad_opacity",pad.opacity).apply(); true }
+            }
+        root.addView(toggle, FrameLayout.LayoutParams((52*resources.displayMetrics.density).toInt(), (48*resources.displayMetrics.density).toInt()).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.END })
+        if (intent?.getBooleanExtra("hud", false) == true) {
+            val hud = PerformanceHudView(this, if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL.ifBlank { "Mali" } else "Mali")
+            performanceHud = hud
+            root.addView(hud, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT).apply {
+                gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            })
+        }
         installStageOverview = installOverlay.findViewById(R.id.install_stage_overview)
         installStageDetail = installOverlay.findViewById(R.id.install_stage_detail)
         installProgressBar = installOverlay.findViewById(R.id.install_progress)
         installPercent = installOverlay.findViewById(R.id.install_percent)
         installError = installOverlay.findViewById(R.id.install_error)
+        installTitle = installOverlay.findViewById(R.id.install_overlay_title)
         renderInstall(InstallProgress(InstallStage.SETUP, StageStatus.ACTIVE, 0))
         setContentView(root)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { // WindowInsetsController is API 30+; minSdk is 29
-            window.insetsController?.let {
-                it.hide(WindowInsets.Type.systemBars())
-                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        }
+        applyImmersive()
 
         // Register debug IME commit receiver (only in DEBUG builds) after surface is set
         if (BuildConfig.DEBUG) {
@@ -180,15 +264,52 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         // T283: poll the service-written install progress and look for the first real frame.
         uiHandler.post(installPoll)
         uiHandler.postDelayed(frameCheck, 1500)
+        if (performanceHud != null) hudHandler.post(hudRefresh)
+    }
+
+    override fun onPause() {
+        hudHandler.removeCallbacks(hudRefresh)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (performanceHud != null) hudHandler.post(hudRefresh)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersive()
+    }
+
+    private fun applyImmersive() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { // WindowInsetsController is API 30+; minSdk is 29
+            window.insetsController?.let {
+                it.hide(WindowInsets.Type.systemBars())
+                it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    or View.SYSTEM_UI_FLAG_FULLSCREEN
+                    or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            )
+        }
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
         Log.i(TAG, "DisplayActivity surfaceCreated")
         val runDir = displayRunDir().apply { mkdirs() }
-        val sockPath = File(runDir, "wayland-0").absolutePath
-        Log.i(TAG, "surfaceCreated -> native start($sockPath)")
-        start(sockPath, holder.surface, chosenRefreshMilliHz)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && chosenModeHz > 0f) holder.surface.setFrameRate(chosenModeHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
+        // T389: lodos-wl serves AHB-WSI slots (zero-copy present) only when zero-copy is on; the guest sees the same socket bound at /run/lodos-host.
+        if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT && LodosSettingsStore(this).read().zeroCopy) {
+            Os.setenv("LODOS_AHB_WSI_SOCK", File(runDir, DesktopLaunchPlan.AHB_WSI_SOCKET_NAME).absolutePath, true)
+        } else {
+            Os.unsetenv("LODOS_AHB_WSI_SOCK")
+        }
         Log.i(TAG, "DisplayActivity starting IME server")
         startImeServer()
 
@@ -198,6 +319,19 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
             sessionStartRequested = true
             GuestSessionService.startForDisplay(this)
         }
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        val runDir = displayRunDir().apply { mkdirs() }
+        val sockPath = File(runDir, "wayland-0").absolutePath
+        Log.i(TAG, "surfaceChanged ${width}x${height} fmt=$format")
+        surfaceW = width; surfaceH = height
+        lastW = width; lastH = height
+        // Record actual SurfaceView pixel size before starting lodos-wl so GuestSessionService matches mode to surface.
+        runCatching { File(runDir, "surface_size").writeText("${width}x${height}\n") }
+        start(sockPath, holder.surface, chosenRefreshMilliHz, width, height)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && chosenModeHz > 0f) holder.surface.setFrameRate(chosenModeHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
 
         val clientMode = intent?.getStringExtra("client")
         val autoClient = intent?.getBooleanExtra("autoclient", true) ?: true
@@ -211,13 +345,6 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                 spawnShmFill(runDir, sockPath, bench)
             }
         }
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        val sockPath = File(displayRunDir(), "wayland-0").absolutePath
-        Log.i(TAG, "surfaceChanged ${width}x${height} fmt=$format")
-        start(sockPath, holder.surface, chosenRefreshMilliHz)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && chosenModeHz > 0f) holder.surface.setFrameRate(chosenModeHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
     }
 
     private fun displayRunDir(): File = File(
@@ -253,6 +380,39 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     /** KeyboardMode.ANDROID_IME: the app runs the IME bridge. GUEST_OSK: squeekboard in the guest handles input. */
     private fun androidKeyboardEnabled(): Boolean =
         KeyboardMode.fromPref(LodosSettingsStore(this).read().keyboard) == KeyboardMode.ANDROID_IME
+
+    private fun publishGamepad(state: GamepadState) {
+        val b = gamepadMap ?: return
+        synchronized(b) {
+            state.encode(b)
+            val seq = b.getInt(0) + 1
+            b.putInt(0, seq)
+            runCatching { wakeGamepad(b) }
+        }
+    }
+
+    private external fun wakeGamepad(buffer: ByteBuffer)
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (event.pointerCount > 0 && event.getToolType(0) in intArrayOf(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_ERASER)) {
+            val action = when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> 0
+                MotionEvent.ACTION_HOVER_EXIT -> 3
+                else -> -1
+            }
+            if (action >= 0) {
+                sendStylusEvent(event, 0, action)
+                return true
+            }
+        }
+        if (event.isFromSource(InputDevice.SOURCE_JOYSTICK) && event.action == MotionEvent.ACTION_MOVE) {
+            val rx = event.getAxisValue(MotionEvent.AXIS_RX); val ry = event.getAxisValue(MotionEvent.AXIS_RY)
+            hardwareAxes = floatArrayOf(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y), if (rx != 0f) rx else event.getAxisValue(MotionEvent.AXIS_Z), if (ry != 0f) ry else event.getAxisValue(MotionEvent.AXIS_RZ))
+            hardwareTriggers = floatArrayOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_RTRIGGER))
+            publishGamepad(GamepadState(hardwareAxes[0],hardwareAxes[1],hardwareAxes[2],hardwareAxes[3],hardwareTriggers[0],hardwareTriggers[1],hardwareButtons.toSet())); return true
+        }
+        return super.dispatchGenericMotionEvent(event)
+    }
 
     private fun startImeServer() {
         if (imeServer != null || !androidKeyboardEnabled()) return
@@ -291,23 +451,43 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun onTouchEvent(viewWidth: Int, viewHeight: Int, event: MotionEvent): Boolean {
+        val stylusIndex = (0 until event.pointerCount).firstOrNull { event.getToolType(it) in intArrayOf(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_ERASER) }
+        if (stylusIndex != null) {
+            val action = when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> 1
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> 2
+                MotionEvent.ACTION_MOVE -> 0
+                else -> -1
+            }
+            if (action >= 0) sendStylusEvent(event, stylusIndex, action)
+            return true
+        }
         val pointers = (0 until event.pointerCount).map { i ->
             TouchPointer(event.getPointerId(i), event.getX(i), event.getY(i))
         }
-        Log.d(TAG, "touch action=${event.actionMasked} pointers=${pointers.size} view=${viewWidth}x${viewHeight}")
-        // output = phoc mode, which CompositorIni now sets to the real display size (was hardcoded 1080x2400 -> touches landed too high)
-        lastW = viewWidth; lastH = viewHeight
+        val outW = if (surfaceW > 0) surfaceW else viewWidth
+        val outH = if (surfaceH > 0) surfaceH else viewHeight
+        Log.d(TAG, "touch action=${event.actionMasked} pointers=${pointers.size} view=${viewWidth}x${viewHeight} surface=${outW}x${outH}")
+        lastW = outW; lastH = outH
         val d = resources.displayMetrics.density
-        val band = edgeBand?.takeIf { edgeH == viewHeight } ?: EdgeBand(viewHeight.toFloat(), 56 * d, 12 * d).also { edgeBand = it; edgeH = viewHeight }
+        val band = edgeBand?.takeIf { edgeH == outH } ?: EdgeBand(outH.toFloat(), 56 * d, 12 * d).also { edgeBand = it; edgeH = outH }
         // T251: swipes starting near the top/bottom edge are re-based to the edge so Phosh panel/home bar get them
-        band.process(TouchMapper.map(event.actionMasked, event.actionIndex, pointers, viewWidth, viewHeight, viewWidth, viewHeight)).forEach {
+        band.process(TouchMapper.map(event.actionMasked, event.actionIndex, pointers, viewWidth, viewHeight, outW, outH)).forEach {
             touch(it.id, it.action, it.x, it.y)
         }
         return true
     }
 
+    private fun sendStylusEvent(event: MotionEvent, index: Int, action: Int) {
+        val (tiltX, tiltY) = StylusInputMapper.tiltDegrees(event.getAxisValue(MotionEvent.AXIS_TILT, index), event.getOrientation(index))
+        val pressure = StylusInputMapper.pressure(event.getPressure(index))
+        stylus(if (event.getToolType(index) == MotionEvent.TOOL_TYPE_ERASER) 1 else 0, action, event.getX(index), event.getY(index), pressure, tiltX, tiltY, StylusInputMapper.buttons(event.buttonState, MotionEvent.BUTTON_STYLUS_PRIMARY, MotionEvent.BUTTON_STYLUS_SECONDARY))
+    }
+
     private var edgeBand: EdgeBand? = null
     private var edgeH = 0
+    private var surfaceW = 0
+    private var surfaceH = 0
     private var lastW = 0
     private var lastH = 0
     private val uiHandler by lazy { android.os.Handler(mainLooper) }
@@ -353,14 +533,16 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
-                // OSK visible -> hide it (guest script writes osk-visible); else toggle Phosh overview
                 if (oskVisible()) sendGuestCmd("osk-hide") else swipeFromBottom()
             }
-            return true // never leave LodOS on back
+            return true
+        }
+        if (KeyEvent.isGamepadButton(event.keyCode)) {
+            val name = when(event.keyCode) { KeyEvent.KEYCODE_BUTTON_A->"a"; KeyEvent.KEYCODE_BUTTON_B->"b"; KeyEvent.KEYCODE_BUTTON_X->"x"; KeyEvent.KEYCODE_BUTTON_Y->"y"; KeyEvent.KEYCODE_BUTTON_L1->"lb"; KeyEvent.KEYCODE_BUTTON_R1->"rb"; KeyEvent.KEYCODE_BUTTON_START->"start"; KeyEvent.KEYCODE_BUTTON_SELECT->"back"; KeyEvent.KEYCODE_BUTTON_THUMBL->"l3"; KeyEvent.KEYCODE_BUTTON_THUMBR->"r3"; KeyEvent.KEYCODE_DPAD_UP->"up"; KeyEvent.KEYCODE_DPAD_DOWN->"down"; KeyEvent.KEYCODE_DPAD_LEFT->"left"; KeyEvent.KEYCODE_DPAD_RIGHT->"right"; else->null }
+            if(name!=null) { if(event.action==KeyEvent.ACTION_DOWN) hardwareButtons.add(name) else if(event.action==KeyEvent.ACTION_UP) hardwareButtons.remove(name); publishGamepad(GamepadState(hardwareAxes[0],hardwareAxes[1],hardwareAxes[2],hardwareAxes[3],buttons=hardwareButtons.toSet())); return true }
         }
         if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {
-            key(event.keyCode, event.action == KeyEvent.ACTION_DOWN)
-            return true
+            key(event.keyCode, event.action == KeyEvent.ACTION_DOWN); return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -462,6 +644,16 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         override fun run() {
             if (isFinishing || isDestroyed) return
             val stored = InstallProgressStore.read(this@DisplayActivity)
+            val firstInstallDone = getSharedPreferences("lodos_setup", Context.MODE_PRIVATE)
+                .getBoolean("first_install_done", false)
+            val aptActive = stored?.let {
+                it.stage == InstallStage.DESKTOP && it.status == StageStatus.ACTIVE && it.detail.isNotBlank()
+            } == true
+            if (!firstFrameSeen && !installFailed && installOverlay.visibility == View.VISIBLE &&
+                (firstInstallDone && !aptActive || firstBootAtMs > 0L) && frameCountSource.presentedFrames() > 0L) {
+                hideInstallOverlay()
+                return
+            }
             if (stored != null) {
                 // Ignore a DONE left over from a previous session until this run has shown activity.
                 if (stored.status != StageStatus.DONE || sawActiveProgress) {
@@ -475,6 +667,25 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     private fun renderInstall(progress: InstallProgress) {
         installFailed = progress.status == StageStatus.FAILED
+        if (progress.stage == InstallStage.FIRST_BOOT && progress.status == StageStatus.DONE) markFirstInstallDone()
+        val prefs = getSharedPreferences("lodos_setup", Context.MODE_PRIVATE)
+        val aptActive = progress.stage == InstallStage.DESKTOP && progress.status == StageStatus.ACTIVE && progress.detail.isNotBlank()
+        val mode = InstallOverlayMode.mode(prefs.getBoolean("first_install_done", false), aptActive)
+        val starting = mode == InstallOverlayMode.Mode.STARTING
+        installTitle.setText(if (starting) R.string.startup_overlay_title else R.string.install_overlay_title)
+        val stageVisibility = if (starting) View.GONE else View.VISIBLE
+        installStageOverview.visibility = stageVisibility
+        installStageDetail.visibility = stageVisibility
+        installProgressBar.visibility = stageVisibility
+        installPercent.visibility = stageVisibility
+        if (starting) {
+            installError.visibility = View.GONE
+            if (installOverlay.visibility == View.VISIBLE) {
+                uiHandler.removeCallbacks(frameCheck)
+                uiHandler.postDelayed(frameCheck, 100L)
+            }
+            return
+        }
         if (progress.stage == InstallStage.FIRST_BOOT && progress.status == StageStatus.ACTIVE && firstBootAtMs == 0L) {
             firstBootAtMs = System.currentTimeMillis()
         }
@@ -494,12 +705,19 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         } else {
             installError.visibility = View.GONE
         }
-        if (progress.status == StageStatus.DONE) hideInstallOverlay()
+        if (progress.stage == InstallStage.FIRST_BOOT && progress.status == StageStatus.DONE) hideInstallOverlay()
+    }
+
+    private fun markFirstInstallDone() {
+        getSharedPreferences("lodos_setup", Context.MODE_PRIVATE).edit()
+            .putBoolean("first_install_done", true).apply()
     }
 
     private fun hideInstallOverlay() {
+        markFirstInstallDone()
         firstFrameSeen = true
         installOverlay.visibility = View.GONE
+        Log.i(TAG, "OVERLAY_HIDDEN_MS=${android.os.SystemClock.elapsedRealtime() - displayActivityStartedAtMs}")
         uiHandler.removeCallbacks(installPoll)
         uiHandler.removeCallbacks(frameCheck)
     }
@@ -508,6 +726,16 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         override fun run() {
             if (firstFrameSeen || isFinishing || isDestroyed || installFailed) return
             if (installOverlay.visibility != View.VISIBLE) return
+            val done = getSharedPreferences("lodos_setup", Context.MODE_PRIVATE)
+                .getBoolean("first_install_done", false)
+            val stored = InstallProgressStore.read(this@DisplayActivity)
+            val aptActive = stored?.let {
+                it.stage == InstallStage.DESKTOP && it.status == StageStatus.ACTIVE && it.detail.isNotBlank()
+            } == true
+            if ((done && !aptActive || firstBootAtMs > 0L) && frameCountSource.presentedFrames() > 0L) {
+                hideInstallOverlay()
+                return
+            }
             if (!displaySurface.holder.surface.isValid) {
                 scheduleFrameCheck()
                 return
@@ -555,11 +783,13 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         return lit >= 8
     }
 
-    private external fun start(socketPath: String, surface: Surface, refreshMilliHz: Int)
+    private external fun start(socketPath: String, surface: Surface, refreshMilliHz: Int, width: Int, height: Int)
     private external fun touch(id: Int, action: Int, x: Float, y: Float)
+    private external fun stylus(eraser: Int, action: Int, x: Float, y: Float, pressure: Float, tiltX: Float, tiltY: Float, buttons: Int)
     private external fun key(androidKeyCode: Int, down: Boolean)
     private external fun releaseWindow()
     private external fun stop()
+    private external fun presentedFrames(): Long
 
     companion object {
         private const val TAG = "LODOS_DISPLAY"

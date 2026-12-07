@@ -42,3 +42,18 @@ The shim is **not a sandbox**. It has no namespaces, no seccomp, no read-only en
 
 VERDICT: partial
 Next step: a host-side spawner outside the guest proot (DroidDeck's `BwrapSpawner` pattern). The shim forwards argv and fds to it over a unix socket; the spawner starts the sandbox tree in a sibling proot. Measure fork and pipeline reliability there before any GUI work.
+
+## T403 spawner
+
+Vendored DroidDeck's GPL-3.0 `droiddeck-bwrap` at `8cf1e60cc2672782c2f85f9bc6bbf0e7d4d89946`; its LodOS adaptation forwards bwrap argv, environment, operations, and stdio descriptors over a path Unix socket. The PC host server executes in a sibling proot with the PC guest flags, without host `/proc` or `/run/user` binds. The current PoC handles bind operations and the requested dev/proc options; it does not enforce read-only binds or implement the full bwrap operation set.
+
+SPAWN_OK=1 EXIT_PASSTHROUGH=1 SPAWN_MS_AVG=42
+FLATPAK_RUN=skip
+NEXT=Implement the app-side Kotlin socket spawner, then repeat the fork and Flatpak runtime checks on the phone.
+
+## T406 real run
+
+FLATPAK_RUN=ok
+RUN_MS=341
+UNSUPPORTED_BWRAP_OPS=--ro-bind(read-only enforcement),--tmpfs(private empty filesystem semantics)
+NEXT=Wire the socket client into the LodOS app-side spawner; keep this PC path as a regression check.

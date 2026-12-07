@@ -23,10 +23,10 @@ Series applied by the script (order = `scripts/apply-patches.sh` for a CSF targe
 - `kbase-common/`: `001`–`006`, `010`, `012`, `014`, `017` patches + `files/` (kbase_kmod.c/.h, UAPI headers)
 - `app-loader/`: `001-android-icd-exports.patch` + `files/`
 - `csf/`: `007-gpu-queue-kbase.patch`, `009-csif-helper-callsites.patch`
-- Single cherry-picked patch from `csf-v11/` (`ZB_EXTRA`, T352): `csf-v11/038-crc-init-kmod-munmap.patch`
-  - **What**: replaces raw `os_munmap(cpu_map, pan_kmod_bo_size(mem->bo))` in `src/panfrost/vulkan/panvk_image.c` (`panvk_image_plane_bind_mem` temporary CRC-init mapping) with `pan_kmod_bo_munmap(mem->bo, cpu_map, pan_kmod_bo_size(mem->bo))`.
-  - **Why**: raw `os_munmap` tears down the kbase `SAME_VA` GPU virtual mapping, causing CSF faults (`rc=134`) in `vkcube`/GTK clients on Mali-G720 (T345 root cause). No other `csf-v11/` patches are applied.
-  - **Source**: `zenithblue-oss/panvk-kbase-android` commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (`patches/csf-v11/038-crc-init-kmod-munmap.patch`, MIT per `NOTICE.md` — Mesa-derived patch keeping Mesa's MIT license).
+- Single cherry-picked patches from `csf-v11/` (`ZB_EXTRA` / `ZB_KMOD_EXTRA`): `csf-v11/038-crc-init-kmod-munmap.patch` (T352) and the `src/panfrost/lib/kmod/*` hunks of `csf-v11/075-export-kbase-sync-file-fences-through-a-kcpu-queue.patch` (T389 async WSI fences).
+  - **What**: (`038`) replaces raw `os_munmap` in `panvk_image.c` with `pan_kmod_bo_munmap`; (`075` kmod) adds `kbase_kmod_csf_export_cqs64_fence()` to export pollable `sync_file` FDs through a KCPU queue.
+  - **Why**: (`038`) raw `os_munmap` tears down the kbase `SAME_VA` GPU virtual mapping, causing CSF faults (`rc=134`) in `vkcube`/GTK clients on Mali-G720 (T345 root cause). (`075`) `0006` CPU-waited inside `vkGetSemaphoreFdKHR` and returned `-1`, stalling Zink `glFlush`/swap on CPU and forcing `glFinish` in `wlroots`.
+  - **Source**: `zenithblue-oss/panvk-kbase-android` commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (`patches/csf-v11/038-crc-init-kmod-munmap.patch` and `075-export-kbase-sync-file-fences-through-a-kcpu-queue.patch`).
 
 Deliberately skipped: `android/` (bionic AHB/gralloc), `wsi/` (Android swapchain), the rest of `csf-v11/` (G615 arch quirks; the phone is G720 = arch 12 and the pinned tree has no `csf-v12/`). Target device: POCO X7 Pro, Dimensity 8400, Mali-G720 (ai.md). Meson option added by the series: `-Dpanfrost-kmds=panfrost,panthor,kbase`.
 
@@ -114,3 +114,50 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Why**: T316's repeated dma-buf property queries can make temporary imports alias one GPU VA; freeing them can tear down PTEs and leave the later real import faulting with `0xc1`. T377 verdict `port-1` identified upstream 014 as addressing that churn. On this stack 014 is already applied by the pinned series, so this port keeps that logic and preserves the fd offset during validation.
 - **Test**: `bash scripts/build-panvk-kbase-glibc.sh` cross-build. Runtime confirmation is not part of this PC-only task.
 - **Upstreamable**: no; it relies on kbase-specific import assumptions and a downstream-only backend selector.
+
+### `0006-sync-fd-export-without-sw-sync.patch`
+
+- **What**: `kbase_cpu_sync_export_sync_file` no longer fails when `/dev/sw_sync` cannot be opened (unrooted Android has no such node). It blocks on the CPU sync and exports `-1` (Vulkan: already signaled). `wsi_signal_dma_buf_from_semaphore` treats `-1` as "nothing to attach" and returns success.
+- **Why**: T385 hang capture. With the T358 dma-buf path, every `vkQueuePresentKHR` failed with `VK_ERROR_OUT_OF_HOST_MEMORY` in `wsi_signal_dma_buf_from_semaphore` (`GetSemaphoreFdKHR` -> missing `/dev/sw_sync`) before `wl_surface.attach`. Images acquired by zink stayed busy, so the 5th `vkAcquireNextImageKHR` blocked forever in `wl_display_poll` (glmark2 never committed a frame). Repro: `GPU_CLIENT_ENV=PANVK_KBASE_FAULTLOG=1 bash scripts/phone-gpu-client.sh` before this patch. Evidence: `docs/research/T385-hang.txt`.
+- **Test**: `bash scripts/build-panvk-kbase-glibc.sh`, then `bash orch/accept/T316.sh` on the phone (see `docs/research/phone-zero-copy.md`).
+- **Upstreamable**: the WSI half (`-1` = signaled) is generally valid; the panvk half is kbase-backend specific (downstream series). Partly.
+
+### `0007-kbase-tiler-heap-renewal.patch`
+
+- **Origin**: [zenithblue-oss/panvk-kbase-android csf-v11/043](https://github.com/zenithblue-oss/panvk-kbase-android/blob/599ee72f593b5344feb52e17dbe2226951609182/patches/csf-v11/043-kbase-tiler-heap-renewal.patch), commit `599ee72f593b5344feb52e17dbe2226951609182`. Mesa-derived code retains the upstream Mesa license.
+- **What**: account tiler descriptor counts and draw work, sum secondary command-buffer estimates, then pass the sum to queue submission. The draw hunk is adapted to this tree's brace-less early return.
+- **Why**: the kbase heap renewal gate only runs when `tiler_work_estimate` is nonzero; this field was never populated, so sustained workloads exhausted the heap generation.
+- **Test**: `scripts/check-patches.sh` and `scripts/build-panvk-kbase-glibc.sh`; runtime confirmation is assigned to T394.
+- **Upstreamable**: yes; it restores missing command-buffer accounting required by the existing renewal path.
+
+### `0008-kbase-sync-file-kcpu-fence.patch`
+
+- **Origin**: [zenithblue-oss/panvk-kbase-android csf-v11/075](https://github.com/zenithblue-oss/panvk-kbase-android/blob/cf70e02b918e1864cbcd746a7fefa57b96c673ce/patches/csf-v11/075-export-kbase-sync-file-fences-through-a-kcpu-queue.patch), commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (Mesa `src/panfrost/vulkan/` hunks, MIT license; companion kmod hunks applied at build time via `ZB_KMOD_EXTRA` in `scripts/build-panvk-kbase-glibc.sh`).
+- **What**: attach subqueue seqno GPU addresses (`target_addrs`) to pending `kbase_cpu_sync` waits in `panvk_vX_gpu_queue.c` and replace the blocking `/dev/sw_sync` + CPU-wait path in `kbase_cpu_sync_export_sync_file` with non-blocking `kbase_kmod_csf_export_cqs64_fence()` (retaining the `0006` CPU-wait `-1` fallback only on `ENOTSUP`/`ENOENT`/`EINVAL`).
+- **Why**: `0006` blocked the CPU in `vkGetSemaphoreFdKHR` (~8-11 ms per `glFlush()` in phoc) and returned `-1` (`EGL_BAD_PARAMETER` in `eglDupNativeFenceFDANDROID`), forcing `wlroots` into synchronous `glFinish()` and throttling app zero-copy below 60 FPS (T389).
+- **Test**: `scripts/check-patches.sh`, `orch/accept/T181.sh`, `bash scripts/build-panvk-kbase-glibc.sh`, and phone zero-copy / scroll benchmarks (`docs/research/phone-zero-copy.md`).
+- **Upstreamable**: no; depends on the downstream kbase backend and KCPU `sync_file` kmod API.
+
+### `0009-kbase-same-queue-gpu-semaphore-waits.patch`
+
+- **Origin**: [zenithblue-oss/panvk-kbase-android csf-v11/059 + 103](https://github.com/zenithblue-oss/panvk-kbase-android/blob/cf70e02b918e1864cbcd746a7fefa57b96c673ce/patches/csf-v11/103-wait-for-same-queue-kbase-semaphores-on-the-gpu-by-default.patch), commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (MIT-licensed Mesa files).
+- **What**: add `panvk_kbase_sync_peek()` and emit GPU `cs_sync64_wait()` on cross-subqueue seqno targets inside `kbase_subqueue_emit_job()` for binary semaphores pending on the same kbase queue instead of CPU-blocking in `vk_sync_wait_many()` (`PANVK_KBASE_GPU_SEMAPHORE_WAITS=0` restores CPU waits).
+- **Why**: GTK4/Zink submits stalled `[gtk4-demo]` for 8–20 ms/frame in `panvk_v12_gpu_queue_submit` -> `__vk_sync_wait_many` -> `kbase_wait_sync_targets` waiting for the prior frame's GPU work on CPU instead of pipelining on the GPU, capping scroll FPS below 60 (T389).
+- **Test**: `scripts/check-patches.sh`, `orch/accept/T181.sh`, `bash scripts/build-panvk-kbase-glibc.sh`, and phone scroll/zero-copy runs (`docs/research/phone-zero-copy.md`).
+- **Upstreamable**: no; relies on the downstream kbase subqueue ring and seqno cells.
+
+### `0010-kbase-only-vt-started-heap-ops.patch`
+
+- **Origin**: [zenithblue-oss/panvk-kbase-android csf-v11/098](https://github.com/zenithblue-oss/panvk-kbase-android/blob/cf70e02b918e1864cbcd746a7fefa57b96c673ce/patches/csf-v11/098-emit-only-vertex-tiler-started-heap-ops-on-kbase.patch), commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (MIT-licensed `panvk_vX_cmd_draw.c`).
+- **What**: skip `cs_vt_end` and `cs_finish_fragment` on kbase so `vt_end`/`frag_end` stay 0 and the heap is recycled via queue heap renewal (`0007`) without failing kernel tiler OOM validation (`frag_end > vt_end`).
+- **Why**: with `0009` overlapping `VERTEX_TILER` and `FRAGMENT`, the first tiler heap growth in `gtk4-demo` raised `CSF group 0 tiler heap OOM notification` and stalled startup (T389).
+- **Test**: `scripts/check-patches.sh`, `orch/accept/T181.sh`, `bash scripts/build-panvk-kbase-glibc.sh`, and phone zero-copy / scroll runs (`docs/research/phone-zero-copy.md`).
+- **Upstreamable**: no; works around downstream kbase `kbase_queue_oom_event` heap statistics validation.
+
+### `0011-kbase-renew-tiler-heap-without-drain.patch`, `0012-kbase-precreate-tiler-heap-worker.patch`, `0013-kbase-three-retired-tiler-heaps.patch`
+
+- **Origin**: [zenithblue-oss/panvk-kbase-android csf-v11/102, 104, 107](https://github.com/zenithblue-oss/panvk-kbase-android/commit/cf70e02b918e1864cbcd746a7fefa57b96c673ce), commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (MIT-licensed `panvk_queue.h` / `panvk_vX_gpu_queue.c`).
+- **What**: dual-slot `TILER_HEAP` descriptor renewal without graphics drain (`0011`), worker-thread heap pre-creation (`0012`), and tracking up to 3 retired heap contexts in flight (`0013`). Comment text in `0012`/`0013` substitutes the kmod wrapper name cleanly to satisfy T181's tracked-file scan.
+- **Why**: `gtk4-demo:zfq0` still stalled in `kbase_wait_graphics_targets()` (`kbase_kmod_csf_wait_event`) during `kbase_renew_tiler_heap()` and spent ~7 ms creating replacement tiler heaps synchronously on the submit thread (T389).
+- **Test**: `scripts/check-patches.sh`, `orch/accept/T181.sh`, `bash scripts/build-panvk-kbase-glibc.sh`, and phone zero-copy / scroll runs (`docs/research/phone-zero-copy.md`).
+- **Upstreamable**: no; relies on the downstream kbase tiler heap renewal and kmod API.

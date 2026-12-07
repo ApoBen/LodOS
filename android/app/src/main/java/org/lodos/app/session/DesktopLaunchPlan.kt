@@ -13,6 +13,7 @@ import org.lodos.app.guest.GuestIdentity
 import org.lodos.app.guest.GuestLaunch
 import org.lodos.app.guest.GuestPaths
 import org.lodos.app.guest.GuestSpec
+import org.lodos.app.guest.GuestRunner
 import org.lodos.app.lite.LiteProfile
 
 /** Pure description of the steps, guest spec, and game.json payload for a direct game session. */
@@ -101,12 +102,15 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
 
         private fun sessionBinds(
             displayDir: File,
+            filesDir: String,
             audioSocket: String?,
             extraBinds: List<Pair<String, String>>,
         ): List<Pair<String, String>> = listOfNotNull(
             audioSocket?.let { it to GuestLaunch.GUEST_AUDIO_SOCKET },
             File(displayDir, SOCKET_NAME).absolutePath to GUEST_WAYLAND_DISPLAY,
             File(displayDir, AHB_WSI_SOCKET_NAME).absolutePath to GUEST_AHB_WSI_SOCKET,
+            File(filesDir, "gpu/wlr-lodos/lib").takeIf { it.isDirectory }
+                ?.let { it.absolutePath to "/opt/wlr-lodos/lib" },
         ) + extraBinds
 
         private fun buildSteps(
@@ -134,37 +138,49 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
             deviceEnv: Map<String, String> = emptyMap(),
             extraBinds: List<Pair<String, String>> = emptyList(),
             extraEnvOverride: Map<String, String> = emptyMap(),
-            zeroCopy: Boolean = false,
+            zeroCopy: Boolean = true,
             prootFastFstat: Boolean = true,
+            fastRunner: Boolean = true,
         ): DesktopLaunchPlan {
             val (paths, displayDir) = buildPaths(filesDir, nativeLibDir, sdcardGrant, tmpDir)
             val settingsEnv = baseSettingsEnv(fgPreset, fgSharpness, deviceEnv, zeroCopy)
-            // T280: Adreno/Turnip tablets render phoc with GLES2/zink over the glibc Turnip ICD.
-            // The phone (no PanVK installed) keeps the pixman path. The patched wlroots in
-            // /opt/wlr-lodos adds the nested no-DRM GLES2 output used by the tablet.
-            val turnipGpu = deviceEnv["LODOS_GPU_DRIVER"] == "turnip" &&
-                File(filesDir, "rootfs/opt/wlr-lodos/lib").isDirectory
-            val rendererEnv = if (turnipGpu) mapOf(
-                "WLR_RENDERER" to "gles2",
-                "WLR_RENDERER_ALLOW_SOFTWARE" to "1",
-                "GALLIUM_DRIVER" to "zink",
-                "EGL_PLATFORM" to "surfaceless",
-                "LODOS_WLR_NODRM" to "1",
-                "LD_LIBRARY_PATH" to "/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu",
-            ) else mapOf("WLR_RENDERER" to "pixman")
+            // T382: PanVK phone sessions use pixman for the SHM copy path; Plan B accelerates
+            // GTK clients via zink/PanVK sw-WSI. Turnip tablets use GLES2/zink with patched wlroots.
+            val patchedWlroots = File(filesDir, "gpu/wlr-lodos/lib").isDirectory
+            val mesaLodos = File(filesDir, "rootfs/opt/mesa-lodos/lib/libEGL.so.1").isFile
+            val rendererEnv = if (patchedWlroots && zeroCopy) buildMap {
+                put("WLR_RENDERER", "gles2")
+                put("WLR_RENDERER_ALLOW_SOFTWARE", "1")
+                // Direct scanout would forward client wl_shm buffers to the host, bypassing AHB.
+                put("WLR_SCENE_DISABLE_DIRECT_SCANOUT", "1")
+                put("GALLIUM_DRIVER", "zink")
+                put("EGL_PLATFORM", "wayland")
+                put("LODOS_WLR_NODRM", "1")
+                if (mesaLodos) {
+                    // Mesa 26.2+ disables zink msrtss on PanVK (25.0.7 allocates 31x shadow MSAA images).
+                    put("LIBGL_KOPPER_DRI2", "1")
+                    put("LIBGL_DRIVERS_PATH", "/opt/mesa-lodos/lib")
+                    put("LD_LIBRARY_PATH", "/opt/wlr-lodos/lib:/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu")
+                } else {
+                    put("LD_LIBRARY_PATH", "/opt/wlr-lodos/lib:/usr/lib/aarch64-linux-gnu")
+                }
+            } else mapOf("WLR_RENDERER" to "pixman")
             val spec = GuestSpec(
                 paths = paths,
                 lite = lite,
                 settingsEnv = settingsEnv,
-                extraBinds = sessionBinds(displayDir, audioSocket, extraBinds),
+                extraBinds = sessionBinds(displayDir, filesDir, audioSocket, extraBinds),
                 extraEnv = mapOf(
                     "WLR_BACKENDS" to "wayland",
                     "WLR_NO_HARDWARE_CURSORS" to "1",
+                    // phoc presents into host AHB slots (0003); it falls back to wl_shm by itself
+                    "LODOS_WLR_AHB" to if (zeroCopy) "1" else "0",
                 ) + rendererEnv + extraEnvOverride,
                 waylandDisplay = GUEST_WAYLAND_DISPLAY,
                 lodosInit = true,
                 prootFastFstat = prootFastFstat,
                 identity = GuestIdentity.LODOS,
+                runner = if (fastRunner) GuestRunner.TAWCROOT else GuestRunner.PROOT,
                 lodosInitArgs = listOf(
                     "--target=$DESKTOP_TARGET",
                     "--log=/tmp/lodos-desk/init.log",
@@ -219,7 +235,7 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                 paths = paths,
                 lite = null,
                 settingsEnv = settingsEnv,
-                extraBinds = sessionBinds(displayDir, audioSocket, extraBinds),
+                extraBinds = sessionBinds(displayDir, filesDir, audioSocket, extraBinds),
                 extraEnv = finalLaunchPlan.env,
                 waylandDisplay = GUEST_WAYLAND_DISPLAY,
                 lodosInit = true,

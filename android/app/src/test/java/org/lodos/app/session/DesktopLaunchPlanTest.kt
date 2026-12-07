@@ -17,15 +17,31 @@ class DesktopLaunchPlanTest {
     private val files = File(root, "files").apply { mkdirs() }
     private val rootfs = File(files, "rootfs").apply { mkdirs() }
 
-    private fun plan(sdcard: String? = null, preset: String = "off") = DesktopLaunchPlan.create(
+    private fun plan(
+        sdcard: String? = null,
+        preset: String = "off",
+        fastRunner: Boolean = true,
+        deviceEnv: Map<String, String> = emptyMap(),
+    ) = DesktopLaunchPlan.create(
         filesDir = files.absolutePath,
         nativeLibDir = "/native",
         lite = LiteMode.profileFor(Tier.LOW),
         fgPreset = preset,
         sdcardGrant = sdcard,
+        fastRunner = fastRunner,
+        deviceEnv = deviceEnv,
     )
 
     private fun guest(p: DesktopLaunchPlan = plan()) = p.steps.last() as DesktopLaunchPlan.Step.StartGuest
+
+    @Test fun fastRunnerSettingSelectsDesktopExecutableAndKeepsPackageCommandsOnProot() {
+        val prootGuest = guest(plan(fastRunner = false)).spec
+        val defaultGuest = guest().spec
+        assertTrue(GuestLaunch.buildArgv(prootGuest)[0].endsWith("/libproot.so"))
+        assertTrue(GuestLaunch.buildArgv(defaultGuest)[0].endsWith("/libtawcroot.so"))
+        val apt = defaultGuest.copy(cmd = listOf("apt-get", "update"), lodosInit = false)
+        assertTrue(GuestLaunch.buildArgv(apt)[0].endsWith("/libproot.so"))
+    }
 
     @Test fun stepsAreOrderedAndWaitTenSeconds() {
         val steps = plan().steps
@@ -79,17 +95,49 @@ class DesktopLaunchPlanTest {
         assertEquals("--target=lodos-phosh.target", GuestLaunch.effectiveCmd(spec)[1])
     }
 
-    @Test fun desktopSessionDefaultsToUid1000AndFastFstatOn() {
+    @Test fun panvkKeepsPixmanCompositorForShmCopyEvenWithPatchedWlroots() {
+        File(rootfs, "opt/wlr-lodos/lib").mkdirs()
+        val spec = guest(plan(deviceEnv = mapOf("LODOS_GPU_DRIVER" to "panvk"))).spec
+        val env = GuestLaunch.guestEnv(spec)
+        assertEquals("pixman", env["WLR_RENDERER"])
+        assertEquals("1", env["LODOS_WLR_AHB"])
+    }
+
+    @Test fun turnipStillUsesNestedGlesCompositor() {
+        File(files, "gpu/wlr-lodos/lib").mkdirs()
+        val env = GuestLaunch.guestEnv(guest(plan(deviceEnv = mapOf("LODOS_GPU_DRIVER" to "turnip"))).spec)
+        assertEquals("gles2", env["WLR_RENDERER"])
+    }
+
+    @Test fun mesaLodosIsIncludedInCompositorLibraryPathWhenStaged() {
+        File(files, "gpu/wlr-lodos/lib").mkdirs()
+        File(rootfs, "opt/mesa-lodos/lib").mkdirs()
+        File(rootfs, "opt/mesa-lodos/lib/libEGL.so.1").writeText("")
+        val env = GuestLaunch.guestEnv(guest(plan(deviceEnv = mapOf("LODOS_GPU_DRIVER" to "panvk"))).spec)
+        assertEquals("/opt/wlr-lodos/lib:/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu", env["LD_LIBRARY_PATH"])
+        assertEquals("/opt/mesa-lodos/lib", env["LIBGL_DRIVERS_PATH"])
+        assertEquals("1", env["LIBGL_KOPPER_DRI2"])
+    }
+
+    @Test fun desktopSessionDefaultsToUid1000AndFastRunnerOn() {
         val spec = guest().spec
         val argv = GuestLaunch.buildArgv(spec)
         val idIndex = argv.indexOf("-i")
         assertTrue("desktop session must pass -i", idIndex >= 0)
         assertEquals("1000:1000", argv[idIndex + 1])
         assertFalse("desktop session must not pass -0", "-0" in argv)
-        assertEquals("/home/lodos", argv[argv.indexOf("-w") + 1])
+        assertTrue(argv[0].endsWith("/libtawcroot.so"))
         assertEquals("/home/lodos", GuestLaunch.guestEnv(spec)["HOME"])
         assertEquals("lodos", GuestLaunch.guestEnv(spec)["USER"])
         assertEquals("lodos", GuestLaunch.guestEnv(spec)["LOGNAME"])
+    }
+
+    @Test fun prootFallbackKeepsUid1000AndFastFstatOn() {
+        val spec = guest(plan(fastRunner = false)).spec
+        val argv = GuestLaunch.buildArgv(spec)
+        assertTrue(argv[0].endsWith("/libproot.so"))
+        assertEquals("1000:1000", argv[argv.indexOf("-i") + 1])
+        assertEquals("/home/lodos", argv[argv.indexOf("-w") + 1])
         assertEquals("1", GuestLaunch.hostEnv(spec)["PROOT_FAST_FSTAT"])
         assertEquals("1", GuestLaunch.buildEnv(spec)["PROOT_FAST_FSTAT"])
     }
@@ -101,6 +149,7 @@ class DesktopLaunchPlanTest {
             lite = null,
             fgPreset = "off",
             prootFastFstat = false,
+            fastRunner = false,
         )
         val spec = guest(p).spec
         val argv = GuestLaunch.buildArgv(spec)

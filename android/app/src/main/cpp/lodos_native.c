@@ -8,6 +8,9 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include <linux/futex.h>
+#include <sys/syscall.h>
+#include <stdint.h>
 
 JNIEXPORT jstring JNICALL
 Java_org_lodos_app_MainActivity_stringFromJNI(JNIEnv *env, jobject thiz) {
@@ -41,4 +44,11 @@ Java_org_lodos_app_ProbeActivity_probeDmaHeapNative(JNIEnv *env, jobject thiz) {
         snprintf(buf, sizeof(buf), "ok open_only alloc_fail errno=%d (%s) %s", err, strerror(err), path);
     }
     return (*env)->NewStringUTF(env, buf);
+}
+
+JNIEXPORT void JNICALL
+Java_org_lodos_app_DisplayActivity_wakeGamepad(JNIEnv *env, jobject thiz, jobject buffer) {
+    (void)thiz;
+    uint32_t *seq = (uint32_t *)(*env)->GetDirectBufferAddress(env, buffer);
+    if (seq != NULL) syscall(SYS_futex, seq, FUTEX_WAKE, INT32_MAX, NULL, NULL, 0);
 }

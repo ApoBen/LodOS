@@ -20,7 +20,7 @@ import org.lodos.app.session.CompositorIni
 
 internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
 internal const val DESKTOP_APPS_STAMP = "/var/lib/lodos/desktop-apps.stamp"
-internal const val DESKTOP_APPS_STAMP_VERSION = "2"
+internal const val DESKTOP_APPS_STAMP_VERSION = "3"
 
 internal val DESKTOP_APPS_PACKAGES = listOf(
     "nautilus",
@@ -36,6 +36,9 @@ internal val DESKTOP_APPS_PACKAGES = listOf(
     "gsettings-desktop-schemas",
     "locales",
     "tzdata",
+    "python3-gi",
+    "gir1.2-gtk-4.0",
+    "gir1.2-adw-1",
 )
 
 internal val FONT_CACHE_WARM_SCRIPT = """

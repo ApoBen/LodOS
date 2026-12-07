@@ -373,7 +373,7 @@ mod tests {
         let replies = conn.handle(hello, Vec::new()).expect("hello");
         assert_eq!(replies.len(), 1);
         assert_eq!(replies[0].0.opcode, Opcode::Hello);
-        assert_eq!(replies[0].0.slot_id, 3);
+        assert_eq!(replies[0].0.slot_id, 4);
         assert_eq!(replies[0].0.status, 0);
         assert!(conn.hello_seen());
     }
@@ -434,7 +434,7 @@ mod tests {
         let hello = AhbMsg::new(Opcode::Hello, 1);
         send_msg(guest_sock.as_fd(), &hello, &[]).expect("send hello");
         let (hello_rep, fds) = recv_msg(guest_sock.as_fd()).expect("recv hello");
-        assert_eq!(hello_rep.slot_id, 3);
+        assert_eq!(hello_rep.slot_id, 4);
         assert!(fds.is_empty());
 
         // 2. Alloc 3 slots

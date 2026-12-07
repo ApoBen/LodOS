@@ -186,3 +186,18 @@ RUNNER=proot FORK_EXEC_US=779.42 STAT_US=14.33 OPEN_US=23.09 PY_START_MS=13.88 F
 ```
 
 VERDICT=no-gain: second pair PY_START_MS 12.88->13.88 and APP_START_MS 23.86->31.44; micro-op changes are within substantial run-to-run noise, so no repeatable end-to-end gain established
+
+## T365 phone tawcroot A/B
+
+Measured on the POCO X7 Pro using the running lodos-wl/phosh session and the app's Debian arm64 rootfs. Both runners ran as the app sandbox uid with virtual guest uid:gid `2000:2000`, and used the same `/dev`, `/proc`, `/sys`, `/dev/shm`, and `/run/lodos` binds. `COLD_MS` is the first mapped Wayland toplevel after clearing that runner/app's XDG cache; `WARM_MS` is the mean of the next two launches. Values are elapsed milliseconds from runner invocation to the first `xdg_surface.get_toplevel`, not process exit. Cold here means app-cache cold; Android and filesystem page caches remained warm.
+
+APP=gnome-text-editor RUNNER=proot COLD_MS=1494 WARM_MS=1222
+APP=gnome-text-editor RUNNER=tawcroot COLD_MS=936 WARM_MS=822
+APP=gnome-calculator RUNNER=proot COLD_MS=1673 WARM_MS=1200
+APP=gnome-calculator RUNNER=tawcroot COLD_MS=774 WARM_MS=784
+APP=gnome-console RUNNER=proot COLD_MS=1322 WARM_MS=1018
+APP=gnome-console RUNNER=tawcroot COLD_MS=646 WARM_MS=620
+APP=nautilus RUNNER=proot COLD_MS=2351 WARM_MS=1777
+APP=nautilus RUNNER=tawcroot COLD_MS=1248 WARM_MS=1037
+
+VERDICT=tawcroot-faster: all four apps mapped under both runners; tawcroot cut mean cold startup from 1710 to 901 ms (47%) and mean warm startup from 1304 to 816 ms (37%).

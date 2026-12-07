@@ -13,3 +13,4 @@ impl: agy|codex|haiku|free|opus-lead   # optional best-fit implementer (a1-a2); 
 ---
 ## GOAL / STEPS / OUTPUT  (terse, concrete paths)
 Agents append `## NOTES a<n>`. Reviewer may append `## REVIEW`.
+REUSE= line REQUIRED (tasks >= T441; runner skips without it): `REUSE=<project> <path/commit> vendored unchanged` or `REUSE=none: searched <queries>; <why existing projects don't fit>`. Vendor working code; never reimplement what an existing project already does.

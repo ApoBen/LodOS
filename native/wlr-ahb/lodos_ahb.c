@@ -1,3 +1,4 @@
+#include <time.h>
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 LodOS contributors
 /* wlroots allocator backed by AHB-WSI host slots (step T260-1).
@@ -34,6 +35,7 @@ struct lodos_ahb_buffer {
     struct wlr_buffer base;
     struct lodos_ahb_allocator *a;
     uint32_t idx;
+    int acquire_fence_fd;
 };
 
 static void allocator_free(struct lodos_ahb_allocator *a) {
@@ -44,6 +46,7 @@ static void allocator_free(struct lodos_ahb_allocator *a) {
 static void buffer_destroy(struct wlr_buffer *buffer) {
     struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
     struct lodos_ahb_allocator *a = b->a;
+    if (b->acquire_fence_fd >= 0) close(b->acquire_fence_fd);
     if (a->bufs[b->idx] == b) {
         a->bufs[b->idx] = NULL;
     }
@@ -97,6 +100,7 @@ static struct wlr_buffer *allocator_create_buffer(struct wlr_allocator *alloc,
     }
     b->a = a;
     b->idx = idx;
+    b->acquire_fence_fd = -1;
     wlr_buffer_init(&b->base, &buffer_impl, width, height);
     a->bufs[idx] = b;
     a->live++;
@@ -129,12 +133,12 @@ struct wlr_allocator *wlr_lodos_ahb_allocator_create(uint32_t surface_id,
     a->width = width;
     a->height = height;
 
-    if (wsi_ahb_swap_create(&a->swap, surface_id, (uint32_t)width,
-                            (uint32_t)height, LODOS_AHB_SLOTS) != 0 ||
+    if (wsi_ahb_swap_create_dmabuf(&a->swap, surface_id, (uint32_t)width,
+                                   (uint32_t)height, LODOS_AHB_SLOTS) != 0 ||
         !a->swap.zero_copy) {
         wsi_ahb_swap_destroy(&a->swap);
         free(a);
-        fprintf(stderr, "LODOS_WLR_AHB fallback\n");
+        fprintf(stderr, "LODOS_WLR_AHB fallback: unable to allocate/import AHB dma-buf slots\n");
         return NULL;
     }
 
@@ -149,12 +153,28 @@ int lodos_ahb_buffer_slot(struct wlr_buffer *buffer) {
     return (int)((struct lodos_ahb_buffer *)buffer)->idx;
 }
 
+void lodos_ahb_buffer_set_acquire_fence(struct wlr_buffer *buffer, int fd) {
+    if (lodos_ahb_buffer_slot(buffer) < 0) { if (fd >= 0) close(fd); return; }
+    struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
+    if (b->acquire_fence_fd >= 0) close(b->acquire_fence_fd);
+    b->acquire_fence_fd = fd;
+}
+
+int lodos_ahb_buffer_take_acquire_fence(struct wlr_buffer *buffer) {
+    if (lodos_ahb_buffer_slot(buffer) < 0) return -1;
+    struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
+    int fd = b->acquire_fence_fd;
+    b->acquire_fence_fd = -1;
+    return fd;
+}
+
 bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd) {
     if (lodos_ahb_buffer_slot(buffer) < 0) {
         return false;
     }
     struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
     struct wsi_ahb_swap *s = &b->a->swap;
+    struct timespec T387a; clock_gettime(CLOCK_MONOTONIC, &T387a); int T387ho = s->slots[b->idx].host_owned;
     /* Consume queued RELEASEs (else the socket fills up); wait boundedly (100 ms)
      * only if this very slot is still host-owned. */
     for (;;) {
@@ -171,7 +191,13 @@ bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd) {
             break;
         }
     }
-    return wsi_ahb_swap_present(s, b->idx, acquire_fence_fd) == 0;
+    struct timespec T387b; clock_gettime(CLOCK_MONOTONIC, &T387b);
+    int T387r = wsi_ahb_swap_present(s, b->idx, acquire_fence_fd);
+    struct timespec T387c; clock_gettime(CLOCK_MONOTONIC, &T387c);
+    fprintf(stderr, "T387TS present idx=%u ho=%d fence=%d wait_ms=%.2f present_ms=%.2f t=%.3f\n", b->idx, T387ho, acquire_fence_fd,
+        (T387b.tv_sec-T387a.tv_sec)*1e3+(T387b.tv_nsec-T387a.tv_nsec)/1e6,
+        (T387c.tv_sec-T387b.tv_sec)*1e3+(T387c.tv_nsec-T387b.tv_nsec)/1e6, T387c.tv_sec+T387c.tv_nsec/1e9);
+    return T387r == 0;
 }
 
 int lodos_ahb_allocator_wait_release(struct wlr_allocator *alloc,

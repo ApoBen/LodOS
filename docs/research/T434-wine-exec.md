@@ -1,0 +1,24 @@
+REPO=https://github.com/GameNative/proton-wine
+TAG=proton_9.0 branch, source HEAD 015230dc0f78a543032dea0907f6c97304b25ca3
+
+## Provenance
+
+`scripts/fetch-gamenative.sh` selects `https://downloads.gamenative.app/proton-9.0-arm64ec.txz` (SHA-256 `dbdc09e09fb92420b60a3ce5c87ca23fee6021691b92281019fe55c25f49bc57`) and the matching `proton-9.0-arm64ec_container_pattern.tzst`. These are the Proton 9.0 ARM64EC payloads; GameNative source identifies the Wine fork as `GameNative/proton-wine`. Its `proton_9.0` branch is the matching source line. The downloadable archive does not expose its build commit, so the branch head is the closest verifiable source pin, not proof the archive was built from that exact commit. The repository's current `proton-11.0-3` source is a different binary line and is not the Wine binary staged by `phone-wine.sh`.
+
+## PE mapping and protection
+
+In Proton 9.0's [`virtual.c`](https://github.com/GameNative/proton-wine/blob/015230dc0f78a543032dea0907f6c97304b25ca3/dlls/ntdll/unix/virtual.c#L2506-L2565), `map_file_into_view` first tries a `MAP_PRIVATE` file map for write-copy sections; on `EACCES`/`EPERM`, it reserves anonymous memory and copies the file bytes there. It does not simply execute the file-backed mapping. Later, [`map_image_into_view`](https://github.com/GameNative/proton-wine/blob/015230dc0f78a543032dea0907f6c97304b25ca3/dlls/ntdll/unix/virtual.c#L3136-L3360) applies PE section protections with `set_vprot`; the failure log line is 3358 in this source. That operation reaches `mprotect` via `mprotect_range`/`set_vprot` (see [`virtual.c:1986-2002`](https://github.com/GameNative/proton-wine/blob/015230dc0f78a543032dea0907f6c97304b25ca3/dlls/ntdll/unix/virtual.c#L1986-L2002)).
+
+This Wine 9.0 code has no `__ANDROID__` branch in the image mapping/protection path and no Android patch that copies executable PE sections by a special route. The anonymous-copy fallback handles file-map denial; it cannot fix a denial when the subsequent anonymous-memory `mprotect(PROT_EXEC)` itself fails. T409's log reports the section protection failure, but does not capture errno, so `noexec filesystem?` is Wine's generic message, not a proven diagnosis. Since `/data` was observed without `noexec`, an Android policy denial of executable anonymous memory remains a plausible explanation, not a confirmed one.
+
+## Launcher/emulator behavior
+
+GameNative's ARM64EC launcher path starts Wine directly and supplies `HODLL=libwow64fex.dll` (or `wowbox64.dll` for Box64); see the launcher behavior documented at `docs/research/gamenative-reuse.md` and its source at [BionicProgramLauncherComponent.java](https://github.com/utkarshdalal/GameNative/blob/f674209e7dc2130f4f1495d51a1d7cb7da7550b1/app/src/main/java/com/winlator/xenvironment/components/BionicProgramLauncherComponent.java). That selects FEX's ARM64EC emulator DLL for Windows x64 code. Box64 `BOX64_*` settings apply to its x86_64 Wine path, not this ARM64EC payload. FEX/Box64 translate Windows code; they do not intercept the native ARM64 Wine Unix process's `mmap`/`mprotect` calls in this setup. No image-copy or exec-permission environment variable is set by this launcher.
+
+Wine does contain `force_exec_prot`: [`ProcessExecuteFlags` handling](https://github.com/GameNative/proton-wine/blob/015230dc0f78a543032dea0907f6c97304b25ca3/dlls/ntdll/unix/process.c#L1679-L1698) toggles it through a Windows process-information request, and [`virtual.c`](https://github.com/GameNative/proton-wine/blob/015230dc0f78a543032dea0907f6c97304b25ca3/dlls/ntdll/unix/virtual.c#L1986-L2002) forces execute permission on readable mappings when enabled. This is process API behavior, not an Android/GameNative env flag, and its current default is off. It is not a proven workaround for a kernel denial of `mprotect(PROT_EXEC)`.
+
+## Result
+
+The phone launcher already uses the matching Wine 9 ARM64EC family, its direct ARM64EC launch shape, and `HODLL=libwow64fex.dll`; `BOX64_*` is correctly absent. GameNative succeeds with that general setup on its supported Android configuration, but source inspection does not identify a special flag/patch that explains the differing executable-page permission. There is no evidence that the wrong Wine binary (Proton 11 instead of Proton 9) is currently staged. The remaining difference is the host process/security policy or package/runtime details; log actual errno for the failed `mprotect` before attributing it to filesystem `noexec`.
+
+FIX_PLAN=Keep Proton 9.0 ARM64EC and HODLL as staged; instrument Wine's failed set_vprot/mprotect path to record errno and mapping type on the phone, then test the failing page with an equivalent anonymous PROT_READ|PROT_EXEC mprotect probe under the same app uid. If anonymous exec is denied, resolve the Android app/SELinux policy or use a supported execution route; do not add BOX64_* or change Wine archives without evidence.

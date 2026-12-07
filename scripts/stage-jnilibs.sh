@@ -7,10 +7,12 @@ cd "$(dirname "$0")/.."
 D=android/app/src/main/jniLibs/arm64-v8a
 # Build the in-process Android rootfs extractor with its JNI exports enabled.
 bash scripts/build-rs.sh native/lodos-rootfs --features jni
+bash scripts/build-rs.sh native/lodos-wl
 bash scripts/build-rs.sh native/lodos-audio --features android
 bash scripts/build-audio-relay.sh
 bash scripts/build-lodos-ime.sh aarch64
 bash scripts/build-init.sh aarch64
+ARCH=aarch64 bash scripts/build-tawcroot.sh >/dev/null
 mkdir -p build/elogind-shim
 clang --target=aarch64-linux-gnu -O2 -Wall -fPIC -shared -nostdlib -fno-builtin -fuse-ld=lld \
   -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 \
@@ -27,6 +29,7 @@ declare -A M=(
   [build/lodos-ime/aarch64/lodos-ime]=liblodos_ime.so
   [build/init/aarch64/lodos-init]=liblodos_init.so
   [build/init/aarch64/systemctl]=liblodos_systemctl.so
+  [build/tawcroot/aarch64/tawcroot]=libtawcroot.so
   [build/elogind-shim/libelogind_shim.so]=liblodos_elogind_shim.so
 )
 for s in "${!M[@]}"; do [ -f "$s" ] || { echo "missing $s (build it first)" >&2; exit 1; }; done

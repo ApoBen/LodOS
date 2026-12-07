@@ -41,6 +41,7 @@
             android:name=".launcher.GameSettingsActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="false" />
+        <activity android:name=".GameActivity" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" android:exported="true" android:launchMode="singleTask" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <activity
             android:name=".BlackActivity"
             android:taskAffinity="org.lodos.app.keeper"

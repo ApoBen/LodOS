@@ -76,13 +76,15 @@ class BundledDriverInstallerTest {
         assertEquals("user icd", File(t, GuestGpuEnv.PANVK_ICD_JSON).readText())
     }
 
-    @Test fun legacyDriverWithoutMarkerCountsAsUser() {
+    @Test fun legacyDriverWithoutMarkerIsReplacedByBundledManifest() {
         val t = target()
         t.mkdirs()
         File(t, GuestGpuEnv.PANVK_LIB).writeBytes(elf(64))
-        val out = installer(bundle(), t).install()
-        assertEquals(BundledDriverInstaller.Outcome.UserDriver, out)
-        assertFalse(File(t, BundledDriverInstaller.MARKER).exists())
+        val lib = elf(200)
+        val out = installer(withManifest(lib), t).install()
+        assertTrue(out is BundledDriverInstaller.Outcome.Installed)
+        assertArrayEquals(lib, File(t, GuestGpuEnv.PANVK_LIB).readBytes())
+        assertTrue(File(t, BundledDriverInstaller.MARKER).readText().contains("source=bundled"))
     }
 
     @Test fun changedBundleSizeReinstallsOverBundledCopy() {
@@ -157,6 +159,18 @@ class BundledDriverInstallerTest {
         val out = installer(withManifest(newLib), t).install()
         assertEquals(BundledDriverInstaller.Outcome.Installed((newLib.size + icdJsonRewrittenSize()).toLong(), replaced = true), out)
         assertArrayEquals(newLib, File(t, GuestGpuEnv.PANVK_LIB).readBytes())
+    }
+
+    @Test fun manifestReplacesStaleUserDriver() {
+        val t = target()
+        t.mkdirs()
+        File(t, GuestGpuEnv.PANVK_LIB).writeBytes(elf(200).also { it[80] = 7 })
+        File(t, GuestGpuEnv.PANVK_ICD_JSON).writeText(icdJson)
+        File(t, BundledDriverInstaller.MARKER).writeText("source=user\n")
+        val lib = elf(200)
+        val out = installer(withManifest(lib), t).install()
+        assertTrue(out is BundledDriverInstaller.Outcome.Installed)
+        assertArrayEquals(lib, File(t, GuestGpuEnv.PANVK_LIB).readBytes())
     }
 
     @Test fun manifestMismatchingLibIsRejectedOnFreshTarget() {

@@ -1,0 +1,24 @@
+diff --git a/tawcroot/src/syscalls_socket.c b/tawcroot/src/syscalls_socket.c
+--- a/tawcroot/src/syscalls_socket.c
++++ b/tawcroot/src/syscalls_socket.c
+@@ -61,6 +61,7 @@
+ #include "dispatch.h"
+ #include "errno_neg.h"
+ #include "fdtab.h"
++#include "identity.h"
+ #include "io.h"
+ #include "path.h"
+ #include "path_scratch.h"
+@@ -974,8 +975,10 @@
+ 
+ 	uint32_t real_uid = (uint32_t)tawc_getuid();
+ 	if (klen >= 8 && cred.uid == real_uid) {
+-		cred.uid = 0;
+-		if (klen >= sizeof cred) cred.gid = 0;
++		tawc_identity id;
++		tawcroot_identity_get(&id);
++		cred.uid = id.euid;
++		if (klen >= sizeof cred) cred.gid = id.egid;
+ 	}
+ 
+ 	if (klen > 0) {

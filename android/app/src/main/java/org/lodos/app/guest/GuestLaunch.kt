@@ -254,6 +254,9 @@ object GuestLaunch {
             "/sys" to "/sys",
             p.runDir to GUEST_RUN,
         )
+        // GameNative evshim's protocol reads <EVSHIM_BASE_PATH>/gamepad_shm/gamepad.mem.
+        val gamepadDir = File(p.filesDir, "gamepad_shm").apply { mkdirs() }
+        binds += gamepadDir.absolutePath to "/tmp/gamepad_shm"
         // Android SELinux denies several /proc files and /sys/devices/system/cpu to apps; libgtop
         // (GNOME Console) aborts, btop/fastfetch/top fail. Bind static fakes like Termux proot-distro.
         val n = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
@@ -269,11 +272,13 @@ object GuestLaunch {
             "/proc/vmstat" to "nr_free_pages 100000\npgpgin 0\npgpgout 0\npswpin 0\npswpout 0\n",
         )
         val fakeDir = File(p.filesDir, "fakeproc")
-        fakes.forEach { (path, body) ->
-            if (!runCatching { File(path).readBytes() }.isSuccess) runCatching {
-                val f = File(fakeDir, path.removePrefix("/").replace('/', '_'))
-                f.parentFile?.mkdirs(); f.writeText(body)
-                binds += f.absolutePath to path
+        if (runner == GuestRunner.PROOT) {
+            fakes.forEach { (path, body) ->
+                if (!runCatching { File(path).readBytes() }.isSuccess) runCatching {
+                    val f = File(fakeDir, path.removePrefix("/").replace('/', '_'))
+                    f.parentFile?.mkdirs(); f.writeText(body)
+                    binds += f.absolutePath to path
+                }
             }
         }
         // btop lists /sys/devices itself (denied on Android): bind a fake listing, then re-bind the
@@ -292,16 +297,53 @@ object GuestLaunch {
             binds += cpu.absolutePath to "/sys/devices/system/cpu"
         }
         p.sdcard?.let { binds += it to "/sdcard" }
-        guestGpuPlan(spec).binds.forEach { device -> binds += device to device }
-        spec.extraBinds.forEach { binds += it }
+        val gpuBinds = guestGpuPlan(spec).binds
+        if (runner == GuestRunner.PROOT) {
+            gpuBinds.forEach { device -> binds += device to device }
+            spec.extraBinds.forEach { binds += it }
+        } else {
+            // tawcroot uses O_DIRECTORY for -b binds and shadows /proc/{stat,loadavg,uptime,version} in-process.
+            gpuBinds.filterNot { it.startsWith("/dev/") }.forEach { specBind ->
+                binds += if (':' in specBind) {
+                    specBind.substringBefore(':') to specBind.substringAfter(':')
+                } else specBind to specBind
+            }
+            val extraMapped = linkedSetOf<Pair<String, String>>()
+            spec.extraBinds.forEach { (h, g) ->
+                when {
+                    g.startsWith("$GUEST_RUN/") && h.startsWith("${p.runDir}/") -> Unit
+                    g == "/run/lodos-host/wayland-0" || g == "/run/lodos-host/ahb-wsi.sock" ->
+                        extraMapped += (File(h).parent ?: "${p.filesDir}/display") to "/run/lodos-host"
+                    File(h).isFile -> runCatching {
+                        val dst = File(p.rootfsDir, g.removePrefix("/"))
+                        dst.parentFile?.mkdirs()
+                        if (dst.exists()) dst.delete()
+                        File(h).copyTo(dst, overwrite = true)
+                        dst.setReadable(true, false)
+                        dst.setExecutable(true, false)
+                    }
+                    else -> extraMapped += h to g
+                }
+            }
+            binds += extraMapped
+        }
         spec.lite?.let { profile ->
-            val override = File(p.filesDir, "lite/99-lodos.gschema.override")
-            override.parentFile?.mkdirs()
-            override.writeText(LiteMode.toGsettings(profile).joinToString("\n", postfix = "\n"))
-            binds += override.absolutePath to "$GUEST_SCHEMA_DIR/99-lodos.gschema.override"
+            val body = LiteMode.toGsettings(profile).joinToString("\n", postfix = "\n")
+            if (runner == GuestRunner.PROOT) {
+                val override = File(p.filesDir, "lite/99-lodos.gschema.override")
+                override.parentFile?.mkdirs()
+                override.writeText(body)
+                binds += override.absolutePath to "$GUEST_SCHEMA_DIR/99-lodos.gschema.override"
+            } else {
+                val override = File(p.rootfsDir, "${GUEST_SCHEMA_DIR.removePrefix("/")}/99-lodos.gschema.override")
+                override.parentFile?.mkdirs()
+                if (override.exists()) override.delete()
+                override.writeText(body)
+                override.setReadable(true, false)
+            }
         }
         binds.forEach { (h, g) -> a += listOf("-b", if (runner == GuestRunner.PROOT && h == g) h else "$h:$g") }
-        if (runner == GuestRunner.PROOT) a += listOf("-w", effectiveWorkDir(spec))
+        if (runner == GuestRunner.PROOT) a += listOf("-w", effectiveWorkDir(spec)) else a += "--"
         a += listOf("/usr/bin/env", "-i")
         guestEnv(spec).forEach { (k, v) -> a += "$k=$v" }
         a += effectiveCmd(spec)

@@ -22,15 +22,35 @@ class SessionEnvTest {
 
     @Test fun appEnvironmentPrecedesDbusActivationUpdateInBothSessionScripts() {
         val expected = "export MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=gtk3"
+        val perfEnv = "export GIO_USE_VOLUME_MONITOR=unix TRACKER_DISABLE=1"
         listOf(
             GuestSessionService.mobileShellScript("[]"),
             GuestSessionService.gnomeShellScript("[]"),
         ).forEach { script ->
             val envIndex = script.indexOf(expected)
+            val perfIndex = script.indexOf(perfEnv)
             val dbusIndex = script.indexOf("dbus-update-activation-environment --all")
             assertTrue("missing Firefox/LibreOffice environment export", envIndex >= 0)
+            assertTrue("missing volume monitor / tracker environment export", perfIndex >= 0)
             assertTrue("missing D-Bus activation update", dbusIndex >= 0)
             assertTrue("Firefox/LibreOffice environment must precede D-Bus activation update", envIndex < dbusIndex)
+            assertTrue("volume monitor / tracker environment must precede D-Bus activation update", perfIndex < dbusIndex)
         }
+    }
+
+    @Test fun mobileShellUnsetsSwWsiWhenZeroCopyEnabled() {
+        val script = GuestSessionService.mobileShellScript("[]")
+        assertTrue(script.contains("unset MESA_VK_WSI_DEBUG"))
+        assertTrue(script.contains("LODOS_ZERO_COPY:-1"))
+        assertTrue(script.contains("PANVK_KBASE_DMA_HEAP"))
+    }
+
+    @Test fun mobileShellPropagatesXwaylandDisplayBeforeDbusUpdateAndEnablesScaleToFit() {
+        val script = GuestSessionService.mobileShellScript("[]")
+        val displayIdx = script.indexOf("export DISPLAY=")
+        val dbusIdx = script.indexOf("dbus-update-activation-environment --all")
+        assertTrue("missing DISPLAY propagation", displayIdx >= 0)
+        assertTrue("DISPLAY propagation must precede D-Bus activation update", displayIdx < dbusIdx)
+        assertTrue("missing phoc scale-to-fit setting", script.contains("gsettings set sm.puri.phoc scale-to-fit true"))
     }
 }

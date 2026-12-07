@@ -49,7 +49,7 @@ exec sleep 100000
 EOF
 chmod 755 "$RFS/tmp/lodos-t273-foot.sh"
 # Guest Mesa on the host render node (D22: no software renderer); same env for on/off except LODOS_WLR_AHB.
-GENV=(WAYLAND_DISPLAY="$SOCK" G_MESSAGES_DEBUG=all WLR_BACKENDS=wayland WLR_RENDERER=gles2 WLR_NO_HARDWARE_CURSORS=1
+GENV=(WAYLAND_DISPLAY="$SOCK" G_MESSAGES_DEBUG=all WLR_BACKENDS=wayland WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1
   LODOS_WLR_NODRM=1 LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
   LD_LIBRARY_PATH=/opt/lodos-wlr/lib)
 setsid bash scripts/pc-guest.sh run /usr/bin/env "${GENV[@]}" \
@@ -66,3 +66,9 @@ grep 'GL renderer:' "$GLOG" | tail -1
 sleep "${PC_DESKTOP_WAIT:-5}"   # let foot draw
 python3 -I tools/wlctl.py "$CTL" dump "$OUTDIR/frame.ppm"
 echo "pc-phoc-ahb $MODE: $(grep -c 'ZERO_COPY_PRESENT slot=' "$GLOG" || true) zero-copy presents, frame $OUTDIR/frame.ppm"
+if [ "$AHB" = 1 ]; then
+  fence_count=$(grep -c 'AHB_FENCE_PRESENTS=1' "$GLOG" || true)
+  finish_count=$(grep -c 'AHB_GLFINISH_PRESENTS=1' "$GLOG" || true)
+  echo "AHB_FENCE_PRESENTS=$fence_count"
+  echo "AHB_GLFINISH_PRESENTS=$finish_count"
+fi

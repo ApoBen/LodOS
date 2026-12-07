@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+"""Bridge client talking to org.lodos.app via /run/lodos/game-launch.sock."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import posixpath
+import socket
+from typing import Any
+
+from .schema import GameCenterProfile, profile_to_launch_args
+from .store import GameRecord
+
+DEFAULT_SOCKET_PATH = "/run/lodos/game-launch.sock"
+
+ALLOWED_EXE_PREFIXES = (
+    "/sdcard/",
+    "/storage/emulated/",
+    "/data/user/0/org.lodos.app/files/",
+    "/data/data/org.lodos.app/files/",
+)
+
+
+class BridgeError(RuntimeError):
+    """Raised when exe validation fails or the Android bridge rejects a launch."""
+
+
+def validate_exe_path(exe: str) -> str:
+    """Validate exe path is normalized, NUL-free, and under /sdcard or app storage."""
+    if not isinstance(exe, str) or not exe.strip():
+        raise BridgeError("executable path is empty")
+    if "\0" in exe:
+        raise BridgeError("executable path contains NUL byte")
+    raw = exe.strip()
+    if not raw.startswith("/"):
+        raise BridgeError("executable path must be absolute")
+    # Reject '..' before normalization as an explicit trust-boundary guard.
+    if ".." in raw.split("/"):
+        raise BridgeError(f"path traversal rejected: {raw}")
+    norm = posixpath.normpath(raw)
+    if not any(norm.startswith(prefix) for prefix in ALLOWED_EXE_PREFIXES):
+        raise BridgeError(f"exe outside allowed storage roots (/sdcard or app storage): {norm}")
+    if norm.endswith("/") or posixpath.basename(norm) in ("", ".", ".."):
+        raise BridgeError(f"invalid executable filename: {norm}")
+    return norm
+
+
+def build_bridge_request(
+    exe: str,
+    profile_payload: dict[str, Any],
+    name: str | None = None,
+    args: list[str] | None = None,
+    source: str = "lodos-gamecenter",
+) -> dict[str, Any]:
+    clean_exe = validate_exe_path(exe)
+    display_name = (name or "").strip() or posixpath.basename(clean_exe)
+    clean_args = [str(a) for a in (args or [])]
+    if any("\0" in a for a in clean_args):
+        raise BridgeError("argument contains NUL byte")
+    return {
+        "source": source,
+        "exe": clean_exe,
+        "name": display_name,
+        "args": clean_args,
+        "profile": profile_payload.get("profile", profile_payload),
+        "env": profile_payload.get("env", {}),
+    }
+
+
+def send_launch_request(
+    request: dict[str, Any],
+    socket_path: str | Path = DEFAULT_SOCKET_PATH,
+    timeout_s: float = 10.0,
+) -> dict[str, Any]:
+    sock_str = str(socket_path)
+    if not os.path.exists(sock_str):
+        raise BridgeError(f"launch bridge socket missing: {sock_str}")
+    payload = (json.dumps(request, ensure_ascii=False) + "\n").encode("utf-8")
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(timeout_s)
+        sock.connect(sock_str)
+        sock.sendall(payload)
+        sock.shutdown(socket.SHUT_WR)
+        chunks: list[bytes] = []
+        while True:
+            data = sock.recv(4096)
+            if not data:
+                break
+            chunks.append(data)
+            if b"\n" in data:
+                break
+    raw = b"".join(chunks).decode("utf-8", errors="replace").strip()
+    if not raw:
+        raise BridgeError("empty response from host launch bridge")
+    try:
+        resp = json.loads(raw.splitlines()[0])
+    except json.JSONDecodeError as exc:
+        raise BridgeError(f"invalid bridge response: {raw}") from exc
+    if not isinstance(resp, dict) or not resp.get("ok"):
+        err = resp.get("error", "unknown error") if isinstance(resp, dict) else raw
+        raise BridgeError(f"host rejected launch: {err}")
+    return resp
+
+
+def launch_game(
+    game: GameRecord,
+    profile: GameCenterProfile,
+    socket_path: str | Path = DEFAULT_SOCKET_PATH,
+) -> dict[str, Any]:
+    """Single shared launch code path used by both GUI Başlat button and CLI --launch."""
+    mapped = profile_to_launch_args(profile)
+    req = build_bridge_request(
+        exe=game.exe,
+        profile_payload=mapped,
+        name=game.name,
+        args=game.args,
+        source="lodos-gamecenter",
+    )
+    return send_launch_request(req, socket_path=socket_path)

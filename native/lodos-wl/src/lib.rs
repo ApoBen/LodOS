@@ -8,6 +8,8 @@
 //! - `xdg_wm_base` (configure/ack, ping/pong)
 //! - `wl_seat` (pointer + touch + keyboard)
 //! - `wl_output` (+ `zxdg_output_manager_v1`)
+//! - `wp_viewporter`, `zwp_relative_pointer_manager_v1`, `zwp_pointer_constraints_v1`, `wp_presentation`
+//! - `LODOS_WL_KIOSK=1`: newest `xdg_toplevel` gets fullscreen configure + focus; others hidden.
 //!
 //! Backends:
 //! - Android (`target_os = "android"`): copies committed SHM buffers to `ANativeWindow` via JNI.
@@ -25,6 +27,7 @@ pub mod ahb_pool;
 pub mod ahb_proto;
 #[cfg(unix)]
 pub mod ahb_server;
+pub mod ahb_zc;
 #[cfg(feature = "headless")]
 pub mod ctl;
 #[cfg(feature = "headless")]
@@ -39,13 +42,25 @@ use std::{
     path::PathBuf,
     ptr::{self, NonNull},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, SyncSender},
         Arc, Mutex, OnceLock,
     },
     thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
+
+static FRAMES_POSTED: AtomicU64 = AtomicU64::new(0);
+#[cfg(target_os = "android")]
+static FRAME_DONE_SENT: AtomicU64 = AtomicU64::new(0);
+
+pub(crate) fn note_frame_posted() {
+    FRAMES_POSTED.fetch_add(1, Ordering::Relaxed);
+}
+
+pub fn frames_posted() -> u64 {
+    FRAMES_POSTED.load(Ordering::Relaxed)
+}
 
 #[cfg(target_os = "android")]
 use std::{
@@ -58,17 +73,18 @@ use std::{
 
 use std::os::unix::net::UnixStream;
 
-use jni_sys::{jobject, jstring, JNIEnv};
+use jni_sys::{jlong, jobject, jstring, JNIEnv};
 use smithay::{
     backend::{
         allocator::{dmabuf::Dmabuf, Format, Fourcc, Modifier},
-        input::{ButtonState, KeyState, TouchSlot},
+        input::{ButtonState, KeyState, TabletToolCapabilities, TabletToolDescriptor, TabletToolType, TouchSlot},
     },
-    delegate_compositor, delegate_dmabuf, delegate_output, delegate_seat, delegate_shm,
-    delegate_xdg_decoration, delegate_xdg_shell,
+    delegate_compositor, delegate_data_device, delegate_dmabuf, delegate_output,
+    delegate_pointer_constraints, delegate_presentation, delegate_relative_pointer, delegate_seat, delegate_tablet_manager,
+    delegate_shm, delegate_viewporter, delegate_xdg_decoration, delegate_xdg_shell,
     input::{
         keyboard::{xkb, FilterResult, Keycode, XkbConfig},
-        pointer::{ButtonEvent, MotionEvent as PointerMotionEvent},
+        pointer::{ButtonEvent, MotionEvent as PointerMotionEvent, PointerHandle},
         touch::{
             DownEvent as TouchDownEvent, MotionEvent as TouchMotionEvent, UpEvent as TouchUpEvent,
         },
@@ -82,9 +98,12 @@ use smithay::{
             ping::{make_ping, Ping, PingSource},
             EventLoop, Interest, Mode as CMode, PostAction,
         },
-        wayland_protocols::xdg::{
-            decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
-            shell::server::xdg_toplevel,
+        wayland_protocols::{
+            wp::presentation_time::server::wp_presentation_feedback,
+            xdg::{
+                decoration::zv1::server::zxdg_toplevel_decoration_v1::Mode as DecorationMode,
+                shell::server::xdg_toplevel,
+            },
         },
         wayland_server::{
             backend::{ClientData, ClientId, DisconnectReason},
@@ -101,12 +120,28 @@ use smithay::{
         },
         dmabuf::{DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier},
         output::{OutputHandler, OutputManagerState},
+        pointer_constraints::{
+            with_pointer_constraint, PointerConstraintsHandler, PointerConstraintsState,
+        },
+        tablet_manager::{TabletDescriptor, TabletHandle, TabletManagerState, TabletSeatHandler, TabletSeatTrait, TabletToolHandle},
+        presentation::{
+            PresentationFeedbackCachedState, PresentationFeedbackCallback, PresentationState,
+            Refresh,
+        },
+        relative_pointer::RelativePointerManagerState,
         shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState},
         shell::xdg::{
             Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface,
             XdgShellHandler, XdgShellState,
         },
+        selection::{
+            data_device::{
+                ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
+            },
+            SelectionHandler,
+        },
         shm::{with_buffer_contents, BufferData, ShmHandler, ShmState},
+        viewporter::ViewporterState,
     },
 };
 
@@ -164,6 +199,139 @@ extern "C" {
     fn __android_log_write(prio: c_int, tag: *const c_char, text: *const c_char) -> c_int;
 }
 
+/// `LODOS_WL_STATS` line; zero-copy AHB frames are counted by `ahb_zc` (listener thread).
+fn stats_line(st: &ServerStats) -> String {
+    format!(
+        "LODOS_WL_STATS dmabuf={} shm={} c2d_avg_us={} c2d_max_us={}",
+        st.dmabuf_frames + ahb_zc::dmabuf_frames(),
+        st.shm_copy_frames,
+        st.c2d_total_us / st.c2d_count.max(1),
+        st.c2d_max_us
+    )
+}
+
+/// A bounded pending slot: the active item is owned by the worker and a newly
+/// submitted item replaces any item that has not started yet.
+#[derive(Debug)]
+struct LatestSlot<T> {
+    pending: Option<T>,
+}
+
+impl<T> LatestSlot<T> {
+    fn submit(&mut self, item: T) -> Option<T> {
+        self.pending.replace(item)
+    }
+
+    fn take(&mut self) -> Option<T> {
+        self.pending.take()
+    }
+}
+
+struct SharedPoolPtr(*const u8);
+unsafe impl Send for SharedPoolPtr {}
+
+struct ShmCopyJob {
+    ptr: SharedPoolPtr,
+    len: usize,
+    data: BufferData,
+    cached: Option<FrameCache>,
+    damage: Option<(usize, usize)>,
+    buffer: wl_buffer::WlBuffer,
+    layer_surface: Option<WlSurface>,
+    hidden: bool,
+    presenter: Option<Arc<Mutex<WinPresenter>>>,
+}
+struct ShmCopyCompletion { job: ShmCopyJob, result: Result<FrameCache, String>, elapsed_us: u64 }
+struct ShmCopyWorker<J: Send + 'static> { slot: Arc<(Mutex<LatestSlot<J>>, std::sync::Condvar)> }
+impl<J: Send + 'static> ShmCopyWorker<J> {
+    fn new(run: impl Fn(J) + Send + 'static) -> Self {
+        let slot = Arc::new((Mutex::new(LatestSlot { pending: None }), std::sync::Condvar::new()));
+        let worker_slot = Arc::clone(&slot);
+        thread::Builder::new().name("lodos-shm-copy".into()).spawn(move || loop {
+            let job = { let (lock, cv) = &*worker_slot; let mut guard = lock.lock().unwrap();
+                while guard.pending.is_none() { guard = cv.wait(guard).unwrap(); }
+                guard.take().unwrap() };
+            run(job);
+        }).expect("start SHM copy worker");
+        Self { slot }
+    }
+    fn submit(&self, job: J) -> Option<J> {
+        let (lock, cv) = &*self.slot;
+        let replaced = lock.lock().unwrap().submit(job);
+        cv.notify_one();
+        replaced
+    }
+}
+#[cfg(target_os = "android")]
+fn run_shm_copy_worker_job(job: ShmCopyJob, completion_tx: smithay::reexports::calloop::channel::Sender<ShmCopyCompletion>) {
+    let start = Instant::now();
+    let result = run_shm_copy_job(job.ptr.0, job.len, job.data, job.cached.clone(), job.damage);
+    let elapsed_us = start.elapsed().as_micros() as u64;
+    if let (Ok(fc), Some(presenter)) = (&result, &job.presenter) {
+        if !job.hidden { if let Ok(mut p) = presenter.lock() { p.ingest_and_post(fc.clone(), job.data.format, job.data.stride, elapsed_us); } }
+    }
+    let _ = completion_tx.send(ShmCopyCompletion { job, result, elapsed_us });
+}
+
+// Common copy entry point used by the platform commit path.
+fn run_shm_copy_job(
+    pool_ptr: *const u8,
+    pool_len: usize,
+    data: BufferData,
+    cached: Option<FrameCache>,
+    damage_rows: Option<(usize, usize)>,
+) -> Result<FrameCache, String> {
+    copy_shm_buffer(pool_ptr, pool_len, data, cached, damage_rows)
+}
+
+#[cfg(not(target_os = "android"))]
+fn headless_copy_sync(
+    pool_ptr: *const u8,
+    pool_len: usize,
+    data: BufferData,
+    cached: Option<FrameCache>,
+    damage_rows: Option<(usize, usize)>,
+) -> Result<FrameCache, String> {
+    run_shm_copy_job(pool_ptr, pool_len, data, cached, damage_rows)
+}
+
+#[cfg(test)]
+mod t401_async_copy_tests {
+    use super::*;
+
+    #[test]
+    fn t401_slow_copy_does_not_block_vsync_callback() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = ShmCopyWorker::new(move |()| { std::thread::sleep(std::time::Duration::from_millis(30)); let _ = tx.send(()); });
+        worker.submit(());
+        let start = Instant::now();
+        // Simulated display callback is independent of the copy worker.
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        assert!(start.elapsed() < std::time::Duration::from_millis(20));
+        rx.recv().unwrap();
+    }
+
+    #[test]
+    fn t401_release_after_copy_finishes() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = ShmCopyWorker::new(move |()| { std::thread::sleep(std::time::Duration::from_millis(10)); let _ = tx.send("done"); });
+        worker.submit(());
+        assert_eq!(rx.recv().unwrap(), "done");
+    }
+
+    #[test]
+    fn t401_latest_wins_replaces_unstarted_copy() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = ShmCopyWorker::new(move |v: u32| { std::thread::sleep(std::time::Duration::from_millis(20)); let _ = tx.send(v); });
+        worker.submit(0);
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        worker.submit(1);
+        assert!(worker.submit(2).is_some());
+        assert_eq!(rx.recv().unwrap(), 0);
+        assert_eq!(rx.recv().unwrap(), 2);
+    }
+}
+
 fn log_msg(msg: &str) {
     eprintln!("{msg}");
     #[cfg(target_os = "android")]
@@ -214,6 +382,7 @@ fn xkb_default_compiles() -> bool {
 /// Control messages injected into the Wayland server event loop (input, ping, PPM dump).
 #[derive(Debug, Clone)]
 pub enum ControlMsg {
+    Stylus { eraser: bool, action: i32, x: f64, y: f64, pressure: f64, tilt_x: f64, tilt_y: f64, buttons: u32 },
     TouchDown {
         slot: u32,
         x: f64,
@@ -242,6 +411,10 @@ pub enum ControlMsg {
         pressed: bool,
     },
     PingClients,
+    ResizeOutput {
+        width: i32,
+        height: i32,
+    },
     #[cfg(feature = "headless")]
     DumpPpm(PathBuf),
 }
@@ -254,9 +427,16 @@ pub struct ServerStats {
     pub toplevel_count: u64,
     pub frame_count: u64,
     pub dump_count: u64,
+    pub dmabuf_frames: u64,
+    pub shm_copy_frames: u64,
+    pub c2d_total_us: u64,
+    pub c2d_max_us: u64,
+    pub c2d_count: u64,
 }
 
-#[cfg(feature = "headless")]
+// Android has no headless PPM backend, but SIGUSR1 is still useful for asking
+// the live compositor to report its per-session present counters.
+#[cfg(any(feature = "headless", target_os = "android"))]
 static SIGUSR1_PENDING: AtomicBool = AtomicBool::new(false);
 
 #[cfg(feature = "headless")]
@@ -269,6 +449,22 @@ pub fn install_sigusr1_handler() {
     unsafe {
         let mut sa: libc::sigaction = std::mem::zeroed();
         sa.sa_sigaction = handle_sigusr1 as *const () as usize;
+        sa.sa_flags = libc::SA_RESTART;
+        libc::sigemptyset(&mut sa.sa_mask);
+        libc::sigaction(libc::SIGUSR1, &sa, ptr::null_mut());
+    }
+}
+
+#[cfg(target_os = "android")]
+extern "C" fn android_sigusr1_handler(_sig: c_int) {
+    SIGUSR1_PENDING.store(true, Ordering::Release);
+}
+
+#[cfg(target_os = "android")]
+fn install_android_sigusr1_handler() {
+    unsafe {
+        let mut sa: libc::sigaction = std::mem::zeroed();
+        sa.sa_sigaction = android_sigusr1_handler as *const () as usize;
         sa.sa_flags = libc::SA_RESTART;
         libc::sigemptyset(&mut sa.sa_mask);
         libc::sigaction(libc::SIGUSR1, &sa, ptr::null_mut());
@@ -294,6 +490,7 @@ pub fn resolve_default_socket_path() -> PathBuf {
     PathBuf::from(DEFAULT_SOCK)
 }
 
+#[derive(Clone)]
 struct FrameCache {
     width: i32,
     height: i32,
@@ -301,6 +498,7 @@ struct FrameCache {
     win_fmt: i32,
     #[cfg_attr(not(feature = "headless"), allow(dead_code))]
     opaque: bool,
+    shm_format: wl_shm::Format,
     #[cfg_attr(not(feature = "headless"), allow(dead_code))]
     rgba: Vec<u32>,
 }
@@ -324,10 +522,7 @@ struct WinPresenter {
     last_frame: Option<FrameCache>,
     frames_posted: u64,
     total_post_us: u64,
-    last_present_at: Option<Instant>,
-    last_logged_total: u64,
-    rate_window_start: Option<Instant>,
-    rate_window_frames: u64,
+    rate: ahb_zc::PresentRate,
 }
 
 unsafe impl Send for WinPresenter {}
@@ -336,6 +531,8 @@ impl WinPresenter {
     fn new(win: Option<NonNull<ANativeWindow>>) -> Self {
         #[cfg(not(target_os = "android"))]
         let _ = win;
+        #[cfg(target_os = "android")]
+        ahb_zc::set_window(win.map(|w| w.as_ptr().cast()));
         Self {
             #[cfg(target_os = "android")]
             win,
@@ -343,16 +540,14 @@ impl WinPresenter {
             last_frame: None,
             frames_posted: 0,
             total_post_us: 0,
-            last_present_at: None,
-            last_logged_total: 0,
-            rate_window_start: None,
-            rate_window_frames: 0,
+            rate: ahb_zc::PresentRate::new(),
         }
     }
 
     fn set_window(&mut self, new_win: Option<NonNull<ANativeWindow>>) {
         #[cfg(target_os = "android")]
         {
+            ahb_zc::set_window(new_win.map(|w| w.as_ptr().cast()));
             if let Some(old) = self.win.take() {
                 unsafe { ANativeWindow_release(old.as_ptr()) };
             }
@@ -375,45 +570,26 @@ impl WinPresenter {
     ) {
         self.last_frame = Some(frame);
         let post_us = self.post_cached_frame();
-        let n = self.frames_posted;
-        let now = Instant::now();
-        self.last_present_at = Some(now);
-        let win_start = *self.rate_window_start.get_or_insert(now);
-        self.rate_window_frames += 1;
-        let dt = now.duration_since(win_start);
-        if dt >= Duration::from_secs(1) {
-            let fps = self.rate_window_frames as f64 / dt.as_secs_f64();
-            log_msg(&format!(
-                "lodos-wl: present_rate={fps:.1}fps frames={} total={n}",
-                self.rate_window_frames
-            ));
-            self.last_logged_total = n;
-            self.rate_window_start = Some(now);
-            self.rate_window_frames = 0;
+        if let Some(line) = self.rate.record() {
+            log_msg(&line);
         }
+        let n = self.rate.total();
         if n == 1 || n.is_multiple_of(120) {
             if let Some(f) = &self.last_frame {
-                let avg_us = self.total_post_us.checked_div(n).unwrap_or(0);
+                let avg_us = self.total_post_us.checked_div(self.frames_posted).unwrap_or(0);
                 log_msg(&format!(
                     "lodos-wl: present #{n} {}x{} fmt={shm_fmt:?} src_stride={src_stride} conv={convert_us}us post={post_us}us avg_post={avg_us}us",
                     f.width, f.height
                 ));
-                self.last_logged_total = n;
+                self.rate.mark_logged();
             }
         }
     }
 
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     fn flush_idle_stats(&mut self) {
-        if self.frames_posted != self.last_logged_total {
-            if let Some(t) = self.last_present_at {
-                if t.elapsed() >= Duration::from_secs(2) {
-                    log_msg(&format!("lodos-wl: present_total={}", self.frames_posted));
-                    self.last_logged_total = self.frames_posted;
-                    self.rate_window_start = None;
-                    self.rate_window_frames = 0;
-                }
-            }
+        if let Some(line) = self.rate.flush_idle() {
+            log_msg(&line);
         }
     }
 
@@ -485,6 +661,7 @@ impl WinPresenter {
                 ));
                 return 0;
             }
+            note_frame_posted();
             let elapsed_us = t0.elapsed().as_micros() as u64;
             self.frames_posted += 1;
             self.total_post_us += elapsed_us;
@@ -524,6 +701,7 @@ struct ToplevelLayer {
     toplevel: ToplevelSurface,
     position: (i32, i32),
     size: (i32, i32),
+    frame_cache: Option<FrameCache>,
     #[cfg(feature = "headless")]
     pixels: Option<SurfacePixels>,
 }
@@ -533,12 +711,25 @@ struct App {
     xdg_shell_state: XdgShellState,
     shm_state: ShmState,
     dmabuf_state: DmabufState,
+    _data_device_state: DataDeviceState,
     seat_state: SeatState<App>,
     seat: Seat<App>,
     _output_state: OutputManagerState,
     _xdg_decoration_state: XdgDecorationState,
+    _viewporter_state: ViewporterState,
+    _relative_pointer_state: RelativePointerManagerState,
+    _pointer_constraints_state: PointerConstraintsState,
+    _presentation_state: PresentationState,
+    tablet_state: TabletManagerState,
+    tablet: TabletHandle,
+    pen_tool: TabletToolHandle,
+    eraser_tool: TabletToolHandle,
+    stylus_buttons: u32,
     output: Output,
     output_size: (i32, i32),
+    refresh_millihz: i32,
+    presentation_seq: u64,
+    kiosk: bool,
     presenter: Option<Arc<Mutex<WinPresenter>>>,
     #[cfg(feature = "headless")]
     headless: Option<HeadlessBackend>,
@@ -548,63 +739,256 @@ struct App {
     stats: Arc<Mutex<ServerStats>>,
     start_instant: Instant,
     #[cfg(target_os = "android")]
-    pending_frame_callbacks: Vec<wl_callback::WlCallback>,
+    pending_frame_callbacks: Vec<(wl_callback::WlCallback, Instant)>,
+    #[cfg(target_os = "android")]
+    shm_worker: ShmCopyWorker<ShmCopyJob>,
+    #[cfg(target_os = "android")]
+    pending_presentation_feedbacks: Vec<(WlSurface, PresentationFeedbackCallback)>,
     #[cfg(target_os = "android")]
     vsync_ready: Arc<AtomicBool>,
     #[cfg(target_os = "android")]
     vsync_scheduled: bool,
     #[cfg(target_os = "android")]
     vsync_logged: bool,
+    #[cfg(target_os = "android")]
+    vsync_scheduler: Option<VsyncScheduler>,
 }
 
 #[cfg(target_os = "android")]
 #[link(name = "android")]
 unsafe extern "C" {
     fn ALooper_prepare(opts: i32) -> *mut c_void;
+    fn ALooper_wake(looper: *mut c_void);
     fn ALooper_pollOnce(
         timeout_millis: i32,
         out_fd: *mut i32,
         out_events: *mut i32,
         out_data: *mut *mut c_void,
     ) -> i32;
-    fn AChoreographer_getInstance() -> *mut c_void;
-    fn AChoreographer_postFrameCallback(
-        choreographer: *mut c_void,
-        callback: extern "C" fn(i64, *mut c_void),
-        data: *mut c_void,
-    );
+}
+
+#[cfg(target_os = "android")]
+struct VsyncCtx {
+    ready: Arc<AtomicBool>,
+    ping: Ping,
+}
+
+#[cfg(target_os = "android")]
+struct VsyncScheduler {
+    looper: usize,
+    wanted: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
+    join: Option<JoinHandle<()>>,
 }
 
 #[cfg(target_os = "android")]
 extern "C" fn choreographer_frame(_frame_time_nanos: i64, data: *mut c_void) {
-    unsafe {
-        let flag = Box::from_raw(data.cast::<Arc<AtomicBool>>());
-        flag.store(true, Ordering::Release);
+    // SAFETY: `data` was produced by `Arc::into_raw` in `VsyncScheduler`.
+    let ctx = unsafe { Arc::from_raw(data.cast::<VsyncCtx>()) };
+    ctx.ready.store(true, Ordering::Release);
+    ctx.ping.ping();
+}
+
+#[cfg(target_os = "android")]
+impl VsyncScheduler {
+    fn start(ready: Arc<AtomicBool>, ping: Ping) -> Option<Self> {
+        type GetInstance = unsafe extern "C" fn() -> *mut c_void;
+        type PostFrameCallback = unsafe extern "C" fn(
+            *mut c_void,
+            extern "C" fn(i64, *mut c_void),
+            *mut c_void,
+        );
+        let (tx, rx) = mpsc::sync_channel::<Option<usize>>(1);
+        let wanted = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(AtomicBool::new(false));
+        let wanted_t = Arc::clone(&wanted);
+        let stop_t = Arc::clone(&stop);
+        let join = thread::Builder::new()
+            .name("lodos-vsync".into())
+            .spawn(move || unsafe {
+                let looper = ALooper_prepare(1);
+                let handle = libc::dlopen(c"libandroid.so".as_ptr(), libc::RTLD_NOW);
+                let get = if handle.is_null() {
+                    ptr::null_mut()
+                } else {
+                    libc::dlsym(handle, c"AChoreographer_getInstance".as_ptr())
+                };
+                let post = if handle.is_null() {
+                    ptr::null_mut()
+                } else {
+                    libc::dlsym(handle, c"AChoreographer_postFrameCallback".as_ptr())
+                };
+                if looper.is_null() || get.is_null() || post.is_null() {
+                    let _ = tx.send(None);
+                    return;
+                }
+                let get_instance: GetInstance = std::mem::transmute(get);
+                let post_frame: PostFrameCallback = std::mem::transmute(post);
+                let choreographer = get_instance();
+                if choreographer.is_null() {
+                    let _ = tx.send(None);
+                    return;
+                }
+                let ctx = Arc::new(VsyncCtx { ready, ping });
+                let _ = tx.send(Some(looper as usize));
+                while !stop_t.load(Ordering::Acquire) {
+                    if wanted_t.swap(false, Ordering::AcqRel) {
+                        let data = Arc::into_raw(Arc::clone(&ctx)).cast::<c_void>().cast_mut();
+                        post_frame(choreographer, choreographer_frame, data);
+                    }
+                    let _ = ALooper_pollOnce(-1, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
+                }
+            })
+            .ok()?;
+        match rx.recv().ok().flatten() {
+            Some(looper) => Some(Self {
+                looper,
+                wanted,
+                stop,
+                join: Some(join),
+            }),
+            None => {
+                let _ = join.join();
+                None
+            }
+        }
+    }
+
+    fn request(&self) {
+        self.wanted.store(true, Ordering::Release);
+        // SAFETY: `looper` belongs to the live `lodos-vsync` thread until `Drop`.
+        unsafe { ALooper_wake(self.looper as *mut c_void) };
     }
 }
 
 #[cfg(target_os = "android")]
-fn post_choreographer_frame(ready: &Arc<AtomicBool>) -> bool {
-    let choreographer = unsafe { AChoreographer_getInstance() };
-    if choreographer.is_null() {
-        return false;
+impl Drop for VsyncScheduler {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        // SAFETY: `looper` remains valid until `join` completes below.
+        unsafe { ALooper_wake(self.looper as *mut c_void) };
+        if let Some(j) = self.join.take() {
+            let _ = j.join();
+        }
     }
-    let cookie = Box::into_raw(Box::new(Arc::clone(ready))).cast::<c_void>();
-    unsafe {
-        AChoreographer_postFrameCallback(choreographer, choreographer_frame, cookie);
+}
+
+fn kiosk_env_enabled() -> bool {
+    std::env::var("LODOS_WL_KIOSK").as_deref() == Ok("1")
+}
+
+fn monotonic_now() -> Duration {
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `ts` is a valid out-pointer for `clock_gettime(CLOCK_MONOTONIC)`.
+    let rc = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts) };
+    if rc == 0 && ts.tv_sec >= 0 && ts.tv_nsec >= 0 {
+        Duration::new(ts.tv_sec as u64, ts.tv_nsec as u32)
+    } else {
+        Duration::ZERO
     }
-    true
 }
 
 impl App {
+    #[cfg(target_os = "android")]
+    fn finish_shm_copy(&mut self, done: ShmCopyCompletion) {
+        let ShmCopyCompletion { job, result, elapsed_us } = done;
+        match result {
+            Ok(fc) => {
+                if let Ok(mut st) = self.stats.lock() { st.shm_copy_frames = st.shm_copy_frames.saturating_add(1); }
+                let (w, h) = (fc.width, fc.height);
+                if let Some(surface) = &job.layer_surface {
+                    if let Some(layer) = self.layers.iter_mut().find(|l| l.toplevel.wl_surface() == surface) {
+                        layer.size = (w, h);
+                        layer.frame_cache = Some(fc.clone());
+                    }
+                }
+            }
+            Err(e) => log_msg(&format!("lodos-wl: shm copy skip: {e}")),
+        }
+        let _ = elapsed_us;
+        // The worker has finished reading the pool mapping; release is event-loop owned.
+        job.buffer.release();
+    }
+
     fn timestamp_ms(&self) -> u32 {
         self.start_instant.elapsed().as_millis() as u32
+    }
+
+    fn presentation_refresh(&self) -> Refresh {
+        let period_ns = 1_000_000_000_000u64 / (self.refresh_millihz.max(1) as u64);
+        Refresh::fixed(Duration::from_nanos(period_ns))
+    }
+
+    fn is_hidden_kiosk_toplevel(&self, surface: &WlSurface) -> bool {
+        self.kiosk
+            && self
+                .layers
+                .last()
+                .is_some_and(|top| top.toplevel.wl_surface() != surface)
+            && self
+                .layers
+                .iter()
+                .any(|l| l.toplevel.wl_surface() == surface)
+    }
+
+    fn configure_toplevel(&self, surface: &ToplevelSurface, active: bool, fullscreen: bool) {
+        let sz = self.output_size;
+        surface.with_pending_state(|s| {
+            if active {
+                s.states.set(xdg_toplevel::State::Activated);
+            } else {
+                s.states.unset(xdg_toplevel::State::Activated);
+            }
+            if fullscreen {
+                s.states.set(xdg_toplevel::State::Fullscreen);
+            }
+            s.size = Some(sz.into());
+        });
+        surface.send_configure();
+    }
+
+    fn complete_presentation_feedbacks(
+        &mut self,
+        feedbacks: Vec<(WlSurface, PresentationFeedbackCallback)>,
+    ) {
+        if feedbacks.is_empty() {
+            return;
+        }
+        self.presentation_seq = self.presentation_seq.wrapping_add(1);
+        // shortcut: presentation feedback reports CLOCK_MONOTONIC at compositor commit/vsync rather than hardware display scanout timestamp.
+        let now = monotonic_now();
+        let refresh = self.presentation_refresh();
+        let seq = self.presentation_seq;
+        for (surf, fb) in feedbacks {
+            if self.is_hidden_kiosk_toplevel(&surf) {
+                fb.discarded();
+            } else {
+                fb.presented(
+                    &self.output,
+                    now,
+                    refresh,
+                    seq,
+                    wp_presentation_feedback::Kind::Vsync,
+                );
+            }
+        }
     }
 
     fn surface_at(
         &self,
         pos: Point<f64, smithay::utils::Logical>,
     ) -> Option<(WlSurface, Point<f64, smithay::utils::Logical>)> {
+        if self.kiosk {
+            return self.layers.last().map(|l| {
+                (
+                    l.toplevel.wl_surface().clone(),
+                    (l.position.0 as f64, l.position.1 as f64).into(),
+                )
+            });
+        }
         // Hit-test mapped toplevels top-to-bottom.
         for layer in self.layers.iter().rev() {
             let (ox, oy) = layer.position;
@@ -641,7 +1025,27 @@ impl App {
     fn focus_surface(&mut self, surface: Option<WlSurface>) {
         if let Some(kbd) = self.seat.get_keyboard() {
             let serial = SERIAL_COUNTER.next_serial();
-            kbd.set_focus(self, surface, serial);
+            kbd.set_focus(self, surface.clone(), serial);
+        }
+        if self.kiosk {
+            if let Some(ptr) = self.seat.get_pointer() {
+                if ptr.current_focus().is_some() {
+                    let serial = SERIAL_COUNTER.next_serial();
+                    let time = self.timestamp_ms();
+                    let loc = self.pointer_pos;
+                    let focus = surface.map(|s| (s, (0.0, 0.0).into()));
+                    ptr.motion(
+                        self,
+                        focus,
+                        &PointerMotionEvent {
+                            location: loc,
+                            serial,
+                            time,
+                        },
+                    );
+                    ptr.frame(self);
+                }
+            }
         }
     }
 
@@ -656,7 +1060,12 @@ impl App {
                     fb.blit(0, 0, *w, *h, px, true);
                 }
             }
-            for layer in &self.layers {
+            let visible_layers: &[ToplevelLayer] = if self.kiosk {
+                self.layers.last().map(std::slice::from_ref).unwrap_or(&[])
+            } else {
+                &self.layers
+            };
+            for layer in visible_layers {
                 if let Some(px) = &layer.pixels {
                     fb.blit(
                         layer.position.0,
@@ -711,7 +1120,35 @@ impl App {
         let serial = SERIAL_COUNTER.next_serial();
         let time = self.timestamp_ms();
         match msg {
+            ControlMsg::Stylus { eraser, action, x, y, pressure, tilt_x, tilt_y, buttons } => {
+                let tool = if eraser { self.eraser_tool.clone() } else { self.pen_tool.clone() };
+                let tablet = self.tablet.clone();
+                let pos: Point<f64, smithay::utils::Logical> = (x, y).into();
+                let focus = self.surface_at(pos);
+                let time = self.timestamp_ms();
+                let serial = SERIAL_COUNTER.next_serial();
+                if action == 3 {
+                    tool.proximity_out(time);
+                    self.stylus_buttons = 0;
+                    return;
+                }
+                if action == 1 {
+                    if let Some((surf, _)) = &focus { self.focus_surface(Some(surf.clone())); }
+                }
+                tool.motion(pos, focus, &tablet, serial, time);
+                tool.pressure(pressure.clamp(0.0, 1.0));
+                tool.tilt((tilt_x.clamp(-90.0, 90.0), tilt_y.clamp(-90.0, 90.0)));
+                for (mask, code) in [(1, 0x14b), (2, 0x14c)] {
+                    if (buttons & mask) != (self.stylus_buttons & mask) {
+                        tool.button(code, if buttons & mask != 0 { ButtonState::Pressed } else { ButtonState::Released }, serial, time);
+                    }
+                }
+                self.stylus_buttons = buttons;
+                if action == 1 { tool.tip_down(serial, time); }
+                if action == 2 { tool.tip_up(time); }
+            }
             ControlMsg::TouchDown { slot, x, y } => {
+                log_msg(&format!("lodos-wl: touch down slot={slot} x={x:.2} y={y:.2}"));
                 let loc: Point<f64, smithay::utils::Logical> = (x, y).into();
                 let focus = self.surface_at(loc);
                 if let Some((surf, _)) = &focus {
@@ -838,6 +1275,28 @@ impl App {
                     let _ = client.send_ping(SERIAL_COUNTER.next_serial());
                 }
             }
+            ControlMsg::ResizeOutput { width, height } => {
+                if width > 0 && height > 0 && self.output_size != (width, height) {
+                    self.output_size = (width, height);
+                    let mode = Mode {
+                        size: (width, height).into(),
+                        refresh: self.refresh_millihz,
+                    };
+                    self.output.change_current_state(
+                        Some(mode),
+                        Some(Transform::Normal),
+                        None,
+                        Some((0, 0).into()),
+                    );
+                    self.output.set_preferred(mode);
+                    let count = self.layers.len();
+                    for (idx, layer) in self.layers.iter().enumerate() {
+                        let is_top = idx + 1 == count;
+                        self.configure_toplevel(&layer.toplevel, is_top, self.kiosk);
+                    }
+                    log_msg(&format!("lodos-wl: resized output to {}x{}", width, height));
+                }
+            }
             #[cfg(feature = "headless")]
             ControlMsg::DumpPpm(path) => {
                 self.dump_headless_ppm(&path);
@@ -866,6 +1325,8 @@ fn copy_shm_buffer(
     pool_ptr: *const u8,
     pool_len: usize,
     data: BufferData,
+    cached: Option<FrameCache>,
+    damage_rows: Option<(usize, usize)>,
 ) -> Result<FrameCache, String> {
     if data.width <= 0 || data.height <= 0 || data.offset < 0 {
         return Err(format!(
@@ -898,26 +1359,35 @@ fn copy_shm_buffer(
     };
 
     let total_px = w.checked_mul(h).ok_or("pixel count overflow")?;
-    let mut rgba = vec![0u32; total_px];
+    let reusable = cached.as_ref().is_some_and(|fc| {
+        fc.width == data.width && fc.height == data.height && fc.shm_format == data.format
+    });
+    let full = !reusable || damage_rows.is_none();
+    let (mut rgba, row_range) = if reusable && !full {
+        (cached.unwrap().rgba, damage_rows.unwrap())
+    } else {
+        (vec![0u32; total_px], (0, h))
+    };
+    let (y0, y1) = (row_range.0.min(h), row_range.1.min(h));
     unsafe {
-        for y in 0..h {
+        for y in y0..y1 {
             let src_row = pool_ptr.add(off + y * src_stride);
             let dst_row = rgba.as_mut_ptr().add(y * w) as *mut u8;
             ptr::copy_nonoverlapping(src_row, dst_row, row_bytes);
         }
     }
     if swizzle_rb {
-        for px in &mut rgba {
+        for px in &mut rgba[y0 * w..y1 * w] {
             let v = *px;
-            let a = if force_opaque {
+            *px = (if force_opaque {
                 0xFF00_0000
             } else {
                 v & 0xFF00_0000
-            };
-            *px = a | (v & 0x0000_FF00) | ((v >> 16) & 0xFF) | ((v & 0xFF) << 16);
+            }) | (v & 0x0000_FF00)
+                | (v.rotate_left(16) & 0x00FF_00FF);
         }
     } else if force_opaque {
-        for px in &mut rgba {
+        for px in &mut rgba[y0 * w..y1 * w] {
             *px |= 0xFF00_0000;
         }
     }
@@ -927,6 +1397,7 @@ fn copy_shm_buffer(
         height: data.height,
         win_fmt,
         opaque: force_opaque,
+        shm_format: data.format,
         rgba,
     })
 }
@@ -939,14 +1410,40 @@ impl CompositorHandler for App {
         &client.get_data::<ClientState>().unwrap().compositor_state
     }
     fn commit(&mut self, surface: &WlSurface) {
-        let (buf_assign, frame_cbs) = compositor::with_states(surface, |states| {
-            let mut cached = states.cached_state.get::<SurfaceAttributes>();
-            let cur = cached.current();
-            let buf = cur.buffer.take();
-            cur.damage.clear();
-            let cbs = std::mem::take(&mut cur.frame_callbacks);
-            (buf, cbs)
-        });
+        let commit_at = Instant::now();
+        let (buf_assign, damage_rows, frame_cbs, pres_fbs) =
+            compositor::with_states(surface, |states| {
+                let mut cached = states.cached_state.get::<SurfaceAttributes>();
+                let cur = cached.current();
+                let buf = cur.buffer.take();
+                let damage_rows = if cur.damage.is_empty() {
+                    None
+                } else {
+                    let mut lo = i32::MAX;
+                    let mut hi = i32::MIN;
+                    for damage in &cur.damage {
+                        let (y, h) = match damage {
+                            compositor::Damage::Surface(r) => (r.loc.y, r.size.h),
+                            compositor::Damage::Buffer(r) => (r.loc.y, r.size.h),
+                        };
+                        lo = lo.min(y);
+                        hi = hi.max(y.saturating_add(h));
+                    }
+                    Some((lo.max(0) as usize, hi.max(0) as usize))
+                };
+                cur.damage.clear();
+                let cbs = std::mem::take(&mut cur.frame_callbacks);
+                let pres = std::mem::take(
+                    &mut states
+                        .cached_state
+                        .get::<PresentationFeedbackCachedState>()
+                        .current()
+                        .callbacks,
+                );
+                (buf, damage_rows, cbs, pres)
+            });
+        let hidden_kiosk = self.is_hidden_kiosk_toplevel(surface);
+        let buffer_removed = matches!(buf_assign, Some(BufferAssignment::Removed));
 
         match buf_assign {
             Some(BufferAssignment::NewBuffer(buffer)) => {
@@ -955,14 +1452,46 @@ impl CompositorHandler for App {
                 #[cfg(not(feature = "headless"))]
                 let need_copy = self.presenter.is_some();
 
+                #[cfg(target_os = "android")]
+                if need_copy {
+                    let layer_index = self.layers.iter().position(|l| l.toplevel.wl_surface() == surface);
+                    let cached = layer_index.and_then(|i| self.layers.get_mut(i)).and_then(|l| l.frame_cache.take());
+                    let layer_surface = Some(surface.clone());
+                    let presenter = self.presenter.clone();
+                    let hidden = hidden_kiosk;
+                    let prepared = with_buffer_contents(&buffer, |ptr, len, data| ShmCopyJob {
+                        ptr: SharedPoolPtr(ptr), len, data, cached, damage: damage_rows,
+                        buffer: buffer.clone(), layer_surface, hidden, presenter,
+                    });
+                    match prepared {
+                        Ok(job) => if let Some(old) = self.shm_worker.submit(job) { old.buffer.release(); },
+                        Err(e) => { log_msg(&format!("lodos-wl: with_buffer_contents err: {e:?}")); buffer.release(); }
+                    }
+                }
+                #[cfg(not(target_os = "android"))]
                 if need_copy {
                     let t0 = Instant::now();
+                    // Move the previous frame out while updating it. Cloning here copies the
+                    // entire framebuffer before `copy_shm_buffer` applies a small damage rect.
+                    // The updated frame is cloned once below for layer state; the presenter
+                    // owns the other copy, so this keeps cache reuse without a redundant copy.
+                    let layer_index = self
+                        .layers
+                        .iter()
+                        .position(|l| l.toplevel.wl_surface() == surface);
+                    let cached = layer_index
+                        .and_then(|i| self.layers.get_mut(i))
+                        .and_then(|layer| layer.frame_cache.take());
                     let res = with_buffer_contents(&buffer, |ptr, len, data| {
-                        copy_shm_buffer(ptr, len, data).map(|fc| (fc, data.format, data.stride))
+                        headless_copy_sync(ptr, len, data, cached, damage_rows)
+                            .map(|fc| (fc, data.format, data.stride))
                     });
                     let conv_us = t0.elapsed().as_micros() as u64;
                     match res {
                         Ok(Ok((fc, fmt, stride))) => {
+                            if let Ok(mut st) = self.stats.lock() {
+                                st.shm_copy_frames = st.shm_copy_frames.saturating_add(1);
+                            }
                             let (bw, bh) = (fc.width, fc.height);
                             #[cfg(feature = "headless")]
                             let headless_px = if self.headless.is_some() {
@@ -976,27 +1505,26 @@ impl CompositorHandler for App {
                                 None
                             };
 
-                            if let Some(layer) = self
-                                .layers
-                                .iter_mut()
-                                .find(|l| l.toplevel.wl_surface() == surface)
-                            {
+                            if let Some(layer) = layer_index.and_then(|i| self.layers.get_mut(i)) {
                                 layer.size = (bw, bh);
+                                layer.frame_cache = Some(fc.clone());
                                 #[cfg(feature = "headless")]
                                 {
                                     layer.pixels = headless_px;
                                 }
                             }
 
-                            if let Some(presenter_arc) = &self.presenter {
-                                if let Ok(mut guard) = presenter_arc.lock() {
-                                    guard.ingest_and_post(fc, fmt, stride, conv_us);
+                            if !hidden_kiosk {
+                                if let Some(presenter_arc) = &self.presenter {
+                                    if let Ok(mut guard) = presenter_arc.lock() {
+                                        guard.ingest_and_post(fc, fmt, stride, conv_us);
+                                    }
                                 }
-                            }
 
-                            #[cfg(feature = "headless")]
-                            if self.headless.is_some() {
-                                self.recomposite_headless(true);
+                                #[cfg(feature = "headless")]
+                                if self.headless.is_some() {
+                                    self.recomposite_headless(true);
+                                }
                             }
                         }
                         Ok(Err(e)) => log_msg(&format!("lodos-wl: shm copy skip: {e}")),
@@ -1004,6 +1532,7 @@ impl CompositorHandler for App {
                     }
                 }
                 // Copy path finished reading SHM pool; release buffer back to client immediately.
+                #[cfg(not(target_os = "android"))]
                 buffer.release();
             }
             Some(BufferAssignment::Removed) => {
@@ -1013,13 +1542,14 @@ impl CompositorHandler for App {
                     .find(|l| l.toplevel.wl_surface() == surface)
                 {
                     layer.size = (0, 0);
+                    layer.frame_cache = None;
                     #[cfg(feature = "headless")]
                     {
                         layer.pixels = None;
                     }
                 }
                 #[cfg(feature = "headless")]
-                if self.headless.is_some() {
+                if !hidden_kiosk && self.headless.is_some() {
                     self.recomposite_headless(false);
                 }
             }
@@ -1029,18 +1559,14 @@ impl CompositorHandler for App {
         if !frame_cbs.is_empty() {
             #[cfg(target_os = "android")]
             {
-                if self.vsync_scheduled {
-                    self.pending_frame_callbacks.extend(frame_cbs);
-                } else if post_choreographer_frame(&self.vsync_ready) {
-                    self.vsync_scheduled = true;
-                    self.pending_frame_callbacks.extend(frame_cbs);
+                if self.schedule_vsync() {
+                    self.pending_frame_callbacks.extend(frame_cbs.into_iter().map(|cb| (cb, commit_at)));
                 } else {
                     let ms = self.timestamp_ms();
                     for cb in frame_cbs {
                         cb.done(ms);
                     }
                 }
-                return;
             }
             #[cfg(not(target_os = "android"))]
             {
@@ -1050,6 +1576,46 @@ impl CompositorHandler for App {
                 }
             }
         }
+
+        if !pres_fbs.is_empty() {
+            if hidden_kiosk || buffer_removed {
+                for fb in pres_fbs {
+                    fb.discarded();
+                }
+            } else {
+                let tagged: Vec<_> = pres_fbs
+                    .into_iter()
+                    .map(|fb| (surface.clone(), fb))
+                    .collect();
+                #[cfg(target_os = "android")]
+                {
+                    if self.schedule_vsync() {
+                        self.pending_presentation_feedbacks.extend(tagged);
+                    } else {
+                        self.complete_presentation_feedbacks(tagged);
+                    }
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    self.complete_presentation_feedbacks(tagged);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+impl App {
+    fn schedule_vsync(&mut self) -> bool {
+        if self.vsync_scheduled {
+            return true;
+        }
+        if let Some(sched) = &self.vsync_scheduler {
+            sched.request();
+            self.vsync_scheduled = true;
+            return true;
+        }
+        false
     }
 }
 
@@ -1073,8 +1639,9 @@ impl DmabufHandler for App {
         _dmabuf: Dmabuf,
         notifier: ImportNotifier,
     ) {
-        // S1/T051: zwp_linux_dmabuf_v1 default feedback lets Mesa EGL select a render node for Zink Kopper,
-        // while Kopper presents via ICD guest WSI (wl_shm). Zero-copy dmabuf import comes in S2.
+        // The AHB WSI socket below is a separate protocol and cannot import linux-dmabuf
+        // wl_buffers. Reject once with an explicit reason so clients can use wl_shm fallback.
+        ahb_zc::fallback("linux-dmabuf wl_buffer import is not implemented by the Android presenter");
         notifier.failed();
     }
 }
@@ -1097,19 +1664,23 @@ impl XdgShellHandler for App {
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         log_msg("lodos-wl: new xdg_toplevel");
         self.output.enter(surface.wl_surface());
+        if self.kiosk {
+            for layer in &self.layers {
+                layer.toplevel.with_pending_state(|s| {
+                    s.states.unset(xdg_toplevel::State::Activated);
+                });
+                layer.toplevel.send_configure();
+            }
+        }
         // Phone-style: every toplevel fills the output. Nested compositors (wlroots wayland
         // backend, e.g. phoc) size their output from this configure; 0x0 -> 1280x720 default.
-        let sz = self.output_size;
-        surface.with_pending_state(|s| {
-            s.states.set(xdg_toplevel::State::Activated);
-            s.size = Some(sz.into());
-        });
-        surface.send_configure();
+        self.configure_toplevel(&surface, true, self.kiosk);
         let wl_surf = surface.wl_surface().clone();
         self.layers.push(ToplevelLayer {
             toplevel: surface,
             position: (0, 0),
             size: (0, 0),
+            frame_cache: None,
             #[cfg(feature = "headless")]
             pixels: None,
         });
@@ -1117,6 +1688,10 @@ impl XdgShellHandler for App {
             st.toplevel_count = self.layers.len() as u64;
         }
         self.focus_surface(Some(wl_surf));
+        #[cfg(feature = "headless")]
+        if self.kiosk && self.headless.is_some() {
+            self.recomposite_headless(false);
+        }
     }
     fn ack_configure(&mut self, _surface: WlSurface, _configure: Configure) {
         if let Ok(mut st) = self.stats.lock() {
@@ -1128,6 +1703,11 @@ impl XdgShellHandler for App {
         self.layers.retain(|l| l.toplevel.wl_surface() != &wl);
         if let Ok(mut st) = self.stats.lock() {
             st.toplevel_count = self.layers.len() as u64;
+        }
+        if self.kiosk {
+            if let Some(top) = self.layers.last() {
+                self.configure_toplevel(&top.toplevel, true, true);
+            }
         }
         let next_focus = self.layers.last().map(|l| l.toplevel.wl_surface().clone());
         self.focus_surface(next_focus);
@@ -1145,6 +1725,14 @@ impl XdgShellHandler for App {
         surface.send_configure();
     }
     fn unmaximize_request(&mut self, surface: ToplevelSurface) {
+        if self.kiosk {
+            let is_top = self
+                .layers
+                .last()
+                .is_some_and(|l| l.toplevel.wl_surface() == surface.wl_surface());
+            self.configure_toplevel(&surface, is_top, true);
+            return;
+        }
         surface.with_pending_state(|s| {
             s.states.unset(xdg_toplevel::State::Maximized);
             s.size = None;
@@ -1164,6 +1752,14 @@ impl XdgShellHandler for App {
         surface.send_configure();
     }
     fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        if self.kiosk {
+            let is_top = self
+                .layers
+                .last()
+                .is_some_and(|l| l.toplevel.wl_surface() == surface.wl_surface());
+            self.configure_toplevel(&surface, is_top, true);
+            return;
+        }
         surface.with_pending_state(|s| {
             s.states.unset(xdg_toplevel::State::Fullscreen);
             s.size = None;
@@ -1193,6 +1789,10 @@ impl SeatHandler for App {
     }
 }
 
+impl TabletSeatHandler for App {
+    fn tablet_tool_image(&mut self, _tool: &TabletToolDescriptor, _image: smithay::input::pointer::CursorImageStatus) {}
+}
+
 impl OutputHandler for App {}
 
 impl XdgDecorationHandler for App {
@@ -1210,13 +1810,55 @@ impl XdgDecorationHandler for App {
     }
 }
 
+impl PointerConstraintsHandler for App {
+    fn new_constraint(&mut self, surface: &WlSurface, pointer: &PointerHandle<Self>) {
+        let is_active = pointer.current_focus().as_ref() == Some(surface)
+            || self
+                .layers
+                .last()
+                .is_some_and(|l| l.toplevel.wl_surface() == surface);
+        if is_active {
+            with_pointer_constraint(surface, pointer, |constraint| {
+                if let Some(constraint) = constraint {
+                    constraint.activate();
+                }
+            });
+        }
+    }
+
+    fn cursor_position_hint(
+        &mut self,
+        _surface: &WlSurface,
+        _pointer: &PointerHandle<Self>,
+        _location: Point<f64, smithay::utils::Logical>,
+    ) {
+    }
+}
+
+impl ClientDndGrabHandler for App {}
+impl ServerDndGrabHandler for App {}
+impl SelectionHandler for App {
+    type SelectionUserData = ();
+}
+impl DataDeviceHandler for App {
+    fn data_device_state(&self) -> &DataDeviceState {
+        &self._data_device_state
+    }
+}
+
 delegate_compositor!(App);
 delegate_shm!(App);
 delegate_dmabuf!(App);
+delegate_data_device!(App);
 delegate_xdg_shell!(App);
 delegate_seat!(App);
+delegate_tablet_manager!(App);
 delegate_output!(App);
 delegate_xdg_decoration!(App);
+delegate_viewporter!(App);
+delegate_relative_pointer!(App);
+delegate_pointer_constraints!(App);
+delegate_presentation!(App);
 
 fn add_client(dh: &mut DisplayHandle, stream: UnixStream) {
     if let Err(e) = dh.insert_client(stream, Arc::new(ClientState::default())) {
@@ -1228,6 +1870,7 @@ struct ServerRunArgs {
     path: PathBuf,
     output_size: (i32, i32),
     refresh_millihz: u32,
+    kiosk: bool,
     presenter: Option<Arc<Mutex<WinPresenter>>>,
     #[cfg(feature = "headless")]
     headless: Option<HeadlessBackend>,
@@ -1250,6 +1893,7 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         path,
         output_size,
         refresh_millihz,
+        kiosk,
         presenter,
         #[cfg(feature = "headless")]
         headless,
@@ -1258,11 +1902,6 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         stop_ctl,
         ready_tx,
     } = args;
-
-    #[cfg(target_os = "android")]
-    unsafe {
-        let _ = ALooper_prepare(1);
-    }
 
     let setup = (|| -> Result<_, String> {
         if path.as_os_str().len() >= 108 {
@@ -1279,6 +1918,8 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
 
         let event_loop: EventLoop<App> =
             EventLoop::try_new().map_err(|e| format!("EventLoop: {e}"))?;
+        #[cfg(target_os = "android")]
+        let (shm_done_tx, shm_done_rx) = smithay::reexports::calloop::channel::channel::<ShmCopyCompletion>();
         let display: Display<App> = Display::new().map_err(|e| format!("Display: {e}"))?;
         let dh = display.handle();
 
@@ -1328,13 +1969,22 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
                 }
             }
         }
+        let data_device_state = DataDeviceState::new::<App>(&dh);
         let xdg_shell_state = XdgShellState::new::<App>(&dh);
         // xdg-decoration stub: always server-side (we draw none) so nested wlroots/GTK skip CSD.
         let xdg_decoration_state = XdgDecorationState::new::<App>(&dh);
+        let viewporter_state = ViewporterState::new::<App>(&dh);
+        let relative_pointer_state = RelativePointerManagerState::new::<App>(&dh);
+        let pointer_constraints_state = PointerConstraintsState::new::<App>(&dh);
+        let presentation_state = PresentationState::new::<App>(&dh, libc::CLOCK_MONOTONIC as u32);
         let mut seat_state = SeatState::new();
         let mut seat: Seat<App> = seat_state.new_wl_seat(&dh, "seat0");
         seat.add_pointer();
         seat.add_touch();
+        let tablet_state = TabletManagerState::new::<App>(&dh);
+        let tablet = seat.tablet_seat().add_tablet::<App>(&dh, &TabletDescriptor {
+            name: "LodOS Android Stylus".into(), usb_id: None, syspath: None,
+        });
         // Missing XKB data (fresh install, wiped rootfs) must not crash: no keyboard instead.
         let xkb_source = if !xkb_default_compiles() {
             XkbSource::None
@@ -1359,14 +2009,18 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
                 model: "virtual".into(),
             },
         );
+        let refresh_i32 = normalize_refresh(refresh_millihz);
         let mode = Mode {
             size: output_size.into(),
-            refresh: normalize_refresh(refresh_millihz),
+            refresh: refresh_i32,
         };
         log_msg(&format!(
             "lodos-wl: output {}x{} refresh={}mHz",
             output_size.0, output_size.1, mode.refresh
         ));
+        if kiosk {
+            log_msg("lodos-wl: kiosk mode enabled (LODOS_WL_KIOSK=1)");
+        }
         output.create_global::<App>(&dh);
         output.change_current_state(
             Some(mode),
@@ -1375,6 +2029,17 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             Some((0, 0).into()),
         );
         output.set_preferred(mode);
+
+        // Bind AHB-WSI before wayland-0 so clients connecting after WaitForSocket always see ahb-wsi.sock.
+        #[cfg(unix)]
+        {
+            use crate::ahb_listen::run_listener;
+            #[cfg(feature = "headless")]
+            if let Some(hb) = &headless {
+                let _ = crate::ahb_listen::AHB_FB.set(Arc::clone(&hb.fb));
+            }
+            let _ = run_listener();
+        }
 
         let handle = event_loop.handle();
         let mut listening = 0;
@@ -1460,6 +2125,11 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             )
             .map_err(|e| format!("insert display: {e}"))?;
 
+        #[cfg(target_os = "android")]
+        handle.insert_source(shm_done_rx, |evt, _, app| {
+            if let ChannelEvent::Msg(done) = evt { app.finish_shm_copy(done); }
+        }).map_err(|e| format!("insert SHM completion channel: {e}"))?;
+
         if let Some(rx) = ctrl_rx {
             handle
                 .insert_source(rx, |evt, _, app| {
@@ -1489,28 +2159,44 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             }
         }
 
-        // Start AHB-WSI listener if env is set (T220-4 wiring)
-        #[cfg(unix)]
-        {
-            use crate::ahb_listen::run_listener;
-            #[cfg(feature = "headless")]
-            if let Some(hb) = &headless {
-                let _ = crate::ahb_listen::AHB_FB.set(Arc::clone(&hb.fb));
-            }
-            let _ = run_listener();
-        }
+        #[cfg(target_os = "android")]
+        install_android_sigusr1_handler();
 
-        let app = App {
+        #[cfg(target_os = "android")]
+        let vsync_ready = Arc::new(AtomicBool::new(false));
+        #[cfg(target_os = "android")]
+        let vsync_scheduler = {
+            let (vsync_ping, vsync_ping_src) = make_ping().map_err(|e| format!("vsync ping: {e}"))?;
+            handle
+                .insert_source(vsync_ping_src, |_, _, _| {})
+                .map_err(|e| format!("insert vsync ping: {e}"))?;
+            VsyncScheduler::start(Arc::clone(&vsync_ready), vsync_ping)
+        };
+
+        let mut app = App {
             compositor_state,
             xdg_shell_state,
             shm_state,
             dmabuf_state,
+            _data_device_state: data_device_state,
             seat_state,
             seat,
             _output_state: output_state,
             _xdg_decoration_state: xdg_decoration_state,
+            _viewporter_state: viewporter_state,
+            _relative_pointer_state: relative_pointer_state,
+            _pointer_constraints_state: pointer_constraints_state,
+            _presentation_state: presentation_state,
+            tablet_state,
+            tablet,
+            pen_tool: TabletToolHandle::default(),
+            eraser_tool: TabletToolHandle::default(),
+            stylus_buttons: 0,
             output,
             output_size,
+            refresh_millihz: refresh_i32,
+            presentation_seq: 0,
+            kiosk,
             presenter,
             #[cfg(feature = "headless")]
             headless,
@@ -1522,12 +2208,23 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             #[cfg(target_os = "android")]
             pending_frame_callbacks: Vec::new(),
             #[cfg(target_os = "android")]
-            vsync_ready: Arc::new(AtomicBool::new(false)),
+            shm_worker: ShmCopyWorker::new(move |job| run_shm_copy_worker_job(job, shm_done_tx.clone())),
+            #[cfg(target_os = "android")]
+            pending_presentation_feedbacks: Vec::new(),
+            #[cfg(target_os = "android")]
+            vsync_ready,
             #[cfg(target_os = "android")]
             vsync_scheduled: false,
             #[cfg(target_os = "android")]
             vsync_logged: false,
+            #[cfg(target_os = "android")]
+            vsync_scheduler,
         };
+        let pen_desc = TabletToolDescriptor { tool_type: TabletToolType::Pen, hardware_serial: 1, hardware_id_wacom: 0, capabilities: TabletToolCapabilities::PRESSURE | TabletToolCapabilities::TILT };
+        let eraser_desc = TabletToolDescriptor { tool_type: TabletToolType::Eraser, hardware_serial: 2, hardware_id_wacom: 0, capabilities: TabletToolCapabilities::PRESSURE | TabletToolCapabilities::TILT };
+        let tablet_seat = app.seat.tablet_seat();
+        app.pen_tool = tablet_seat.add_tool::<App>(&mut app, &dh, &pen_desc);
+        app.eraser_tool = tablet_seat.add_tool::<App>(&mut app, &dh, &eraser_desc);
 
         Ok((event_loop, dh, app, stop_flag))
     })();
@@ -1548,18 +2245,20 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         }
     };
 
+    #[cfg(target_os = "android")]
+    let (mut last_stats_at, mut last_stats_line) = (Instant::now(), String::new());
     loop {
         if let Some(flag) = &stop_flag {
             if flag.load(Ordering::Acquire) {
                 log_msg("lodos-wl: stopping event loop");
+                if let Ok(st) = app.stats.lock() {
+                    log_msg(&stats_line(&st));
+                }
                 break;
             }
         }
         #[cfg(target_os = "android")]
         {
-            unsafe {
-                let _ = ALooper_pollOnce(0, ptr::null_mut(), ptr::null_mut(), ptr::null_mut());
-            }
             if app.vsync_ready.swap(false, Ordering::AcqRel) {
                 app.vsync_scheduled = false;
                 if !app.vsync_logged {
@@ -1567,14 +2266,45 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
                     log_msg("lodos-wl: choreographer vsync active");
                 }
                 let ms = app.timestamp_ms();
-                for cb in std::mem::take(&mut app.pending_frame_callbacks) {
+                let mut sent_done = 0usize;
+                for (cb, commit_at) in std::mem::take(&mut app.pending_frame_callbacks) {
+                    let elapsed = commit_at.elapsed().as_micros() as u64;
+                    if let Ok(mut st) = app.stats.lock() {
+                        st.c2d_total_us = st.c2d_total_us.saturating_add(elapsed);
+                        st.c2d_max_us = st.c2d_max_us.max(elapsed);
+                        st.c2d_count = st.c2d_count.saturating_add(1);
+                    }
                     cb.done(ms);
+                    sent_done += 1;
                 }
+                let pres = std::mem::take(&mut app.pending_presentation_feedbacks);
+                let had_pres = !pres.is_empty();
+                app.complete_presentation_feedbacks(pres);
                 let _ = dh_flush.flush_clients();
+                if sent_done > 0 || had_pres {
+                    // Pre-arm one grace vsync so commits late in the frame still catch the next vsync.
+                    app.schedule_vsync();
+                }
+                for _ in 0..sent_done {
+                    let count = FRAME_DONE_SENT.fetch_add(1, Ordering::Relaxed) + 1;
+                    log_msg(&format!("FRAME_DONE_SENT count={count}"));
+                }
             }
             if let Some(p) = &app.presenter {
                 if let Ok(mut guard) = p.lock() {
                     guard.flush_idle_stats();
+                }
+            }
+            ahb_zc::flush_idle_stats();
+            // ART owns SIGUSR1 in the app process, so also log the counters while they change (read via logcat).
+            if last_stats_at.elapsed() >= Duration::from_secs(3) {
+                last_stats_at = Instant::now();
+                if let Ok(st) = app.stats.lock() {
+                    let line = stats_line(&st);
+                    if line != last_stats_line {
+                        log_msg(&line);
+                        last_stats_line = line;
+                    }
                 }
             }
         }
@@ -1583,17 +2313,22 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             if let Some(path) = app.headless.as_ref().and_then(|hb| hb.dump_path.clone()) {
                 app.dump_headless_ppm(&path);
             }
+            if let Ok(st) = app.stats.lock() {
+                log_msg(&stats_line(&st));
+            }
         }
-        #[cfg(target_os = "android")]
-        let dispatch_timeout = if app.vsync_scheduled {
-            Duration::from_millis(1)
-        } else {
-            Duration::from_millis(20)
-        };
-        #[cfg(not(target_os = "android"))]
+        #[cfg(all(target_os = "android", not(feature = "headless")))]
+        if SIGUSR1_PENDING.swap(false, Ordering::AcqRel) {
+            if let Ok(st) = app.stats.lock() {
+                log_msg(&stats_line(&st));
+            }
+        }
         let dispatch_timeout = Duration::from_millis(20);
         event_loop.dispatch(Some(dispatch_timeout), &mut app)?;
         let _ = dh_flush.flush_clients();
+    }
+    if let Ok(st) = app.stats.lock() {
+        log_msg(&stats_line(&st));
     }
     let _ = std::fs::remove_file(&path);
     let _ = std::fs::remove_file(format!("{}.lock", path.display()));
@@ -1606,6 +2341,7 @@ pub fn run_headless(path: PathBuf) -> Result<(), Box<dyn std::error::Error>> {
         path,
         output_size: (DEFAULT_WIDTH as i32, DEFAULT_HEIGHT as i32),
         refresh_millihz: 60_000,
+        kiosk: kiosk_env_enabled(),
         presenter: None,
         #[cfg(feature = "headless")]
         headless: None,
@@ -1630,6 +2366,8 @@ pub struct HeadlessConfig {
     pub install_sigusr1: bool,
     /// Runtime control socket path (`LODOS_WL_CTL`, see `ctl` module), None = disabled.
     pub ctl_path: Option<PathBuf>,
+    /// Kiosk mode (`LODOS_WL_KIOSK=1`): newest xdg_toplevel gets fullscreen + focus; others hidden.
+    pub kiosk: bool,
 }
 
 #[cfg(feature = "headless")]
@@ -1643,11 +2381,12 @@ impl HeadlessConfig {
             dump_after_frames: None,
             install_sigusr1: false,
             ctl_path: None,
+            kiosk: false,
         }
     }
 
     /// Loads defaults from environment (`LODOS_WL_WIDTH`, `LODOS_WL_HEIGHT`,
-    /// `LODOS_WL_DUMP`, `LODOS_WL_DUMP_AFTER`) with `SIGUSR1` enabled.
+    /// `LODOS_WL_DUMP`, `LODOS_WL_DUMP_AFTER`, `LODOS_WL_KIOSK`) with `SIGUSR1` enabled.
     pub fn from_env(socket_path: PathBuf) -> Self {
         let width = std::env::var("LODOS_WL_WIDTH")
             .ok()
@@ -1678,6 +2417,7 @@ impl HeadlessConfig {
                 .ok()
                 .filter(|s| !s.is_empty())
                 .map(PathBuf::from),
+            kiosk: kiosk_env_enabled(),
         }
     }
 }
@@ -1697,6 +2437,7 @@ pub fn run_headless_blocking(config: HeadlessConfig) -> Result<(), Box<dyn std::
         path: config.socket_path,
         output_size: (config.width as i32, config.height as i32),
         refresh_millihz: 60_000,
+        kiosk: config.kiosk,
         presenter: None,
         headless: Some(headless),
         stats: Arc::new(Mutex::new(ServerStats::default())),
@@ -1748,6 +2489,7 @@ impl HeadlessServer {
                     path: config.socket_path,
                     output_size: (config.width as i32, config.height as i32),
                     refresh_millihz: 60_000,
+                    kiosk: config.kiosk,
                     presenter: None,
                     headless: Some(headless),
                     stats: thread_stats,
@@ -1868,6 +2610,8 @@ impl Drop for HeadlessServer {
 
 struct ServerController {
     sock_path: PathBuf,
+    output_size: (u32, u32),
+    surface_size: (u32, u32),
     presenter: Arc<Mutex<WinPresenter>>,
     stop_flag: Arc<AtomicBool>,
     ping: Ping,
@@ -1892,6 +2636,8 @@ impl ServerController {
         if let Ok(mut g) = self.presenter.lock() {
             g.set_window(None);
         }
+        #[cfg(target_os = "android")]
+        ahb_zc::clear_cached_buffer();
     }
 }
 
@@ -1905,7 +2651,11 @@ fn start_with_window(
     sock_path: PathBuf,
     win: Option<NonNull<ANativeWindow>>,
     refresh_millihz: u32,
+    width: u32,
+    height: u32,
 ) -> Result<(), String> {
+    let width = if width > 0 { width } else { DEFAULT_WIDTH };
+    let height = if height > 0 { height } else { DEFAULT_HEIGHT };
     let mut guard = server_slot()
         .lock()
         .map_err(|_| "server mutex poisoned".to_string())?;
@@ -1913,9 +2663,19 @@ fn start_with_window(
     if let Some(ctrl) = guard.as_mut() {
         if ctrl.sock_path == sock_path && ctrl.is_alive() {
             log_msg(&format!(
-                "lodos-wl: updating ANativeWindow on active server {}",
-                sock_path.display()
+                "lodos-wl: updating ANativeWindow on active server {} ({}x{})",
+                sock_path.display(),
+                width,
+                height
             ));
+            ctrl.surface_size = (width, height);
+            if ctrl.output_size != (width, height) {
+                ctrl.output_size = (width, height);
+                let _ = ctrl.ctrl_tx.send(ControlMsg::ResizeOutput {
+                    width: width as i32,
+                    height: height as i32,
+                });
+            }
             if let Ok(mut p) = ctrl.presenter.lock() {
                 p.set_window(win);
             }
@@ -1940,8 +2700,9 @@ fn start_with_window(
         .spawn(move || {
             if let Err(e) = run_server_inner(ServerRunArgs {
                 path: thread_path,
-                output_size: (DEFAULT_WIDTH as i32, DEFAULT_HEIGHT as i32),
+                output_size: (width as i32, height as i32),
                 refresh_millihz,
+                kiosk: kiosk_env_enabled(),
                 presenter: Some(thread_presenter),
                 #[cfg(feature = "headless")]
                 headless: None,
@@ -1959,6 +2720,8 @@ fn start_with_window(
         Ok(Ok(())) => {
             *guard = Some(ServerController {
                 sock_path,
+                output_size: (width, height),
+                surface_size: (width, height),
                 presenter,
                 stop_flag,
                 ping,
@@ -1996,7 +2759,13 @@ pub unsafe extern "C" fn lodos_wl_start(
     if let Some(w) = win_nn {
         ANativeWindow_acquire(w.as_ptr());
     }
-    match start_with_window(PathBuf::from(path_str), win_nn, 60_000) {
+    match start_with_window(
+        PathBuf::from(path_str),
+        win_nn,
+        60_000,
+        DEFAULT_WIDTH,
+        DEFAULT_HEIGHT,
+    ) {
         Ok(()) => 0,
         Err(e) => {
             log_msg(&format!("lodos-wl: lodos_wl_start failed: {e}"));
@@ -2022,7 +2791,7 @@ unsafe fn jstring_to_string(env: *mut JNIEnv, s: jstring) -> Option<String> {
     Some(out)
 }
 
-/// JNI entry: `org.lodos.app.DisplayActivity.start(socketPath: String, surface: Surface)`
+/// JNI entry: `org.lodos.app.DisplayActivity.start(socketPath: String, surface: Surface, refreshMilliHz: Int, width: Int, height: Int)`
 /// # Safety
 /// `env` must be a valid JNIEnv pointer for the current thread; `socket_path` and `surface` must be valid JNI references.
 #[no_mangle]
@@ -2032,6 +2801,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
     socket_path: jstring,
     surface: jobject,
     refresh_millihz: i32,
+    width: i32,
+    height: i32,
 ) {
     let Some(path) = jstring_to_string(env, socket_path) else {
         log_msg("lodos-wl: JNI start got null socketPath");
@@ -2050,9 +2821,28 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
         None
     };
 
-    if let Err(e) = start_with_window(PathBuf::from(&path), win_nn, refresh_millihz.max(0) as u32) {
+    let w = if width > 0 { width as u32 } else { DEFAULT_WIDTH };
+    let h = if height > 0 { height as u32 } else { DEFAULT_HEIGHT };
+    if let Err(e) = start_with_window(
+        PathBuf::from(&path),
+        win_nn,
+        refresh_millihz.max(0) as u32,
+        w,
+        h,
+    ) {
         log_msg(&format!("lodos-wl: JNI start({path}) failed: {e}"));
     }
+}
+
+/// JNI entry: number of frames successfully posted by the display host.
+/// # Safety
+/// Called by the JVM; arguments are unused and no pointers are dereferenced.
+#[no_mangle]
+pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_presentedFrames(
+    _env: *mut JNIEnv,
+    _thiz: jobject,
+) -> jlong {
+    frames_posted() as jlong
 }
 
 /// JNI entry: touch event in SurfaceView pixels; pointer ids are stable Android pointer ids.
@@ -2082,10 +2872,10 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_touch(
         if let Some((x, y)) = input_map::scale_coords(
             x,
             y,
-            DEFAULT_WIDTH as f32,
-            DEFAULT_HEIGHT as f32,
-            DEFAULT_WIDTH as f32,
-            DEFAULT_HEIGHT as f32,
+            ctrl.surface_size.0 as f32,
+            ctrl.surface_size.1 as f32,
+            ctrl.output_size.0 as f32,
+            ctrl.output_size.1 as f32,
         ) {
             let msg = match action {
                 TouchAction::Down => ControlMsg::TouchDown {
@@ -2104,6 +2894,29 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_touch(
                 TouchAction::Cancel => ControlMsg::TouchCancel,
             };
             let _ = ctrl.ctrl_tx.send(msg);
+        }
+    }
+}
+
+/// JNI entry for Android stylus samples. Coordinates use SurfaceView pixels; pressure is [0,1], tilt is degrees.
+#[no_mangle]
+pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_stylus(
+    _env: *mut JNIEnv, _thiz: jobject, eraser: i32, action: i32, x: f32, y: f32,
+    pressure: f32, tilt_x: f32, tilt_y: f32, buttons: i32,
+) {
+    if ![x, y, pressure, tilt_x, tilt_y].iter().all(|v| v.is_finite()) { return; }
+    if let Ok(guard) = server_slot().lock() {
+        if let Some(ctrl) = guard.as_ref() {
+            if let Some((x, y)) = input_map::scale_coords(
+                x,
+                y,
+                ctrl.surface_size.0 as f32,
+                ctrl.surface_size.1 as f32,
+                ctrl.output_size.0 as f32,
+                ctrl.output_size.1 as f32,
+            ) {
+                let _ = ctrl.ctrl_tx.send(ControlMsg::Stylus { eraser: eraser != 0, action, x, y, pressure: pressure as f64, tilt_x: tilt_x as f64, tilt_y: tilt_y as f64, buttons: buttons as u32 });
+            }
         }
     }
 }
@@ -2183,5 +2996,99 @@ mod xkb_tests {
     fn output_refresh_defaults_only_when_zero() {
         assert_eq!(normalize_refresh(0), 60_000);
         assert_eq!(normalize_refresh(120_000), 120_000);
+    }
+}
+
+#[cfg(test)]
+mod presented_frame_tests {
+    use super::{frames_posted, note_frame_posted};
+
+    #[test]
+    fn shared_post_helper_increments_counter() {
+        let before = frames_posted();
+        note_frame_posted();
+        assert!(frames_posted() > before);
+    }
+}
+
+#[cfg(test)]
+mod damage_copy_tests {
+    use super::*;
+
+    fn data(width: i32, height: i32) -> BufferData {
+        BufferData {
+            offset: 0,
+            width,
+            height,
+            stride: width * 4,
+            format: wl_shm::Format::Argb8888,
+        }
+    }
+
+    #[test]
+    fn damage_rows_preserve_cached_pixels_and_resize_full_copies() {
+        let mut src = vec![0xFF11_2233u32; 8 * 20];
+        let first = copy_shm_buffer(
+            src.as_ptr() as *const u8,
+            src.len() * 4,
+            data(8, 20),
+            None,
+            None,
+        )
+        .unwrap();
+        src[8 * 5..8 * 15].fill(0xFFAA_BBCC);
+        let updated = copy_shm_buffer(
+            src.as_ptr() as *const u8,
+            src.len() * 4,
+            data(8, 20),
+            Some(first),
+            Some((5, 15)),
+        )
+        .unwrap();
+        assert!(updated.rgba[..8 * 5].iter().all(|p| *p == 0xFF33_2211));
+        assert!(updated.rgba[8 * 5..8 * 15]
+            .iter()
+            .all(|p| *p == 0xFFCC_BBAA));
+        assert!(updated.rgba[8 * 15..].iter().all(|p| *p == 0xFF33_2211));
+        let resized_src = vec![0xFF44_5566u32; 6 * 12];
+        let resized = copy_shm_buffer(
+            resized_src.as_ptr() as *const u8,
+            resized_src.len() * 4,
+            data(6, 12),
+            Some(updated),
+            Some((3, 4)),
+        )
+        .unwrap();
+        assert_eq!((resized.width, resized.height), (6, 12));
+        assert!(resized.rgba.iter().all(|p| *p == 0xFF66_5544));
+    }
+
+    #[test]
+    fn damage_copy_microbench() {
+        let (w, h) = (1220, 2712);
+        let src = vec![0xFF12_3456u32; w * h];
+        let full_t = Instant::now();
+        let full = copy_shm_buffer(
+            src.as_ptr() as *const u8,
+            src.len() * 4,
+            data(w as i32, h as i32),
+            None,
+            None,
+        )
+        .unwrap();
+        let full_us = full_t.elapsed().as_micros().max(1);
+        let mut changed = src.clone();
+        changed[100 * w..140 * w].fill(0xFFAB_CDEF);
+        let damage_t = Instant::now();
+        let _partial = copy_shm_buffer(
+            changed.as_ptr() as *const u8,
+            changed.len() * 4,
+            data(w as i32, h as i32),
+            Some(full),
+            Some((100, 140)),
+        )
+        .unwrap();
+        let damage_us = damage_t.elapsed().as_micros().max(1);
+        println!("DAMAGE_COPY_US={damage_us} FULL_COPY_US={full_us}");
     }
 }

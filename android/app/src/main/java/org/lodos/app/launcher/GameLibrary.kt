@@ -72,6 +72,17 @@ class GameLibrary(filesDir: File) {
         return updated
     }
 
+    /** Add a game by [exe] (and optional [name]) if no entry already points to [exe]. */
+    fun addIfAbsent(exe: String, name: String? = null): List<GameEntry> {
+        val trimmedExe = exe.trim()
+        val current = load()
+        if (current.any { it.exe == trimmedExe }) return current
+        val resolvedName = name?.trim()?.takeIf { it.isNotEmpty() }
+            ?: File(trimmedExe).nameWithoutExtension.ifEmpty { "Game" }
+        val id = generateId(resolvedName, current.map { it.id }.toSet())
+        return add(GameEntry.create(id = id, name = resolvedName, exe = trimmedExe))
+    }
+
     fun update(entry: GameEntry): List<GameEntry> {
         val current = load()
         val index = current.indexOfFirst { it.id == entry.id }

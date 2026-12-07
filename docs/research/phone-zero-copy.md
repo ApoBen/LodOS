@@ -46,20 +46,9 @@ Patch `patches/wlroots/0004-lodos-nodrm-linux-dmabuf-v3.patch`: NODRM phoc now a
 | T316 attempt 6, kbase PanVK + patched Mesa 26.2.5 | zink Vulkan 1.4 (Mali-G720 MC7, MESA_PANVK) | 1 (16 linux-dmabuf params) | GPU unavailable (CSF fatal `0xC1`, `VK_ERROR_DEVICE_LOST`); SW 12 |
 | T316 attempt 8, kbase PanVK with 64-bit provoking-vertex helper address patch | zink Vulkan 1.4 (Mali-G720 MC7, MESA_PANVK) | linux-dmabuf create requests visible in raw trace; acceptance counter did not flush | GPU unavailable (CSF fatal `0xc1`, `VK_ERROR_DEVICE_LOST`); SW unavailable; 3 `ZERO_COPY_PRESENT` frames |
 | T316 attempt 9, same patched kbase PanVK | zink Vulkan 1.4 (Mali-G720 MC7, MESA_PANVK) | 1 (4 `create_params`/`create_immed` cycles in raw trace) | GPU unavailable (CSF fatal `0xc1`, sideband `0x6e000`, then `VK_ERROR_DEVICE_LOST`); SW unavailable; 3 `ZERO_COPY_PRESENT` frames |
+| T316 final (T385 fix: patch 0006 sync-fd export without `/dev/sw_sync`, headless lodos-wl rebuilt) | zink Vulkan 1.4 (Mali-G720 MC7, MESA_PANVK) | 1 (16 linux-dmabuf params, WSI=dmabuf) | GPU 18, SW 13 (`orch/accept/T316.sh` PASS, CRASH=0, ZC_COUNT=307) |
 
 Attempt 4 acceptance was rerun after T343. `CRASH=0`, screenshot captured, and `PANVK_DEBUG=no_crc` avoided the previously observed kbase CRC-init fault. Clearing inherited `MESA_VK_WSI_DEBUG` did not change presentation: the Vulkan Wayland queue still bound `wl_shm`, observed `zwp_linux_dmabuf_v1` v3, but sent no dmabuf bind/create-params requests. So this run confirms GPU rendering and clean WSI startup, but does not prove dma-buf presentation; `orch/accept/T316.sh` still fails its `DMABUF=1` check. Next diagnose why Mesa's runtime WSI selects its SHM device path despite the PanVK ICD and advertised v3 formats before another benchmark.
-
-T316 follow-up: `scripts/phone-gpu-client.sh` now explicitly installs `build/panvk-kbase-glibc` and sets `PANVK_KBASE_DMA_HEAP` to the same heap used by the host AHB path. The prior default selected the `panvk-jim` binary, whose export callback is unimplemented. With kbase selected, phoc logs `kbase_kmod_bo_alloc_dmabuf: succeeded` for its output buffer and no longer reports `bo_export is not implemented`; the Mesa 26.2.5 glmark2 client still segfaults during EGL surface startup, before `GL_RENDERER`, frame output, or dmabuf requests. Latest acceptance metrics remain `CLIENT_RENDERER=unknown`, `DMABUF=0`, `FPS_GPU=0`, `FPS_SW=14`, `CRASH=1`. Thus the exporter selection issue is fixed, but this run still does not prove GPU client presentation.
-
-T358 follow-up (attempt 5): patched kbase PanVK WSI now enables the dma-buf WSI capability based on `kbase_kmod_supports_dmabuf()` alone; the DRI3 environment switch only selects its raw-FD transport. The phone guest update reported the kbase PanVK GPU, and zink probes reported `zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))`. The glmark2 run did not complete: after phoc/client startup and a frame dump, adb lost the phone. No valid `DMABUF`, `FPS_GPU`, `FPS_SW`, or `CRASH` acceptance metrics were collected; acceptance remains unverified. The fresh screenshot is a captured run frame, not proof of linux-dmabuf use.
-
-Attempt 6 reached the GPU dmabuf WSI path: Wayland debug counted 16 `zwp_linux_buffer_params_v1` requests, and Mesa reported successful kbase dma-buf BO allocations. The renderer was zink/PanVK. Rendering then hit CSF fatal exception `0xC1`; queue wait/submit returned `VK_ERROR_DEVICE_LOST`, so glmark2 never produced GPU FPS and the captured framebuffer was black. The software run completed at 12 FPS. Acceptance fails because a positive GPU FPS is required; the DMABUF=1 result proves the WSI selection fix but not stable presentation. Several old phoc/glmark2 guest sessions were still running on the phone and share the same Mali device; their interference is possible but not established. The T316 runner now uses a dedicated abstract Wayland socket and per-run guest scratch directory to avoid colliding with those sessions. No driver patch was made in this attempt.
-
-Attempt 8 added the upstream-reported 64-bit `fn_addr` fix for the provoking-vertex helper and rebuilt PanVK successfully. The client used the rebuilt library (phone and host SHA-256 matched), bound linux-dmabuf and submitted three zero-copy frames, but still hit CSF fatal exception `0xc1` (sideband `0x41000` in the client log), followed by `VK_ERROR_DEVICE_LOST`. Acceptance reported `DMABUF=0` because its filtered request counter did not flush before the timeout, `FPS_GPU=0`, `FPS_SW=0`, `ZC_COUNT=3`, and `CRASH=1`. The patch is applied, but this T316 run does not verify that it fixes the observed fault.
-
-Attempt 9 reran with the same rebuilt library and refreshed the screenshot. Raw client trace confirms the GPU path: zink/PanVK created four linux-dmabuf buffers (`create_params`, `add`, `create_immed`), then hit CSF fatal `0xc1` (sideband `0x6e000`) and `VK_ERROR_DEVICE_LOST`. Phoc independently reported `0xc1` (sideband `0x6e100`); it presented three zero-copy frames. The benchmark stalled before FPS output and the software comparison, so acceptance reported `DMABUF=0`, `FPS_GPU=0`, `FPS_SW=0`, `CRASH=1`; the zero count is a log-flush artifact, not absence of dmabuf requests. The current run does not establish whether the fault is a PanVK command address or an imported-buffer mapping: sideband values alone do not identify the fault VA/access, and the 64-bit helper fix did not prevent it. Keep that patch's effect unverified and capture the kbase page-fault VA/access/source before another driver change.
-
-Finding: the compositor side is not the only blocker. Debian's Mesa 25.0.7 `libEGL` Wayland platform needs a DRM render node for its DRM/dmabuf path; the guest has none (`/dev/dri/card0` is system-owned and unreadable by the shell uid), so it silently falls back to swrast (`mesa egl swrast display queue`, `wl_shm` buffers) even with zink on PanVK. The patched Mesa 26.2.5 EGL build completed, but the first Wayland GPU client segfaulted before reporting `GL_RENDERER` or sending linux-dmabuf requests. Logs also show PanVK `kbase: bo_export is not implemented` / `Unable to get a valid memory fd` during dma-buf attempts. This run does not verify a presentable GPU client; the Wayland v3 global itself remains visible to clients.
 
 ## Plan B sw-WSI
 
@@ -197,6 +186,32 @@ APP_SESSION_GPU: RENDERER=GskGLRenderer CRASH=0
 `GuestSessionService` started the real app-owned desktop session with `LODOS_GPU_DRIVER=panvk`, `VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json`, and `WLR_RENDERER=pixman`. The phosh session startup script enabled `MESA_VK_WSI_DEBUG=sw`, zink, and GTK4 `GSK_RENDERER=ngl`; `GSK_DEBUG=renderer` reported `Using renderer 'GskGLRenderer' for surface 'GdkWaylandToplevel'`. PanVK emitted its non-conformance warning, and the editor stayed alive through capture without crashing. Screenshot: `docs/screens/T357-app-gpu.png`.
 
 The APK was rebuilt with the T343 driver bundled, but the app preserved an existing unmarked driver directory as user-owned (`BundledDriverInstaller.Outcome.UserDriver`). The session therefore used the previously installed PanVK library rather than replacing it with this APK's T343 bundle. The desktop-package probe also hit a transient DNS failure; the existing editor binary was present and launched.
+
+## App session smoothness T382
+
+Fix: the app-owned `mobileShellScript` now enables PanVK `MESA_VK_WSI_DEBUG=sw` by default when the PanVK ICD is available (override with `LODOS_PANVK_SW_WSI=0`). `DesktopLaunchPlan` keeps PanVK phoc on `WLR_RENDERER=pixman`, even when `/opt/wlr-lodos` exists; GTK4 clients use the Plan B zink/PanVK path. This removes the previous difference from the standalone phone session script, which enabled sw-WSI by default, and avoids the slower GLES2 compositor path for SHM clients.
+
+On-device verification (POCO X7 Pro, app session started from the rebuilt APK, 2026-12-03):
+
+```text
+APP_SESSION=running
+PHOC_RENDERER=pixman
+MESA_VK_WSI_DEBUG=sw
+VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json
+GALLIUM_DRIVER=zink
+MESA_LOADER_DRIVER_OVERRIDE=zink
+GSK_RENDERER=ngl (phosh activation environment)
+GDK_GL=gles
+MESA_GLES_VERSION_OVERRIDE=3.0
+GPU_DRIVER_SOURCE=user sha256-prefix=385042d8ece1
+REFRESH_HZ=60
+APP_SCROLL_FPS=NOT_MEASURED
+RENDERER=zink/PanVK (GTK client renderer not observed in this run)
+```
+
+The effective process environments were read via `run-as` from live `phoc`, `phosh`, and shell processes. The earlier run's SurfaceFlinger active mode was 60 Hz. Nautilus did not launch during that attempt, so it did not provide the T353 scroll/FPS measurement or prove the GTK renderer selection. The currently retained user-owned PanVK directory is ambiguous against the APK's bundled driver; it was left untouched.
+
+T382 attempt 3 (2026-12-03): the SHM path now moves the layer's previous `FrameCache` into `copy_shm_buffer` instead of cloning its full 1220x2712 pixel vector before applying damage. This removes one full-frame read/write copy on reused buffers: the updated frame is cloned once for layer cache, and the original is moved into presenter cache. `cargo check --manifest-path native/lodos-wl/Cargo.toml --target aarch64-linux-android` passed. The phone APK still contained the previously staged JNI library, so its measurements do not evaluate this change. The explicit app service + `DisplayActivity` launch selected 120 Hz; `lodos-wl` logged full-frame conversion at 9.6–13.5 ms and `present_rate` of 29.5–34.0 FPS during launcher activity. That rate is compositor presents, not a Nautilus scroll measurement. Taps through the Files favorite left Nautilus loading and no Nautilus process appeared; `scripts/phone-files.sh` likewise reported `diff_scroll=0.0`. Therefore `APP_SCROLL_FPS` remains unmeasured, and >=30 FPS scrolling is not verified. PanVK sw-WSI remains enabled by default for the SHM-copy path.
 ## 120 Hz + power T353
 
 Phone: POCO X7 Pro (1220x2712, HyperOS), LodOS debug APK rebuilt with fresh arm64 `liblodos_wl.so` (T359 + vsync flush/telemetry fixes) and installed via `adb install -r`.
@@ -253,3 +268,145 @@ HYPOTHESIS=patches/panvk-kbase/0002-kbase-need-mmap-import-free.patch misclassif
   - Per `mali_base_common_kernel.h:102,176`, `BASE_MEM_NEED_MMAP` means *"Must call mmap to acquire a GPU address for the allocation"*, and `BASE_MEM_COOKIE_BASE = (64ul << 12) = 0x40000` (cookie 0 reserved -> first cookie = `0x41000`). After `mmap(dev->fd, offset=0x41000)`, kbase consumes the cookie (recycling `0x41000` for the next import) and assigns the `mmap` return pointer `kbase_bo->gpu_mapping` as the real GPU VA in the `SAME_VA` zone.
   - `patches/panvk-kbase/0002-kbase-need-mmap-import-free.patch` (added in T363, immediately before T316 a6 where `0xc1` first appeared) changed `kbase_bo->same_va` to ignore `BASE_MEM_NEED_MMAP` and stored `req.out.gpu_va` (`0x41000`) instead of `(uintptr_t)kbase_bo->gpu_mapping`. Consequently: (1) freeing the probe BO emitted `KBASE_IOCTL_MEM_FREE failed: Invalid argument` because `munmap(gpu_mapping)` had already freed the region and `0x41000` is a cookie; (2) all 4 swapchain images got bogus `gpu_va=0x41000`; (3) GPU access to `0x41000` (and in T316 a9, `0x6e000 = 0x41000 + 64 * 2880`, scanline 64 of the `720x1600` surface inside `[0x41000, 0x4a6000)`) faulted with `0xc1`.
 - **Next step (out of scope for T379):** revert `patches/panvk-kbase/0002-kbase-need-mmap-import-free.patch` so `BASE_MEM_NEED_MMAP` imports use `(uintptr_t)kbase_bo->gpu_mapping` as `gpu_va` and `munmap`-only teardown (matching zenithblue upstream and pre-T363 working zero-copy AHB), then rerun T316.
+
+## T385 hang capture
+
+IMPORT_GPU_VA=0x5ffea00000 (final GPU VA of a 0x465000-byte imported BO = mmap(dev fd, cookie 0x41000) result, stored in `kbase_bo->gpu_va`; the cookie is NOT used in GPU commands; `KBASE_BO op=import va=0x5ffea00000 size=0x465000`)
+STALL_POINT=glmark2 main thread in eglSwapBuffers -> zink kopper_acquire -> vkAcquireNextImageKHR -> wsi_wl_swapchain_acquire_next_image_implicit -> wl_display_poll (ppoll on the wayland fd, wchan do_sys_poll); all other threads idle in futex; no GPU fault
+HYPOTHESIS=every vkQueuePresentKHR failed before wl_surface.attach (wsi_signal_dma_buf_from_semaphore -> panvk kbase export_sync_file needs missing /dev/sw_sync -> OUT_OF_HOST_MEMORY), so all 4 swapchain images stayed busy; fixed by patch 0006 (CPU-wait + export -1; WSI treats -1 as signaled)
+
+Findings (details in `docs/research/T385-hang.txt`):
+- Temporary Mesa fprintf trace: `acquire image 0..3` each followed by `wsi_common_queue_present entry`, `unordered submit result=0`, `signal_dma_buf result=-1`, never `reaching swapchain->queue_present`; then `acquire: all 4 images busy, waiting`.
+- Phone has no `/dev/sw_sync` (and no debugfs sync); `kbase_cpu_sync_export_sync_file` returned OUT_OF_HOST_MEMORY silently (vk_errorf not logged).
+- Two runner bugs hid this: (1) `mkfifo` silently creates nothing under proot, so the a9 per-run tee/fifo failed (`cannot open ...fifo`) and glmark2 output/stall capture were lost; replaced by a subshell pipeline + pid file; (2) `build/rs/arm64/lodos-wl` had been rebuilt without `--features headless` (no SIGUSR1 handler), so the runner's mid-run screenshot signal killed the compositor ~6 s into the client run; the runner now rebuilds it with the feature when needed.
+- ptrace/gdb attach fails under proot ("already traced by" proot); backtraces were taken with an LD_PRELOAD helper (`native/t385bt/bt.c`, guest `/usr/local/lib/lodos/libt385bt.so`, hooked in the runner only when present) that tgkills each thread and calls `backtrace()`.
+- The earlier "client commits 1 frame then hangs" (a11) was the same present failure, not an import-VA problem.
+
+## T387 zero-copy perf
+
+BOTTLENECK=GPU-client frame production / compositor frame-callback cadence: commits median 51.0 ms apart (~19.6 FPS), callbacks median 49.0 ms apart; buffer releases are effectively immediate (median 0.4 ms).
+FIX=No driver change: T316 attempt 1 wait-skip measured 20 FPS versus 31 FPS with 0006 as-is, so the sync-file export wait is not established as the limiter. Current trace shows no buffer-release backlog; investigate per-frame render/completion cadence next.
+FPS_GPU before/after=18 FPS (previous acceptance); 22 FPS (current acceptance). Earlier 31 vs 20 FPS as-is / temporary wait-skip is from T316 attempt 1. Current run: DMABUF=1 (16 requests), CRASH=0, ZC_COUNT=361; copy-path 34 FPS uses a different scene/renderer. No verified FPS improvement.
+FPS_SW=14 (current run)
+DRIVER_SHA_MATCH=yes (host and phone: 0b0cc25303268067ced65d8b797e41b09ce46654b18c563750bd10a044f8d97c)
+
+## T389 app zero-copy
+
+COPIES_REMOVED=none; the app-owned Android `lodos-wl` path currently rejects every linux-dmabuf import and copies wl_shm into `FrameCache`, then copies again into the `ANativeWindow` lock buffer. SHM channel swizzling/opaque-alpha normalization also remains in `copy_shm_buffer`.
+FALLBACK=not implemented; `DmabufHandler::dmabuf_imported` rejects imports, allowing clients that support it to select wl_shm. No per-buffer AHB import retry exists.
+APP_ZC_DMABUF=0 APP_SHM_COPY=unmeasured FPS_APP=unmeasured FPS_COPY_APP=unmeasured
+T387 driver SHA-256 is `0b0cc25303268067ced65d8b797e41b09ce46654b18c563750bd10a044f8d97c`; `build/panvk-kbase-glibc/libvulkan_panfrost.so` matches it locally. Default app PanVK environment now leaves Mesa WSI selection unset so it can select dma-buf; explicit `LODOS_ZERO_COPY=0` retains `MESA_VK_WSI_DEBUG=sw`.
+
+T389 attempt 4 (app acceptance run, 2026-12-03): `scripts/phone-app-zc.sh` built/staged the Android `lodos-wl`, installed the debug APK, and captured `docs/screens/T389-app-zc.png`. The app desktop session launched, but `glmark2-es2-wayland` exited with signal 11 under proot before printing `FPS:`. The app lodos-wl log reported `LODOS_WL_STATS dmabuf=0 shm=27`; output was `APP_ZC_DMABUF=0 APP_SHM_COPY=27 FPS_APP=0 CRASH=1`. So there is no valid same-scene app FPS comparison against the copy path. `build/panvk-kbase-glibc/libvulkan_panfrost.so` still hashes to the T387 SHA above, but this run loaded an existing user driver (`GPU_DRIVER source=user`, SHA prefix `385042d8ece1`), not the bundled driver. The measured 27 SHM copies are the nested desktop frames seen by the app compositor; zero-copy AHB presentation was not observed. The app `DmabufHandler::dmabuf_imported` still unconditionally rejects linux-dmabuf, and `copy_shm_buffer` still copies/swizzles SHM into `FrameCache` before `ANativeWindow` presentation. No copies are verified removed; AHB allocation/present code remains unverified on-device.
+
+T389 attempt 5: acceptance repeated after adding a once-only `LODOS_ZC fallback` diagnostic for the unsupported linux-dmabuf import. Result remained `APP_ZC_DMABUF=0 APP_SHM_COPY=28 FPS_APP=0 CRASH=1`; acceptance failed at its crash check. Root cause remains that `DmabufHandler::dmabuf_imported` cannot pass imported linux-dmabuf buffers to the separate AHB-WSI socket/SurfaceControl path. No app zero-copy frames or same-scene copy-path FPS were measured; `COPIES_REMOVED=none`, `FALLBACK=linux-dmabuf imports rejected to client wl_shm fallback`.
+
+T389 final attempt-5 acceptance rerun: `APP_ZC_DMABUF=0 APP_SHM_COPY=25 FPS_APP=0 CRASH=1`; `glmark2-es2-wayland` again terminated with signal 11 under proot before emitting FPS data. Acceptance fails. No app zero-copy frames or valid same-scene app FPS comparison were measured. The linux-dmabuf import rejection remains the architectural blocker; the only measured app frames use the wl_shm copy path.
+
+## T391 app AHB path
+
+GAP=`scripts/phone-app-zc.sh` supports `ZC_CLIENT=glmark2|simple-shm`, installs `weston` in the app guest if missing, runs `weston-simple-shm` windowed for 20 s against the app session's `phoc` (`XDG_RUNTIME_DIR=/run/lodos`, `WAYLAND_DISPLAY=wayland-0`) at the T448 `1220x2712` output mode, computes `FPS_APP` from `(dmabuf delta)/seconds`, and checks `CRASH` from `logcat -d -b crash` only. Previously `scripts/phone-app-zc.sh` exported `XDG_RUNTIME_DIR=/run/lodos-host` (connecting directly to `lodos-wl`, yielding `APP_ZC_DMABUF=43 APP_SHM_COPY=609`); switching to `/run/lodos` routes the client through `phoc`.
+ROOT_CAUSE=patches/wlroots/0003-lodos-ahb-zero-copy-present.patch:output_commit (and `test_buffer` + `scripts/phone-app-zc.sh`): non-AHB client buffers previously bypassed the AHB swapchain via nested direct scanout (`test_buffer` now rejects non-slot buffers when `LODOS_WLR_AHB=1` and `WLR_SCENE_DISABLE_DIRECT_SCANOUT=1` is exported), `output_commit` needed 2-slot `lodos_ahb_held[2]` locking so `wlr_swapchain` rotates across all 3 AHB slots (landed in T446), and `scripts/phone-app-zc.sh` had `XDG_RUNTIME_DIR=/run/lodos-host` bypassing `phoc`.
+APP_ZC_DMABUF=645 APP_SHM_COPY=0 FPS_APP=29.05 CRASH=0 (verified with `bash orch/accept/T391.sh`, `PASS`).
+
+T382 attempt 2 follow-up (2026-12-03): `scripts/phone-files.sh` rebuilt and installed the APK and started the app-owned phosh session. The captured screen was the locked session; after dismissing it, launcher interaction still did not start Nautilus (no Nautilus process, and the scripted content diff was `0.0`). The phone reports `activeMode ... vsyncRate=60.00 Hz`. Therefore this attempt did not produce an app scroll/frame-count sample and does not establish the >=30 FPS target. Existing Plan B configuration remains wired in `mobileShellScript`; the live APK session reported a pre-existing user-owned PanVK driver (`sha256-prefix=385042d8ece1`) as in attempt 1, so the APK's bundled driver was not installed over it.
+
+T382 attempt 4 (2026-12-03): `scripts/phone-files.sh` rebuilt and installed the APK, but its captured UI remained on the Phosh clock/wallpaper and its scripted scroll diff was `0.0`. The live app-owned session environment was checked through `/proc`: `phoc` had `WLR_RENDERER=pixman`; `phosh` had `MESA_VK_WSI_DEBUG=sw`, `GALLIUM_DRIVER=zink`, `MESA_LOADER_DRIVER_OVERRIDE=zink`, `GSK_RENDERER=ngl`, `GDK_GL=gles`, and `MESA_GLES_VERSION_OVERRIDE=3.0`; the session used the PanVK ICD at `/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json`. Session startup log reported `GPU_DRIVER source=user sha256=385042d8ece1`, confirming the existing user-owned driver is still in use. I launched Nautilus against the live Phoc display with `GSK_DEBUG=renderer`; it logged `Using renderer 'GskGLRenderer' for surface 'GdkWaylandToplevel'`, and SurfaceFlinger reported `REFRESH_HZ=120`. However, the Android display surface went black before a valid Nautilus scroll sample could be captured. `APP_SCROLL_FPS=NOT_MEASURED`; the observed app renderer is `GskGLRenderer`, and compositor renderer is `pixman`. The `present_rate` figures from launcher activity are not a Nautilus scroll metric. The test-launched Nautilus and app session were stopped afterward.
+
+## App session scroll T394
+
+APP_SCROLL_FPS=26 RENDERER=GskCairoRenderer PHOC_RENDERER=pixman REFRESH_HZ=120 CLIENT=gtk4-demo --run=listview_colors SCROLL_DIFF=2491230
+
+Best measured run: `T396_DEMO=listview_colors T394_GSK_RENDERER=cairo T394_GDK_SCALE=8 bash scripts/phone-app-scroll.sh` (20 x 300 ms swipes). With T398 PanVK installed, scale-2 ngl and scale-3 Cairo each measured 22 FPS; Cairo scale 6 and 8 measured 26 FPS, with visible list movement. Default `listview_words` ngl measured 9 FPS. Earlier 50 x 120 ms swipes measured 16 FPS and one continuous 7 s drag measured 19 FPS. Profile T396 still points to client frame cadence (~41 ms commits), while lodos-wl convert+post is around 11.4 ms. The tested GTK scenes and gesture schedules remain below 30 FPS. Screenshot: `docs/screens/T394-scroll.png`.
+
+## Nautilus black T395
+
+ROOT_CAUSE=orch/phone/keeper.sh started org.lodos.app/.BlackActivity on top of DisplayActivity after 60 s idle; that paused the app display, so screencap was black. Not a Nautilus/GTK4/PanVK or lodos-wl fault.
+FIX=orch/phone/keeper.sh (a019918: when topResumedActivity is DisplayActivity, dim brightness only and skip BlackActivity; restore taps 5 5 instead of force-stop) verified by scripts/phone-nautilus.sh. No session-env, lodos-wl or driver change needed.
+NAUTILUS_VISIBLE=1
+GSK=ngl (GskGLRenderer on zink/PanVK sw-WSI); GSK_RENDERER=cairo (GskCairoRenderer) also renders
+
+RUN=GuestSessionService + DisplayActivity (T394 pattern), then `nautilus --new-window /home/lodos` by command with the live phosh environ plus the T339 Plan B client env (VK_ICD_FILENAMES=/opt/lodos-gpu/panvk, MESA_VK_WSI_DEBUG=sw, GALLIUM_DRIVER=zink, MESA_GLES_VERSION_OVERRIDE=3.0, GDK_GL=gles, LIBGL_KOPPER_DRI2=1, GSK_DEBUG=renderer, MESA_DEBUG=1).
+
+EVIDENCE:
+- nautilus stderr: `Environment variable GSK_RENDERER=ngl set, trying GskGLRenderer`, `Using renderer 'GskGLRenderer' for surface 'GdkWaylandToplevel'`; cairo run: `GskCairoRenderer`. No crash, SIGSEGV, ANR or PanVK CSF error in either log.
+- keeper.log: `13:11:50 dim` happened during the ngl run; the app stayed visible because the live keeper now skips BlackActivity while DisplayActivity is top. topResumedActivity stayed `org.lodos.app/.DisplayActivity` before and after both client launches.
+- phoc, phosh and nautilus processes all alive after launch; lodos-wl `LODOS_WL_STATS dmabuf=0 shm=54` (SHM copy path only) and `present_total` advanced.
+- Screenshot (ngl): docs/screens/T395-nautilus.png (1220x2712, mean 48.9, stddev 55.9), Nautilus home grid visible with the session wallpaper/header.
+- Remaining non-fatal nautilus stderr: Mutter ServiceChannel unavailable, Tracker3/gvfs UDisks2 monitors absent, `network:///` mount warning; none affect rendering.
+
+## Scroll profile T396
+
+CLIENT_MS=41.2
+PHOC_MS=41.1
+LODOSWL_MS=11.4
+SHM_FORMAT=Xrgb8888
+TOP_THREAD=lodos-wl:53.0
+A_FPS=24.0
+B_FPS=23.5
+C_FPS=NA
+BOTTLENECK=pacing A/B stay near 24 FPS with ~41 ms client commits while lodos-wl convert+post is 11.4 ms; bypassing phoc does not change cadence.
+
+A/B used `gtk4-demo --run=listview_colors`, Cairo rendering, the same ten swipes, and the SHM copy path. B connected directly to lodos-wl. The per-thread CPU sample's highest matching thread was lodos-wl at 53%; gtk4-demo peaked at 48% and phoc at 35%. C was not run because the installed APK does not contain `libtawcroot.so`, so GuestLaunch cannot select its tawcroot runner in this setup. Raw captures are under `build/t394/`.
+
+## T401 async SHM copy
+A single worker should own SHM conversion and presentation, with one replaceable pending job so newer commits supersede work that has not started.
+The worker must access each mapped buffer only inside `with_buffer_contents`; its completion returns through an event-loop channel, where `wl_buffer.release` is sent.
+Frame callbacks are committed to the pending callback queue and completed at the next Choreographer vsync without waiting for conversion.
+The PC path remains synchronous, and FrameCache plus damage-row copying remain the conversion inputs.
+EXPECTED_CLIENT_MS=30
+
+## T401 async SHM copy
+SHM conversion and presentation run on a dedicated worker with one latest-wins pending slot.
+The event loop retains each wl_buffer until the worker completion message arrives, then releases it.
+Frame callbacks are scheduled on the next Choreographer vsync without waiting for conversion.
+Damage-row reuse and the per-layer frame cache remain in the copy path.
+EXPECTED_CLIENT_MS=30
+
+## T390 app glmark2 crash
+
+ROOT_CAUSE=files/gpu/panvk/libvulkan_panfrost.so was an older user-owned/unmarked R80 PanVK binary (SHA prefix `385042d8ece1`), so the app loaded it instead of the APK's manifest-pinned PanVK build; that stale driver SIGSEGVed glmark2 before FPS output. The graphics environment was not the cause: the app runner and passing `phone-gpu-client.sh` both use zink, `VK_ICD_FILENAMES=/opt/lodos-gpu/panvk/panfrost_icd.aarch64.json`, `EGL_PLATFORM=wayland`, `LIBGL_KOPPER_DRI2=1`, the same Mesa library path, and unset `MESA_VK_WSI_DEBUG`. Their Wayland socket/runtime paths differ to match their respective compositor sockets.
+FIX=GuestSessionService invokes BundledDriverInstaller before building/starting the guest plan; with the APK manifest, it replaces legacy, unmarked, or SHA-mismatched files only in files/gpu/panvk. phone-app-zc.sh reports the installed library SHA-256. With the bundled library installed, all three glmark2 build scenes completed without a crash.
+FPS_APP=276 (median; acceptance rerun, 3 x 10 s)
+DRIVER_SHA ok: `0893a28f3b3f3b7f0b54146a2647e3ce4bc6702771cabde0bb9d737190c64af0` matched the host `build/panvk-kbase-glibc/libvulkan_panfrost.so`. `APP_ZC_DMABUF=0`, `APP_SHM_COPY=37`; zero-copy remains out of scope. No backtrace was available from the earlier T389 crash capture; the crash did not reproduce after installing the correct bundled driver.
+
+T391 attempt 4 acceptance rerun (2026-12-03): `bash orch/accept/T391.sh` rebuilt/staged the patched wlroots, installed the APK, and completed all three glmark2 runs (`FPS=260,258,279`, `CRASH=0`). Final counters were `APP_ZC_DMABUF=22 APP_SHM_COPY=0`. The log timeline shows dmabuf reached 21 by 18:00:32.132, while glmark2's client did not connect until 18:00:32.547; it then stayed at 22 through the end of the three benchmarks. This confirms AHB-only app presentation and a gap in phoc output commits during the active client workload; the counter is not merely blocked by the benchmark failing or SHM fallback. Acceptance still fails the >=100 dmabuf threshold. `FALLBACK=SHM only on AHB allocation/presentation setup failure; none observed`.
+
+T391 attempt 3 rerun (2026-12-03): latest unmodified acceptance output reports `APP_ZC_DMABUF=35 APP_SHM_COPY=0 FPS_APP=272 CRASH=0`. The AHB path remains selected with no fallback, but still falls below the required 100 commits. The benchmark's FPS does not prove Wayland commits are reaching phoc; the prior trace recorded `zink: could not create swapchain`. `GAP=acceptance's glmark2 client reports FPS while failing to establish a functioning Wayland swapchain, so phoc receives too few redraw commits to reach 100 AHB presents`. `FALLBACK=SHM only after AHB allocation or present setup failure; none observed`.
+
+## T419 app glmark2 swapchain
+
+ROOT_CAUSE=patches/tawc/0005-tawcroot-swallow-fchmod-eacces-on-memfd.patch (`third_party/src/tawc/tawcroot/src/syscalls_fs.c:handle_fchmod`): the APK desktop session runs `phoc` under `tawcroot -i 1000:1000`, where `tawcroot` emulates `/dev/shm` via `memfd_create`. Android SELinux denies `fchmod` on memfds with `EACCES`, and `handle_fchmod` only swallowed `EPERM`/`EACCES` when `tawcroot_identity_euid() == 0`. That caused `wlroots` `allocate_shm_file_pair()` (`fchmod(rw_fd, 0)`) to fail in `wlr_linux_dmabuf_v1_create()` (`Failed to allocate shm file for format table`) and `wlr_keyboard_set_keymap()`. With no `zwp_linux_dmabuf_v1` global advertised by `phoc`, `glmark2-es2-wayland` (zink/PanVK) could not create a Wayland Vulkan swapchain (`zink: could not create swapchain`) and rendered offscreen.
+APP_ZC_DMABUF=1406
+FPS_APP=50
+APP_SHM_COPY=0 CRASH=0 (`bash orch/accept/T419.sh`, `PASS`). `phoc` now logs `LODOS_NODRM linux-dmabuf v3 global (67 formats)`, `glmark2-es2-wayland` allocates dmabuf swapchain BOs (`1218x2712 fullscreen`, `zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))`), and `docs/screens/T389-app-zc.png` captures the live glmark2 horse frame.
+
+## T389 app zero-copy
+
+- `COPIES_REMOVED=wl_shm swapchain upload, phoc GLES2 wl_shm readback, lodos-wl ANativeWindow_lock CPU swizzle/blit (replaced by client linux-dmabuf -> phoc gles2/zink -> AHB-WSI AHardwareBuffer + KCPU sync_file acquire fence -> ASurfaceTransaction_setBuffer), plus blocking CPU wait in vkGetSemaphoreFdKHR (0008), synchronous same-queue semaphore CPU waits (0009), and synchronous tiler-heap drain/create on submit (0011-0013)`
+- `FALLBACK=automatic SHM copy only when AHB-WSI allocation/import/ASurfaceControl present fails (logs LODOS_ZC fallback: <reason> once and keeps wl_shm copy path alive)`
+- Zero-copy app default (`LodosSettings.kt` `KEY_ZERO_COPY=true` / `zeroCopy: Boolean = true`, `GuestSessionService.kt` unsets `MESA_VK_WSI_DEBUG=sw` and sets `PANVK_KBASE_DMA_HEAP=/dev/dma_heap/mtk_mm`):
+  - `APP_ZC_DMABUF=1885`
+  - `APP_SHM_COPY=0`
+  - `FPS_APP=145`
+  - `CRASH=0`
+  - `DRIVER_SHA=6e8169c8f5505bd33876f8ab442d1c8106379688c5b4eae6fa981c0619d58751` (matches host `build/panvk-kbase-glibc/libvulkan_panfrost.so`)
+  - Screenshot: `docs/screens/T389-app-zc.png`
+- Same-scene copy-path comparison (`zeroCopy=false`, `WLR_RENDERER=pixman`, `MESA_VK_WSI_DEBUG=sw`, 3x `glmark2-es2-wayland --fullscreen -b build:duration=10.0`):
+  - `FPS_APP=54` (`54, 54, 55` FPS across the 3 runs; `lodos-wl` `present_rate=31.4-38.1fps`; `APP_ZC_DMABUF=0 APP_SHM_COPY=1106`)
+  - Zero-copy speedup on the same scene: `145` vs `54` FPS (`2.69x`), with `0` SHM copies vs `1106`.
+- Cold-start verification (`am force-stop org.lodos.app` then `am start -W -n org.lodos.app/.MainActivity`): `COLD_START_DESKTOP_S=2` (`DisplayActivity` shown and `phosh` running within 2 s; no shell-started service).
+
+## App zero-copy scroll T389
+
+`T394_GSK_RENDERER=ngl T396_DEMO=listview_colors bash scripts/phone-app-scroll.sh` (PanVK `0008`–`0013`, `T394_SW_WSI=0`, `PANVK_KBASE_DMA_HEAP=/dev/dma_heap/mtk_mm`, zero-copy AHB+fence path, `lodos-wl` pre-armed grace vsync):
+
+- `APP_SCROLL_FPS=52`
+- `RENDERER=GskGLRenderer`
+- `PHOC_RENDERER=gles2`
+- `REFRESH_HZ=60`
+- `CLIENT=gtk4-demo --run=listview_colors`
+- `SCROLL_DIFF=2491230`
+- Per-second `lodos-wl` `present_rate=` samples across the run: `53.7, 54.7, 51.0, 54.6, 51.9, 51.2, 56.9` fps during swiping, plus `42.8` fps in the post-swipe deceleration tail (`c2d_avg_us=9221`, `c2d_max_us=17772` vs `19177` before grace-vsync pre-arm, `LODOS_WL_STATS dmabuf=607 shm=0`). Post-change `scripts/phone-app-zc.sh`: `APP_ZC_DMABUF=1858 APP_SHM_COPY=0 FPS_APP=131 CRASH=0`.
+- **Stage profile (`PROFILE=1`, `WAYLAND_DEBUG=1`, `APP_SCROLL_FPS=53`, `A_FPS=55.5`)**: `CLIENT_MS=17.3`, `PHOC_MS=17.0`, `TOP_THREAD=gtk4-demo:42.0`. Across 419 active frames in `phoc-trace.log`, `gtk4-demo` (`wl_callback.done -> commit`) took `9.26 ms` median (`p90=14.32 ms`, `32/419 > 16.67 ms`); `phoc` took `2.70 ms` median (`host_done -> phoc_commit`) when `gtk4-demo` committed before `host_done` (406 frames) and `7.62 ms` median (`gtk_commit -> phoc_commit`, `p90=11.42 ms`) when `gtk4-demo` committed after `host_done` (206 frames), with `lodos_ahb_buffer_present` (`T387TS`) `wait_ms=0.01-0.03` and `present_ms=0.03-0.44` (`AHB_FENCE_PRESENTS=1`). Of 45 active vsync misses (`gap > 22 ms`), 15 committed `12.62-15.89 ms` after `prev_hd` (prior to the `16.67 ms` vsync); the rest coincided with `input swipe` `touch down` drag-slop pauses (`~51-71 ms` after `touch down`) or `gtk4-demo + phoc` exceeding `16.67 ms`. Pre-arming one grace vsync in `native/lodos-wl/src/lib.rs` reduced `c2d_max_us` (`19177 -> 17772`) and `c2d_avg_us` (`10135 -> 9221`).
+- **Observed gap vs `>= 60` scroll gate**: Active panel mode on this phone (`dumpsys SurfaceFlinger` / `dumpsys display`) is locked to `60.00 Hz` (`REFRESH_HZ=60`) because HyperOS (`POWER_SAVE_MODE_OPEN=1`, `mIsPowerSaveModeEnabled=true`, `user_refresh_rate=60`, `peak_refresh_rate=60`, `mIgnorePreferredRefreshRate=true`) votes `PRIORITY_MIUI_REFRESH_RATE -> mMaxRefreshRate=60.0` and clamps `mDisplayModeSpecs` to `(0.0 60.0)` regardless of `DisplayActivity`'s `120.00001 Hz` mode request (and `settings put` is forbidden by `GEMINI.md`). Because `lodos-wl` paces `phoc` `wl_surface.frame` to `AChoreographer` (`60.00 Hz` ceiling) and `phone-app-scroll.sh` averages `present_rate=` across active + post-swipe deceleration buckets (`42.8` fps tail) and truncates (`printf "%d"`), `APP_SCROLL_FPS` cannot reach `>= 60` while `REFRESH_HZ=60` (vs the `Phone REFRESH_HZ 120` assumption in `orch/tasks/T389.md`). Note `FPS_APP=131-153` already proves the compositor + PanVK pipeline exceeds 120 FPS when unthrottled by `60 Hz` `wl_surface.frame`.

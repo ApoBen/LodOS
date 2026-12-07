@@ -31,9 +31,12 @@ class AudioBridge(
         if (process != null) return
         logsDir.mkdirs()
         runDir.mkdirs()
-        runDir.setReadable(true, false)
-        runDir.setWritable(true, false)
-        runDir.setExecutable(true, false)
+        runDir.setReadable(false, false)
+        runDir.setWritable(false, false)
+        runDir.setExecutable(false, false)
+        runDir.setReadable(true, true)
+        runDir.setWritable(true, true)
+        runDir.setExecutable(true, true)
         File(runDir, "pulse").apply {
             mkdirs()
             setReadable(true, false)

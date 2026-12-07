@@ -21,7 +21,15 @@ use wayland_client::{
     },
     Connection, Dispatch, QueueHandle, WEnum,
 };
-use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
+use wayland_protocols::{
+    wp::{
+        pointer_constraints::zv1::client::{zwp_locked_pointer_v1, zwp_pointer_constraints_v1},
+        presentation_time::client::{wp_presentation, wp_presentation_feedback},
+        relative_pointer::zv1::client::{zwp_relative_pointer_manager_v1, zwp_relative_pointer_v1},
+        viewporter::client::{wp_viewport, wp_viewporter},
+    },
+    xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base},
+};
 
 static TEST_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -74,7 +82,15 @@ enum PointerLog {
 enum KeyLog {
     Keymap,
     Enter,
+    Leave,
     Key { key: u32, pressed: bool },
+}
+
+#[derive(Debug, Clone)]
+struct ToplevelConfig {
+    width: i32,
+    height: i32,
+    states: Vec<u32>,
 }
 
 #[derive(Default)]
@@ -88,8 +104,17 @@ struct ClientApp {
     seat_caps: Option<wl_seat::Capability>,
     output: Option<wl_output::WlOutput>,
     output_modes: Vec<(i32, i32, i32)>,
+    viewporter: Option<wp_viewporter::WpViewporter>,
+    relative_pointer_mgr: Option<zwp_relative_pointer_manager_v1::ZwpRelativePointerManagerV1>,
+    pointer_constraints: Option<zwp_pointer_constraints_v1::ZwpPointerConstraintsV1>,
+    presentation: Option<wp_presentation::WpPresentation>,
+    presentation_clock_id: Option<u32>,
+    presented_count: u32,
+    presented_refresh_ns: Option<u32>,
+    pointer_locked: bool,
 
     configured_serial: Option<u32>,
+    toplevel_configs: Vec<ToplevelConfig>,
     ping_count: u32,
     frame_done: bool,
     touch_events: Vec<TouchLog>,
@@ -128,6 +153,18 @@ impl Dispatch<wl_registry::WlRegistry, ()> for ClientApp {
                 }
                 "wl_output" => {
                     state.output = Some(reg.bind(name, version.min(4), qh, ()));
+                }
+                "wp_viewporter" => {
+                    state.viewporter = Some(reg.bind(name, version.min(1), qh, ()));
+                }
+                "zwp_relative_pointer_manager_v1" => {
+                    state.relative_pointer_mgr = Some(reg.bind(name, version.min(1), qh, ()));
+                }
+                "zwp_pointer_constraints_v1" => {
+                    state.pointer_constraints = Some(reg.bind(name, version.min(1), qh, ()));
+                }
+                "wp_presentation" => {
+                    state.presentation = Some(reg.bind(name, version.min(2), qh, ()));
                 }
                 _ => {}
             }
@@ -250,13 +287,137 @@ impl Dispatch<xdg_surface::XdgSurface, ()> for ClientApp {
 
 impl Dispatch<xdg_toplevel::XdgToplevel, ()> for ClientApp {
     fn event(
-        _: &mut Self,
+        state: &mut Self,
         _: &xdg_toplevel::XdgToplevel,
-        _: xdg_toplevel::Event,
+        event: xdg_toplevel::Event,
         _: &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
+        if let xdg_toplevel::Event::Configure {
+            width,
+            height,
+            states,
+        } = event
+        {
+            let parsed = states
+                .chunks_exact(4)
+                .map(|c| u32::from_ne_bytes([c[0], c[1], c[2], c[3]]))
+                .collect();
+            state.toplevel_configs.push(ToplevelConfig {
+                width,
+                height,
+                states: parsed,
+            });
+        }
+    }
+}
+
+impl Dispatch<wp_viewporter::WpViewporter, ()> for ClientApp {
+    fn event(
+        _: &mut Self,
+        _: &wp_viewporter::WpViewporter,
+        _: wp_viewporter::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<wp_viewport::WpViewport, ()> for ClientApp {
+    fn event(
+        _: &mut Self,
+        _: &wp_viewport::WpViewport,
+        _: wp_viewport::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<zwp_relative_pointer_manager_v1::ZwpRelativePointerManagerV1, ()> for ClientApp {
+    fn event(
+        _: &mut Self,
+        _: &zwp_relative_pointer_manager_v1::ZwpRelativePointerManagerV1,
+        _: zwp_relative_pointer_manager_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<zwp_relative_pointer_v1::ZwpRelativePointerV1, ()> for ClientApp {
+    fn event(
+        _: &mut Self,
+        _: &zwp_relative_pointer_v1::ZwpRelativePointerV1,
+        _: zwp_relative_pointer_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<zwp_pointer_constraints_v1::ZwpPointerConstraintsV1, ()> for ClientApp {
+    fn event(
+        _: &mut Self,
+        _: &zwp_pointer_constraints_v1::ZwpPointerConstraintsV1,
+        _: zwp_pointer_constraints_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<zwp_locked_pointer_v1::ZwpLockedPointerV1, ()> for ClientApp {
+    fn event(
+        state: &mut Self,
+        _: &zwp_locked_pointer_v1::ZwpLockedPointerV1,
+        event: zwp_locked_pointer_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        match event {
+            zwp_locked_pointer_v1::Event::Locked => state.pointer_locked = true,
+            zwp_locked_pointer_v1::Event::Unlocked => state.pointer_locked = false,
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<wp_presentation::WpPresentation, ()> for ClientApp {
+    fn event(
+        state: &mut Self,
+        _: &wp_presentation::WpPresentation,
+        event: wp_presentation::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wp_presentation::Event::ClockId { clk_id } = event {
+            state.presentation_clock_id = Some(clk_id);
+        }
+    }
+}
+
+impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, ()> for ClientApp {
+    fn event(
+        state: &mut Self,
+        _: &wp_presentation_feedback::WpPresentationFeedback,
+        event: wp_presentation_feedback::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wp_presentation_feedback::Event::Presented { refresh, .. } = event {
+            state.presented_count += 1;
+            state.presented_refresh_ns = Some(refresh);
+        }
     }
 }
 
@@ -368,6 +529,9 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for ClientApp {
             }
             wl_keyboard::Event::Enter { .. } => {
                 state.key_events.push(KeyLog::Enter);
+            }
+            wl_keyboard::Event::Leave { .. } => {
+                state.key_events.push(KeyLog::Leave);
             }
             wl_keyboard::Event::Key {
                 key,
@@ -786,6 +950,10 @@ fn cli_sigusr1_ppm_dump_and_wayland_info() {
             "xdg_wm_base",
             "wl_seat",
             "wl_output",
+            "wp_viewporter",
+            "zwp_relative_pointer_manager_v1",
+            "zwp_pointer_constraints_v1",
+            "wp_presentation",
         ] {
             assert!(
                 stdout.contains(iface),
@@ -857,4 +1025,330 @@ fn cli_sigusr1_ppm_dump_and_wayland_info() {
     assert!(ppm.starts_with(hdr));
     assert_eq!(ppm.len(), hdr.len() + 64 * 64 * 3);
     assert_eq!(&ppm[hdr.len()..hdr.len() + 3], &[0, 0, 255]);
+}
+
+#[test]
+fn game_globals_advertised_and_functional() {
+    let tmp = TempDir::new("game-globals");
+    let sock = tmp.path().join("wayland-0");
+    let mut cfg = HeadlessConfig::new(sock.clone());
+    cfg.width = 256;
+    cfg.height = 256;
+    let srv = HeadlessServer::start(cfg).expect("start headless server");
+
+    let conn = connect_path(srv.socket_path());
+    let mut queue = conn.new_event_queue::<ClientApp>();
+    let qh = queue.handle();
+    let mut app = ClientApp::default();
+
+    let _reg = conn.display().get_registry(&qh, ());
+    queue.roundtrip(&mut app).expect("roundtrip 1");
+    queue.roundtrip(&mut app).expect("roundtrip 2");
+
+    for required in [
+        "wp_viewporter",
+        "zwp_relative_pointer_manager_v1",
+        "zwp_pointer_constraints_v1",
+        "wp_presentation",
+    ] {
+        assert!(
+            app.globals.iter().any(|g| g == required),
+            "missing required game global {required}; got {:?}",
+            app.globals
+        );
+    }
+    assert_eq!(app.presentation_clock_id, Some(libc::CLOCK_MONOTONIC as u32));
+
+    let compositor = app.compositor.clone().unwrap();
+    let shm = app.shm.clone().unwrap();
+    let wm_base = app.xdg_wm_base.clone().unwrap();
+    let seat = app.seat.clone().unwrap();
+    let viewporter = app.viewporter.clone().unwrap();
+    let rel_mgr = app.relative_pointer_mgr.clone().unwrap();
+    let constraints = app.pointer_constraints.clone().unwrap();
+    let presentation = app.presentation.clone().unwrap();
+
+    let pointer = seat.get_pointer(&qh, ());
+    let _rel_ptr = rel_mgr.get_relative_pointer(&pointer, &qh, ());
+
+    let surface = compositor.create_surface(&qh, ());
+    let viewport = viewporter.get_viewport(&surface, &qh, ());
+    viewport.set_destination(128, 128);
+
+    let xdg_surface = wm_base.get_xdg_surface(&surface, &qh, ());
+    let _toplevel = xdg_surface.get_toplevel(&qh, ());
+    surface.commit();
+
+    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
+        a.configured_serial.is_some()
+    });
+
+    let _locked = constraints.lock_pointer(
+        &surface,
+        &pointer,
+        None,
+        zwp_pointer_constraints_v1::Lifetime::Oneshot,
+        &qh,
+        (),
+    );
+    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
+        a.pointer_locked
+    });
+
+    let (_pool, buf) = create_solid_shm_buffer(
+        tmp.path(),
+        &shm,
+        &qh,
+        64,
+        64,
+        0xFF00_FF00,
+        wl_shm::Format::Argb8888,
+    );
+    let _pres_fb = presentation.feedback(&surface, &qh, ());
+    surface.attach(Some(&buf), 0, 0);
+    surface.commit();
+
+    pump_until(&mut queue, &mut app, Duration::from_secs(3), |a| {
+        a.presented_count >= 1
+    });
+    assert!(app.presented_refresh_ns.unwrap_or(0) > 0);
+}
+
+#[test]
+fn kiosk_mode_newest_toplevel_fullscreen_focused_and_others_hidden() {
+    let tmp = TempDir::new("kiosk-mode");
+    let sock = tmp.path().join("wayland-0");
+    let mut cfg = HeadlessConfig::new(sock.clone());
+    cfg.width = 256;
+    cfg.height = 256;
+    cfg.kiosk = true;
+    let srv = HeadlessServer::start(cfg).expect("start headless server");
+
+    // Client 1 creates first toplevel.
+    let conn1 = connect_path(srv.socket_path());
+    let mut q1 = conn1.new_event_queue::<ClientApp>();
+    let qh1 = q1.handle();
+    let mut app1 = ClientApp::default();
+    let _reg1 = conn1.display().get_registry(&qh1, ());
+    q1.roundtrip(&mut app1).expect("c1 rt1");
+    q1.roundtrip(&mut app1).expect("c1 rt2");
+
+    let _kbd1 = app1.seat.as_ref().unwrap().get_keyboard(&qh1, ());
+    let surf1 = app1.compositor.as_ref().unwrap().create_surface(&qh1, ());
+    let xdg1 = app1
+        .xdg_wm_base
+        .as_ref()
+        .unwrap()
+        .get_xdg_surface(&surf1, &qh1, ());
+    let _top1 = xdg1.get_toplevel(&qh1, ());
+    surf1.commit();
+
+    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
+        a.configured_serial.is_some()
+            && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
+    });
+    let cfg1 = app1.toplevel_configs.last().unwrap();
+    assert_eq!((cfg1.width, cfg1.height), (256, 256));
+    assert!(cfg1
+        .states
+        .contains(&(xdg_toplevel::State::Fullscreen as u32)));
+    assert!(cfg1
+        .states
+        .contains(&(xdg_toplevel::State::Activated as u32)));
+
+    let (_pool1, buf1) = create_solid_shm_buffer(
+        tmp.path(),
+        app1.shm.as_ref().unwrap(),
+        &qh1,
+        256,
+        256,
+        0x00FF_0000, // solid red
+        wl_shm::Format::Xrgb8888,
+    );
+    surf1.attach(Some(&buf1), 0, 0);
+    let _cb1 = surf1.frame(&qh1, ());
+    surf1.commit();
+    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
+        a.frame_done
+    });
+    assert_eq!(srv.pixel(10, 10), Some([255, 0, 0, 255]));
+
+    // Client 2 creates second toplevel: must become fullscreen + focused, hiding client 1.
+    let conn2 = connect_path(srv.socket_path());
+    let mut q2 = conn2.new_event_queue::<ClientApp>();
+    let qh2 = q2.handle();
+    let mut app2 = ClientApp::default();
+    let _reg2 = conn2.display().get_registry(&qh2, ());
+    q2.roundtrip(&mut app2).expect("c2 rt1");
+    q2.roundtrip(&mut app2).expect("c2 rt2");
+
+    let _kbd2 = app2.seat.as_ref().unwrap().get_keyboard(&qh2, ());
+    let surf2 = app2.compositor.as_ref().unwrap().create_surface(&qh2, ());
+    let xdg2 = app2
+        .xdg_wm_base
+        .as_ref()
+        .unwrap()
+        .get_xdg_surface(&surf2, &qh2, ());
+    let top2 = xdg2.get_toplevel(&qh2, ());
+    surf2.commit();
+
+    pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| {
+        a.configured_serial.is_some()
+            && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
+    });
+    let cfg2 = app2.toplevel_configs.last().unwrap();
+    assert_eq!((cfg2.width, cfg2.height), (256, 256));
+    assert!(cfg2
+        .states
+        .contains(&(xdg_toplevel::State::Fullscreen as u32)));
+    assert!(cfg2
+        .states
+        .contains(&(xdg_toplevel::State::Activated as u32)));
+
+    // Client 1 must lose focus and activation.
+    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
+        a.key_events.iter().any(|e| matches!(e, KeyLog::Leave))
+            && a.toplevel_configs
+                .last()
+                .is_some_and(|c| !c.states.contains(&(xdg_toplevel::State::Activated as u32)))
+    });
+
+    // Keyboard input goes only to client 2.
+    srv.inject_key(30, true);
+    pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| {
+        a.key_events
+            .iter()
+            .any(|e| matches!(e, KeyLog::Key { key: 30, pressed: true }))
+    });
+    q1.roundtrip(&mut app1).expect("c1 key check");
+    assert!(!app1
+        .key_events
+        .iter()
+        .any(|e| matches!(e, KeyLog::Key { key: 30, .. })));
+
+    // Client 1 committing while hidden must not appear on screen.
+    app1.frame_done = false;
+    surf1.attach(Some(&buf1), 0, 0);
+    let _cb1b = surf1.frame(&qh1, ());
+    surf1.commit();
+    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
+        a.frame_done
+    });
+    assert_eq!(srv.pixel(10, 10), Some([0, 0, 0, 255]));
+
+    // Client 2 commits 64x64 green: only client 2 is visible; rest stays black.
+    let (_pool2, buf2) = create_solid_shm_buffer(
+        tmp.path(),
+        app2.shm.as_ref().unwrap(),
+        &qh2,
+        64,
+        64,
+        0xFF00_FF00, // solid green
+        wl_shm::Format::Argb8888,
+    );
+    surf2.attach(Some(&buf2), 0, 0);
+    let _cb2 = surf2.frame(&qh2, ());
+    surf2.commit();
+    pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| {
+        a.frame_done
+    });
+    assert_eq!(srv.pixel(10, 10), Some([0, 255, 0, 255]));
+    assert_eq!(srv.pixel(100, 100), Some([0, 0, 0, 255]));
+
+    // Destroying client 2's toplevel restores focus + visibility to client 1.
+    top2.destroy();
+    q2.roundtrip(&mut app2).expect("c2 destroy");
+    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
+        a.toplevel_configs
+            .last()
+            .is_some_and(|c| c.states.contains(&(xdg_toplevel::State::Activated as u32)))
+            && a.key_events
+                .iter()
+                .filter(|e| matches!(e, KeyLog::Enter))
+                .count()
+                >= 2
+    });
+    assert_eq!(srv.pixel(10, 10), Some([255, 0, 0, 255]));
+}
+
+#[test]
+fn cli_kiosk_env_sets_fullscreen_and_focus_on_second_toplevel() {
+    let tmp = TempDir::new("cli-kiosk-env");
+    let sock = tmp.path().join("wayland-0");
+    let bin = env!("CARGO_BIN_EXE_lodos-wl");
+    let child = Command::new(bin)
+        .env("XDG_RUNTIME_DIR", tmp.path())
+        .env("WAYLAND_DISPLAY", "wayland-0")
+        .env("LODOS_WL_WIDTH", "128")
+        .env("LODOS_WL_HEIGHT", "128")
+        .env("LODOS_WL_KIOSK", "1")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("spawn lodos-wl with LODOS_WL_KIOSK=1");
+
+    struct KillOnDrop(std::process::Child);
+    impl Drop for KillOnDrop {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let _guard = KillOnDrop(child);
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !sock.exists() {
+        assert!(Instant::now() < deadline, "lodos-wl did not bind socket");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+
+    let conn1 = connect_path(&sock);
+    let mut q1 = conn1.new_event_queue::<ClientApp>();
+    let qh1 = q1.handle();
+    let mut app1 = ClientApp::default();
+    let _reg1 = conn1.display().get_registry(&qh1, ());
+    q1.roundtrip(&mut app1).unwrap();
+    q1.roundtrip(&mut app1).unwrap();
+    let _kbd1 = app1.seat.as_ref().unwrap().get_keyboard(&qh1, ());
+    let surf1 = app1.compositor.as_ref().unwrap().create_surface(&qh1, ());
+    let xdg1 = app1
+        .xdg_wm_base
+        .as_ref()
+        .unwrap()
+        .get_xdg_surface(&surf1, &qh1, ());
+    let _top1 = xdg1.get_toplevel(&qh1, ());
+    surf1.commit();
+    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
+        a.configured_serial.is_some()
+    });
+
+    let conn2 = connect_path(&sock);
+    let mut q2 = conn2.new_event_queue::<ClientApp>();
+    let qh2 = q2.handle();
+    let mut app2 = ClientApp::default();
+    let _reg2 = conn2.display().get_registry(&qh2, ());
+    q2.roundtrip(&mut app2).unwrap();
+    q2.roundtrip(&mut app2).unwrap();
+    let _kbd2 = app2.seat.as_ref().unwrap().get_keyboard(&qh2, ());
+    let surf2 = app2.compositor.as_ref().unwrap().create_surface(&qh2, ());
+    let xdg2 = app2
+        .xdg_wm_base
+        .as_ref()
+        .unwrap()
+        .get_xdg_surface(&surf2, &qh2, ());
+    let _top2 = xdg2.get_toplevel(&qh2, ());
+    surf2.commit();
+    pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| {
+        a.configured_serial.is_some()
+            && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
+    });
+
+    let cfg2 = app2.toplevel_configs.last().unwrap();
+    assert_eq!((cfg2.width, cfg2.height), (128, 128));
+    assert!(cfg2
+        .states
+        .contains(&(xdg_toplevel::State::Fullscreen as u32)));
+    assert!(cfg2
+        .states
+        .contains(&(xdg_toplevel::State::Activated as u32)));
 }

@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # PC side: while lodos.service is active and phone is attached, keep keeper.sh running on phone and refresh the work flag.
-D="adb"; K=/mnt/SSD/LodOS/orch/phone/keeper.sh
+R=${R:-/mnt/SSD/LodOS}
+D="adb"; K="$R/orch/phone/keeper.sh"
+phone_work_active(){
+  local root="${1:-$R}" f id
+  for f in "$root/orch/state/running"/*; do
+    [ -e "$f" ] || continue
+    id=$(basename "$f")
+    [ "$(sed -n 's/^needs_phone: *//p' "$root/orch/tasks/$id.md" 2>/dev/null | head -1)" = yes ] && return 0
+  done
+  return 1
+}
 quota_notify(){ # $1=name $2=state file $3=OFF file
   local f=/mnt/SSD/LodOS/orch/state/$2 n=/mnt/SSD/LodOS/orch/state/$2.notified
   if [ -f "$f" ] && [ ! -f "/mnt/SSD/LodOS/orch/$3" ] && [ "$(cat "$f")" != "$(cat "$n" 2>/dev/null)" ] && [ "$(date +%s)" -lt "$(cat "$f")" ]; then
@@ -11,6 +21,7 @@ quota_notify(){ # $1=name $2=state file $3=OFF file
     bash /mnt/SSD/LodOS/orch/phone/push.sh "LodOS: $1 kotası bitti" "Termux'ta: codexdegis (PC 3 saat açık bekler)" &
   fi
 }
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
 while true; do
   quota_notify agy agy_limited_until AGY_OFF
   quota_notify codex codex_limited_until CODEX_OFF
@@ -20,7 +31,7 @@ while true; do
     # status 2=charging 5=full: on charger only act if critically low (still draining under load)
     lim=${LOW_BATT:-15}; { [ "$bst" = 2 ] || [ "$bst" = 5 ]; } && lim=${LOW_BATT_CHG:-5}
     if [ -n "$lvl" ] && [ "$lvl" -le "$lim" ] && systemctl --user is-active -q lodos.service; then
-      R=/mnt/SSD/LodOS; L=$R/orch/logs/runner.log
+      L=$R/orch/logs/runner.log
       echo "$(date '+%F %T') PHONE BATTERY ${lvl}% -> lock phone, save, poweroff" >> $L
       $D shell 'rm -f /data/local/tmp/lodos/work; for p in $(pgrep -x keeper.sh); do kill $p; done' >/dev/null 2>&1
       sleep 12   # keeper restores brightness + closes black screen
@@ -35,14 +46,27 @@ while true; do
       fi
       exit 0
     fi
-    if systemctl --user is-active -q lodos.service; then
+    if systemctl --user is-active -q lodos.service && phone_work_active "$R"; then
       $D shell 'mkdir -p /data/local/tmp/lodos && touch /data/local/tmp/lodos/work' >/dev/null 2>&1
       if ! $D shell 'p=$(cat /data/local/tmp/lodos/keeper.pid 2>/dev/null); [ -n "$p" ] && kill -0 $p 2>/dev/null' ; then
         $D push "$K" /data/local/tmp/lodos/keeper.sh >/dev/null 2>&1
         $D shell 'chmod 755 /data/local/tmp/lodos/keeper.sh; setsid nohup /data/local/tmp/lodos/keeper.sh >/dev/null 2>&1 < /dev/null &' >/dev/null 2>&1
       fi
     else
-      $D shell 'rm -f /data/local/tmp/lodos/work' >/dev/null 2>&1   # keeper restores brightness itself
+      # Work flag dropped: remove flag, stop keeper (triggers immediate restore), and ensure brightness/BlackActivity restored
+      $D shell 'B=/data/local/tmp/lodos
+        p=$(cat $B/keeper.pid 2>/dev/null)
+        live=0; [ -n "$p" ] && kill -0 $p 2>/dev/null && live=1
+        had=0; { [ -e $B/work ] || [ -e $B/saved ] || [ $live = 1 ]; } && had=1
+        rm -f $B/work
+        [ $live = 1 ] && { kill $p 2>/dev/null; sleep 1; }
+        if [ -f $B/saved ]; then
+          read br mode < $B/saved
+          settings put system screen_brightness_mode "$mode"
+          settings put system screen_brightness "$br"
+          rm -f $B/saved
+        fi
+        [ $had = 1 ] && dumpsys activity activities | grep -q "mResumedActivity.*BlackActivity\|topResumedActivity.*BlackActivity" && input tap 5 5' >/dev/null 2>&1
     fi
   fi
   # tablet (2nd device, TABLET_SERIAL): same keeper (dim during work); batt<=TABLET_LOW_BATT -> power off TABLET only, never the PC
@@ -69,3 +93,4 @@ while true; do
   fi
   sleep 60
 done
+fi

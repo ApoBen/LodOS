@@ -4,6 +4,7 @@ All third-party repositories cloned into `third_party/src/` (gitignored) or refe
 
 | Name | Source URL | Branch / Ref | Commit Hash | License | GPL-3.0 Compatible | Role in LodOS |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `GameNative` (Winlator launch stack) | `https://github.com/GameNative/GameNative.git` | `main` | `f674209e7dc2130f4f1495d51a1d7cb7da7550b1` | `GPL-3.0-or-later` | Yes | Vendored `com.winlator.*` launch/runtime source, assets, and native components in `android/winlator` |
 | `winlator` | `https://github.com/brunodev85/winlator.git` | `main` | `30aafbdb9eea47b92669201621e03cd2cf04540d` | `LGPL-2.1` | Yes (LGPL-2.1 §3) | Reference umbrella repo (`vortek`, `winlator-app`, `gladio` submodules) |
 | `winlator-app` (`vortekrenderer`) | `https://github.com/brunodev85/winlator-app.git` | `main` | `a030f552f452158a2db64fdb32b490fa19c0b48d` | `LGPL-2.1` (with `Apache-2.0` SwiftShader-derived `bc_decoder.h` & `MIT` `libadrenotools`) | Yes | Reference implementation for Vortek server, Zink/Mali quirk filters, and AHB/dma_heap fd allocation |
 | `vortek` | `https://github.com/brunodev85/vortek.git` | `main` | `4e0d790ef8afee4766b40e194bc82d2505d5ea0f` | `LGPL-2.1` | Yes (LGPL-2.1 §3) | Reference implementation for guest `glibc` Vulkan IPC ring-buffer & `vkCmd*` command batching |

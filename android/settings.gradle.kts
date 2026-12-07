@@ -20,3 +20,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "LodOS"
 include(":app")
+include(":winlator")

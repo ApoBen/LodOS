@@ -8,8 +8,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ZeroCopySettingTest {
-    @Test fun defaultOff() {
-        assertFalse(LodosSettings().zeroCopy)
+    @Test fun fastRunnerDefaultsOn() {
+        assertTrue(LodosSettings().fastRunner)
+    }
+
+    @Test fun defaultOn() {
+        assertTrue(LodosSettings().zeroCopy)
     }
 
     @Test fun copyKeepsOtherFields() {

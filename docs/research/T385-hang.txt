@@ -1,0 +1,50 @@
+T385 hang capture (trimmed). Phone: Mali-G720 MC7, kbase, glmark2 zink/PanVK on NODRM phoc.
+
+== imports (PANVK_KBASE_FAULTLOG=1): cookie vs final VA ==
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1 outflags=0x4540f
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1125 outflags=0x4540f
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1125 outflags=0x4540f
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1125 outflags=0x4540f
+MESA: info: kbase: import flags=0x4040f -> va=0x41000 pages=1125 outflags=0x4540f
+(kbase_kmod.c: gpu_mapping = mmap(dev fd, req.out.gpu_va /*cookie*/); gpu_va = (uintptr_t)gpu_mapping)
+
+== stalled glmark2 threads: tid wchan syscall(args)  (syscall 73=ppoll, 98=futex) ==
+9928 glmark2-es2-way do_sys_poll 73 0x7fca2c3788 0x1 0x7fca2c3708 0x0 0x8 0x0 0x7fca2c36d0 0x72e788f1ec 
+9938 glmark2:disk$0 futex_wait_queue 98 0x55001694bc 0x189 0x0 0x0 0x0 0xffffffff 0x72e4bcd6a0 0x72e788f1ec 
+9939 glmark2-e:zfq0 futex_wait_queue 98 0x550014c7ac 0x189 0x9 0x0 0x0 0xffffffff 0x72dfffe6a0 0x72e788f1ec 
+9940 glmark:traceq0 futex_wait_queue 98 0x5500193ce8 0x189 0x0 0x0 0x0 0xffffffff 0x72df7ee6a0 0x72e788f1ec 
+9941 glmark2:disk$0 futex_wait_queue 98 0x550013eb9c 0x189 0x0 0x0 0x0 0xffffffff 0x72defde6a0 0x72e788f1ec 
+9942 glmark2-e:zcq0 futex_wait_queue 98 0x550014cb6c 0x189 0x0 0x0 0x0 0xffffffff 0x72de7ce6a0 0x72e788f1ec 
+9945 glmark2-:zcfq0 futex_wait_queue 98 0x550014cc60 0x189 0x0 0x0 0x0 0xffffffff 0x72ddfbe6a0 0x72e788f1ec 
+9950 glmark2-:gdrv0 futex_wait_queue 98 0x72dc228600 0x189 0x0 0x0 0x0 0xffffffff 0x72bf2cf6a0 0x72e788f1ec 
+9951 glmark2-es:gl0 futex_wait_queue 98 0x72dc15a10c 0x189 0x0 0x0 0x0 0xffffffff 0x72beabf6a0 0x72e788f1ec 
+9952 glmark2:disk$1 futex_wait_queue 98 0x55001694bc 0x189 0x0 0x0 0x0 0xffffffff 0x72dd7ae6a0 0x72e788f1ec 
+9953 glmark2:disk$2 futex_wait_queue 98 0x55001694bc 0x189 0x0 0x0 0x0 0xffffffff 0x72dced06a0 0x72e788f1ec 
+9954 glmark2:disk$3 futex_wait_queue 98 0x55001694bc 0x189 0x0 0x0 0x0 0xffffffff 0x72be2af6a0 0x72e788f1ec 
+(ptrace/gdb: "process N is already traced by process <proot>" -> unusable under proot)
+
+== main thread backtrace (LD_PRELOAD tgkill helper), resolved with addr2line ==
+ppoll <- wl_display_poll <- wl_display_dispatch_queue_timeout <- loader_wayland_dispatch
+ <- wsi_wl_swapchain_acquire_next_image_implicit <- wsi_AcquireNextImage2KHR <- wsi_AcquireNextImageKHR
+ <- zink kopper_acquire <- zink_kopper_acquire <- prep_fb_attachment <- begin_rendering <- zink_batch_rp
+ <- zink_draw <- tc_batch_execute <- _tc_sync <- tc_flush <- st_context_flush <- dri_flush
+ <- kopperSwapBuffersWithDamage <- eglSwapBuffers <- glmark2
+
+== temporary fprintf trace in Mesa WSI (removed again) ==
+T385 wsi acquire -> image 0 (count 4)
+T385 present: wsi_common_queue_present entry
+T385 present: unordered submit result=0
+T385 present: signal_dma_buf result=-1        (VK_ERROR_OUT_OF_HOST_MEMORY, no swapchain->queue_present)
+T385 wsi acquire -> image 1 (count 4)   ... same present failure ...
+T385 wsi acquire -> image 2 (count 4)   ... same ...
+T385 wsi acquire -> image 3 (count 4)   ... same ...
+T385 wsi acquire: all 4 images busy, waiting     <- hang
+
+== phone ==
+$ ls -l /dev/sw_sync  -> No such file or directory   (kbase_cpu_sync_export_sync_file opens it)
+
+== wayland trace tail (build/t316/wl_GPU.log, before fix) ==
+no wl_surface.attach / frame callback / wl_buffer.release ever sent; last traffic = 4x wl_display.sync + callback.done.
+
+== after patch 0006 ==
+orch/accept/T316.sh: CRASH=0 DMABUF=1 WSI=dmabuf FPS_GPU=18 FPS_SW=13 ZC_COUNT=307 -> PASS

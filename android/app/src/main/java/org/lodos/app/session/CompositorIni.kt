@@ -15,6 +15,7 @@ object CompositorIni {
         densityDpi: Int,
         deviceClass: DeviceProfile,
         scaleOverride: Float? = null,
+        xwayland: Boolean = false,
     ): String {
         val classMax = if (deviceClass.formFactor == FormFactor.TABLET) 2.0f else 3.0f
         val scale = if (scaleOverride != null) {
@@ -24,6 +25,6 @@ object CompositorIni {
                 .coerceIn(1.0f, classMax)
         }
         val formattedScale = String.format(Locale.ROOT, "%.2f", scale).trimEnd('0').trimEnd('.')
-        return "[core]\nxwayland=false\n\n[output:WL-1]\nmode=${widthPx}x${heightPx}\nscale=$formattedScale\n"
+        return "[core]\nxwayland=$xwayland\n\n[output:WL-1]\nmode=${widthPx}x${heightPx}\nscale=$formattedScale\n"
     }
 }

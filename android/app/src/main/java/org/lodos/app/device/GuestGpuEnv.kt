@@ -58,6 +58,8 @@ object GuestGpuEnv {
             env = mapOf(
                 "VK_ICD_FILENAMES" to "$PANVK_GUEST_DIR/$PANVK_ICD_JSON",
                 "MESA_LOADER_DRIVER_OVERRIDE" to "zink",
+                // kbase SAME_VA CRC init faults on Mali-G720 CSF; disable CRC checksums.
+                "PANVK_DEBUG" to "no_crc",
             ),
             binds = listOf(MALI_DEVICE, "$panvkDir:$PANVK_GUEST_DIR"),
         )

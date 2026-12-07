@@ -28,7 +28,7 @@ android {
     defaultConfig {
         applicationId = "org.lodos.app"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 28
         versionCode = 1
         versionName = "0.1.0"
 
@@ -91,6 +91,7 @@ android {
             keepDebugSymbols += listOf(
                 "**/libproot.so",
                 "**/libproot_loader.so",
+                "**/libtawcroot.so",
                 "**/liblodos_wl.so",
                 "**/liblodos_wl_bin.so",
                 "**/libshmfill.so",
@@ -143,6 +144,23 @@ if (!skipNative) {
     tasks.named("preBuild").configure { dependsOn(stageAudioDaemon, buildAudioRelay) }
 }
 
+// T432: keep the staged Wayland JNI library in step with its Rust sources.
+val checkLodosWlFresh by tasks.registering {
+    val root = rootProject.projectDir.parentFile
+    val staged = project.file("src/main/jniLibs/arm64-v8a/liblodos_wl.so")
+    val sources = root.resolve("native/lodos-wl/src")
+    inputs.files(fileTree(sources) { include("*.rs") })
+    inputs.file(staged)
+    doLast {
+        val newestSource = sources.listFiles { file -> file.isFile && file.extension == "rs" }
+            ?.maxOfOrNull { it.lastModified() }
+        check(staged.isFile && newestSource != null && staged.lastModified() >= newestSource) {
+            "${staged.relativeTo(root)} is missing or older than native/lodos-wl/src/*.rs; run scripts/stage-jnilibs.sh"
+        }
+    }
+}
+tasks.named("preBuild").configure { dependsOn(checkLodosWlFresh) }
+
 // T159: static musl aarch64 lodos-ime; guest client bound at /usr/local/bin/lodos-ime when LODOS_IME=1.
 val stageImeClient by tasks.registering(Exec::class) {
     val root = rootProject.projectDir.parentFile
@@ -162,6 +180,24 @@ if (!skipNative) {
     tasks.named("preBuild").configure { dependsOn(stageImeClient) }
 }
 
+val stageTawcroot by tasks.registering(Exec::class) {
+    val root = rootProject.projectDir.parentFile
+    workingDir(root)
+    commandLine("bash", "scripts/build-tawcroot.sh", "aarch64")
+    doLast {
+        val source = root.resolve("build/tawcroot/aarch64/tawcroot")
+        check(source.isFile) { "tawcroot build did not produce $source" }
+        val destination = project.file("src/main/jniLibs/arm64-v8a/libtawcroot.so")
+        destination.parentFile.mkdirs()
+        source.copyTo(destination, overwrite = true)
+        destination.setExecutable(true, false)
+    }
+}
+
+if (!skipNative) {
+    tasks.named("preBuild").configure { dependsOn(stageTawcroot) }
+}
+
 val stageTermuxJni by tasks.registering(Exec::class) {
     val root = rootProject.projectDir.parentFile
     workingDir(root)
@@ -171,6 +207,21 @@ val stageTermuxJni by tasks.registering(Exec::class) {
 if (!skipNative) {
     tasks.named("preBuild").configure { dependsOn(stageTermuxJni) }
 }
+
+// The vendored WinHandler loads GameNative's GPL evshim at runtime.
+val stageGameNativeEvshim by tasks.registering {
+    val root = rootProject.projectDir.parentFile
+    val source = root.resolve("build/research/gamenative-src/app/src/main/jniLibs/arm64-v8a/libevshim.so")
+    val destination = project.file("src/main/jniLibs/arm64-v8a/libevshim.so")
+    inputs.file(source)
+    outputs.file(destination)
+    doLast {
+        check(source.isFile) { "GameNative libevshim missing at $source" }
+        destination.parentFile.mkdirs()
+        source.copyTo(destination, overwrite = true)
+    }
+}
+tasks.named("preBuild").configure { dependsOn(stageGameNativeEvshim) }
 
 // Turnip is an optional staged build artifact. Keep APK builds usable when it is absent.
 val stageTurnip by tasks.registering {
@@ -259,9 +310,26 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.con
     dependsOn(stageSystemdUserShim)
 }
 
+// T447: bundle guest/gamecenter into APK assets so GuestSessionService installs it into rootfs.
+val gameCenterSrc = rootProject.projectDir.parentFile.resolve("guest/gamecenter")
+val gameCenterAssetsOut = layout.buildDirectory.dir("generated/lodosGameCenter")
+val stageGameCenterAssets by tasks.registering(Sync::class) {
+    into(gameCenterAssetsOut.map { it.dir("gamecenter") })
+    from(gameCenterSrc) {
+        exclude("**/__pycache__/**", "**/*.pyc")
+    }
+}
+
+android.sourceSets.getByName("main").assets.srcDir(gameCenterAssetsOut)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(stageGameCenterAssets)
+}
+
 dependencies {
+    implementation(project(":winlator"))
     implementation("com.github.termux.termux-app:terminal-view:v0.118.0")
     implementation("com.github.termux.termux-app:terminal-emulator:v0.118.0")
+    implementation("org.apache.commons:commons-compress:1.26.2")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

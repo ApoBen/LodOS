@@ -12,8 +12,9 @@ data class LodosSettings(
     val keyboard: String = KEYBOARD_ANDROID,
     val keyboardLayout: String = org.lodos.app.input.KeyboardLayout.AUTO_PREF,
     val lodosImeEnabled: Boolean = false,
-    val zeroCopy: Boolean = false,
+    val zeroCopy: Boolean = true,
     val prootFastFstat: Boolean = true,
+    val fastRunner: Boolean = true,
 ) {
     companion object {
         const val LITE_AUTO = "auto"
@@ -42,8 +43,9 @@ class LodosSettingsStore(context: Context) {
         keyboardLayout = prefs.getString(KEY_KEYBOARD_LAYOUT, org.lodos.app.input.KeyboardLayout.AUTO_PREF)
             ?: org.lodos.app.input.KeyboardLayout.AUTO_PREF,
         lodosImeEnabled = prefs.getBoolean(KEY_IME, false),
-        zeroCopy = prefs.getBoolean(KEY_ZERO_COPY, false),
+        zeroCopy = prefs.getBoolean(KEY_ZERO_COPY, true),
         prootFastFstat = prefs.getBoolean(KEY_PROOT_FAST_FSTAT, true),
+        fastRunner = prefs.getBoolean(KEY_FAST_RUNNER, true),
     )
 
     fun write(settings: LodosSettings) {
@@ -57,6 +59,7 @@ class LodosSettingsStore(context: Context) {
             .putBoolean(KEY_IME, settings.lodosImeEnabled)
             .putBoolean(KEY_ZERO_COPY, settings.zeroCopy)
             .putBoolean(KEY_PROOT_FAST_FSTAT, settings.prootFastFstat)
+            .putBoolean(KEY_FAST_RUNNER, settings.fastRunner)
             .apply()
     }
 
@@ -70,6 +73,7 @@ class LodosSettingsStore(context: Context) {
         const val KEY_IME = "lodos_ime_enabled"
         const val KEY_ZERO_COPY = "zero_copy"
         const val KEY_PROOT_FAST_FSTAT = "proot_fast_fstat"
+        const val KEY_FAST_RUNNER = "fast_runner"
     }
 }
 

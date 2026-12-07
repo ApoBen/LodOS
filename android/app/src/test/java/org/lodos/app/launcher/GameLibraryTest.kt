@@ -286,4 +286,28 @@ class GameLibraryTest {
         assertEquals(2, LauncherProfileHelper.columnCountForWidthDp(720))
         assertEquals(3, LauncherProfileHelper.columnCountForWidthDp(1024))
     }
+
+    @Test
+    fun addIfAbsentAddsOnceAndDetectsGameNativeBackend() {
+        val dir = tempDir()
+        val lib = GameLibrary(dir)
+        val first = lib.addIfAbsent("/sdcard/Games/Hades/Hades.exe", "Hades")
+        assertEquals(1, first.size)
+        assertEquals("Hades", first[0].name)
+
+        // Repeating with the same exe must not duplicate
+        val second = lib.addIfAbsent("/sdcard/Games/Hades/Hades.exe", "Hades")
+        assertEquals(1, second.size)
+
+        // Default name falls back to exe filename without extension
+        val third = lib.addIfAbsent("/sdcard/Games/Celeste/Celeste.exe", null)
+        assertEquals(2, third.size)
+        assertEquals("Celeste", third[1].name)
+
+        assertFalse(GameLaunchContract.isGameNativeBackendReady(dir))
+        val wineBin = File(dir, "gn/imagefs/opt/wine/bin/wine").apply { parentFile?.mkdirs(); writeText("#!/bin/sh\n"); setExecutable(true) }
+        val icdJson = File(dir, "gn/imagefs/usr/share/vulkan/icd.d/wrapper_icd.aarch64.json").apply { parentFile?.mkdirs(); writeText("{}") }
+        assertTrue(wineBin.canExecute() && icdJson.isFile)
+        assertTrue(GameLaunchContract.isGameNativeBackendReady(dir))
+    }
 }

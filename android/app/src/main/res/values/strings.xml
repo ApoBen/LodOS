@@ -3,6 +3,7 @@
 <!-- Copyright (C) 2026 LodOS contributors -->
 <resources>
     <string name="app_name">LodOS</string>
+    <string name="settings_fast_runner">Fast app runner (tawcroot)</string>
     <string name="setup_step_welcome">Step 1 of 3 · Welcome</string>
     <string name="setup_step_rootfs">Step 2 of 3 · Linux Rootfs</string>
     <string name="setup_step_start">Step 3 of 3 · Ready</string>
@@ -68,6 +69,7 @@
     <string name="bug_report_no_app">No app can share the bug report.</string>
     <!-- T283: staged install/first-boot progress (Turkish default) -->
     <string name="install_overlay_title">LodOS kuruluyor</string>
+    <string name="startup_overlay_title">LodOS başlatılıyor</string>
     <string name="install_stage_download">Sistem indiriliyor</string>
     <string name="install_stage_extract">Dosyalar açılıyor</string>
     <string name="install_stage_setup">Sistem hazırlanıyor</string>
@@ -152,6 +154,7 @@
     <string name="game_settings_saved">Oyun ayarları kaydedildi.</string>
     <string name="game_settings_reset_done">Oyun profili varsayılana sıfırlandı.</string>
     <string name="game_settings_invalid_values">Geçersiz profil değerleri.</string>
+    <string name="main_btn_game_mode">Oyun Modu</string>
     <string name="main_btn_desktop">Linux Masaüstü</string>
     <string name="main_btn_settings">Ayarlar</string>
 </resources>

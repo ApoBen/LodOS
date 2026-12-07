@@ -1,0 +1,53 @@
+From: LodOS
+Subject: [PATCH 2/2] support Flatpak status and configured spawner socket
+
+diff --git a/tools/linuxfs/overlay/usr/local/bin/droiddeck-bwrap b/tools/linuxfs/overlay/usr/local/bin/droiddeck-bwrap
+index 15d96bc..e0d5d69 100755
+--- a/tools/linuxfs/overlay/usr/local/bin/droiddeck-bwrap
++++ b/tools/linuxfs/overlay/usr/local/bin/droiddeck-bwrap
+@@ -28,6 +28,12 @@ def socket_name():
+ 
+ 
+ SOCKET = os.environ.get("DROIDDECK_BWRAP_SOCKET", "")
++if not SOCKET:
++    try:
++        with open("/etc/lodos/bwrap-spawner.sock", encoding="utf-8") as f:
++            SOCKET = f.read().strip()
++    except OSError:
++        pass
+ FEX_DIR = "/run/droiddeck-fex"
+ OWN_FEX = "/usr/local"
+ X86_MACHINES = (3, 62)
+@@ -495,19 +501,31 @@ def run_by_app(s):
+     if s.argv0:
+         argv[0] = s.argv0
+     request = {"argv": argv, "env": s.env, "cwd": s.cwd or "/", "ops": ops}
++    # Flatpak waits for the bwrap JSON status stream before assigning an
++    # instance ID. The shim PID is the process Flatpak can signal/track.
++    report_pid(s, os.getpid())
+     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
++    stage = "connect"
+     try:
+         sock.connect(SOCKET)
+         payload = json.dumps(request).encode()
++        stage = "send request"
+         sock.sendall(struct.pack(">I", len(payload)) + payload)
++        stage = "send stdio fds"
+         sock.sendmsg([b"stdio"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, struct.pack("3i", 0, 1, 2))])
++        stage = "receive status"
+         reply = recv_exact(sock, 4)
+         if reply is None:
+             raise OSError("spawner closed connection")
+         status = struct.unpack(">i", reply)[0]
+     except OSError as e:
+-        sys.stderr.write("bwrap: LodOS spawner unavailable (%s)\n" % e)
++        sys.stderr.write("bwrap: LodOS spawner %s failed (%s)\n" % (stage, e))
+         status = 1
++    for fd in s.json_fds:
++        try:
++            os.write(fd, json.dumps({"exit-code": status}).encode() + b"\n")
++        except OSError:
++            pass
+     sys.exit(status)
+ 
+ 

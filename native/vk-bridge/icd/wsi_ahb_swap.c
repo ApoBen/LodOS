@@ -24,8 +24,8 @@ int wsi_ahb_wait_fence(int fd, int timeout_ms) {
     return 0;
 }
 
-int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
-                        uint32_t h, uint32_t n) {
+static int swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
+                       uint32_t h, uint32_t n, int map_slots) {
     if (!s || n == 0 || n > AHB_WSI_CLIENT_MAX_SLOTS || w == 0 || h == 0) {
         return -EINVAL;
     }
@@ -54,6 +54,11 @@ int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
     }
 
     s->zero_copy = 1;
+
+    if (!map_slots) {
+        fprintf(stderr, "LODOS_WSI_PATH=zero_copy_dmabuf slots=%u %ux%u\n", n, w, h);
+        return 0;
+    }
 
     /* Map every slot once up front; per-present mapping costs a syscall pair. */
     for (uint32_t i = 0; i < n; i++) {
@@ -86,6 +91,16 @@ int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
 
     fprintf(stderr, "LODOS_WSI_PATH=zero_copy slots=%u %ux%u\n", n, w, h);
     return 0;
+}
+
+int wsi_ahb_swap_create(struct wsi_ahb_swap *s, uint32_t surface_id, uint32_t w,
+                        uint32_t h, uint32_t n) {
+    return swap_create(s, surface_id, w, h, n, 1);
+}
+
+int wsi_ahb_swap_create_dmabuf(struct wsi_ahb_swap *s, uint32_t surface_id,
+                               uint32_t w, uint32_t h, uint32_t n) {
+    return swap_create(s, surface_id, w, h, n, 0);
 }
 
 int wsi_ahb_swap_present(struct wsi_ahb_swap *s, uint32_t idx,

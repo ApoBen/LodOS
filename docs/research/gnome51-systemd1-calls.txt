@@ -1,0 +1,6 @@
+signal time=1796299813.736379 interface=org.freedesktop.DBus; member=NameAcquired
+signal time=1796299813.736429 interface=org.freedesktop.DBus; member=NameLost
+method call time=1796299813.780264 interface=org.freedesktop.systemd1.Manager; member=UnsetAndSetEnvironment
+method call time=1796299813.783252 interface=org.freedesktop.systemd1.Manager; member=GetUnit
+method call time=1796299813.783964 interface=org.freedesktop.systemd1.Manager; member=ResetFailed
+method call time=1796299813.784499 interface=org.freedesktop.systemd1.Manager; member=StartUnit

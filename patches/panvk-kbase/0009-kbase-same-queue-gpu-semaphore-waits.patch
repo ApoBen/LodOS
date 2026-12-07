@@ -1,0 +1,182 @@
+From: LodOS contributors
+Subject: [PATCH] panvk/csf: wait for same-queue kbase semaphores on the GPU by default
+
+Origin: https://github.com/zenithblue-oss/panvk-kbase-android/blob/cf70e02b918e1864cbcd746a7fefa57b96c673ce/patches/csf-v11/059-add-opt-in-gpu-waits-for-same-queue-kbase-semaphores.patch and 103-wait-for-same-queue-kbase-semaphores-on-the-gpu-by-default.patch
+Origin commit: cf70e02b918e1864cbcd746a7fefa57b96c673ce
+What: peek binary semaphores pending on the same kbase queue and emit GPU SYNC_WAIT64 across sibling subqueues instead of blocking the CPU in vk_sync_wait_many() (enabled by default; PANVK_KBASE_GPU_SEMAPHORE_WAITS=0 restores CPU waits).
+Why: CPU-waiting same-queue semaphores inside panvk_queue_submit blocked GTK4/Zink CPU threads for 8-20 ms per frame waiting on the previous frame's GPU work, preventing CPU/GPU overlap and capping scroll FPS below 60.
+Mesa base range: 5a07217f034b3e50d8c7c7794f97a2df1742613b
+
+---
+diff --git a/src/panfrost/vulkan/csf/panvk_queue.h b/src/panfrost/vulkan/csf/panvk_queue.h
+--- a/src/panfrost/vulkan/csf/panvk_queue.h
++++ b/src/panfrost/vulkan/csf/panvk_queue.h
+@@ -138,6 +138,7 @@
+    } kbase_seqnos;
+    uint32_t kbase_tiler_submit_count;
+    uint64_t kbase_tiler_work_count;
++   uint64_t kbase_gpu_waits[PANVK_SUBQUEUE_COUNT][PANVK_SUBQUEUE_COUNT];
+    /* Tiler heap context retired by the last heap renewal.  The firmware CS
+     * HEAP_SET registers keep pointing at the old context until each graphics
+     * subqueue executes its next ring entry, so the context is only
+diff --git a/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
+--- a/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
+@@ -464,7 +464,8 @@
+ static VkResult
+ kbase_subqueue_emit_job(struct panvk_gpu_queue *queue, uint32_t subqueue,
+                         uint64_t stream_addr, uint32_t stream_size,
+-                        uint32_t flush_id, uint64_t gpu_id)
++                        uint32_t flush_id, uint64_t gpu_id,
++                        const uint64_t *wait_seqnos)
+ {
+    struct panvk_device *dev = to_panvk_device(queue->vk.base.device);
+    const struct drm_panthor_csif_info *csif_info = panvk_get_csif_props(dev);
+@@ -557,6 +558,17 @@
+    uint64_t seqno_addr = kbase_subqueue_seqno_dev_addr(queue, subqueue);
+    uint64_t target_seqno = subq->kbase.emitted_jobs + 1;
+ 
++   for (uint32_t i = 0; wait_seqnos && i < PANVK_SUBQUEUE_COUNT; i++) {
++      if (!wait_seqnos[i])
++         continue;
++      flush_id = 0;
++      if (i == subqueue)
++         continue;
++      cs_move64_to(&b, addr64, kbase_subqueue_seqno_dev_addr(queue, i));
++      cs_move64_to(&b, val64, wait_seqnos[i] - 1);
++      cs_sync64_wait(&b, false, MALI_CS_CONDITION_GREATER, val64, addr64);
++   }
++
+    /* The heap context can be renewed between synchronous submissions to
+     * release chunks that proprietary kbase accounts per CSG.  Refresh the
+     * firmware heap state at every graphics CALL so it observes the current
+@@ -1391,7 +1403,7 @@
+          kbase_subqueue_emit_job(queue, subqueue, subq->kbase.init_stream_addr,
+                                  subq->kbase.init_stream_size,
+                                  subq->kbase.init_flush_id,
+-                                 phys_dev->kmod.dev->props.gpu_id);
++                                 phys_dev->kmod.dev->props.gpu_id, NULL);
+       if (res != VK_SUCCESS)
+          return panvk_errorf(dev->vk.physical, VK_ERROR_INITIALIZATION_FAILED,
+                              "Failed to initialize subqueue");
+@@ -2655,6 +2667,19 @@
+ }
+ 
+ #ifdef HAVE_PAN_KMOD_KBASE
++/* Binary semaphores pending on this queue are waited for on the GPU: each
++ * new ring entry SYNC_WAITs for the other subqueues' seqnos, and its own
++ * subqueue is already in order.  PANVK_KBASE_GPU_SEMAPHORE_WAITS=0 restores
++ * the CPU waits. */
++DEBUG_GET_ONCE_BOOL_OPTION(kbase_gpu_semaphore_waits,
++                           "PANVK_KBASE_GPU_SEMAPHORE_WAITS", true)
++
++static bool
++kbase_gpu_waits_disabled(void)
++{
++   return !debug_get_option_kbase_gpu_semaphore_waits();
++}
++
+ static VkResult
+ kbase_wait_sync_targets(
+    void *data, const uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT],
+@@ -2735,10 +2760,26 @@
+    //              __func__);
+    // }
+ 
+-   if (vk_submit->wait_count) {
+-      result = vk_sync_wait_many(&dev->vk, vk_submit->wait_count,
+-                                 vk_submit->waits, VK_SYNC_WAIT_COMPLETE,
+-                                 UINT64_MAX);
++   for (uint32_t w = 0; w < vk_submit->wait_count; w++) {
++      const struct vk_sync_wait *wait = &vk_submit->waits[w];
++      uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT];
++      void *owner;
++
++      if (!kbase_gpu_waits_disabled() && wait->wait_value == 0 &&
++          panvk_kbase_sync_peek(wait->sync, &owner, targets) &&
++          (owner == NULL || owner == queue)) {
++         for (uint32_t i = 0; owner && i < PANVK_SUBQUEUE_COUNT; i++) {
++            if (targets[i] <= kbase_subqueue_seqno_cell(queue, i)->seqno)
++               continue;
++            for (uint32_t j = 0; j < PANVK_SUBQUEUE_COUNT; j++)
++               queue->kbase_gpu_waits[j][i] =
++                  MAX2(queue->kbase_gpu_waits[j][i], targets[i]);
++         }
++         continue;
++      }
++
++      result = vk_sync_wait(&dev->vk, wait->sync, wait->wait_value,
++                            VK_SYNC_WAIT_COMPLETE, UINT64_MAX);
+       if (result != VK_SUCCESS)
+          return result;
+    }
+@@ -2758,10 +2799,14 @@
+                                        qsubmit->stream_addr,
+                                        qsubmit->stream_size,
+                                        qsubmit->latest_flush,
+-                                       submit->phys_dev->kmod.dev->props.gpu_id);
++                                       submit->phys_dev->kmod.dev->props.gpu_id,
++                                       queue->kbase_gpu_waits[qsubmit->queue_index]);
+       if (result != VK_SUCCESS)
+          return vk_queue_set_lost(&queue->vk, "kbase: ring emission failed");
+ 
++      memset(queue->kbase_gpu_waits[qsubmit->queue_index], 0,
++             sizeof(queue->kbase_gpu_waits[0]));
++
+       touched |= BITFIELD_BIT(qsubmit->queue_index);
+    }
+ 
+diff --git a/src/panfrost/vulkan/panvk_physical_device.c b/src/panfrost/vulkan/panvk_physical_device.c
+--- a/src/panfrost/vulkan/panvk_physical_device.c
++++ b/src/panfrost/vulkan/panvk_physical_device.c
+@@ -752,6 +752,37 @@
+    mtx_unlock(&ks->mutex);
+ }
+ 
++bool
++panvk_kbase_sync_peek(struct vk_sync *sync, void **data,
++                      uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT])
++{
++   if (sync->type->wait_many != kbase_cpu_sync_wait_many)
++      return false;
++
++   struct kbase_cpu_sync *ks = container_of(sync, struct kbase_cpu_sync, sync);
++   bool known = true;
++
++   mtx_lock(&ks->mutex);
++   switch (ks->state) {
++   case KBASE_CPU_SYNC_SIGNALED:
++      *data = NULL;
++      memset(targets, 0, sizeof(uint64_t) * PANVK_KBASE_SYNC_TARGET_COUNT);
++      break;
++   case KBASE_CPU_SYNC_PENDING:
++   case KBASE_CPU_SYNC_WAITING:
++      *data = ks->pending_data;
++      memcpy(targets, ks->targets,
++             sizeof(uint64_t) * PANVK_KBASE_SYNC_TARGET_COUNT);
++      known = ks->pending_data != NULL;
++      break;
++   default:
++      known = false;
++      break;
++   }
++   mtx_unlock(&ks->mutex);
++   return known;
++}
++
+ static VkResult
+ kbase_cpu_sync_wait_one(struct vk_device *device, struct kbase_cpu_sync *ks,
+                         enum vk_sync_wait_flags wait_flags,
+diff --git a/src/panfrost/vulkan/panvk_physical_device.h b/src/panfrost/vulkan/panvk_physical_device.h
+--- a/src/panfrost/vulkan/panvk_physical_device.h
++++ b/src/panfrost/vulkan/panvk_physical_device.h
+@@ -116,6 +116,9 @@
+    struct vk_sync *sync, void *data, panvk_kbase_sync_wait_func wait,
+    const uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT],
+    const uint64_t target_addrs[PANVK_KBASE_SYNC_TARGET_COUNT]);
++
++bool panvk_kbase_sync_peek(struct vk_sync *sync, void **data,
++                           uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT]);
+ #endif
+ 
+ void panvk_physical_device_finish(struct panvk_physical_device *device);

@@ -4,44 +4,45 @@
 
 package org.lodos.app
 
-import android.content.Intent
 import android.os.Bundle
-import android.util.Log
 import android.app.Activity
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.File
+import java.io.FileWriter
+import kotlin.concurrent.thread
 
 class WineLauncherActivity : Activity() {
     companion object {
-        private const val TAG = "WineLauncher"
         private const val EXTRA_CMD = "cmd"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Log.i(TAG, "WineLauncher onCreate")
-
         val cmd = intent.getStringExtra(EXTRA_CMD)
-        if (cmd != null) {
-            Log.i(TAG, "Launching wine command: $cmd")
-            // Execute wine in app process (app UID has proper AF_UNIX socket permissions)
-            // wine will bind wineserver socket as app UID
-            try {
-                val process = Runtime.getRuntime().exec(cmd)
-                val reader = BufferedReader(InputStreamReader(process.inputStream))
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    Log.i(TAG, "wine: $line")
-                }
-                val exitCode = process.waitFor()
-                Log.i(TAG, "Wine process exited with code $exitCode")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to execute wine command", e)
-            }
-        } else {
-            Log.w(TAG, "No cmd intent extra")
+        if (cmd == null) {
+            finish()
+            return
         }
 
-        finish()
+        // Wine startup and GUI launch can take longer than Android's activity
+        // start timeout. Keep process creation off the main thread so Android
+        // does not report an ANR or kill the launcher while Wine is initializing.
+        thread(name = "wine-launcher") {
+            try {
+                val out = File(filesDir, "run/appexec.log")
+                out.parentFile?.mkdirs()
+                val process = ProcessBuilder("/system/bin/sh", "-c", cmd)
+                    .directory(File(filesDir, "run").apply { mkdirs() })
+                    .redirectErrorStream(true)
+                    .start()
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                out.writeText(output)
+                process.waitFor()
+                FileWriter(out, true).use { it.append("\nAPPEXEC_DONE\n") }
+            } catch (_: Exception) {
+                // The caller reads the command log; launch failures leave it empty.
+            } finally {
+                runOnUiThread { finish() }
+            }
+        }
     }
 }

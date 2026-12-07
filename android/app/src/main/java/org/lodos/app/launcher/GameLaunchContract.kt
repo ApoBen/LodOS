@@ -2,9 +2,14 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app.launcher
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.os.Bundle
 import android.util.Log
+import java.io.File
+import org.lodos.app.GameActivity
 import org.lodos.app.compat.CompatPresets
 import org.lodos.app.game.GameLaunch
 import org.lodos.app.game.GameLaunchPlan
@@ -16,11 +21,34 @@ object GameLaunchContract {
     const val EXTRA_EXE = "exe"
     const val EXTRA_ARGS = "args"
     const val EXTRA_NAME = "name"
+    const val EXTRA_ENV = "env"
+    const val EXTRA_GAME_PROFILE = "game_profile"
+    const val EXTRA_ADD_EXE = "add_exe"
+    const val EXTRA_ADD_NAME = "add_name"
     const val LOG_TAG = "LodOS.Launcher"
 
     sealed class Outcome {
         data object Started : Outcome()
         data class BackendNotReady(val plan: GameLaunchPlan?, val error: String? = null) : Outcome()
+    }
+
+    fun isGameNativeBackendReady(filesDir: File): Boolean {
+        val imageFsDir = File(filesDir, "gn/imagefs")
+        return File(imageFsDir, "opt/wine/bin/wine").canExecute() &&
+            File(imageFsDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json").isFile
+    }
+
+    fun handleDebugAddIntent(context: Context, intent: Intent?): Boolean {
+        val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (!isDebuggable) return false
+        val exe = intent?.getStringExtra(EXTRA_ADD_EXE)?.trim()?.takeIf { it.isNotEmpty() } ?: return false
+        val name = intent.getStringExtra(EXTRA_ADD_NAME)
+        return runCatching {
+            GameLibrary(context.filesDir).addIfAbsent(exe, name)
+            true
+        }.onFailure {
+            Log.w(LOG_TAG, "Failed to add debug game: ${it.message}")
+        }.getOrDefault(false)
     }
 
     fun buildIntent(packageName: String, game: GameEntry): Intent =
@@ -30,10 +58,17 @@ object GameLaunchContract {
             .putExtra(EXTRA_ARGS, game.args.toTypedArray())
             .putExtra(EXTRA_NAME, game.name)
 
+    fun buildGameActivityIntent(context: Context, game: GameEntry, env: Map<String, String> = emptyMap()): Intent =
+        Intent(context, GameActivity::class.java)
+            .putExtra(EXTRA_EXE, game.exe)
+            .putExtra(EXTRA_ARGS, game.args.toTypedArray())
+            .putExtra(EXTRA_NAME, game.name)
+            .putExtra(EXTRA_ENV, Bundle().apply { env.forEach { (k, v) -> putString(k, v) } })
+            .apply { if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+
     /**
-     * Dispatch [game] through the `org.lodos.app.game.LAUNCH` Intent.
-     * If no backend Activity handles the Intent yet, resolve the launch plan via [GameLaunch.resolve]
-     * and log it to Logcat without crashing.
+     * Dispatch [game] through `org.lodos.app.game.LAUNCH`, or directly through [GameActivity]
+     * when the staged GameNative backend is present.
      */
     fun launch(
         context: Context,
@@ -52,12 +87,16 @@ object GameLaunchContract {
                 exePath = game.exe,
                 args = game.args,
                 profiles = profileStore,
-                globalSettingsEnv = globalSettingsEnv,
+                globalSettingsEnv = globalSettingsEnv + ("EVSHIM_BASE_PATH" to context.filesDir.absolutePath),
                 compatPresets = compatPresets,
             )
         }
         val plan = resolved.getOrNull()
         val err = resolved.exceptionOrNull()?.message
+        if (isGameNativeBackendReady(context.filesDir)) {
+            context.startActivity(buildGameActivityIntent(context, game, plan?.env.orEmpty()))
+            return Outcome.Started
+        }
         if (plan != null) {
             Log.i(
                 LOG_TAG,

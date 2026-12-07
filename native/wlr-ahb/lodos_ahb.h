@@ -23,6 +23,10 @@ int lodos_ahb_buffer_slot(struct wlr_buffer *buffer);
 
 /* Present `buffer` to the host; acquire_fence_fd is borrowed (-1 if none). */
 bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd);
+/* Takes ownership of fd; -1 clears any pending acquire fence. */
+void lodos_ahb_buffer_set_acquire_fence(struct wlr_buffer *buffer, int fd);
+/* Transfers the pending fence to the caller, or returns -1. */
+int lodos_ahb_buffer_take_acquire_fence(struct wlr_buffer *buffer);
 
 /* Wait for a host release, write its slot index to *out_idx. Returns 0,
  * -ETIME on timeout, or a negative errno. */

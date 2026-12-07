@@ -26,7 +26,7 @@ pub const WIRE_SIZE: usize = 56;
 /// Maximum file descriptors accepted in a single `SCM_RIGHTS` control buffer.
 pub const MAX_FDS: usize = 4;
 /// Default triple-buffered swapchain slot count advertised by `OP_HELLO`.
-pub const DEFAULT_MAX_SLOTS: u32 = 3;
+pub const DEFAULT_MAX_SLOTS: u32 = 4;
 
 /// `DRM_FORMAT_ABGR8888` (`AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM`).
 pub const DRM_FORMAT_ABGR8888: u32 = 0x3432_4241;

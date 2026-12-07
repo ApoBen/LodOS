@@ -1,0 +1,141 @@
+sh: lscpu: inaccessible or not found
+[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 USCAT FLAGM FLAGM2 FRINT AFP
+[BOX64] Running on Unknown CPU with 8 cores, pagesize: 4096
+[BOX64] Will use hardware counter measured at 13.0 MHz emulating 3.3 GHz
+[BOX64] Wine64 detected, WINEPRELOADRESERVE=""
+[BOX64] Didn't detect 48bits of address space, considering it's 39bits
+[BOX64] Warning, program break not found
+[BOX64] WINE prereserve of 0x10000:0x8000 done
+[BOX64] WINE prereserve of 0x110000:0x30000000 done
+[BOX64] WINE prereserve of 0x7f000000:0x3000000 done
+[BOX64] Detected running wine with "wineboot"
+[BOX64] Warning, older then 2.34 pthread_kill not found, using current one
+[BOX64] Counted 46 Env var
+[BOX64] Library search path: 
+[BOX64] Binary search path: ./:bin/:/data/user/0/org.lodos.app/files/gn/wine/bin/:/data/user/0/org.lodos.app/files/gn/imagefs/usr/bin/:/system/bin/
+[BOX64] Looking for wine/bin/wine
+[BOX64] BOX64ENV: Variables overridden:
+	BOX64_LOG=1
+	BOX64_MMAP32=0
+	BOX64_NOBANNER=1
+	BOX64_X11GLX=1
+	BOX64_DYNAREC=1
+[BOX64] argv[1]="wineboot"
+[BOX64] argv[2]="-u"
+[BOX64] Rename process to "wine"
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libdl.so
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libc.so
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libpthread.so
+[BOX64] Using native(wrapped) libm.so
+[BOX64] Using native(wrapped) libbsd.so
+[BOX64] Warning, program break not found
+[BOX64] Using emulated /data/user/0/org.lodos.app/files/gn/wine/lib/wine/x86_64-unix/ntdll.so
+[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 USCAT FLAGM FLAGM2 FRINT AFP
+[BOX64] Running on Unknown CPU with 8 cores, pagesize: 4096
+[BOX64] Will use hardware counter measured at 13.0 MHz emulating 3.3 GHz
+[BOX64] Wine preloader detected, loading "/data/user/0/org.lodos.app/files/gn/wine/lib/wine/x86_64-unix/wine" directly
+[BOX64] Wine64 detected, WINEPRELOADRESERVE=""
+[BOX64] Didn't detect 48bits of address space, considering it's 39bits
+[BOX64] Warning, program break not found
+[BOX64] WINE prereserve of 0x10000:0x8000 done
+[BOX64] WINE prereserve of 0x110000:0x30000000 done
+[BOX64] WINE prereserve of 0x7f000000:0x3000000 done
+[BOX64] Detected running wine with "wineboot"
+[BOX64] Warning, older then 2.34 pthread_kill not found, using current one
+[BOX64] Counted 47 Env var
+[BOX64] Library search path: 
+[BOX64] Binary search path: ./:bin/:/data/user/0/org.lodos.app/files/gn/wine/bin/:/data/user/0/org.lodos.app/files/gn/imagefs/usr/bin/:/system/bin/
+[BOX64] Looking for /data/user/0/org.lodos.app/files/gn/wine/lib/wine/x86_64-unix/wine
+[BOX64] BOX64ENV: Variables overridden:
+	BOX64_LOG=1
+	BOX64_MMAP32=0
+	BOX64_NOBANNER=1
+	BOX64_X11GLX=1
+	BOX64_DYNAREC=1
+[BOX64] argv[1]="wineboot"
+[BOX64] argv[2]="-u"
+[BOX64] Rename process to "wine"
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libdl.so
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libc.so
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libpthread.so
+[BOX64] Using native(wrapped) libm.so
+[BOX64] Using native(wrapped) libbsd.so
+[BOX64] Warning, program break not found
+[BOX64] Using emulated /data/user/0/org.lodos.app/files/gn/wine/lib/wine/x86_64-unix/ntdll.so
+[BOX64] posix_spawn(0x757e888a88, "/data/user/0/org.lodos.app/files/gn/wine/lib/wine/../../bin/wineserver", 0x0, 0x0, 0x757e888a90["/data/user/0/org.lodos.app/files/gn/wine/lib/wine/../../bin/wineserver", "", ...], 0x757e888e40), IsX64=1, IsX86=0 IsScript=0 IsPython=0 envp is context->envv
+[BOX64]  => posix_spawn(0x757e888a88, "/data/user/0/org.lodos.app/files/gn/imagefs/usr/bin/box64", 0x0, 0x0, 0x7ffbe6cca0 ["/data/user/0/org.lodos.app/files/gn/imagefs/usr/bin/box64", "/data/user/0/org.lodos.app/files/gn/wine/lib/wine/../../bin/wineserver", ""...:1], 0xb4000077bea7ad90)
+[BOX64] posix_spawn returned 0
+[BOX64] Dynarec for ARM64, with extension: ASIMD AES CRC32 PMULL ATOMICS SHA1 SHA2 USCAT FLAGM FLAGM2 FRINT AFP
+[BOX64] Running on Unknown CPU with 8 cores, pagesize: 4096
+[BOX64] Will use hardware counter measured at 13.0 MHz emulating 3.3 GHz
+[BOX64] Didn't detect 48bits of address space, considering it's 39bits
+[BOX64] Warning, program break not found
+[BOX64] Warning, older then 2.34 pthread_kill not found, using current one
+[BOX64] Counted 47 Env var
+[BOX64] Library search path: 
+[BOX64] Binary search path: ./:bin/:/data/user/0/org.lodos.app/files/gn/wine/bin/:/data/user/0/org.lodos.app/files/gn/imagefs/usr/bin/:/system/bin/
+[BOX64] Looking for /data/user/0/org.lodos.app/files/gn/wine/lib/wine/../../bin/wineserver
+[BOX64] BOX64ENV: Variables overridden:
+	BOX64_LOG=1
+	BOX64_MMAP32=0
+	BOX64_NOBANNER=1
+	BOX64_X11GLX=1
+	BOX64_DYNAREC=1
+[BOX64] Rename process to "wineserver"
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libdl.so
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libc.so
+[BOX64] Warning, program break not found
+[BOX64] Using native(wrapped) libpthread.so
+[BOX64] Using native(wrapped) libm.so
+[BOX64] Using native(wrapped) libbsd.so
+ntsync: no usable /dev/ntsync, using userspace ntsync.
+0024:trace:process:NtCreateUserProcess L"\\??\\C:\\windows\\system32\\wineboot.exe" image L"C:\\windows\\system32\\wineboot.exe" cmdline L"\"C:\\windows\\system32\\wineboot.exe\" --init" parent 0x0 machine 0
+0024:trace:process:get_pe_file_info assuming 8664 builtin for L"\\??\\C:\\windows\\system32\\wineboot.exe"
+0024:err:environ:run_wineboot failed to start wineboot 1
+0024:trace:module:get_load_order got main exe default n,b for L"\\??\\Z:\\data\\user\\0\\org.lodos.app\\files\\gn\\wineboot"
+0024:trace:module:find_builtin_dll looking for "start.exe" for file L"\\??\\C:\\windows\\system32\\start.exe"
+0024:trace:module:map_image_into_view mapping PE file L"\\??\\C:\\windows\\system32\\start.exe" at 0x140000000-0x14000a000
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\start.exe" section .text at 0x140001000 off 1000 size 3000 virt 2bc6 flags 60000020
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\start.exe" section .rdata at 0x140004000 off 4000 size 2000 virt 1118 flags 40000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\start.exe" section .data at 0x140006000 off 6000 size 1000 virt 210 flags c0000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\start.exe" section .pdata at 0x140007000 off 7000 size 1000 virt f0 flags 40000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\start.exe" section .rsrc at 0x140008000 off 8000 size 1000 virt cf8 flags 40000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\start.exe" section .reloc at 0x140009000 off 9000 size 1000 virt 10 flags 42000040
+0024:trace:module:map_image_into_view mapping PE file L"\\??\\C:\\windows\\system32\\ntdll.dll" at 0x5ffff40000-0x5ffffef000
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\ntdll.dll" section .text at 0x5ffff41000 off 1000 size 72000 virt 71355 flags 60000020
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\ntdll.dll" section .rdata at 0x5ffffb3000 off 73000 size 28000 virt 27e68 flags 40000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\ntdll.dll" section .data at 0x5ffffdb000 off 9b000 size 1000 virt 43a4 flags c0000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\ntdll.dll" section .pdata at 0x5ffffe0000 off 9c000 size 8000 virt 7d04 flags 40000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\ntdll.dll" section .eh_fram at 0x5ffffe8000 off a4000 size 1000 virt c18 flags 40000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\ntdll.dll" section .mrdata at 0x5ffffe9000 off a5000 size 4000 virt 3010 flags c0000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\ntdll.dll" section .rsrc at 0x5ffffed000 off a9000 size 1000 virt 3ac flags 40000040
+0024:trace:module:map_image_into_view mapping L"\\??\\C:\\windows\\system32\\ntdll.dll" section .reloc at 0x5ffffee000 off aa000 size 1000 virt 29c flags 42000040
+0024:trace:module:map_image_into_view relocating L"\\??\\C:\\windows\\system32\\ntdll.dll" dynamic base 170000000 -> 5ffff40000 mapped at 0x5ffff40000
+0024:trace:module:load_apiset_dll loaded L"\\??\\C:\\windows\\system32\\apisetschema.dll" apiset at 0x21000
+0024:trace:process:NtQueryInformationProcess (0xffffffffffffffff,0x00000025,0x21f990,0x00000040,0x0)
+0024:trace:module:build_module loaded L"\\??\\C:\\windows\\system32\\start.exe" 000000000004CB90 0000000140000000
+0024:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\start.exe" at 0000000140000000: builtin
+0024:trace:loaddll:build_ntdll_module Loaded L"C:\\windows\\system32\\ntdll.dll" at 0000005FFFF40000: builtin
+0024:trace:module:load_dll looking for L"kernel32.dll" in (null)
+0024:warn:file:NtCreateFile L"\\??\\C:\\windows\\system32\\kernel32.dll" not found (c0000034)
+0024:warn:file:NtCreateFile L"\\??\\C:\\windows\\system32\\kernel32.dll" not found (c0000034)
+0024:warn:file:NtCreateFile L"\\??\\C:\\windows\\system\\kernel32.dll" not found (c0000034)
+0024:warn:file:NtCreateFile L"\\??\\C:\\windows\\kernel32.dll" not found (c0000034)
+0024:warn:file:NtCreateFile L"\\??\\C:\\Program Files (x86)\\Steam\\kernel32.dll" not found (c000003a)
+0024:warn:file:NtCreateFile L"\\??\\Z:\\data\\user\\0\\org.lodos.app\\files\\gn\\kernel32.dll" not found (c0000034)
+0024:warn:file:NtCreateFile L"\\??\\C:\\windows\\system32\\kernel32.dll" not found (c0000034)
+0024:warn:file:NtCreateFile L"\\??\\C:\\windows\\kernel32.dll" not found (c0000034)
+0024:warn:file:NtCreateFile L"\\??\\C:\\windows\\system32\\wbem\\kernel32.dll" not found (c0000034)
+0024:warn:file:NtCreateFile L"\\??\\C:\\windows\\system32\\WindowsPowershell\\v1.0\\kernel32.dll" not found (c0000034)
+0024:warn:module:load_dll Failed to load module L"kernel32.dll"; status=c0000135
+wine: could not load kernel32.dll, status c0000135
+0024:trace:process:NtTerminateProcess handle 0xffffffffffffffff, exit_code -1073741515, process_exiting 0.
+0024:trace:process:NtTerminateProcess handle 0xffffffffffffffff, self 1, process_exiting 0.

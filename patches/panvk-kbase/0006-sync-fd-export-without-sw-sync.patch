@@ -1,0 +1,46 @@
+From: LodOS port
+Subject: [PATCH] panvk/kbase: export sync-fd without /dev/sw_sync (present deadlock on unrooted Android)
+
+Without /dev/sw_sync, vkGetSemaphoreFdKHR failed with OUT_OF_HOST_MEMORY, so
+wsi_signal_dma_buf_from_semaphore() failed, every vkQueuePresentKHR errored
+before wl_surface.attach, all swapchain images stayed busy and
+vkAcquireNextImageKHR blocked forever.
+
+---
+diff --git a/src/panfrost/vulkan/panvk_physical_device.c b/src/panfrost/vulkan/panvk_physical_device.c
+--- a/src/panfrost/vulkan/panvk_physical_device.c
++++ b/src/panfrost/vulkan/panvk_physical_device.c
+@@ -1028,8 +1028,17 @@
+    /* If already signaled, return an already-signaled sync_file FD using sw_sync */
+    int timeline_fd = open("/dev/sw_sync", O_RDWR | O_CLOEXEC);
+    if (timeline_fd < 0) {
+-      return vk_errorf(device, VK_ERROR_OUT_OF_HOST_MEMORY,
+-                       "Failed to open /dev/sw_sync: %m");
++      /* Unrooted Android has no /dev/sw_sync. Block until the CPU sync
++       * completes and return -1, which Vulkan defines as "already signaled"
++       * for sync-fd export. */
++      struct vk_sync_wait wait = { .sync = &ks->sync, .wait_value = 0 };
++      VkResult res = kbase_cpu_sync_wait_many(device, 1, &wait,
++                                              VK_SYNC_WAIT_COMPLETE,
++                                              UINT64_MAX);
++      if (res != VK_SUCCESS)
++         return res;
++      *sync_file = -1;
++      return VK_SUCCESS;
+    }
+ 
+    struct sw_sync_create_fence_data create_fence = {
+diff --git a/src/vulkan/wsi/wsi_common_drm.c b/src/vulkan/wsi/wsi_common_drm.c
+--- a/src/vulkan/wsi/wsi_common_drm.c
++++ b/src/vulkan/wsi/wsi_common_drm.c
+@@ -204,6 +204,10 @@
+    if (result != VK_SUCCESS)
+       return result;
+ 
++   /* -1 means already signaled: there is no fence to attach to the dma-buf. */
++   if (sync_file_fd < 0)
++      return VK_SUCCESS;
++
+    result = wsi_dma_buf_import_sync_file(image->dma_buf_fd, sync_file_fd);
+    close(sync_file_fd);
+    return result;

@@ -1,0 +1,12 @@
+{
+  "layout": "xbox",
+  "buttons": {
+    "a": "A", "b": "B", "x": "X", "y": "Y",
+    "lb": "LB", "lt": "LT", "rb": "RB", "rt": "RT",
+    "start": "START", "back": "SELECT",
+    "up": "DPAD_UP", "down": "DPAD_DOWN",
+    "left": "DPAD_LEFT", "right": "DPAD_RIGHT"
+  },
+  "sticks": { "left": "LX,LY", "right": "RX,RY" },
+  "opacity": 0.68
+}

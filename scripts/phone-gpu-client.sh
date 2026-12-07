@@ -4,7 +4,7 @@
 # T316: GPU (zink/PanVK) Wayland client against NODRM phoc (patch 0004 linux-dmabuf v3), zero-copy AHB on.
 # Derived from phone-phoc-ahb.sh (T289). One session: glmark2 (build scene, 10 s) on zink/PanVK, then with
 # LIBGL_ALWAYS_SOFTWARE=1. DMABUF=1 iff the GPU run sent zwp_linux_buffer_params_v1 requests (WAYLAND_DEBUG=client).
-# Prints CLIENT_RENDERER=, DMABUF=, FPS_GPU=, FPS_SW=, CRASH=. Logs build/t316/. Uses ANDROID_SERIAL only.
+# Prints CLIENT_RENDERER=, DMABUF=, FPS_GPU=, FPS_SW=, CRASH=, STALL_CAPTURED=. Logs build/t316/. Uses ANDROID_SERIAL only.
 set -euo pipefail
 export LC_ALL=C
 source "$(dirname "$0")/phone-guest-lib.sh"
@@ -51,9 +51,10 @@ AHB_SOCKET=/run/host-xdg/ahb-t316.sock
 EXTRA_BINDS="-b $RUN:/run/host-xdg"; export EXTRA_BINDS
 OUT=build/t316; PNG=docs/screens/T316-gpu-client.png
 mkdir -p "$OUT" docs/screens
-rm -f "$OUT"/phoc.log "$OUT"/wl.log "$OUT"/frame.ppm
+rm -f "$OUT"/phoc.log "$OUT"/wl.log "$OUT"/frame.ppm "$OUT"/stall_*.txt "$OUT"/bt_*.txt
 
-[ -f build/rs/arm64/lodos-wl ] || { echo 'build/rs/arm64/lodos-wl missing: bash scripts/build-rs.sh native/lodos-wl --features headless' >&2; exit 1; }
+# Other scripts rebuild lodos-wl without the headless feature (no SIGUSR1 handler: the mid-run dump kills it).
+grep -qa 'dumped PPM' build/rs/arm64/lodos-wl 2>/dev/null || bash scripts/build-rs.sh native/lodos-wl --features headless >/dev/null
 [ -s build/u2a/libunix2abstract.so ] || { echo 'build/u2a/libunix2abstract.so missing (T043)' >&2; exit 1; }
 if [ native/unix2abstract/unix2abstract.c -nt build/u2a/libunix2abstract.so ]; then
   clang --target=aarch64-linux-gnu -O2 -Wall -fPIC -shared -nostdlib -fno-builtin -fuse-ld=lld \
@@ -108,8 +109,45 @@ export PANVK_DEBUG=no_crc
 [ -z "$GPU_CLIENT_ENV" ] || export $GPU_CLIENT_ENV
 gm() { # $1 tag; wayland-debug lines ([ <ts>] ...) are counted, glmark2 output passes through
   # A kbase CSF device-loss can leave glmark2 blocked in a queue wait forever.
-  # Bound each run so the runner still collects its protocol trace and software baseline.
-  timeout 45s env WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b "$GLMARK_BENCH" 2>&1 | tee "$T316_TMP/wl_$1.log" | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}'
+  # Bound each run at 45s (capturing thread wchan/syscall at 20s if still alive)
+  # so the runner still collects its protocol trace, stall evidence, and software baseline.
+  # No mkfifo: proot here silently creates no FIFO. Subshell pipeline + pid file instead.
+  _pf="$T316_TMP/gm_$1.pid"; rm -f "$_pf"
+  ( [ -s /usr/local/lib/lodos/libt385bt.so ] && [ "$1" = GPU ] && export LD_PRELOAD="$LD_PRELOAD:/usr/local/lib/lodos/libt385bt.so" T385_BT_OUT="$T316_TMP/bt_$1.txt"; WAYLAND_DEBUG=client glmark2-es2-wayland --fullscreen -b "$GLMARK_BENCH" 2>&1 & echo $! >"$_pf"; wait ) | tee "$T316_TMP/wl_$1.log" | awk -v t="$1" '/zwp_linux_buffer_params_v1/{n++} /zwp_linux_dmabuf_v1/ && !/params/ && d++<12{print "T316_WLDBG_" t " " $0} /^\[ *[0-9.]+\]/{ next } {print "T316_GLMARK_" t " " $0} END{print "T316_DMABUFREQ_" t "=" n+0}' &
+  _ap=$!
+  while [ ! -s "$_pf" ]; do sleep 0.1; done
+  _pid=$(cat "$_pf")
+  _t=0; _cap=0
+  while kill -0 "$_pid" 2>/dev/null; do
+    _st=$(sed -n 's/^State:[[:space:]]*\([A-Z]\).*/\1/p' "/proc/$_pid/status" 2>/dev/null) || true
+    if [ -z "$_st" ] || [ "$_st" = Z ] || [ "$_st" = X ]; then break; fi
+    if [ "$_t" -ge 20 ] && [ "$_cap" = 0 ]; then
+      for _d in /proc/"$_pid"/task/*; do
+        [ -d "$_d" ] || continue
+        _tid=${_d##*/}
+        _w=$(cat "$_d/wchan" 2>/dev/null | tr -d '\r\n') || true
+        [ -n "$_w" ] || _w="?"
+        _sc=$(cat "$_d/syscall" 2>/dev/null | tr -d '\r\n') || true
+        [ -n "$_sc" ] || _sc="?"
+        printf '%s %s %s\n' "$_tid" "$_w" "$_sc"
+      done >"$T316_TMP/stall_$1.txt"
+      for _f in /proc/"$_pid"/fd/*; do # fd table + sync_file/fdinfo (fence status) for the stalled client
+        printf 'FD %s -> %s\n' "${_f##*/}" "$(readlink "$_f" 2>/dev/null)"
+        case "$(readlink "$_f" 2>/dev/null)" in *sync_file*|*dmabuf*) sed 's/^/  /' "/proc/$_pid/fdinfo/${_f##*/}" 2>/dev/null ;; esac
+      done >>"$T316_TMP/stall_$1.txt"
+      _cap=1
+    fi
+    if [ "$_t" -ge 45 ]; then
+      kill -TERM "$_pid" 2>/dev/null || true
+      sleep 1
+      kill -KILL "$_pid" 2>/dev/null || true
+      break
+    fi
+    sleep 1
+    _t=$((_t + 1))
+  done
+  wait "$_pid" 2>/dev/null || true
+  wait "$_ap" 2>/dev/null || true
 }
 echo "T316_CLIENT_START"
 gm GPU
@@ -168,7 +206,14 @@ for _ in $(seq 300); do
 done
 sleep 1
 phoc_log > "$OUT/phoc.log" || true
-for t in GPU SW; do "${ADB[@]}" pull "$GTH/wl_$t.log" "$OUT/wl_$t.log" >/dev/null 2>&1 || true; done
+STALL_CAPTURED=0
+for t in GPU SW; do
+  "${ADB[@]}" pull "$GTH/wl_$t.log" "$OUT/wl_$t.log" >/dev/null 2>&1 || true
+  "${ADB[@]}" pull "$GTH/bt_$t.txt" "$OUT/bt_$t.txt" >/dev/null 2>&1 || true
+  if "${ADB[@]}" pull "$GTH/stall_$t.txt" "$OUT/stall_$t.txt" >/dev/null 2>&1 && [ -s "$OUT/stall_$t.txt" ]; then
+    STALL_CAPTURED=1
+  fi
+done
 "${ADB[@]}" shell "cat $RUN/$SOCKET.log" > "$OUT/wl.log" 2>/dev/null || true
 CRASH=0
 grep -qiE 'segmentation fault|core dumped|Failed to create server' "$OUT/phoc.log" && CRASH=1
@@ -198,4 +243,5 @@ AG=$(sed -n 's/.*T316_APP_GPU=\([01]\).*/\1/p' "$OUT/phoc.log" | tail -1)
 [ -z "$AG" ] || echo "APP_GPU=$AG"
 echo "ZC_COUNT=$(grep -c 'ZERO_COPY_PRESENT slot=' "$OUT/phoc.log" || true)"
 echo "CRASH=$CRASH"
+echo "STALL_CAPTURED=$STALL_CAPTURED"
 echo "screenshot: $PNG (dumped=$DUMPED)"

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Game Center
+Name[tr]=Oyun Merkezi
+Comment=Launch and configure Windows games on LodOS
+Exec=lodos-gamecenter
+Icon=org.lodos.GameCenter
+Terminal=false
+Categories=Game;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;

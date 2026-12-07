@@ -1,0 +1,32 @@
+diff --git a/tawcroot/src/syscalls_fs.c b/tawcroot/src/syscalls_fs.c
+index c310077e..3d5952aa 100644
+--- a/tawcroot/src/syscalls_fs.c
++++ b/tawcroot/src/syscalls_fs.c
+@@ -1214,6 +1214,15 @@ static long handle_fchownat(const tawcroot_syscall_args *args, ucontext_t *uc)
+  * reach a fake-root guest as permission errors), same fd validation
+  * as fchown below. Non-permission errors pass through; the chmod is
+  * genuinely attempted first because modes matter inside the rootfs. */
++static int fd_is_memfd(int fd)
++{
++	char path[32], link[7];
++	if (tawc_proc_fd_path(path, sizeof path, fd, 0) < 0)
++		return 0;
++	long r = tawc_readlinkat(AT_FDCWD, path, link, sizeof link);
++	return r == sizeof link && memcmp(link, "/memfd:", sizeof link) == 0;
++}
++
+ static long handle_fchmod(const tawcroot_syscall_args *args, ucontext_t *uc)
+ {
+ 	(void)uc;
+@@ -1225,8 +1234,10 @@ static long handle_fchmod(const tawcroot_syscall_args *args, ucontext_t *uc)
+ 	 * too. */
+ 	if (tawcroot_fs_fd_in_ro_bind(fd, 1)) return TAWC_EROFS;
+ 	long rv = TAWC_RAW(TAWC_SYS_fchmod, fd, args->b, 0, 0, 0, 0);
++	/* Android SELinux denies setattr on memfds (including tawcroot's
++	 * emulated /dev/shm) even for the owning process. */
+ 	if ((rv == TAWC_EPERM || rv == TAWC_EACCES) &&
+-	    tawcroot_identity_euid() == 0)
++	    (tawcroot_identity_euid() == 0 || fd_is_memfd(fd)))
+ 		return 0;
+ 	return rv;
+ }

@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+"""Guest-to-host game launch bridge CLI (/usr/local/bin/lodos-launch-game)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+
+ROOT = os.path.dirname(os.path.realpath(__file__))
+if os.path.isdir("/opt/lodos-gamecenter/lodos_gamecenter"):
+    sys.path.insert(0, "/opt/lodos-gamecenter")
+else:
+    sys.path.insert(0, ROOT)
+
+from lodos_gamecenter.bridge import BridgeError, DEFAULT_SOCKET_PATH, build_bridge_request, send_launch_request
+from lodos_gamecenter.schema import GameCenterProfile, profile_to_launch_args
+
+
+def _load_profile_arg(raw: str | None) -> dict:
+    if not raw:
+        return profile_to_launch_args(GameCenterProfile())
+    p = Path(raw)
+    if p.is_file():
+        data = json.loads(p.read_text(encoding="utf-8"))
+    else:
+        data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("profile JSON must be an object")
+    if "profile" in data and isinstance(data["profile"], dict):
+        prof = GameCenterProfile.from_dict(data["profile"])
+        mapped = profile_to_launch_args(prof)
+        if isinstance(data.get("env"), dict):
+            mapped["env"].update({str(k): str(v) for k, v in data["env"].items()})
+        return mapped
+    return profile_to_launch_args(GameCenterProfile.from_dict(data))
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="lodos-launch-game")
+    parser.add_argument("--exe", required=True, help="Windows executable path under /sdcard or app storage")
+    parser.add_argument("--profile", default=None, help="Profile JSON string or JSON file path")
+    parser.add_argument("--name", default=None, help="Display name")
+    parser.add_argument("--args", default=None, help="JSON array of executable arguments")
+    parser.add_argument("--socket", default=DEFAULT_SOCKET_PATH, help="Unix socket path under /run/lodos")
+    ns = parser.parse_args(argv)
+
+    try:
+        profile_payload = _load_profile_arg(ns.profile)
+        extra_args = json.loads(ns.args) if ns.args else []
+        if not isinstance(extra_args, list):
+            raise ValueError("--args must be a JSON array")
+        req = build_bridge_request(
+            exe=ns.exe,
+            profile_payload=profile_payload,
+            name=ns.name,
+            args=extra_args,
+            source="lodos-gamecenter",
+        )
+        resp = send_launch_request(req, socket_path=ns.socket)
+        print(json.dumps(resp))
+        return 0
+    except (BridgeError, ValueError, json.JSONDecodeError) as exc:
+        print(f"lodos-launch-game: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
