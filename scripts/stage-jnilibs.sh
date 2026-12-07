@@ -9,6 +9,7 @@ D=android/app/src/main/jniLibs/arm64-v8a
 bash scripts/build-rs.sh native/lodos-rootfs --features jni
 bash scripts/build-rs.sh native/lodos-wl
 bash scripts/build-rs.sh native/lodos-audio --features android
+bash scripts/build-rs.sh android/winlator/src/main/cpp/gn-download/rust
 bash scripts/build-audio-relay.sh
 bash scripts/build-lodos-ime.sh aarch64
 bash scripts/build-init.sh aarch64
@@ -24,6 +25,7 @@ declare -A M=(
   [build/rs/arm64/lodos-wl]=liblodos_wl_bin.so
   [build/lodos-wl/arm64/shm_fill]=libshmfill.so
   [build/rs/arm64/liblodos_rootfs.so]=liblodos_rootfs.so
+  [build/rs/arm64/libgndownload.so]=libgndownload.so
   [build/rs/arm64/lodos-audio]=liblodos_audio.so
   [build/audio-relay/aarch64/lodos-audio-relay]=liblodos_audio_relay.so
   [build/lodos-ime/aarch64/lodos-ime]=liblodos_ime.so

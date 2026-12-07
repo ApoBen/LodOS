@@ -461,6 +461,7 @@ P5 generalize + github + CI
 [x] T444-T446,T450 | [~] T448 desktop scale/touch | [ ] T449 Hades aspect/touch, T451 launch bench, T447 GameCenter Heroic, T452 phone rootfs slim (deps T451), T438 Krita reopened max9 deps +T448 | then T391->T419->T389 (60 FPS)
 
 ## OPEN (need user)
+- 2026-12-07 USER: T460 Steam login on phone (LodOS > Steam > QR or user/pass tab), then Game Center > Steam > Kur Blasphemous; then tell coord -> T460 todo. ALL queued tasks (T449,455-458,461-465) depend on T460/T464 => runner idle until then.
 - 2026-12-06 01:40 NOW: PAUSE+AGY_OFF removed (agy quota renewed); codex acct2 still out till 2027-01-02. Phone must be plugged (all todo needs_phone). Next: T410 Hades 1280x720 >=60fps via vendored Winlator (T440 done: winecfg on phone), then T436 virtual gamepad (GameNative inputcontrols), T438 Krita reopen. D52 = vendor GameNative code, never reimplement.
 - 2026-12-03 PRIVACY before next push: 109 unpushed commits contain your personal Hades path/release folder name (scripts, docs, ai.md); now moved to orch/local/env. Want history squashed/filtered before push? (coord will not push without OK)
 - 2026-12-03 PLAN (USER, SOURCE OF TRUTH): docs/plan/lodosplan.md. targetSdk 28 (no Play). ONAY KURALI: no stage/step is done until USER verified on the real phone (PC/accept PASS = only 'ready to try'); gates T417 (A1 FPS) and T418 (A1 kabul) are status user, coord sets done only on user word. FROZEN: GNOME 51, Flatpak, everything outside AŞAMA 1 (parked). AŞAMA 1 chain (phone, serial): T391 -> T389 (>=60 FPS scroll) -> T417 user -> T409 (GameNative wine/box64 + vk-bridge) -> T410 (scripts/hades.sh: Hades+MangoHud on phoc) -> T418 user. AŞAMA 2 (GameCenter in Linux, per-game profiles, virtual buttons) LOCKED until T418 done. Reviewer: do NOT queue anything outside the active stage.
@@ -486,6 +487,22 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 21:52 coord: T467 a1 accept PASS but logcat lshal SIGSEGV (app uid, no source calls it) -> note in T467; a2 running.
+- 12-07 21:40 coord: user: LodOS Ayarlar Steam on/off switch + (i) credits GameNative/JavaSteam/gbe_fork + licenses list -> T465 note.
+- 12-07 21:36 coord: T467 WIP UI bad (huge avatar, title 'K', empty grid, search autofocus->keyboard) -> fix list in T467.
+- 12-07 21:25 coord: T460 DONE. User T464 partial: image/sound/gamepad OK, touch untested; Steam game load very slow + stuck after 'press any key' -> T469 (agy, general fix, snapshot: phone RAM 208M free, swap 3.9G). T464 stays user until T469.
+- 12-07 21:12 coord: user: in-game Steam button (Shift+Tab-like overlay: friends, join/invite, achievements) -> T468 (agy, deps T467, reuse GameNative GameInviteOverlay/SteamUnifiedFriends).
+- 12-07 21:30 coord: user sent Steam-mobile library screenshot as T467 reference (orch/local/ref, private); layout spec added to T467.
+- 12-07 21:25 coord: user: stop all Claude in runner -> HAIKU_OFF, AGYC_OFF, opus_task/escalate removed, impl opus-lead/haiku -> agy (T389,T460,T462,T465,T467), review.sh -> agy gemini-4-hydrogen-high (success = status SUCCESS). Killed T460 opus run. T467 +Steam-mobile cover grid look.
+- 12-07 21:20 coord: Blasphemous install failed: libgndownload.so (GN Rust downloader) not built into APK -> T460 back to todo (max 11) with fix note. User session persisted.
+- 12-07 21:10 coord: user: T467 library = full owned library like Steam (all games, search, filter) -> note added.
+- 12-07 21:05 coord: user logged in to Steam (PICS sync ok) but no owned-games UI + login UI ugly -> T467 (GameNative login screen vendored, Game Center Steam library w/ install/progress, opus-lead, deps T460). Started Blasphemous (774361) install via phone-steam-test.sh (bg).
+- 12-07 20:57 coord: Steam login screen (QR + user/pass tabs, a8) was hidden under desktop (accept started it first); brought to front via am start REORDER_TO_FRONT. UX bug: Steam entry only in MainActivity button (user never sees it) -> needs Game Center 'Steam' button (after T464).
+- 12-07 review: T466 done ok; T460 8x blocked = waiting user Steam login -> status user, attempts reset (max 3), no new tasks (queue gated by T460/T464, no scope creep).
+- 12-07 T460 a8: still not Steam-logged-in, 8/8 attempts used -> status user; after user login coord must reset attempts, then accept only (code done).
+- 12-07 21:15 coord: user: Steam login also via username+password (+Steam Guard) next to QR -> T460 REVIEW note (GameNative startLoginWithCredentials).
+- 12-07 T460 a3: still not Steam-logged-in (test rc=2), QR reopened on phone -> status user (scan QR, then Kur Blasphemous).
+- 12-07 21:05 coord: CI fix (checkLodosWlFresh skipped when CI set; wlroots 0005 in patches README), pushed with T466 + T460 WIP.
 - 12-07 21:00 coord: PRIVACY: 7 screenshots of user Android UI (app drawer T254/T251, notification w/ name in one T389-app-zc) purged from GitHub history (filter-branch in clean clone, force push 193873a->614f33c, same tree); local rebased. Added scripts/lodos-screencap.sh (refuses unless org.lodos in front) + GEMINI rule + T466 (convert 28 scripts). Local branch backup/pre-squash-20261207 still has old objects: NEVER push. User to file GitHub sensitive-data removal for cached views.
 - 12-07 20:35 coord: README EN/TR refreshed (docs/readme/hero.png phone-framed: gameplay+Krita+GameCenter; status table current), pushed 193873a with user OK. Regenerate hero after T456/T460 (scratchpad hero.py logic: PIL phone frames).
 - 12-07 20:30 coord: user sent Gabe follow-up (gameplay jpg). Check replies each session.
@@ -504,6 +521,8 @@ P5 generalize + github + CI
 - 12-07 17:35 coord: user: Cuphead+Hades picture fine -> T449 = measure first, fix only if measured.
 - 12-07 17:30 coord: user: ~50 FPS scroll OK for now; T389 a6 is last attempt, if fail stays blocked, move on (later profile task).
 - 12-07 17:15 coord: BUG graceful restart (exec "$0") exits with "runner already running" (lock fd inherited) -> service inactive 17:03-17:14; restarted manually. T389 a5 now on Haiku. Fix restart lock (e.g. close lock fd / flock -u before exec).
+- 12-07 a5: T460 blocked on user Steam QR login (attempts 5/8, no progress possible) -> status user.
+- 12-07 a6: T460 still blocked on user Steam QR login (6/8 attempts) -> status user; do not re-queue until login confirmed.
 - 12-07 17:15 coord: user: T460 Steam -> opus-lead (Opus leads, sonnet/haiku subagents), not Haiku.
 - 12-07 17:10 coord: user: weekly resets tomorrow, use it -> HAIKU_7D_CAP=0.93, pacing off until reset (state/haiku_pace_until).
 - 12-07 17:05 coord: USER: stop agy, use Haiku. AGY_OFF, HAIKU_OFF removed, env HAIKU_7D_CAP=0.90 (restart_request after T447 lane), claude_util set to real (5h 17%, weekly 76%), impl: haiku on queued tasks. AGYC (Antigravity Claude) left on. T447 a1 (agy) left to finish.

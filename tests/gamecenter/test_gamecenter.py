@@ -12,9 +12,26 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "guest" / "gamecenter"))
 
 from lodos_gamecenter.app import run_cli  # noqa: E402
-from lodos_gamecenter.bridge import BridgeError, merged_games, steam_progress, build_bridge_request, launch_game, validate_exe_path  # noqa: E402
+from lodos_gamecenter.bridge import (  # noqa: E402
+    BridgeError,
+    build_bridge_request,
+    launch_game,
+    merged_games,
+    steam_app_info,
+    steam_login,
+    steam_progress,
+    steam_records,
+    validate_exe_path,
+)
+from lodos_gamecenter.covers import (  # noqa: E402
+    CoverCache,
+    capsule_candidate_urls,
+    filter_and_sort_games,
+    format_size,
+    hero_candidate_urls,
+)
 from lodos_gamecenter.schema import GameCenterProfile, apply_setting, profile_to_launch_args  # noqa: E402
-from lodos_gamecenter.store import GameStore  # noqa: E402
+from lodos_gamecenter.store import GameRecord, GameStore  # noqa: E402
 
 
 class GameCenterTests(unittest.TestCase):
@@ -76,6 +93,10 @@ class GameCenterTests(unittest.TestCase):
         self.assertEqual(
             validate_exe_path("/data/user/0/org.lodos.app/files/gn/test.exe"),
             "/data/user/0/org.lodos.app/files/gn/test.exe",
+        )
+        self.assertEqual(
+            validate_exe_path("/data/user/0/org.lodos.app/Steam/steamapps/common/Blasphemous/Blasphemous.exe"),
+            "/data/user/0/org.lodos.app/Steam/steamapps/common/Blasphemous/Blasphemous.exe",
         )
         for bad in [
             "",
@@ -223,6 +244,89 @@ class GameCenterTests(unittest.TestCase):
             self.assertEqual([g.id for g in merged_games(store, Path(td) / "none.sock")], ["a"])
             # steam records never persisted into library.json
             self.assertNotIn("steam", (Path(td) / "cfg" / "library.json").read_text())
+
+    def test_filter_and_sort_games(self) -> None:
+        games = [
+            GameRecord(id="steam:10", name="Zelda", exe="", steam_appid=10, installed=False, last_played=0),
+            GameRecord(id="steam:20", name="Apex", exe="/d/a.exe", steam_appid=20, installed=True, last_played=100),
+            GameRecord(id="hades", name="Hades", exe="/sdcard/Hades.exe", installed=True, last_played=500),
+        ]
+        self.assertEqual([g.id for g in filter_and_sort_games(games, sort_by="az")], ["steam:20", "hades", "steam:10"])
+        self.assertEqual([g.id for g in filter_and_sort_games(games, sort_by="recent")], ["hades", "steam:20", "steam:10"])
+        self.assertEqual([g.id for g in filter_and_sort_games(games, filt="installed", sort_by="az")], ["steam:20", "hades"])
+        self.assertEqual([g.id for g in filter_and_sort_games(games, filt="not_installed")], ["steam:10"])
+        self.assertEqual([g.id for g in filter_and_sort_games(games, filt="installed", downloading_appids={10}, sort_by="az")], ["steam:20", "hades", "steam:10"])
+        self.assertEqual([g.id for g in filter_and_sort_games(games, query="had")], ["hades"])
+        app_src = (Path(__file__).resolve().parents[2] / "guest" / "gamecenter" / "lodos_gamecenter" / "app.py").read_text(encoding="utf-8")
+        for lbl in ("Kütüphane", "İndirmeler", "Ekle"):
+            self.assertIn(lbl, app_src)
+
+    def test_cover_cache_local_http_and_fallbacks(self) -> None:
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/404":
+                    self.send_response(404)
+                    self.end_headers()
+                elif self.path == "/bad":
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b"<html>not an image</html>")
+                else:
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(png)
+
+            def log_message(self, *args):
+                pass
+
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                cache = CoverCache(td, max_workers=1)
+                done = threading.Event()
+                got: list[Path | None] = []
+                cache.fetch_async(
+                    "capsule_220",
+                    [f"http://127.0.0.1:{port}/404", f"http://127.0.0.1:{port}/bad", f"http://127.0.0.1:{port}/ok.png"],
+                    lambda p: (got.append(p), done.set()),
+                )
+                self.assertTrue(done.wait(timeout=5.0))
+                self.assertIsNotNone(got[0])
+                self.assertTrue(got[0].is_file())
+                self.assertEqual(cache.cached_path("capsule_220"), got[0])
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+        g = GameRecord(id="steam:220", name="HL2", exe="", steam_appid=220, capsule_url="https://x/c.jpg", header_url="https://x/h.jpg")
+        self.assertEqual(capsule_candidate_urls(g)[0], "https://x/c.jpg")
+        self.assertIn("https://x/h.jpg", hero_candidate_urls(g))
+        self.assertEqual(format_size(1536), "1536 B" if False else "2 KB")
+
+    def test_steam_login_and_app_info_bridge(self) -> None:
+        replies = {
+            "steam-login": {"ok": True},
+            "steam-app-info": {"ok": True, "appid": 220, "installed": False, "install_size": 5368709120},
+        }
+        seen: list[dict] = []
+        with tempfile.TemporaryDirectory() as td:
+            srv, sp = self._fake_steam_server(td, replies, seen)
+            try:
+                self.assertTrue(steam_login(sp)["ok"])
+                self.assertEqual(seen[-1]["cmd"], "steam-login")
+                info = steam_app_info(220, sp)
+                self.assertEqual(info["install_size"], 5368709120)
+                recs = steam_records([{"appid": 220, "name": "HL2", "capsule_url": "https://c", "installed": False}], default_installed=False)
+                self.assertFalse(recs[0].installed)
+                self.assertEqual(recs[0].capsule_url, "https://c")
+            finally:
+                srv.close()
 
 
 if __name__ == "__main__":

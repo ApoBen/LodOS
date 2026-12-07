@@ -59,6 +59,15 @@ class GuestSessionService : Service() {
         private const val EXTRA_DEBUG_AUDIO = "debug_audio_test"
         private const val EXTRA_DEBUG_EXTERNAL_DISPLAY = "debug_external_display"
         private const val TAG = "LodOS.Session"
+        @Volatile private var activeDisplayRef: java.lang.ref.WeakReference<DisplayActivity>? = null
+
+        fun setActiveDisplayActivity(activity: DisplayActivity) {
+            activeDisplayRef = java.lang.ref.WeakReference(activity)
+        }
+
+        fun clearActiveDisplayActivity(activity: DisplayActivity) {
+            if (activeDisplayRef?.get() === activity) activeDisplayRef = null
+        }
 
         // T330: skip GTK4 llvmpipe GL init + a11y/gvfs D-Bus waits; GPU mode may set LODOS_GSK_RENDERER=ngl.
         // Emits: export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}
@@ -329,6 +338,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             socketFile = File(filesDir, "run/${GameLaunchBridge.SOCKET_NAME}"),
             allowedPrefixes = GameLaunchBridge.defaultAllowedPrefixes(filesDir, packageName) + (dataDir.path.trimEnd('/') + "/Steam/") + (runCatching { org.lodos.steam.SteamLib.installRoot().trimEnd('/') + "/" }.getOrNull()?.let { listOf(it) } ?: emptyList()),
             onLaunch = { req ->
+                if (req.steamAppId > 0) org.lodos.steam.SteamLib.recordLaunch(req.steamAppId)
                 val launchIntent = Intent(this, GameActivity::class.java)
                     .putExtra(GameLaunchContract.EXTRA_EXE, req.exe)
                     .putExtra(GameLaunchContract.EXTRA_NAME, req.name)
@@ -341,7 +351,28 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 startActivity(launchIntent)
             },
+            steam = org.lodos.app.launcher.SteamBridge(
+                org.lodos.app.launcher.SteamBackendImpl(loginLauncher = ::openSteamLoginToFront),
+            ),
         )
+    }
+
+    private fun openSteamLoginToFront(): String? {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            val host = activeDisplayRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+            if (host != null) {
+                host.startActivity(
+                    Intent(host, org.lodos.app.steam.SteamLoginActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                )
+            } else {
+                startActivity(
+                    Intent(this, org.lodos.app.steam.SteamLoginActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                )
+            }
+        }
+        return null
     }
     private val rootExecServer by lazy {
         org.lodos.app.guest.RootExecSocketServer(

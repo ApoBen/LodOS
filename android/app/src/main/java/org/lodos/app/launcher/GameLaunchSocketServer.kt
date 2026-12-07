@@ -22,7 +22,7 @@ class GameLaunchSocketServer(
     private val socketFile: File,
     private val allowedPrefixes: List<String>,
     private val onLaunch: (GameLaunchBridge.BridgeRequest) -> Unit,
-    private val steam: SteamBridge = SteamBridge(SteamBackendImpl),
+    private val steam: SteamBridge = SteamBridge(SteamBackendImpl()),
 ) {
     @Volatile private var server: LocalServerSocket? = null
     @Volatile private var boundSocket: LocalSocket? = null

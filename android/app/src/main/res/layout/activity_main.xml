@@ -43,11 +43,4 @@
         android:focusable="true"
         android:text="@string/main_btn_settings" />
 
-    <Button
-        android:id="@+id/main_btn_steam"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:focusable="true"
-        android:text="@string/main_btn_steam" />
-
 </LinearLayout>

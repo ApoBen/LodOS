@@ -73,9 +73,14 @@ done
 
 LG() { run_in_guest "lodos-launch-game $*"; }
 
-# 3. Login state.
-st=$(LG --steam-status 2>&1 || true)
-logged=$(python3 -c 'import json,sys; print(1 if json.loads(sys.argv[1]).get("logged_in") else 0)' "$st" 2>/dev/null || echo 0)
+# 3. Login state (allow up to 15s for SteamService auto-login on cold app start).
+logged=0
+for _ in $(seq 1 15); do
+  st=$(LG --steam-status 2>&1 || true)
+  logged=$(python3 -c 'import json,sys; print(1 if json.loads(sys.argv[1]).get("logged_in") else 0)' "$st" 2>/dev/null || echo 0)
+  [[ "$logged" == 1 ]] && break
+  sleep 1
+done
 if [[ "$logged" != 1 ]]; then
   "${ADB[@]}" shell am start -n "$PKG/.steam.SteamLoginActivity" >/dev/null 2>&1 || true
   echo "NEEDS_USER: scan the Steam QR shown on the phone with the Steam mobile app"
@@ -89,6 +94,7 @@ if [[ -n "${STEAM_INSTALL_APPID:-}" ]]; then
   grep -q '"ok": *true' <<<"$r" || { echo "steam-install rejected: $r" >&2; exit 1; }
   while :; do
     p=$(LG --steam-progress "$STEAM_INSTALL_APPID")
+    if grep -q '"ok": *false' <<<"$p"; then echo "steam-progress failed: $p" >&2; exit 1; fi
     echo "STEAM_PROGRESS=$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("progress"))' "$p")"
     grep -q '"done": *true' <<<"$p" && break
     sleep 30

@@ -17,3 +17,5 @@ __pycache__/
 # machine/user-specific, never commit
 orch/local/
 lodosai.md
+# private: shows user Steam library / Android status bar (12-07)
+docs/screens/T467-*.png

@@ -269,6 +269,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onPause() {
+        GuestSessionService.clearActiveDisplayActivity(this)
         hudHandler.removeCallbacks(hudRefresh)
         stopGpuWatchdog()
         super.onPause()
@@ -276,6 +277,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onResume() {
         super.onResume()
+        GuestSessionService.setActiveDisplayActivity(this)
         if (performanceHud != null) hudHandler.post(hudRefresh)
         if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT) {
             startGpuWatchdog()

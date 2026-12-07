@@ -7,8 +7,22 @@ import app.gamenative.service.SteamService
 import java.io.File
 import org.lodos.steam.SteamLib
 
-object SteamBackendImpl : SteamBackend {
-    private fun g(l: List<SteamLib.Game>) = l.map { SteamBackend.Game(it.appId, it.name) }
+class SteamBackendImpl(
+    private val loginLauncher: () -> String? = { "login launcher unavailable" },
+) : SteamBackend {
+    private fun g(l: List<SteamLib.Game>) = l.map {
+        SteamBackend.Game(
+            appId = it.appId,
+            name = it.name,
+            capsuleUrl = it.capsuleUrl,
+            heroUrl = it.heroUrl,
+            headerUrl = it.headerUrl,
+            installed = it.installed,
+            exe = it.exe,
+            sizeBytes = it.sizeBytes,
+            lastPlayed = it.lastPlayed,
+        )
+    }
     override fun loggedIn() = SteamService.isLoggedIn
     override fun owned() = g(SteamLib.ownedGames())
     override fun installed() = g(SteamLib.installedGames())
@@ -23,4 +37,8 @@ object SteamBackendImpl : SteamBackend {
     }
     override fun startInstall(appId: Int) = SteamLib.startInstall(appId)
     override fun progress(appId: Int) = SteamLib.progress(appId)
+    override fun downloadError(appId: Int) = SteamLib.downloadError(appId)
+    override fun personaName() = SteamLib.personaName()
+    override fun avatarUrl() = SteamLib.avatarUrl()
+    override fun openLogin() = loginLauncher()
 }

@@ -36,9 +36,6 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.main_btn_desktop).setOnClickListener {
             routeFromSavedState()
         }
-        findViewById<Button>(R.id.main_btn_steam).setOnClickListener {
-            startActivity(Intent(this, org.lodos.app.steam.SteamLoginActivity::class.java))
-        }
         findViewById<Button>(R.id.main_btn_settings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }

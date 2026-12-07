@@ -11,18 +11,34 @@ import org.lodos.app.launcher.SteamBackend
 import org.lodos.app.launcher.SteamBridge
 
 class SteamBridgeTest {
-    private class Fake(var free: Long = 100, var login: Boolean = true) : SteamBackend {
+    private class Fake(var free: Long = 100, var login: Boolean = true, var ownedCount: Int = 2) : SteamBackend {
         var started = -1
+        var loginOpened = 0
         override fun loggedIn() = login
-        override fun owned() = listOf(SteamBackend.Game(1, "A"), SteamBackend.Game(2, "B"))
+        override fun owned() = (1..ownedCount).map { i ->
+            SteamBackend.Game(
+                appId = i,
+                name = "Game$i",
+                capsuleUrl = "https://example.com/$i/capsule.jpg",
+                heroUrl = "https://example.com/$i/hero.jpg",
+                headerUrl = "https://example.com/$i/header.jpg",
+                installed = i == 2,
+                exe = if (i == 2) "/d/B.exe" else "",
+                lastPlayed = if (i == 2) 1234L else 0L,
+            )
+        }
         override fun installed() = listOf(SteamBackend.Game(2, "B"))
-        override fun exeOf(appId: Int) = "/d/B.exe"
+        override fun exeOf(appId: Int) = if (appId == 2) "/d/B.exe" else ""
         override fun dirOf(appId: Int) = "/d"
         override fun dirSize(appId: Int) = 42L
         override fun installSize(appId: Int) = 50L
         override fun freeBytes(appId: Int) = free
         override fun startInstall(appId: Int): String? { started = appId; return null }
         override fun progress(appId: Int) = if (appId == 2) 0.5f to false else null
+        override fun downloadError(appId: Int) = if (appId == 8) "native Steam engine failed to start" else null
+        override fun personaName() = "TestUser"
+        override fun avatarUrl() = "https://example.com/avatar.jpg"
+        override fun openLogin(): String? { loginOpened++; return null }
     }
 
     private fun call(f: Fake, json: String) = SteamBridge(f).handle(JSONObject(json))
@@ -31,6 +47,12 @@ class SteamBridgeTest {
         val r = call(Fake(), """{"cmd":"steam-status"}""")
         assertTrue(r.getBoolean("ok")); assertTrue(r.getBoolean("logged_in"))
         assertEquals(2, r.getInt("owned")); assertEquals(1, r.getInt("installed"))
+        assertEquals("TestUser", r.getString("persona_name"))
+        assertEquals("https://example.com/avatar.jpg", r.getString("avatar_url"))
+
+        val out = call(Fake(login = false), """{"cmd":"steam-status"}""")
+        assertTrue(out.getBoolean("ok")); assertFalse(out.getBoolean("logged_in"))
+        assertEquals(0, out.getInt("owned"))
     }
 
     @Test fun listInstalled() {
@@ -39,8 +61,33 @@ class SteamBridgeTest {
         assertEquals(42L, g.getLong("size")); assertTrue(g.getBoolean("installed"))
     }
 
-    @Test fun listOwned() {
-        assertEquals(2, call(Fake(), """{"cmd":"list-steam-owned"}""").getJSONArray("games").length())
+    @Test fun listOwnedFullLibraryAndMetadata() {
+        val r = call(Fake(ownedCount = 650), """{"cmd":"list-steam-owned"}""")
+        assertTrue(r.getBoolean("ok"))
+        val arr = r.getJSONArray("games")
+        assertEquals(650, arr.length())
+        val first = arr.getJSONObject(0)
+        assertEquals("https://example.com/1/capsule.jpg", first.getString("capsule_url"))
+        assertEquals("https://example.com/1/hero.jpg", first.getString("hero_url"))
+        assertFalse(first.getBoolean("installed"))
+        val second = arr.getJSONObject(1)
+        assertTrue(second.getBoolean("installed"))
+        assertEquals(1234L, second.getLong("last_played"))
+
+        assertFalse(call(Fake(login = false), """{"cmd":"list-steam-owned"}""").getBoolean("ok"))
+    }
+
+    @Test fun openLoginAndAppInfo() {
+        val f = Fake()
+        assertTrue(call(f, """{"cmd":"steam-login"}""").getBoolean("ok"))
+        assertEquals(1, f.loginOpened)
+
+        val info = call(f, """{"cmd":"steam-app-info","appid":2}""")
+        assertTrue(info.getBoolean("ok"))
+        assertTrue(info.getBoolean("installed"))
+        assertEquals(42L, info.getLong("size"))
+        assertEquals(50L, info.getLong("install_size"))
+        assertEquals(0.5, info.getDouble("progress"), 1e-6)
     }
 
     @Test fun installChecksSpaceThenStarts() {
@@ -55,7 +102,17 @@ class SteamBridgeTest {
 
     @Test fun progressAndUnknown() {
         assertEquals(0.5, call(Fake(), """{"cmd":"steam-progress","appid":2}""").getDouble("progress"), 1e-6)
-        assertFalse(call(Fake(), """{"cmd":"steam-progress","appid":9}""").getBoolean("ok"))
+        val noDl = call(Fake(), """{"cmd":"steam-progress","appid":9}""")
+        assertFalse(noDl.getBoolean("ok"))
+        assertEquals("no download", noDl.getString("error"))
+        val errDl = call(Fake(), """{"cmd":"steam-progress","appid":8}""")
+        assertFalse(errDl.getBoolean("ok"))
+        assertEquals("native Steam engine failed to start", errDl.getString("error"))
         assertFalse(call(Fake(), """{"cmd":"bogus"}""").getBoolean("ok"))
+    }
+
+    @Test fun seedMachineIdAvoidsLshalProbe() {
+        org.lodos.steam.SteamLib.seedMachineId("lodos-test-device-id")
+        assertEquals("lodos-test-device-id", org.lodos.steam.SteamLib.machineId().decodeToString())
     }
 }

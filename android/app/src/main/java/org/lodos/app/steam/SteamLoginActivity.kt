@@ -2,69 +2,80 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app.steam
 
-import android.app.Activity
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.os.Bundle
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.TextView
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.gamenative.PluviaApp
+import app.gamenative.enums.LoginResult
+import app.gamenative.events.SteamEvent
+import app.gamenative.ui.enums.ConnectionState
+import app.gamenative.ui.screen.login.UserLoginScreen
+import app.gamenative.ui.theme.PluviaTheme
 import org.lodos.steam.SteamLib
 
-/** Steam QR login (scan with the Steam mobile app). Credential fallback intentionally not implemented. */
-class SteamLoginActivity : Activity() {
-    private val scope = CoroutineScope(Dispatchers.Main)
-    private lateinit var status: TextView
-    private lateinit var qr: ImageView
-    private var qrJob: Job? = null
+/** Steam login hosted via vendored GameNative UserLoginScreen (QR + credentials + Steam Guard). */
+class SteamLoginActivity : ComponentActivity() {
+    private var connectionState by mutableStateOf(ConnectionState.CONNECTING)
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        status = TextView(this).apply { textSize = 18f; setPadding(32, 32, 32, 32) }
-        qr = ImageView(this).apply { adjustViewBounds = true }
-        setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(status); addView(qr, LinearLayout.LayoutParams(-1, -2))
-        })
-        if (SteamLib.isLoggedIn()) { status.text = "Giriş yapıldı"; return }
-        status.text = "Steam'e bağlanılıyor..."
-        SteamLib.listen(
-            onQr = { url -> runOnUiThread { status.text = "Steam mobil uygulamasıyla QR'ı okut"; qr.setImageBitmap(render(url)) } },
-            onConnected = { startQr() },
-            onLogonEnded = { ok, msg -> runOnUiThread { status.text = if (ok) "Giriş yapıldı" else "Giriş başarısız: $msg" } },
-        )
-        SteamLib.startService(this)
-        startQr()
+    private val onConnected: (SteamEvent.Connected) -> Unit = {
+        runOnUiThread { connectionState = ConnectionState.CONNECTED }
     }
-
-    // The service creates its client asynchronously; retry until connected, then begin the QR session.
-    private fun startQr() {
-        if (qrJob?.isActive == true) return
-        qrJob = scope.launch {
-            while (!SteamLib.isConnected()) delay(500)
-            SteamLib.startQr()
+    private val onDisconnected: (SteamEvent.Disconnected) -> Unit = {
+        runOnUiThread { connectionState = ConnectionState.DISCONNECTED }
+    }
+    private val onRemoteDisconnected: (SteamEvent.RemotelyDisconnected) -> Unit = {
+        runOnUiThread { connectionState = ConnectionState.DISCONNECTED }
+    }
+    private val onLogonEnded: (SteamEvent.LogonEnded) -> Unit = { event ->
+        if (event.loginResult == LoginResult.Success) {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) finish()
+            }
         }
     }
 
-    private fun render(url: String): Bitmap {
-        val n = 512
-        val m = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, n, n)
-        return Bitmap.createBitmap(n, n, Bitmap.Config.RGB_565).also { b ->
-            for (x in 0 until n) for (y in 0 until n) b.setPixel(x, y, if (m[x, y]) Color.BLACK else Color.WHITE)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        connectionState = if (SteamLib.isConnected()) ConnectionState.CONNECTED else ConnectionState.CONNECTING
+        if (!SteamLib.isConnected()) {
+            SteamLib.startService(this)
+        }
+        PluviaApp.events.on<SteamEvent.Connected, Unit>(onConnected)
+        PluviaApp.events.on<SteamEvent.Disconnected, Unit>(onDisconnected)
+        PluviaApp.events.on<SteamEvent.RemotelyDisconnected, Unit>(onRemoteDisconnected)
+        PluviaApp.events.on<SteamEvent.LogonEnded, Unit>(onLogonEnded)
+
+        val wasLoggedIn = SteamLib.isLoggedIn()
+        setContent {
+            PluviaTheme {
+                UserLoginScreen(
+                    connectionState = connectionState,
+                    onRetryConnection = {
+                        connectionState = ConnectionState.CONNECTING
+                        SteamLib.startService(this@SteamLoginActivity)
+                    },
+                    onContinueOffline = { finish() },
+                    onPlatformSignedIn = { finish() },
+                )
+            }
+        }
+        if (wasLoggedIn) {
+            // If opened explicitly while already logged in, reset only the login UI view-model state
+            // so QR + credentials appear instead of an indefinite logged-in spinner.
+            window.decorView.post {
+                PluviaApp.events.emit(SteamEvent.LoggedOut(null))
+            }
         }
     }
 
     override fun onDestroy() {
-        SteamLib.unlisten()
-        scope.cancel()
+        PluviaApp.events.off<SteamEvent.Connected, Unit>(onConnected)
+        PluviaApp.events.off<SteamEvent.Disconnected, Unit>(onDisconnected)
+        PluviaApp.events.off<SteamEvent.RemotelyDisconnected, Unit>(onRemoteDisconnected)
+        PluviaApp.events.off<SteamEvent.LogonEnded, Unit>(onLogonEnded)
         super.onDestroy()
     }
 }
