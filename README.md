@@ -17,6 +17,10 @@
   <img alt="Built with" src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Kotlin-000000?style=flat-square&logo=rust&logoColor=white">
 </p>
 
+<p align="center">
+  <img src="docs/readme/hero.png" alt="LodOS on a Mali phone: a Windows game with virtual gamepad, Krita, and the Game Center">
+</p>
+
 > **Development status:** No APK has been released. This repository documents active development; features and device support are still evolving.
 
 Docs: [Devices](docs/DEVICES.md) · [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Build guide](docs/BUILDING.md)
@@ -31,24 +35,15 @@ Most Android PC-gaming projects focus on Adreno. LodOS also targets Mali with op
 
 | Component | Current status |
 |---|---|
-| Debian 13 | Runs rootless with proot; tawcroot is an experimental fast backend. |
-| `lodos-wl` | Wayland host runs on Android. |
-| Phosh | Phone desktop runs on the POCO X7 Pro. |
-| Mali GPU | Mesa PanVK uses kbase directly on `/dev/mali0` (Mali-G720); Zink provides OpenGL. A GPU desktop runs on the phone, and GTK apps render on the GPU at about 30–45 FPS. Zero-copy presentation is in progress. |
+| Debian 13 | Runs rootless. The fast `tawcroot` backend is the default; desktop apps open in under a second. |
+| `lodos-wl` | Wayland host on Android with zero-copy GPU presentation (AHardwareBuffer), about 110 FPS in our benchmark. |
+| Phosh | Phone desktop on the POCO X7 Pro; the compositor restarts itself if it crashes. |
+| Mali GPU | Mesa PanVK on kbase (`/dev/mali0`, Mali-G720) with Zink for OpenGL. LodOS gives the desktop GPU priority over apps, so Android's own UI stays responsive under heavy load. |
+| Windows games | Wine + FEX + DXVK (GameNative/Winlator components) run on the phone, launched from the LodOS Game Center with a virtual gamepad. |
+| Steam | In progress: sign in with your own account, download owned games, play from the Game Center. |
+| Linux apps | Debian arm64 packages install with `sudo apt` (no password; Android's app sandbox is the real boundary). |
 | Adreno GPU | Turnip is the target for Adreno tablets. |
-| x86_64 Linux apps | Box64 and FEX support is under development. |
-| Windows apps and games | Hangover + FEX + DXVK integration is in progress and not yet running on the phone. |
 | `lodos-fg` | Early FSR 1 upscaling and frame-generation work. |
-
-## Screenshots
-
-<p align="center">
-  <img src="docs/screens/T254-files-home.png" width="240" alt="Files app on the LodOS phone desktop">
-  &nbsp;
-  <img src="docs/screens/T202-phone-phosh-gpu.png" width="240" alt="Phosh desktop running with Mali GPU acceleration on a phone">
-  &nbsp;
-  <img src="docs/screens/T050-gnome-calculator.png" width="240" alt="GNOME Calculator running in the desktop">
-</p>
 
 ## Architecture
 

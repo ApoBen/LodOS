@@ -17,6 +17,10 @@
   <img alt="Rust" src="https://img.shields.io/badge/yap%C4%B1-Rust%20%2B%20Kotlin-000000?style=flat-square&logo=rust&logoColor=white">
 </p>
 
+<p align="center">
+  <img src="docs/readme/hero.png" alt="Mali telefonda LodOS: sanal gamepad ile bir Windows oyunu, Krita ve Game Center">
+</p>
+
 > **Uyarı:** LodOS henüz alpha sürümü değildir. Kurulabilir bir APK yayımlanmadı; depo, geliştirme sürecini açık yürütmek için paylaşılıyor.
 
 Belgeler: [Desteklenen Cihazlar](docs/DEVICES.md) · [SSS (TR)](docs/FAQ.tr.md) · [FAQ (EN)](docs/FAQ.md) · [Sorun Giderme (TR)](docs/TROUBLESHOOTING.tr.md) · [Troubleshooting (EN)](docs/TROUBLESHOOTING.md) · [Değişiklik Günlüğü](CHANGELOG.md) · [Sürüm Kontrol Listesi](docs/RELEASE.md) · [Mimari](docs/ARCHITECTURE.md) · [Derleme](docs/BUILDING.md) · [Web Sayfası](docs/site/tr.html)
@@ -29,25 +33,16 @@ LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb
 
 | | Özellik | Durum |
 |---|---|---|
-| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Debian 13 | proot ile rootsuz çalışıyor; tawcroot hızlı arka ucu deneysel |
-| <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | `lodos-wl` Wayland sunucusu | Android'de çalışıyor |
-| <img src="https://cdn.simpleicons.org/gnome/4A86CF" width="18"> | Phosh | Telefonda masaüstü çalışıyor |
-| <img src="https://cdn.simpleicons.org/vulkan/AC162C" width="18"> | Mali GPU: Mesa PanVK doğrudan `/dev/mali0` üzerinde (Mali-G720), üstünde Zink | Telefonda GPU hızlandırmalı masaüstü; GTK uygulamaları yaklaşık 30–45 FPS. Sıfır kopyalı sunum üzerinde çalışılıyor |
+| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Debian 13 | Rootsuz çalışıyor; hızlı tawcroot arka ucu varsayılan, uygulamalar 1 saniyenin altında açılıyor |
+| <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | `lodos-wl` Wayland sunucusu | Android'de GPU'dan kopyasız sunum (AHardwareBuffer), testimizde ~110 FPS |
+| <img src="https://cdn.simpleicons.org/gnome/4A86CF" width="18"> | Phosh | Telefonda masaüstü çalışıyor; çökerse kendini yeniden başlatıyor |
+| <img src="https://cdn.simpleicons.org/vulkan/AC162C" width="18"> | Mali GPU: Mesa PanVK doğrudan `/dev/mali0` üzerinde (Mali-G720), üstünde Zink | GPU hızlandırmalı masaüstü; masaüstü GPU'da uygulamalardan öncelikli, ağır yükte Android arayüzü akıcı kalıyor |
 | <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Adreno tabletlerde Turnip | Hedefleniyor |
 | <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Box64 / FEX ile x86_64 Linux uygulamaları | Geliştiriliyor |
-| <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Hangover + FEX + DXVK ile Windows uygulamaları ve oyunlar | Entegrasyon sürüyor; henüz telefonda çalışmıyor |
+| <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Wine + FEX + DXVK ile Windows oyunları | Telefonda çalışıyor; LodOS Game Center'dan sanal gamepad ile açılıyor |
+| <img src="https://cdn.simpleicons.org/steam/171a21" width="18"> | Steam | Geliştiriliyor: kendi hesabınla giriş, sahip olduğun oyunları indir, Game Center'dan oyna |
+| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Linux uygulamaları | Debian arm64 paketleri `sudo apt` ile kuruluyor (şifresiz; asıl sınır Android'in uygulama yalıtımı) |
 | <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | `lodos-fg` (FSR 1 ve kare üretimi) | Erken aşamada |
-
-## Ekran görüntüleri
-
-<p align="center">
-  <img src="docs/screens/T043-phone-phosh.png" width="220" alt="Telefonda Phosh kilit ekranı">
-  &nbsp;
-  <img src="docs/screens/T042-phosh-grid.png" width="220" alt="Phosh uygulama ızgarası">
-  &nbsp;
-  <img src="docs/screens/T050-gnome-calculator.png" width="220" alt="Phosh içinde GNOME Hesap Makinesi">
-</p>
-<p align="center"><sub>Soldan sağa: POCO X7 Pro üzerinde Phosh, uygulama ızgarası, ızgaradan açılan bir uygulama</sub></p>
 
 ## Mimari
 
