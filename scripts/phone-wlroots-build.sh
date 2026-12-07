@@ -15,6 +15,7 @@ PATCH=$ROOT/patches/wlroots/0001-lodos-nodrm-gles2-shm-readback.patch
 PATCH2=$ROOT/patches/wlroots/0002-revert-layer-shell-0-dimension-anchor-check.patch
 PATCH3=$ROOT/patches/wlroots/0003-lodos-ahb-zero-copy-present.patch
 PATCH4=$ROOT/patches/wlroots/0004-lodos-nodrm-linux-dmabuf-v3.patch
+PATCH5=$ROOT/patches/wlroots/0005-lodos-virtual-mode-refresh.patch
 PREFIX=/opt/wlr-lodos
 
 [ -d "$WLR_REPO/.git" ] || { echo "wlroots source missing: $WLR_REPO (run T090 PC build first)" >&2; exit 1; }
@@ -22,8 +23,9 @@ PREFIX=/opt/wlr-lodos
 [ -s "$PATCH2" ] || { echo "patch missing: $PATCH2" >&2; exit 1; }
 [ -s "$PATCH3" ] || { echo "patch missing: $PATCH3" >&2; exit 1; }
 [ -s "$PATCH4" ] || { echo "patch missing: $PATCH4" >&2; exit 1; }
+[ -s "$PATCH5" ] || { echo "patch missing: $PATCH5" >&2; exit 1; }
 git -C "$WLR_REPO" cat-file -e "$WLR_REF^{commit}" || { echo "pinned wlroots commit missing" >&2; exit 1; }
-PATCH_SHA=$(cat "$PATCH" "$PATCH2" "$PATCH3" "$PATCH4" "$ROOT"/scripts/wlr-ahb-inject.sh "$ROOT"/native/wlr-ahb/lodos_ahb.* "$ROOT"/native/vk-bridge/icd/wsi_ahb_swap.* "$ROOT"/native/vk-bridge/icd/ahb_wsi_* | sha256sum | cut -c1-64)
+PATCH_SHA=$(cat "$PATCH" "$PATCH2" "$PATCH3" "$PATCH4" "$PATCH5" "$ROOT"/scripts/wlr-ahb-inject.sh "$ROOT"/native/wlr-ahb/lodos_ahb.* "$ROOT"/native/vk-bridge/icd/wsi_ahb_swap.* "$ROOT"/native/vk-bridge/icd/ahb_wsi_* | sha256sum | cut -c1-64)
 
 # The guest rootfs comes from scripts/phone-guest-panvk.sh (T171); this script needs it to exist.
 "${ADB[@]}" shell "test -d $RFS/usr" || { echo "guest rootfs missing: run scripts/phone-guest-panvk.sh first" >&2; exit 1; }
@@ -45,6 +47,7 @@ else
   cp "$PATCH2" "$TMPD/lodos2.patch"
   cp "$PATCH3" "$TMPD/lodos3.patch"
   cp "$PATCH4" "$TMPD/lodos4.patch"
+  cp "$PATCH5" "$TMPD/lodos5.patch"
   cat > "$TMPD/build.sh" <<'GUEST'
 #!/bin/sh
 set -eu
@@ -69,6 +72,7 @@ patch -d /tmp/wlroots-src/wlroots -p1 < /tmp/lodos.patch
 patch -d /tmp/wlroots-src/wlroots -p1 < /tmp/lodos2.patch
 patch -d /tmp/wlroots-src/wlroots -p1 < /tmp/lodos3.patch
 patch -d /tmp/wlroots-src/wlroots -p1 < /tmp/lodos4.patch
+patch -d /tmp/wlroots-src/wlroots -p1 < /tmp/lodos5.patch
 meson setup /tmp/wlroots-build /tmp/wlroots-src/wlroots \
   --prefix="$PREFIX" --libdir=lib --buildtype=release \
   -Dbackends=drm,libinput \
@@ -88,6 +92,7 @@ GUEST
   "${ADB[@]}" push "$TMPD/lodos2.patch" "$RFS/tmp/lodos2.patch" >/dev/null
   "${ADB[@]}" push "$TMPD/lodos3.patch" "$RFS/tmp/lodos3.patch" >/dev/null
   "${ADB[@]}" push "$TMPD/lodos4.patch" "$RFS/tmp/lodos4.patch" >/dev/null
+  "${ADB[@]}" push "$TMPD/lodos5.patch" "$RFS/tmp/lodos5.patch" >/dev/null
   "${ADB[@]}" push "$TMPD/build.sh" "$RFS/tmp/lodos-wlr-build.sh" >/dev/null
   rm -rf "$TMPD"
   mkdir -p build

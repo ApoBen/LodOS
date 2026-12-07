@@ -486,6 +486,11 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 18:55 coord: user: pause after Steam until user confirms -> gate T464 (status user, deps T460); T463/T449/T455/T457/T458 wait on it. +T465 LodOS Ayarlar v2 (welcome screen, Flatpak on/off w/ no-sandbox note, apt pkg mgmt, driver/res) after T457+T462.
+- 12-07 18:50 coord: user bug: reopen -> black (intermittent) -> T463 (20-cycle reopen test, overlay+restart after 10s black), runs right after T460; T449/T455/T457/T458 wait for it.
+- 12-07 18:45 coord: T456 +celluloid/loupe/papers/file-roller defaults, -gtk4 demos. +T461 remove Krita after queue (safety test -> glmark2/vkcube). +T462 Flatpak + Bazaar store (opus-lead, host spawner via T459 pattern, T274 shim).
+- 12-07 18:37 coord: T456 scope: remove Web/Calc/Clocks/foot/TextEditor; add micro (default editor) + mousepad (text/plain). T455 txt->mousepad.
+- 12-07 18:28 coord: user wants apps removed now -> T456 before T460 (after T454).
 - 12-07 18:20 coord: T460 was not next (ID sort ran T438 done a9, T452 done, T454 now). T455-T458 now dep T460 so Steam runs right after T454. T389 BLOCKED (scroll 47, user OK). Phone batt 36%.
 - 12-07 18:10 coord review: T438 done ok (Krita stroke PASS; UI_SCALE_OK hardcoded 0, tawcroot QSaveFile fail only worked around). T389 stays blocked per user (~50FPS ok; later profile task). run.sh restart lock fixed (exec 9>&- before exec). Queue: T452 doing; todo T454,T455 (user bugs) > T456,T457,T458 > T460 (opus-lead) > T449; all phone-bound (single lane).
 - 12-07 17:35 coord: user wants Steam ASAP -> T460 before T449 (T449 deps +T460).

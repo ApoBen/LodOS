@@ -20,7 +20,7 @@ import org.lodos.app.session.CompositorIni
 
 internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
 internal const val DESKTOP_APPS_STAMP = "/var/lib/lodos/desktop-apps.stamp"
-internal const val DESKTOP_APPS_STAMP_VERSION = "3"
+internal const val DESKTOP_APPS_STAMP_VERSION = "5"
 
 internal val DESKTOP_APPS_PACKAGES = listOf(
     "nautilus",
@@ -39,6 +39,7 @@ internal val DESKTOP_APPS_PACKAGES = listOf(
     "python3-gi",
     "gir1.2-gtk-4.0",
     "gir1.2-adw-1",
+    "qtwayland5",  // T454: Krita is Qt5; without it only xcb is available
 )
 
 internal val FONT_CACHE_WARM_SCRIPT = """

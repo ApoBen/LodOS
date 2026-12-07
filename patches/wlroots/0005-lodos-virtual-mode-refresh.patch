@@ -1,0 +1,22 @@
+From: LodOS contributors <noreply@lodos.invalid>
+Date: Mon, 7 Dec 2026 00:00:00 +0000
+Subject: [PATCH] lodos: give the fake output mode a refresh rate
+
+Nested wayland outputs have no refresh rate. wlroots then sends the virtual mode with
+refresh 0, which phosh 0.46 does not name (monitor/head.c mode_name), so its DisplayConfig
+reports no modes and gnome-control-center aborts (T454). Send 60 Hz for that virtual mode.
+---
+diff --git a/types/wlr_output_management_v1.c b/types/wlr_output_management_v1.c
+index 16b771a..c072e25 100644
+--- a/types/wlr_output_management_v1.c
++++ b/types/wlr_output_management_v1.c
+@@ -776,7 +776,8 @@ static void head_send_state(struct wlr_output_head_v1 *head,
+ 			struct wlr_output_mode virtual_mode = {
+ 				.width = head->state.custom_mode.width,
+ 				.height = head->state.custom_mode.height,
+-				.refresh = head->state.custom_mode.refresh,
++				// shortcut: nested outputs have no refresh; phosh names modes only with refresh>0, else Settings aborts. Revisit with a host refresh.
++				.refresh = head->state.custom_mode.refresh > 0 ? head->state.custom_mode.refresh : 60000,
+ 			};
+ 			send_mode_state(mode_resource, &virtual_mode);
+ 		}
