@@ -2,21 +2,34 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app
 
-import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.hardware.input.InputManager
 import android.os.Bundle
 import android.system.Os
 import android.util.Log
 import android.view.Gravity
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import app.gamenative.PluviaApp
+import app.gamenative.service.AchievementWatcher
+import app.gamenative.ui.theme.PluviaTheme
+import app.gamenative.ui.util.AchievementNotificationManager
+import app.gamenative.ui.util.GameInviteNotificationManager
 import com.winlator.PrefManager
 import com.winlator.alsaserver.ALSAClient
 import com.winlator.box86_64.Box86_64Preset
@@ -63,11 +76,14 @@ import com.winlator.xserver.XServer
 import org.lodos.app.hud.PerformanceHudView
 import org.lodos.app.hud.SystemMetrics
 import org.lodos.app.launcher.GameLaunchContract
+import org.lodos.app.steam.GameSteamOverlayHost
+import org.lodos.app.steam.SteamConnectArgs
+import org.lodos.steam.SteamLib
 import java.io.File
 import java.util.concurrent.Executors
 
 /** GameNative Bionic launcher, Vulkan XServer view, and vendored inputcontrols host. */
-class GameActivity : Activity() {
+class GameActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var environment: XEnvironment
     private lateinit var xServer: XServer
@@ -75,6 +91,24 @@ class GameActivity : Activity() {
     private lateinit var touchpadView: TouchpadView
     private lateinit var inputControlsView: InputControlsView
     private lateinit var vpadToggleButton: Button
+    private var steamOverlayButton: Button? = null
+    private var steamOverlayComposeView: ComposeView? = null
+    private var steamAppId: Int = 0
+    private var currentExePath: String? = null
+    private var currentGameName: String = "Hades"
+    private var currentExtraArgs: List<String> = emptyList()
+    private var steamContainer: Container? = null
+    private var steamOverlayOpen by mutableStateOf(false)
+    private var steamOverlayInitialTab by mutableIntStateOf(0)
+    private var hasActiveToast by mutableStateOf(false)
+    private var selectKeyDown = false
+    private var startKeyDown = false
+    private val selectStartHoldRunnable = Runnable {
+        if (selectKeyDown && startKeyDown && steamAppId > 0) {
+            setSteamOverlayOpen(!steamOverlayOpen)
+        }
+    }
+    private var achievementWatcher: AchievementWatcher? = null
     private lateinit var keyboard: Keyboard
     private lateinit var launcher: BionicProgramLauncherComponent
     private lateinit var performanceHud: PerformanceHudView
@@ -173,7 +207,17 @@ class GameActivity : Activity() {
             }
         }
         winHandler.setInputControlsView(inputControlsView)
+        PluviaApp.inputControlsView = inputControlsView
         root.addView(inputControlsView, FrameLayout.LayoutParams(-1, -1))
+
+        val exePath = intent.getStringExtra(GameLaunchContract.EXTRA_EXE)
+        val extraArgs = intent.getStringArrayExtra(GameLaunchContract.EXTRA_ARGS)?.toList().orEmpty()
+        val gameName = intent.getStringExtra(GameLaunchContract.EXTRA_NAME)?.takeIf { it.isNotBlank() } ?: "Hades"
+        val extraEnv = intent.getBundleExtra(GameLaunchContract.EXTRA_ENV)
+        steamAppId = intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0)
+        currentExePath = exePath
+        currentGameName = gameName
+        currentExtraArgs = extraArgs
 
         vpadToggleButton = Button(this).apply {
             text = "PAD"
@@ -197,6 +241,72 @@ class GameActivity : Activity() {
             visibility = if (launchConfig.mangohud) View.VISIBLE else View.GONE
         }
         root.addView(performanceHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+
+        if (steamAppId > 0) {
+            val composeOverlay = ComposeView(this).apply {
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+                visibility = View.GONE
+                setContent {
+                    val pendingInvite by GameInviteNotificationManager.pending.collectAsState()
+                    LaunchedEffect(pendingInvite) {
+                        hasActiveToast = pendingInvite != null
+                        updateComposeOverlayVisibility()
+                    }
+                    LaunchedEffect(Unit) {
+                        AchievementNotificationManager.notifications.collect {
+                            hasActiveToast = true
+                            updateComposeOverlayVisibility()
+                            kotlinx.coroutines.delay(4600)
+                            hasActiveToast = GameInviteNotificationManager.pending.value != null
+                            updateComposeOverlayVisibility()
+                        }
+                    }
+                    PluviaTheme {
+                        GameSteamOverlayHost(
+                            steamAppId = steamAppId,
+                            gameName = currentGameName,
+                            container = steamContainer,
+                            overlayOpen = steamOverlayOpen,
+                            initialTab = steamOverlayInitialTab,
+                            onClose = { setSteamOverlayOpen(false) },
+                            onConnectJoin = ::handleConnectJoin,
+                        )
+                    }
+                }
+            }
+            steamOverlayComposeView = composeOverlay
+            root.addView(composeOverlay, FrameLayout.LayoutParams(-1, -1))
+
+            val density = resources.displayMetrics.density
+            val pillBg = GradientDrawable().apply {
+                setColor(0xAA171A21.toInt())
+                cornerRadius = 16f * density
+                setStroke((1f * density).toInt().coerceAtLeast(1), 0xAA66C0F4.toInt())
+            }
+            val steamBtn = Button(this).apply {
+                text = "Steam"
+                contentDescription = "Steam"
+                textSize = 11f
+                setTextColor(0xFF66C0F4.toInt())
+                background = pillBg
+                alpha = 0.78f
+                val hPad = (12f * density).toInt()
+                val vPad = (5f * density).toInt()
+                setPadding(hPad, vPad, hPad, vPad)
+                minHeight = 0
+                minimumHeight = 0
+                minWidth = 0
+                minimumWidth = 0
+                isAllCaps = false
+                setOnClickListener { setSteamOverlayOpen(true) }
+            }
+            steamOverlayButton = steamBtn
+            val steamParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
+                topMargin = (12f * density).toInt()
+                marginEnd = (16f * density).toInt()
+            }
+            root.addView(steamBtn, steamParams)
+        }
         setContentView(root)
 
         registerInputDeviceListeners(controllerManager)
@@ -209,10 +319,6 @@ class GameActivity : Activity() {
             setControlsVisible(showControls)
         }
 
-        val exePath = intent.getStringExtra(GameLaunchContract.EXTRA_EXE)
-        val extraArgs = intent.getStringArrayExtra(GameLaunchContract.EXTRA_ARGS)?.toList().orEmpty()
-        val gameName = intent.getStringExtra(GameLaunchContract.EXTRA_NAME)?.takeIf { it.isNotBlank() } ?: "Hades"
-        val extraEnv = intent.getBundleExtra(GameLaunchContract.EXTRA_ENV)
         val game = exePath?.let { File(it).also { f -> check(f.isFile) { "Executable is not readable: $f" } } }
         com.winlator.core.ProcessHelper.addDebugCallback { line -> Log.i(TAG, "WINE: $line") }
         (xServerView.renderer as? VulkanRenderer)?.apply {
@@ -251,8 +357,8 @@ class GameActivity : Activity() {
         container.setDXWrapper(if (launchConfig.dxvkVersion == "none") "none" else "dxvk")
         container.setDXWrapperConfig(launchConfig.dxvkConfigString())
         container.setExecArgs("")
+        steamContainer = container
 
-        val steamAppId = intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0)
         val guestExe = if (game != null) {
             val escapedExe = "Z:${game.absolutePath.replace(" ", "\\ ")}"
             val escapedArgs = extraArgs.joinToString(" ") { it.replace(" ", "\\ ") }
@@ -342,9 +448,66 @@ class GameActivity : Activity() {
         app.gamenative.utils.ContainerUtils.current = container
         val appId = "STEAM_$steamAppId"
         Log.i("LodosSteam", "STEAM_EMU appid=$steamAppId")
-        Log.i("LodosSteam", "STEAM_EMU dir=${org.lodos.steam.SteamLib.dirOf(steamAppId)}")
+        Log.i("LodosSteam", "STEAM_EMU dir=${SteamLib.dirOf(steamAppId)}")
         kotlinx.coroutines.runBlocking { app.gamenative.utils.SteamUtils.replaceSteamApi(ctx, appId) }
         Log.i("LodosSteam", "STEAM_EMU replaceSteamApi=done")
+        achievementWatcher?.stop()
+        achievementWatcher = SteamLib.startAchievementWatcher(ctx, steamAppId, container.language)
+    }
+
+    private fun setSteamOverlayOpen(open: Boolean, initialTab: Int = 0) {
+        if (steamAppId <= 0) return
+        if (open) steamOverlayInitialTab = initialTab
+        val changed = steamOverlayOpen != open
+        steamOverlayOpen = open
+        if (changed && !open) {
+            Log.i("LodosSteamOverlay", "OVERLAY_CLOSED=1")
+        }
+        touchpadView.isEnabled = !open
+        inputControlsView.isEnabled = !open
+        steamOverlayButton?.visibility = if (!open) View.VISIBLE else View.GONE
+        updateComposeOverlayVisibility()
+    }
+
+    private fun updateComposeOverlayVisibility() {
+        val show = steamAppId > 0 && (steamOverlayOpen || hasActiveToast)
+        steamOverlayComposeView?.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private fun handleConnectJoin(targetAppId: Int, connectString: String, lobbyId: Long) {
+        val resolvedAppId = if (targetAppId > 0) targetAppId else steamAppId
+        val targetExe = if (resolvedAppId == steamAppId && !currentExePath.isNullOrBlank()) {
+            currentExePath!!
+        } else {
+            SteamLib.exeOf(resolvedAppId)
+        }
+        if (targetExe.isBlank()) {
+            android.widget.Toast.makeText(this, "Oyun kurulu değil", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+        val baseArgs = if (resolvedAppId == steamAppId) currentExtraArgs else emptyList()
+        val mergedArgs = SteamConnectArgs.mergeLaunchArgs(baseArgs, connectString, lobbyId)
+        val targetName = if (resolvedAppId == steamAppId) {
+            currentGameName
+        } else {
+            app.gamenative.service.SteamService.getAppInfoOf(resolvedAppId)?.name?.takeIf { it.isNotBlank() } ?: currentGameName
+        }
+        setSteamOverlayOpen(false)
+        val launchIntent = android.content.Intent(this, GameActivity::class.java)
+            .putExtra(GameLaunchContract.EXTRA_EXE, targetExe)
+            .putExtra(GameLaunchContract.EXTRA_NAME, targetName)
+            .putExtra(GameLaunchContract.EXTRA_ARGS, mergedArgs.toTypedArray())
+            .putExtra(GameLaunchContract.EXTRA_STEAM_APPID, resolvedAppId)
+            .apply {
+                intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE)?.let {
+                    putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, it)
+                }
+                intent.getBundleExtra(GameLaunchContract.EXTRA_ENV)?.let {
+                    putExtra(GameLaunchContract.EXTRA_ENV, it)
+                }
+            }
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        startActivity(launchIntent)
     }
 
     private fun applyLaunchSettings(
@@ -508,6 +671,29 @@ class GameActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (steamAppId > 0 && (event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT || event.keyCode == KeyEvent.KEYCODE_BUTTON_START)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) selectKeyDown = true
+                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) startKeyDown = true
+                if (selectKeyDown && startKeyDown) {
+                    hudHandler.removeCallbacks(selectStartHoldRunnable)
+                    hudHandler.postDelayed(selectStartHoldRunnable, 500L)
+                }
+            } else if (event.action == KeyEvent.ACTION_UP) {
+                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) selectKeyDown = false
+                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) startKeyDown = false
+                hudHandler.removeCallbacks(selectStartHoldRunnable)
+            }
+        }
+        if (steamOverlayOpen) {
+            if (event.action == KeyEvent.ACTION_UP &&
+                (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BUTTON_B)
+            ) {
+                setSteamOverlayOpen(false)
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
         val device = event.device
         val isGamepad = ExternalController.isGameController(device)
         val isKeyboard = Keyboard.isKeyboardDevice(device)
@@ -534,6 +720,7 @@ class GameActivity : Activity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (steamOverlayOpen) return super.dispatchGenericMotionEvent(event)
         val device = event.device
         if (ExternalController.isGameController(device) && device != null) {
             val winHandler = xServer.winHandler
@@ -574,6 +761,11 @@ class GameActivity : Activity() {
     }
 
     override fun onDestroy() {
+        hudHandler.removeCallbacks(selectStartHoldRunnable)
+        achievementWatcher?.stop()
+        achievementWatcher = null
+        PluviaApp.achievementWatcher = null
+        PluviaApp.inputControlsView = null
         inputDeviceListener?.let { inputManager?.unregisterInputDeviceListener(it) }
         slotsChangedListener?.let { ControllerManager.getInstance().removeOnSlotsChangedListener(it) }
         if (::xServer.isInitialized) xServer.winHandler?.stop()

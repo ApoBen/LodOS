@@ -8,4 +8,7 @@ object PluviaApp {
     @JvmStatic fun getAppContext(): android.app.Application = application!!
     @JvmField val events = app.gamenative.events.EventDispatcher()
     @JvmField var xEnvironment: com.winlator.xenvironment.XEnvironment? = null
+    @JvmField var isOverlayPaused: Boolean = false
+    @JvmField var inputControlsView: com.winlator.widget.InputControlsView? = null
+    @JvmField var achievementWatcher: app.gamenative.service.AchievementWatcher? = null
 }

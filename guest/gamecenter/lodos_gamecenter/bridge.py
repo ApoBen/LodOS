@@ -144,6 +144,10 @@ def steam_login(socket_path: str | Path = DEFAULT_SOCKET_PATH) -> dict[str, Any]
     return steam_request({"cmd": "steam-login"}, socket_path)
 
 
+def steam_friends(socket_path: str | Path = DEFAULT_SOCKET_PATH) -> dict[str, Any]:
+    return steam_request({"cmd": "steam-friends"}, socket_path)
+
+
 def list_steam(socket_path: str | Path = DEFAULT_SOCKET_PATH) -> list[dict[str, Any]]:
     return steam_request({"cmd": "list-steam"}, socket_path).get("games", [])
 

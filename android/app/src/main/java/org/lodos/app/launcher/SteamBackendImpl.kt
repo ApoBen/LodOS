@@ -40,5 +40,6 @@ class SteamBackendImpl(
     override fun downloadError(appId: Int) = SteamLib.downloadError(appId)
     override fun personaName() = SteamLib.personaName()
     override fun avatarUrl() = SteamLib.avatarUrl()
+    override fun friendsCount() = SteamLib.friendsCount()
     override fun openLogin() = loginLauncher()
 }

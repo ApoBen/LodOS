@@ -19,7 +19,7 @@ else:
 
 from lodos_gamecenter.bridge import (
     BridgeError, DEFAULT_SOCKET_PATH, build_bridge_request, list_steam_owned, merged_games, send_launch_request,
-    steam_app_info, steam_install, steam_login, steam_progress, steam_status,
+    steam_app_info, steam_friends, steam_install, steam_login, steam_progress, steam_status,
 )
 from lodos_gamecenter.store import GameStore
 from lodos_gamecenter.schema import GameCenterProfile, profile_to_launch_args
@@ -54,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steam-appid", type=int, default=0, help="Launch as Steam game (Android applies Steam emu setup)")
     parser.add_argument("--list-steam", action="store_true", help="Print Steam games as Game Center lists them")
     parser.add_argument("--steam-status", action="store_true")
+    parser.add_argument("--steam-friends", action="store_true", help="Print Steam friends count (JSON)")
     parser.add_argument("--steam-login", action="store_true", help="Open Android Steam login screen")
     parser.add_argument("--steam-owned", action="store_true", help="Print owned Steam games (JSON)")
     parser.add_argument("--steam-app-info", type=int, default=0, metavar="APPID")
@@ -68,6 +69,7 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"{g.id}\t{g.name}\t{g.exe}")
             return 0
         for flag, fn in ((ns.steam_status, lambda: steam_status(ns.socket)),
+                         (ns.steam_friends, lambda: steam_friends(ns.socket)),
                          (ns.steam_login, lambda: steam_login(ns.socket)),
                          (ns.steam_owned, lambda: list_steam_owned(ns.socket)),
                          (ns.steam_app_info, lambda: steam_app_info(ns.steam_app_info, ns.socket)),

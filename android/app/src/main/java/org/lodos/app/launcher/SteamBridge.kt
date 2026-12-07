@@ -31,6 +31,7 @@ interface SteamBackend {
     fun downloadError(appId: Int): String? = null
     fun personaName(): String = ""
     fun avatarUrl(): String = ""
+    fun friendsCount(): Int = 0
     fun openLogin(): String? = null
 }
 
@@ -80,6 +81,7 @@ class SteamBridge(private val b: SteamBackend) {
                 if (p == null) err(b.downloadError(appId) ?: "no download") else ok().put("progress", p.first.toDouble()).put("done", p.second)
             }
             "steam-login" -> b.openLogin()?.let { err(it) } ?: ok()
+            "steam-friends" -> if (!b.loggedIn()) err("not logged in") else ok().put("count", b.friendsCount())
             else -> err("unknown cmd: $cmd")
         }
     } catch (t: Throwable) {

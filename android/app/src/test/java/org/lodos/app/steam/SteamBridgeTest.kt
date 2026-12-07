@@ -38,6 +38,7 @@ class SteamBridgeTest {
         override fun downloadError(appId: Int) = if (appId == 8) "native Steam engine failed to start" else null
         override fun personaName() = "TestUser"
         override fun avatarUrl() = "https://example.com/avatar.jpg"
+        override fun friendsCount() = 3
         override fun openLogin(): String? { loginOpened++; return null }
     }
 
@@ -114,5 +115,12 @@ class SteamBridgeTest {
     @Test fun seedMachineIdAvoidsLshalProbe() {
         org.lodos.steam.SteamLib.seedMachineId("lodos-test-device-id")
         assertEquals("lodos-test-device-id", org.lodos.steam.SteamLib.machineId().decodeToString())
+    }
+
+    @Test fun friendsCountBridge() {
+        val r = call(Fake(), """{"cmd":"steam-friends"}""")
+        assertTrue(r.getBoolean("ok"))
+        assertEquals(3, r.getInt("count"))
+        assertFalse(call(Fake(login = false), """{"cmd":"steam-friends"}""").getBoolean("ok"))
     }
 }

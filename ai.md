@@ -487,6 +487,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 22:20 coord: user: stop agy after T468 -> PAUSE + AGY_OFF. Pushed squashed Steam work (1 commit) WITHOUT T467-library/login.png (private: owned games, Android status bar/QR; gitignored). Local backup/pre-squash-20261207b: NEVER push.
+- 12-07 22:08 coord: T467 DONE, visual OK (Kütüphane header, blurred avatar, 3-col covers, KURULU badge, labeled tabs). Minor: non-Steam Hades has no cover (placeholder). docs/screens/T467-library.png shows user's owned-game list: ask user before push.
 - 12-07 21:52 coord: T467 a1 accept PASS but logcat lshal SIGSEGV (app uid, no source calls it) -> note in T467; a2 running.
 - 12-07 21:40 coord: user: LodOS Ayarlar Steam on/off switch + (i) credits GameNative/JavaSteam/gbe_fork + licenses list -> T465 note.
 - 12-07 21:36 coord: T467 WIP UI bad (huge avatar, title 'K', empty grid, search autofocus->keyboard) -> fix list in T467.

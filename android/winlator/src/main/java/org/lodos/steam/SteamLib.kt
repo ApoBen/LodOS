@@ -17,14 +17,34 @@ import app.gamenative.data.LibraryPlayHistory
 import app.gamenative.enums.AppType
 import app.gamenative.enums.LoginResult
 import app.gamenative.events.SteamEvent
+import app.gamenative.service.AchievementWatcher
 import app.gamenative.service.DownloadService
+import app.gamenative.service.SteamOverlayClient
 import app.gamenative.service.SteamService
+import app.gamenative.ui.data.Achievement
 import app.gamenative.utils.SteamUtils
+import `in`.dragonbra.javasteam.base.ClientMsgProtobuf
+import `in`.dragonbra.javasteam.enums.EClientPersonaStateFlag
+import `in`.dragonbra.javasteam.enums.EFriendRelationship
+import `in`.dragonbra.javasteam.enums.EMsg
+import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesClientserver.CMsgClientInviteToGame
 import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
+import `in`.dragonbra.javasteam.steam.handlers.steamfriends.SteamFriends
+import `in`.dragonbra.javasteam.steam.handlers.steamfriends.callback.FriendsListCallback
+import `in`.dragonbra.javasteam.steam.handlers.steamfriends.callback.PersonaStateCallback
+import `in`.dragonbra.javasteam.steam.steamclient.callbackmgr.CallbackManager
+import `in`.dragonbra.javasteam.types.SteamID
+import `in`.dragonbra.javasteam.util.compat.Consumer
+import java.io.Closeable
 import java.io.File
+import java.util.EnumSet
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import timber.log.Timber
 
 /** Steam Guard callbacks for credential login; futures complete with the code the user typed. */
@@ -157,10 +177,326 @@ object SteamLib {
 
     fun downloadError(appId: Int): String? = downloadErrors[appId]
 
+    // ---- Friends, invites, and achievements for in-game overlay ----
+    data class Friend(
+        val steamId: Long,
+        val name: String,
+        val avatarUrl: String = "",
+        val personaState: Int = 0,
+        val playingAppId: Int = 0,
+        val gameName: String = "",
+        val isJoinable: Boolean = false,
+        val inOurLobby: Boolean = false,
+        val lobbyId: Long = 0L,
+        val connectString: String = "",
+    ) {
+        val isOnline: Boolean get() = personaState != 0
+        val isInGame: Boolean get() = playingAppId > 0 || gameName.isNotBlank()
+    }
+
+    private data class FriendPresence(
+        val name: String = "",
+        val avatarHash: String = "",
+        val personaState: Int = 0,
+        val playingAppId: Int = 0,
+        val gameName: String = "",
+        val lobbyId: Long = 0L,
+        val connectString: String = "",
+    )
+
+    private val friendPresence = ConcurrentHashMap<Long, FriendPresence>()
+    private val presenceSubs = mutableListOf<Closeable>()
+    @Volatile private var subscribedCallbackMgrRef: java.lang.ref.WeakReference<CallbackManager>? = null
+    @Volatile private var lastFriendInfoRequestMs = 0L
+    private val presenceLock = Any()
+
+    private val friendInfoFlags = EClientPersonaStateFlag.code(
+        EnumSet.of(
+            EClientPersonaStateFlag.Status,
+            EClientPersonaStateFlag.PlayerName,
+            EClientPersonaStateFlag.Presence,
+            EClientPersonaStateFlag.GameExtraInfo,
+            EClientPersonaStateFlag.RichPresence,
+        ),
+    )
+
+    private fun friendIdsOf(sf: SteamFriends): List<SteamID> =
+        (0 until sf.getFriendCount())
+            .map { sf.getFriendByIndex(it) }
+            .filter { sf.getFriendRelationship(it) == EFriendRelationship.Friend }
+
+    private fun ensureFriendCallbacks() {
+        val svc = SteamService.instance ?: return
+        val mgr = svc.callbackManager ?: return
+        synchronized(presenceLock) {
+            if (subscribedCallbackMgrRef?.get() === mgr) return
+            presenceSubs.forEach { runCatching { it.close() } }
+            presenceSubs.clear()
+            subscribedCallbackMgrRef = java.lang.ref.WeakReference(mgr)
+            presenceSubs += mgr.subscribe(
+                PersonaStateCallback::class.java,
+                Consumer<PersonaStateCallback> { cb ->
+                    if (!cb.friendId.isIndividualAccount) return@Consumer
+                    val id = cb.friendId.convertToUInt64()
+                    val hashHex = cb.avatarHash.takeIf { it.size == 20 && it.any { b -> b != 0.toByte() } }
+                        ?.joinToString("") { "%02x".format(it) }.orEmpty()
+                    val connect = cb.richPresence.firstOrNull { it.key == "connect" }?.value.orEmpty()
+                    friendPresence.compute(id) { _, prev ->
+                        val base = prev ?: FriendPresence()
+                        base.copy(
+                            name = cb.playerName.ifBlank { base.name },
+                            avatarHash = hashHex.ifEmpty { base.avatarHash },
+                            personaState = cb.personaState.code(),
+                            playingAppId = cb.gamePlayedAppId,
+                            gameName = cb.gameName.ifBlank { if (cb.gamePlayedAppId == 0) "" else base.gameName },
+                            lobbyId = if (cb.gameLobbyId != 0L) cb.gameLobbyId else if (cb.gamePlayedAppId == 0) 0L else base.lobbyId,
+                            connectString = connect.ifEmpty { if (cb.gamePlayedAppId == 0) "" else base.connectString },
+                        )
+                    }
+                },
+            )
+            presenceSubs += mgr.subscribe(
+                FriendsListCallback::class.java,
+                Consumer<FriendsListCallback> {
+                    val sf = svc.steamClient?.getHandler(SteamFriends::class.java) ?: return@Consumer
+                    val ids = friendIdsOf(sf)
+                    if (ids.isNotEmpty()) runCatching { sf.requestFriendInfo(ids, friendInfoFlags) }
+                },
+            )
+        }
+    }
+
+    private fun avatarUrlFromHash(hashBytes: ByteArray?, cachedHex: String): String {
+        val hex = hashBytes?.takeIf { it.size == 20 && it.any { b -> b != 0.toByte() } }
+            ?.joinToString("") { "%02x".format(it) }
+            ?: cachedHex
+        return if (hex.length >= 2) {
+            "${Constants.Persona.AVATAR_BASE_URL}${hex.substring(0, 2)}/${hex}_medium.jpg"
+        } else {
+            Constants.Persona.MISSING_AVATAR_URL
+        }
+    }
+
+    fun friendsCount(): Int {
+        ensureFriendCallbacks()
+        val sf = SteamService.instance?.steamClient?.getHandler(SteamFriends::class.java) ?: return 0
+        return friendIdsOf(sf).size
+    }
+
+    fun friendName(steamId: Long): String? {
+        ensureFriendCallbacks()
+        val sf = SteamService.instance?.steamClient?.getHandler(SteamFriends::class.java)
+        val fromHandler = sf?.getFriendPersonaName(SteamID(steamId))?.takeIf { it.isNotBlank() && it != "[unknown]" }
+        return fromHandler ?: friendPresence[steamId]?.name?.takeIf { it.isNotBlank() }
+    }
+
+    suspend fun friends(currentAppId: Int = 0, forceRefresh: Boolean = false): List<Friend> = withContext(Dispatchers.IO) {
+        ensureFriendCallbacks()
+        val svc = SteamService.instance
+        val sf = svc?.steamClient?.getHandler(SteamFriends::class.java)
+        val overlayFriends = runCatching { SteamOverlayClient.listFriends() }.getOrDefault(emptyList())
+            .associateBy { it.steamId }
+
+        if (sf == null) {
+            return@withContext overlayFriends.values.map { of ->
+                val gameName = if (of.playingAppId > 0) SteamService.getAppInfoOf(of.playingAppId)?.name.orEmpty() else ""
+                val connect = if (of.lobbyId != 0L) "+connect_lobby ${of.lobbyId}" else ""
+                Friend(
+                    steamId = of.steamId,
+                    name = of.name,
+                    avatarUrl = Constants.Persona.MISSING_AVATAR_URL,
+                    personaState = of.personaState,
+                    playingAppId = of.playingAppId,
+                    gameName = gameName,
+                    isJoinable = of.isJoinable,
+                    inOurLobby = of.inOurLobby,
+                    lobbyId = of.lobbyId,
+                    connectString = connect,
+                )
+            }
+        }
+
+        val friendIds = friendIdsOf(sf)
+        val now = System.currentTimeMillis()
+        if (friendIds.isNotEmpty() && (forceRefresh || now - lastFriendInfoRequestMs > 5_000L)) {
+            lastFriendInfoRequestMs = now
+            runCatching { sf.requestFriendInfo(friendIds, friendInfoFlags) }
+        }
+
+        friendIds.map { sid ->
+            val id64 = sid.convertToUInt64()
+            val p = friendPresence[id64]
+            val ov = overlayFriends[id64]
+            val appId = ov?.playingAppId?.takeIf { it > 0 } ?: sf.getFriendGameAppId(sid).takeIf { it > 0 } ?: (p?.playingAppId ?: 0)
+            val state = ov?.personaState ?: sf.getFriendPersonaState(sid).code().takeIf { it != 0 } ?: (p?.personaState ?: 0)
+            val name = ov?.name?.takeIf { it.isNotBlank() }
+                ?: sf.getFriendPersonaName(sid)?.takeIf { it.isNotBlank() && it != "[unknown]" }
+                ?: p?.name?.takeIf { it.isNotBlank() }
+                ?: id64.toString()
+            val rawGame = sf.getFriendGamePlayedName(sid).orEmpty().ifBlank { p?.gameName.orEmpty() }
+            val gameName = if (appId > 0) {
+                rawGame.ifBlank { SteamService.getAppInfoOf(appId)?.name.orEmpty() }
+            } else {
+                rawGame
+            }
+            val lobbyId = ov?.lobbyId?.takeIf { it != 0L } ?: (p?.lobbyId ?: 0L)
+            val connect = p?.connectString?.takeIf { it.isNotBlank() }
+                ?: if (lobbyId != 0L) "+connect_lobby $lobbyId" else ""
+            val canLaunchTarget = appId > 0 && (appId == currentAppId || exeOf(appId).isNotEmpty())
+            val joinable = (ov?.isJoinable == true) || (canLaunchTarget && connect.isNotBlank())
+            Friend(
+                steamId = id64,
+                name = name,
+                avatarUrl = avatarUrlFromHash(sf.getFriendAvatar(sid), p?.avatarHash.orEmpty()),
+                personaState = state,
+                playingAppId = appId,
+                gameName = gameName,
+                isJoinable = joinable,
+                inOurLobby = ov?.inOurLobby == true,
+                lobbyId = lobbyId,
+                connectString = connect,
+            )
+        }.sortedWith(
+            compareByDescending<Friend> { it.isJoinable }
+                .thenByDescending { it.inOurLobby }
+                .thenByDescending { it.isInGame }
+                .thenByDescending { it.isOnline }
+                .thenBy { it.name.lowercase() },
+        )
+    }
+
+    suspend fun inviteFriend(friendSteamId: Long, connectString: String = ""): Boolean {
+        if (SteamOverlayClient.isAvailable()) {
+            return SteamOverlayClient.invite(friendSteamId, connectString)
+        }
+        val selfInfo = SteamOverlayClient.self()
+        val effectiveConnect = connectString.ifBlank { selfInfo?.connectString.orEmpty() }
+        if (effectiveConnect.isBlank()) return false
+        val client = SteamService.instance?.steamClient ?: return false
+        if (!SteamService.isConnected) return false
+        val selfId = client.steamID?.convertToUInt64() ?: return false
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val msg = ClientMsgProtobuf<CMsgClientInviteToGame.Builder>(
+                    CMsgClientInviteToGame::class.java,
+                    EMsg.ClientInviteToGame,
+                )
+                msg.body.steamIdDest = friendSteamId
+                msg.body.steamIdSrc = selfId
+                msg.body.connectString = effectiveConnect
+                client.send(msg)
+                true
+            }.getOrDefault(false)
+        }
+    }
+
+    suspend fun achievementsForGame(context: Context, appId: Int): List<Achievement> = withContext(Dispatchers.IO) {
+        val localEarned = readLocalEarnedAchievements(context, appId)
+        val remote = if (SteamService.isConnected) {
+            SteamService.fetchAchievementsForDisplay(appId)
+        } else {
+            null
+        }
+        val base = remote ?: readOfflineAchievementsSchema(context, appId)
+        if (localEarned.isEmpty()) return@withContext base
+        base.map { ach ->
+            val earnedTime = ach.name?.let { localEarned[it] }
+            if (earnedTime != null && !ach.isUnlocked) {
+                ach.copy(isUnlocked = true, unlockTimestamp = earnedTime)
+            } else {
+                ach
+            }
+        }
+    }
+
+    private fun readLocalEarnedAchievements(context: Context, appId: Int): Map<String, Int> {
+        val out = linkedMapOf<String, Int>()
+        for (dir in SteamService.getGseSaveDirs(context, appId)) {
+            val f = File(dir, "achievements.json")
+            if (!f.isFile) continue
+            runCatching {
+                val json = JSONObject(f.readText(Charsets.UTF_8))
+                for (key in json.keys()) {
+                    val entry = json.optJSONObject(key) ?: continue
+                    if (entry.optBoolean("earned", false)) {
+                        out[key] = entry.optInt("earned_time", 0)
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun readOfflineAchievementsSchema(context: Context, appId: Int): List<Achievement> {
+        val settingsDir = SteamService.findSteamSettingsDir(context, appId) ?: return emptyList()
+        val f = File(settingsDir, "achievements.json")
+        if (!f.isFile) return emptyList()
+        val baseIconUrl = SteamUtils.getBaseAchievementIconUrl(appId)
+        val lang = SteamUtils.steamLanguageForAppLocale()
+        return runCatching {
+            val arr = JSONArray(f.readText(Charsets.UTF_8))
+            (0 until arr.length()).mapNotNull { idx ->
+                val obj = arr.optJSONObject(idx) ?: return@mapNotNull null
+                val name = obj.optString("name", "").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val dispObj = obj.optJSONObject("displayName")
+                val descObj = obj.optJSONObject("description")
+                val displayName = dispObj?.optString(lang, "")?.ifBlank { null }
+                    ?: dispObj?.optString("english", "")?.ifBlank { null }
+                    ?: obj.optString("displayName", "").ifBlank { name }
+                val description = descObj?.optString(lang, "")?.ifBlank { null }
+                    ?: descObj?.optString("english", "")?.ifBlank { null }
+                    ?: obj.optString("description", "")
+                val iconRel = obj.optString("icon", "").removePrefix("img/")
+                val iconGrayRel = obj.optString("icon_gray", obj.optString("icongray", "")).removePrefix("img/")
+                Achievement(
+                    displayName = displayName,
+                    name = name,
+                    isUnlocked = false,
+                    description = description,
+                    unlockTimestamp = 0,
+                    hidden = obj.optInt("hidden", 0) != 0 || obj.optBoolean("hidden", false),
+                    icon = if (iconRel.isNotEmpty()) "$baseIconUrl$iconRel" else "",
+                    iconGray = if (iconGrayRel.isNotEmpty()) "$baseIconUrl$iconGrayRel" else null,
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun startAchievementWatcher(context: Context, appId: Int, language: String = "english"): AchievementWatcher? {
+        val configDirectory = SteamService.findSteamSettingsDir(context, appId) ?: return null
+        if (SteamService.cachedAchievementsAppId != appId && SteamService.isLoggedIn) {
+            runCatching {
+                runBlocking { SteamService.generateAchievements(appId, configDirectory) }
+            }.onFailure { Timber.tag("achievements").w(it, "generateAchievements failed for appId=$appId") }
+        }
+        val watchDirs = SteamService.getGseSaveDirs(context, appId)
+        val cached = SteamService.cachedAchievements.takeIf { SteamService.cachedAchievementsAppId == appId }
+        val displayNameMap = cached?.associate { ach ->
+            ach.name to (ach.displayName?.get(language) ?: ach.displayName?.get("english") ?: ach.name)
+        } ?: emptyMap()
+        val iconUrlMap = cached?.associate { ach ->
+            ach.name to ach.icon?.let { "https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/$appId/$it" }
+        } ?: emptyMap()
+        return AchievementWatcher(
+            appId = appId,
+            watchDirs = watchDirs,
+            displayNameMap = displayNameMap,
+            iconUrlMap = iconUrlMap,
+            configDirectory = configDirectory,
+            context = context,
+        ).also {
+            it.start()
+            PluviaApp.achievementWatcher = it
+        }
+    }
+
     // ---- host wiring / login (S2, S3) ----
     private const val TAG = "LodosSteam"
     private val onLogon: (SteamEvent.LogonEnded) -> Unit = {
-        if (it.loginResult == LoginResult.Success) Log.i(TAG, "STEAM_LOGGED_IN=1")
+        if (it.loginResult == LoginResult.Success) {
+            Log.i(TAG, "STEAM_LOGGED_IN=1")
+            ensureFriendCallbacks()
+        }
     }
 
     /** Pre-seed JavaSteam HardwareUtils.SERIAL_NUMBER so getMachineID() never execs /system/bin/lshal (SIGSEGV on Android 16). */
