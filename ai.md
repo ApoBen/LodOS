@@ -486,6 +486,9 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 17:35 coord: user wants Steam ASAP -> T460 before T449 (T449 deps +T460).
+- 12-07 17:35 coord: user: Cuphead+Hades picture fine -> T449 = measure first, fix only if measured.
+- 12-07 17:30 coord: user: ~50 FPS scroll OK for now; T389 a6 is last attempt, if fail stays blocked, move on (later profile task).
 - 12-07 17:15 coord: BUG graceful restart (exec "$0") exits with "runner already running" (lock fd inherited) -> service inactive 17:03-17:14; restarted manually. T389 a5 now on Haiku. Fix restart lock (e.g. close lock fd / flock -u before exec).
 - 12-07 17:15 coord: user: T460 Steam -> opus-lead (Opus leads, sonnet/haiku subagents), not Haiku.
 - 12-07 17:10 coord: user: weekly resets tomorrow, use it -> HAIKU_7D_CAP=0.93, pacing off until reset (state/haiku_pace_until).

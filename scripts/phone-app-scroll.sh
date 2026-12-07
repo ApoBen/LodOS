@@ -77,7 +77,13 @@ T394_GSK_RENDERER=${T394_GSK_RENDERER:-ngl}
 case "$T394_GSK_RENDERER" in cairo|ngl) ;; *) echo 'T394_GSK_RENDERER must be cairo or ngl' >&2; exit 2 ;; esac
 gpu="$base/files/gpu/panvk"
 guest="PROOT_TMP_DIR=$base/cache/proot-tmp PROOT_LOADER=$loader $proot -r $rfs --link2symlink --sysvipc --kill-on-exit -i 1000:1000 -b /dev -b $shm:/dev/shm -b /proc -b /sys -b $run:/run/lodos -b $display:/run/lodos-host -b $gpu:/opt/lodos-gpu/panvk -b $host:/run/lodos/t394-client.sh -b $hostb:/run/lodos/t394-client-direct.sh -w /home/lodos /usr/bin/env HOME=/home/lodos PATH=/usr/local/bin:/usr/bin:/bin"
-install_remote="$guest /bin/sh -c 'command -v gtk4-demo >/dev/null || { apt-get update -q >/tmp/t394-apt.log 2>&1 && cd /tmp && apt-get download gtk-4-examples >>/tmp/t394-apt.log 2>&1 && dpkg-deb -x gtk-4-examples_*.deb / >>/tmp/t394-apt.log 2>&1; }; command -v gtk4-demo'"
+# T389: the app session defaults to tawcroot (fastRunner), so run the client the same way
+# (T394_RUNNER=proot for the old harness). apt install above still needs proot.
+guest_proot="$guest"
+if [[ "${T394_RUNNER:-tawcroot}" = tawcroot ]]; then
+  guest="$nlib/libtawcroot.so -i 1000:1000 -r $rfs -b /dev:/dev -b $shm:/dev/shm -b /proc:/proc -b /sys:/sys -b $run:/run/lodos -b $display:/run/lodos-host -b $gpu:/opt/lodos-gpu/panvk -- /usr/bin/env HOME=/home/lodos PATH=/usr/local/bin:/usr/bin:/bin"
+fi
+install_remote="$guest_proot /bin/sh -c 'command -v gtk4-demo >/dev/null || { apt-get update -q >/tmp/t394-apt.log 2>&1 && cd /tmp && apt-get download gtk-4-examples >>/tmp/t394-apt.log 2>&1 && dpkg-deb -x gtk-4-examples_*.deb / >>/tmp/t394-apt.log 2>&1; }; command -v gtk4-demo'"
 "${ADB[@]}" shell run-as "$PKG" sh -c "\"$install_remote\"" >"$OUT/install.log" 2>&1
 
 # Execute as a Wayland client using the live phosh process's session bus and
@@ -118,7 +124,7 @@ sed -i -e "s/__T394_GSK_RENDERER__/$T394_GSK_RENDERER/" \
 start_client() { # <guest script name> <pid file>
   # PROFILE keeps the session-startup log lines for the LODOS_WL_STATS samples.
   [[ "$PROFILE" = 1 ]] || "${ADB[@]}" logcat -c
-  local lr="$guest /bin/sh /run/lodos/$1 >/dev/null 2>&1 </dev/null & echo \$!"
+  local lr="$guest /bin/sh /run/lodos/$1 >$run/t394-start.log 2>&1 </dev/null & echo \$!"
   "${ADB[@]}" shell run-as "$PKG" sh -c "\"$lr\"" >"$2"
   CLIENT_PID=$(tr -d '\r' <"$2")
   sleep 12
@@ -146,6 +152,8 @@ top_sample() { # <out> : per-thread CPU across the swipe window
 sed -e 's|export XDG_RUNTIME_DIR=/run/lodos WAYLAND_DISPLAY=wayland-0|export XDG_RUNTIME_DIR=/run/lodos-host WAYLAND_DISPLAY=wayland-0|' \
     -e 's|/tmp/t394-client.log|/tmp/t394-client-b.log|' "$OUT/client.sh" >"$OUT/client-direct.sh"
 "${ADB[@]}" push "$OUT/client-direct.sh" "$hostb" >/dev/null
+# tawcroot cannot bind single files: stage the scripts in the shared run dir instead.
+[[ "${T394_RUNNER:-tawcroot}" = tawcroot ]] && "${ADB[@]}" shell "run-as $PKG sh -c 'cp $host files/run/t394-client.sh && cp $hostb files/run/t394-client-direct.sh'"
 start_client t394-client.sh "$OUT/pid"
 "${ADB[@]}" exec-out screencap -p >"$OUT/before.png"
 "${ADB[@]}" logcat -d -s LODOS_WL LodOS.Session | tr -d '\r' >"$OUT/before.log"
