@@ -3,9 +3,9 @@
 # Copyright (C) 2026 LodOS contributors
 # T454: start the app desktop session on phone, then launch every visible
 # .desktop app (NoDisplay!=true) one by one under the session env and check that
-# it maps a toplevel and stays alive for 8 s. Prints APP_OK/APP_FAIL/OK_<id>/FAIL_<id>.
+# it maps a toplevel (xdg Wayland or X11 via XWayland) and stays alive for SMOKE_WAIT s. Prints APP_OK/APP_FAIL/OK_<id>/FAIL_<id>.
 # Env: SKIP_BUILD=1 skips gradle+install; RUNNER=proot|tawcroot (default proot, as in code);
-# SMOKE_ONLY=id,id tests a subset; SMOKE_WAIT=seconds (default 8) before the alive/mapped check.
+# SMOKE_ONLY=id,id tests a subset; SMOKE_WAIT=seconds (default 20) before the alive/mapped check.
 set -euo pipefail
 export LC_ALL=C
 
@@ -79,7 +79,8 @@ rfs = f'{base}/files/rootfs'
 run = f'{base}/files/run'
 shm = f'{base}/files/shm'
 tmp = f'{base}/cache/proot-tmp'
-WAIT_S = float(os.environ.get('SMOKE_WAIT', '8'))
+WAIT_S = float(os.environ.get('SMOKE_WAIT', '20'))
+xdisplay = ''
 
 def guest(sh):
     return subprocess.run(adb + ['shell', 'run-as', pkg, 'sh', '-c', shlex.quote(sh)],
@@ -112,6 +113,12 @@ pat_attach = re.compile(r'wl_surface[#@](\d+)\.attach\(wl_buffer[#@]\d+')
 pat_commit = re.compile(r'wl_surface[#@](\d+)\.commit\(')
 pat_err = re.compile(r'(SIG[A-Z]+|Segmentation|fault|Aborted|CRITICAL|ERROR|ERR|assert|panic|Failed|failed|not found|No such)', re.I)
 
+def find_xdisplay():
+    for name in guest('ls files/rootfs/tmp/.X11-unix 2>/dev/null').split():
+        if re.fullmatch(r'X\d+', name):
+            return ':' + name[1:]
+    return ''
+
 def build_remote(app_argv, cache_dir):
     env_map = {
         'HOME': '/home/lodos', 'USER': 'lodos', 'LOGNAME': 'lodos',
@@ -124,8 +131,8 @@ def build_remote(app_argv, cache_dir):
         'XDG_CACHE_HOME': cache_dir, 'G_APPLICATION_NON_UNIQUE': '1',
         'GTK_A11Y': 'none', 'NO_AT_BRIDGE': '1', 'GIO_USE_VFS': 'local',
         'GIO_USE_VOLUME_MONITOR': 'unix', 'TRACKER_DISABLE': '1',
+        'QT_XCB_GL_INTEGRATION': 'none',  # Qt5 xcb EGL cannot find a visual on XWayland+panvk; Krita then runs without GL
         'GDK_DEBUG': 'no-portals', 'GTK_USE_PORTAL': '0', 'GSK_RENDERER': 'cairo',
-        'QT_QPA_PLATFORM': 'wayland',  # Qt apps (Krita) otherwise pick xcb and abort with no display
     }
     binds = [('/dev', '/dev'), (shm, '/dev/shm'), ('/proc', '/proc'), ('/sys', '/sys'),
              (run, '/run/lodos'), (f'{base}/files/fakeproc/sys_devices', '/sys/devices')]
@@ -140,6 +147,9 @@ def build_remote(app_argv, cache_dir):
         if has_mesa_lodos:
             env_map.update({'LIBGL_KOPPER_DRI2': '1', 'LIBGL_DRIVERS_PATH': '/opt/mesa-lodos/lib',
                             'LD_LIBRARY_PATH': '/opt/mesa-lodos/lib:/usr/lib/aarch64-linux-gnu'})
+    if xdisplay:  # Krita (Qt5) refuses QT_QPA_PLATFORM=wayland and needs XWayland, like a real session
+        env_map['DISPLAY'] = xdisplay
+    env_map.update(kv.split('=', 1) for kv in os.environ.get('SMOKE_EXTRA_ENV', '').split() if '=' in kv)  # debug knob
     envs = [f'{k}={v}' for k, v in env_map.items()]
     if runner == 'proot':
         fakes = [(f'{base}/files/fakeproc/{n}', f'/proc/{g}') for n, g in
@@ -158,15 +168,19 @@ def build_remote(app_argv, cache_dir):
         prefix = ''
     return prefix + 'timeout 30 ' + ' '.join(shlex.quote(x) for x in args)
 
-def pids_named(comm):
-    res = subprocess.run(adb + ['shell', 'ps -A -o PID,NAME'], capture_output=True, text=True).stdout
-    return {l.split()[0] for l in res.splitlines() if len(l.split()) > 1 and l.split()[1] == comm}
+def x_windows(cache):
+    # X11 windows (XWayland clients such as Krita never send xdg_toplevel over WAYLAND_DEBUG)
+    if not xdisplay:
+        return set()
+    out = subprocess.run(adb + ['shell', 'run-as', pkg, 'sh', '-c',
+                                shlex.quote(build_remote(['xwininfo', '-root', '-children'], cache))],
+                         capture_output=True, text=True, errors='replace').stdout
+    return set(re.findall(r'^\s*(0x[0-9a-f]+) ', out.replace('\r', ''), re.M))
 
 def check(app_id, app_argv):
-    comm = app_argv[0].rsplit('/', 1)[-1][:15]
-    before = pids_named(comm)
     cache = f'/home/lodos/.cache/t454-smoke-{app_id}'
     guest(f'rm -rf {rfs}{cache}; mkdir -p {rfs}{cache}')
+    xbefore = x_windows(cache)
     p = subprocess.Popen(adb + ['shell', 'run-as', pkg, 'sh', '-c', shlex.quote(build_remote(app_argv, cache))],
                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors='replace', bufsize=1)
     t0 = time.monotonic()
@@ -194,6 +208,8 @@ def check(app_id, app_argv):
         elif p.poll() is not None:
             break
     alive = p.poll() is None
+    if alive and not mapped and xdisplay and x_windows(cache) - xbefore:
+        mapped = True
     if alive:
         p.send_signal(signal.SIGTERM)
     try:
@@ -201,9 +217,8 @@ def check(app_id, app_argv):
     except subprocess.TimeoutExpired:
         p.kill(); p.wait()
     rc = p.returncode
-    new = sorted(pids_named(comm) - before)
-    if new:
-        subprocess.run(adb + ['shell', 'run-as', pkg, 'kill', '-TERM'] + new, capture_output=True)
+    # Kill every process of this app (proot wrapper, helpers) by its unique XDG_CACHE_HOME, so the next app starts alone.
+    guest(f'for p in /proc/[0-9]*; do tr "\\0" "\\n" <"$p/environ" 2>/dev/null | grep -qx "XDG_CACHE_HOME={cache}" && kill -KILL "${{p#/proc/}}"; done; true')
     time.sleep(0.3)
     text = ''.join(log)
     open(f'{out}/{app_id}.log', 'w').write(text)
@@ -220,6 +235,8 @@ def check(app_id, app_argv):
         why += ':' + log[-1].strip()
     return re.sub(r'\s+', '_', why)[:300]
 
+xdisplay = find_xdisplay()
+print(f'XDISPLAY={xdisplay or "none"}', flush=True)
 ok = fail = 0
 only = set(filter(None, os.environ.get('SMOKE_ONLY', '').split(',')))
 for app_id, argv in apps:

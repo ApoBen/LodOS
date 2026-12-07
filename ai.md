@@ -486,6 +486,9 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 19:25 coord: user: if T454 a3 fails no a4 (max 3 -> blocked), Steam T460 next (T460 no longer waits T456; T456 after T460).
+- 12-07 19:00 coord: user: Haiku not good enough -> back to agy (Hydrogen via AGY_EASY/HARD), AGY_OFF removed, impl agy on queued tasks; T460/T462/T465 stay opus-lead. HAIKU_OFF not set (haiku only for impl=haiku).
+- 12-07 19:00 coord: T465 + first-run setup (username rename, hostname, optional sudo pw verified host-side), impl opus-lead (wide rename).
 - 12-07 18:55 coord: user: pause after Steam until user confirms -> gate T464 (status user, deps T460); T463/T449/T455/T457/T458 wait on it. +T465 LodOS Ayarlar v2 (welcome screen, Flatpak on/off w/ no-sandbox note, apt pkg mgmt, driver/res) after T457+T462.
 - 12-07 18:50 coord: user bug: reopen -> black (intermittent) -> T463 (20-cycle reopen test, overlay+restart after 10s black), runs right after T460; T449/T455/T457/T458 wait for it.
 - 12-07 18:45 coord: T456 +celluloid/loupe/papers/file-roller defaults, -gtk4 demos. +T461 remove Krita after queue (safety test -> glmark2/vkcube). +T462 Flatpak + Bazaar store (opus-lead, host spawner via T459 pattern, T274 shim).
