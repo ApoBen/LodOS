@@ -25,5 +25,12 @@ install -D -m 755 "$SRC/lodos-gamecenter" "$RFS/usr/local/bin/lodos-gamecenter"
 install -D -m 755 "$SRC/lodos-launch-game" "$RFS/usr/local/bin/lodos-launch-game"
 install -D -m 644 "$SRC/data/org.lodos.GameCenter.desktop" "$RFS/usr/share/applications/org.lodos.GameCenter.desktop"
 install -D -m 644 "$SRC/data/org.lodos.GameCenter.svg" "$RFS/usr/share/icons/hicolor/scalable/apps/org.lodos.GameCenter.svg"
-# stale hicolor icon-theme.cache hides our new icon (phosh showed "?"); GTK rescans dirs when the cache is absent
-rm -f "$RFS/usr/share/icons/hicolor/icon-theme.cache"
+if command -v gtk-update-icon-cache >/dev/null 2>&1 && [ -f "$RFS/usr/share/icons/hicolor/index.theme" ]; then
+  gtk-update-icon-cache -q -f -t "$RFS/usr/share/icons/hicolor" || rm -f "$RFS/usr/share/icons/hicolor/icon-theme.cache"
+else
+  # stale hicolor icon-theme.cache hides our new icon (phosh showed "?"); GTK rescans dirs when the cache is absent
+  rm -f "$RFS/usr/share/icons/hicolor/icon-theme.cache"
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+  update-desktop-database -q "$RFS/usr/share/applications" || true
+fi

@@ -486,6 +486,9 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 17:15 coord: user: T460 Steam -> opus-lead (Opus leads, sonnet/haiku subagents), not Haiku.
+- 12-07 17:10 coord: user: weekly resets tomorrow, use it -> HAIKU_7D_CAP=0.93, pacing off until reset (state/haiku_pace_until).
+- 12-07 17:05 coord: USER: stop agy, use Haiku. AGY_OFF, HAIKU_OFF removed, env HAIKU_7D_CAP=0.90 (restart_request after T447 lane), claude_util set to real (5h 17%, weekly 76%), impl: haiku on queued tasks. AGYC (Antigravity Claude) left on. T447 a1 (agy) left to finish.
 - 12-07 16:55 coord: T460: user uses own Steam account (logs in on phone), first test game Blasphemous 1.
 - 12-07 16:45 coord: user wants Steam + Game Center auto-detect -> T460 (vendor GameNative SteamService+JavaSteam unchanged, login by user, library/download, bridge list-steam to Game Center, launch via GameNative steam emu). deps T447.
 - 12-07 16:25 coord: user wants Steam today -> order T453 -> T459 (sudo/apt) -> T447 (Game Center launch) -> T449 -> T389 -> rest (deps rewired; T447 no longer waits T389).

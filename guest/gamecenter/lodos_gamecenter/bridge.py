@@ -79,19 +79,22 @@ def send_launch_request(
     if not os.path.exists(sock_str):
         raise BridgeError(f"launch bridge socket missing: {sock_str}")
     payload = (json.dumps(request, ensure_ascii=False) + "\n").encode("utf-8")
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-        sock.settimeout(timeout_s)
-        sock.connect(sock_str)
-        sock.sendall(payload)
-        sock.shutdown(socket.SHUT_WR)
-        chunks: list[bytes] = []
-        while True:
-            data = sock.recv(4096)
-            if not data:
-                break
-            chunks.append(data)
-            if b"\n" in data:
-                break
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(timeout_s)
+            sock.connect(sock_str)
+            sock.sendall(payload)
+            sock.shutdown(socket.SHUT_WR)
+            chunks: list[bytes] = []
+            while True:
+                data = sock.recv(4096)
+                if not data:
+                    break
+                chunks.append(data)
+                if b"\n" in data:
+                    break
+    except OSError as exc:
+        raise BridgeError(f"launch bridge connection failed ({sock_str}): {exc}") from exc
     raw = b"".join(chunks).decode("utf-8", errors="replace").strip()
     if not raw:
         raise BridgeError("empty response from host launch bridge")

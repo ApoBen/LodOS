@@ -830,6 +830,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             File(rootfs, "usr/share/icons/hicolor/scalable/apps/org.lodos.GameCenter.svg"),
             executable = false,
         )
+        // Drop stale icon-theme.cache so GTK/phosh rescans hicolor/scalable/apps for the icon.
+        File(rootfs, "usr/share/icons/hicolor/icon-theme.cache").delete()
     }
 
     private fun runAudioTest() {

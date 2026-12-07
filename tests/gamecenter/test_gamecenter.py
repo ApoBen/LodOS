@@ -158,6 +158,19 @@ class GameCenterTests(unittest.TestCase):
                 socket_path="/nonexistent",
             )
 
+    def test_send_launch_request_wraps_connection_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            sock_path = Path(td) / "stale.sock"
+            srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            srv.bind(str(sock_path))
+            srv.close()
+            with self.assertRaises(BridgeError):
+                launch_game(
+                    type("G", (), {"exe": "/sdcard/Games/Hades.exe", "name": "Hades", "args": []})(),
+                    GameCenterProfile(),
+                    socket_path=sock_path,
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

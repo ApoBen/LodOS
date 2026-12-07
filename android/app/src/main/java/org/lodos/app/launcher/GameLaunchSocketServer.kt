@@ -24,6 +24,7 @@ class GameLaunchSocketServer(
     private val onLaunch: (GameLaunchBridge.BridgeRequest) -> Unit,
 ) {
     @Volatile private var server: LocalServerSocket? = null
+    @Volatile private var boundSocket: LocalSocket? = null
     @Volatile private var closed = false
 
     fun start() {
@@ -35,6 +36,7 @@ class GameLaunchSocketServer(
         runCatching { Os.chmod(socketFile.absolutePath, 0x1b6) } // 0666 so uid 1000 guest can connect
         val srv = LocalServerSocket(bound.fileDescriptor)
         closed = false
+        boundSocket = bound
         server = srv
         Thread({ acceptLoop(srv) }, "lodos-game-bridge").apply { isDaemon = true }.start()
     }
@@ -43,6 +45,8 @@ class GameLaunchSocketServer(
         closed = true
         server?.let { runCatching { it.close() } }
         server = null
+        boundSocket?.let { runCatching { it.close() } }
+        boundSocket = null
         socketFile.delete()
     }
 
@@ -50,7 +54,8 @@ class GameLaunchSocketServer(
         while (!closed) {
             val client = try {
                 srv.accept()
-            } catch (_: IOException) {
+            } catch (e: IOException) {
+                if (!closed) Log.w(GameLaunchBridge.TAG, "acceptLoop exited: ${e.message}")
                 break
             }
             Thread({ handleClient(client) }, "lodos-game-bridge-req").apply { isDaemon = true }.start()

@@ -143,7 +143,7 @@ while (( $(date +%s) <= deadline )); do
     continue
   fi
   if [[ "$TOP" == *"$PKG/.DisplayActivity"* ]] && \
-     "${ADB[@]}" shell 'ps -A -o NAME' | tr -d '\r' | grep -qE '(^|/)phosh([[:space:]]|$)' && \
+     grep -E '(^|/)phosh([[:space:]]|$)' >/dev/null <<<"$("${ADB[@]}" shell 'ps -A -o NAME' | tr -d '\r')" && \
      "${ADB[@]}" shell "run-as $PKG test -S files/run/game-launch.sock" >/dev/null 2>&1; then
     if "${ADB[@]}" shell screencap -p "$REMOTE_DIR/desktop.png" >/dev/null 2>&1 && \
        "${ADB[@]}" pull "$REMOTE_DIR/desktop.png" "$TMPDIR/desktop.png" >/dev/null 2>&1; then
@@ -164,6 +164,8 @@ done
 sleep 2
 "${ADB[@]}" shell screencap -p "$REMOTE_DIR/desktop.png" >/dev/null
 "${ADB[@]}" pull "$REMOTE_DIR/desktop.png" "$TMPDIR/desktop.png" >/dev/null
+cp "$TMPDIR/desktop.png" docs/screens/T447-appgrid.png
+run_in_guest 'python3 -c "import gi; gi.require_version(\"Gdk\",\"4.0\"); gi.require_version(\"Gtk\",\"4.0\"); from gi.repository import Gdk, Gtk; Gtk.init(); t=Gtk.IconTheme.get_for_display(Gdk.Display.get_default()); assert t.has_icon(\"org.lodos.GameCenter\"); p=t.lookup_icon(\"org.lodos.GameCenter\",None,64,1,Gtk.TextDirection.NONE,0); f=p.get_file(); assert f and \"org.lodos.GameCenter.svg\" in (f.get_path() or \"\"), f" >/dev/null'
 DESKTOP_DIRECT=1
 
 # 5. Launch Game Center via gtk-launch inside the guest and capture screenshot.
@@ -173,12 +175,15 @@ GC_HOST_PID=$!
 gc_ok=0
 for _ in $(seq 1 30); do
   sleep 1
-  if "${ADB[@]}" shell "ps -ef" | tr -d '\r' | grep -qE 'lodos-gamecenter|lodos_gamecenter|python3'; then
+  if grep -E 'lodos-gamecenter|lodos_gamecenter|python3' >/dev/null <<<"$("${ADB[@]}" shell "ps -ef" | tr -d '\r')"; then
     if "${ADB[@]}" shell screencap -p "$REMOTE_DIR/T447-gamecenter.png" >/dev/null 2>&1 && \
        "${ADB[@]}" pull "$REMOTE_DIR/T447-gamecenter.png" docs/screens/T447-gamecenter.png >/dev/null 2>&1; then
       luma=$(max_window_luma docs/screens/T447-gamecenter.png)
       diff=$(mean_img_diff "$TMPDIR/desktop.png" docs/screens/T447-gamecenter.png)
       if (( luma > 40 )) && awk -v d="$diff" 'BEGIN{exit !(d+0 > 3.0)}'; then
+        sleep 3
+        "${ADB[@]}" shell screencap -p "$REMOTE_DIR/T447-gamecenter.png" >/dev/null 2>&1 && \
+          "${ADB[@]}" pull "$REMOTE_DIR/T447-gamecenter.png" docs/screens/T447-gamecenter.png >/dev/null 2>&1
         gc_ok=1
         break
       fi

@@ -165,6 +165,7 @@ rm -rf "$WORK/var/lib/apt/lists/"* "$WORK/var/cache/apt/"* \
        "$WORK/tmp/"* "$WORK/var/tmp/"* "$WORK/var/log/"*.log "$WORK/var/log/apt/"*
 mkdir -p "$WORK/var/lib/apt/lists/partial" "$WORK/var/cache/apt/archives/partial"
 bash "$ROOT/scripts/install-sudo-shim.sh" "$WORK"
+bash "$ROOT/scripts/install-gamecenter.sh" "$WORK"
 printf 'lodos\n' > "$WORK/etc/hostname"
 
 SIZE_AFTER_MB=$(du -sm "$WORK" | awk '{print $1}')
