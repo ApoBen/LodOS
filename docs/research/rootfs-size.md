@@ -2,6 +2,8 @@
 
 ## Summary: Minimum Practical Footprint
 
+- **Phone app rootfs (`files/rootfs`, `T452`, `scripts/phone-rootfs-slim.sh`):** `2771 MB` -> **`1871 MB`** in place (**32.5% cut**) via `scripts/rootfs-slim.sh --in-place /` inside the guest. GPU drivers (`/opt/lodos-gpu` PanVK, `/opt/mesa-lodos`, `/opt/wlr-lodos`) kept; desktop smoke `PHONE_SMOKE_OK=1` (phoc+phosh alive, nautilus and gnome-text-editor map a toplevel, `apt-get -s install hello` ok). Log: `orch/logs/T452-phone-slim.out`.
+
 - **Android APK:** ~18 MB (includes `liblodos_rootfs.so`, which already supports `.tar.gz`, `.tar.xz`, and `.tar.zst` via `native/lodos-rootfs/src/lib.rs`).
 - **PC guest rootfs (`build/pc-rootfs`) slimmed via `scripts/rootfs-slim.sh`:**
   - **Before:** `6755 MB` extracted (includes dev/cross toolchains, Flatpak runtime test data, apt caches/lists, full docs/man/locales).

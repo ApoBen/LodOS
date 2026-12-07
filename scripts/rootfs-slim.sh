@@ -5,11 +5,15 @@
 # apt autoremove, dev/build/cache/unused-GPU pruning, and zstd -19 --long compression,
 # then smoke-test core desktop apps + apt inside the slimmed copy via pc-guest.sh/proot.
 # usage: scripts/rootfs-slim.sh <rootfs_dir>
+#        scripts/rootfs-slim.sh --in-place <live_root>   (T452: run inside the guest with '/';
+#          purge/exclude/cache steps only: no copy, no zstd archive, no PC smoke, GPU drivers kept)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+IN_PLACE=0
+if [ "${1:-}" = "--in-place" ]; then IN_PLACE=1; shift; fi
 if [ $# -ne 1 ]; then
-  echo "usage: $0 <rootfs_dir>" >&2
+  echo "usage: $0 [--in-place] <rootfs_dir>" >&2
   exit 2
 fi
 
@@ -18,10 +22,15 @@ SRC=${1%/}
   echo "invalid rootfs dir: $SRC" >&2
   exit 1
 }
-command -v zstd >/dev/null 2>&1 || { echo "zstd required on host" >&2; exit 1; }
+if [ "$IN_PLACE" = 0 ]; then command -v zstd >/dev/null 2>&1 || { echo "zstd required on host" >&2; exit 1; }; fi
 
-SIZE_BEFORE_MB=$( (du -sm "$SRC" 2>/dev/null || true) | awk '{print $1}' )
+SIZE_BEFORE_MB=$( (du -sm "${SRC:-/}" 2>/dev/null || true) | awk '{print $1}' )
 
+if [ "$IN_PLACE" = 1 ]; then
+  # Already inside the guest: operate on the live tree, run commands directly.
+  WORK="$SRC"
+  guest_run() { SLIM_GPU_PRUNE=0 /bin/sh -e -c "$1"; }
+else
 mkdir -p "$ROOT/build"
 WORK=$(mktemp -d "$ROOT/build/.rootfs-slim.XXXXXX")
 ARCHIVE="$WORK.tar.zst"
@@ -48,6 +57,7 @@ fi
 guest_run() {
   PC_BACKEND=proot PC_GUEST_ROOTFS="$WORK" bash "$ROOT/scripts/pc-guest.sh" run /bin/sh -e -c "$1"
 }
+fi
 
 guest_run '
   export DEBIAN_FRONTEND=noninteractive
@@ -97,6 +107,8 @@ EOF
   fi
 
   PROTECTED="^(phoc|phosh|nautilus|gnome-text-editor|gnome-control-center|gnome-console|foot|epiphany-browser|firefox-esr|squeekboard|xwayland|xterm|x11-apps|weston|pulseaudio|pipewire|dbus|elogind|sysvinit-core|python3-minimal|python3-gi|gir1.2-gtk-4.0|gir1.2-adw-1|libadwaita-1-0|libgtk-4-1|libreoffice-writer|papers|file-roller|loupe|gnome-calculator|libegl1|libgl1|libvulkan1|mesa-libgallium)$"
+  # In-place (phone) keeps all GPU drivers: Mali/PanVK and /opt/mesa-lodos are in use.
+  if [ "${SLIM_GPU_PRUNE:-1}" = 1 ]; then
   for p in mesa-vulkan-drivers mesa-va-drivers mesa-vdpau-drivers va-driver-all vdpau-driver-all \
            intel-media-va-driver i965-va-driver libvdpau1 libva-drm2 libdrm-intel1 libdrm-amdgpu1 \
            libdrm-radeon1 libdrm-nouveau2 libdrm-etnaviv1 libdrm-tegra0; do
@@ -108,6 +120,7 @@ EOF
       fi
     fi
   done
+  fi
   apt-get autoremove --purge -y -q >/dev/null
   apt-get clean
 '
@@ -152,6 +165,7 @@ if [ -d "$WORK/usr/share/i18n/locales" ]; then
 fi
 
 # Remove unused desktop GPU DRI symlinks and Vulkan ICD manifests not used on Mali/Adreno/SW.
+if [ "$IN_PLACE" = 0 ]; then
 for drv in crocus_dri.so d3d12_dri.so i915_dri.so iris_dri.so nouveau_dri.so r300_dri.so r600_dri.so radeonsi_dri.so virtio_gpu_dri.so vmwgfx_dri.so; do
   rm -f "$WORK"/usr/lib/*/dri/"$drv"
 done
@@ -159,11 +173,18 @@ rmdir "$WORK"/usr/lib/*/dri/intel-vaapi-driver 2>/dev/null || true
 for icd in intel_icd intel_hasvk_icd radeon_icd nouveau_icd broadcom_icd panfrost_icd freedreno_icd virtio_icd; do
   rm -f "$WORK"/usr/share/vulkan/icd.d/${icd}*.json
 done
+fi
 
 rm -rf "$WORK/var/lib/apt/lists/"* "$WORK/var/cache/apt/"* \
        "$WORK/root/.local/share/flatpak" "$WORK/root/.cache/"* "$WORK/home/"*/.cache/* \
        "$WORK/tmp/"* "$WORK/var/tmp/"* "$WORK/var/log/"*.log "$WORK/var/log/apt/"*
 mkdir -p "$WORK/var/lib/apt/lists/partial" "$WORK/var/cache/apt/archives/partial"
+if [ "$IN_PLACE" = 1 ]; then
+  SIZE_AFTER_MB=$(du -sm "$WORK" 2>/dev/null | awk '{print $1}')
+  echo "SIZE_BEFORE_MB=$SIZE_BEFORE_MB"
+  echo "SIZE_AFTER_MB=$SIZE_AFTER_MB"
+  exit 0
+fi
 bash "$ROOT/scripts/install-sudo-shim.sh" "$WORK"
 bash "$ROOT/scripts/install-gamecenter.sh" "$WORK"
 printf 'lodos\n' > "$WORK/etc/hostname"
