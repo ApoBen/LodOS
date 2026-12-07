@@ -371,7 +371,7 @@ while true; do
   reap; checklist
   started=0
   if [ -f "$S/restart_request" ]; then
-    [ "${#PIDS[@]}" -eq 0 ] && { rm -f "$S/restart_request"; log "graceful restart"; exec "$0"; }
+    [ "${#PIDS[@]}" -eq 0 ] && { rm -f "$S/restart_request"; log "graceful restart"; exec 9>&-; exec "$0"; }
     sleep 30; continue; fi
   while [ "${#PIDS[@]}" -lt "$LANES" ] && f=$(next_task); do lane "$f"; started=1; sleep 5; done
   if [ "$(cat "$S/since_review" 2>/dev/null || echo 0)" -ge "$REVIEW_EVERY" ] && [ "$(date +%s)" -ge "${NEXT_REVIEW_TRY:-0}" ]; then

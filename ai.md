@@ -486,6 +486,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 18:10 coord review: T438 done ok (Krita stroke PASS; UI_SCALE_OK hardcoded 0, tawcroot QSaveFile fail only worked around). T389 stays blocked per user (~50FPS ok; later profile task). run.sh restart lock fixed (exec 9>&- before exec). Queue: T452 doing; todo T454,T455 (user bugs) > T456,T457,T458 > T460 (opus-lead) > T449; all phone-bound (single lane).
 - 12-07 17:35 coord: user wants Steam ASAP -> T460 before T449 (T449 deps +T460).
 - 12-07 17:35 coord: user: Cuphead+Hades picture fine -> T449 = measure first, fix only if measured.
 - 12-07 17:30 coord: user: ~50 FPS scroll OK for now; T389 a6 is last attempt, if fail stays blocked, move on (later profile task).
