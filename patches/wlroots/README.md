@@ -59,10 +59,16 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 
 0001: nested no-DRM output otherwise black or rejected. 0002: phosh 0.46 home surface triggers a protocol error on upstream 0.18.2. 0004: zink/PanVK clients need a dmabuf global. `lodos_ahb`: single AHB allocator source (D34).
 
+## 0005-lodos-virtual-mode-refresh.patch
+
+- **What changed:** `types/wlr_output_management_v1.c` `head_send_state()`: the virtual (custom) mode is sent with 60000 mHz when its refresh is 0.
+- **Why:** nested Wayland outputs have no refresh rate; phosh 0.46 (`monitor/head.c` `mode_name`) names no mode with refresh 0, so DisplayConfig reports no modes and gnome-control-center aborts (T454).
+- **Applied by:** `scripts/phone-wlroots-build.sh`.
+
 ## Test
 
-0001: applies to the pinned source; the runtime proof is pending a rerun of `orch/accept/T089.sh` and `orch/accept/T164.sh` on the Arc runner. 0002: T192 `scripts/tablet-phosh-gpu.sh` (`PHOSH_ALIVE=1`). 0004: `orch/accept/T316.sh`. `lodos_ahb`: `orch/accept/T270.sh`.
+0001: applies to the pinned source; the runtime proof is pending a rerun of `orch/accept/T089.sh` and `orch/accept/T164.sh` on the Arc runner. 0002: T192 `scripts/tablet-phosh-gpu.sh` (`PHOSH_ALIVE=1`). 0004: `orch/accept/T316.sh`. `lodos_ahb`: `orch/accept/T270.sh`. 0005: `orch/accept/T454.sh`.
 
 ## Upstreamable
 
-0001: yes (general wlroots capabilities; `LODOS_WLR_NODRM` switch is local). 0002: no (phosh client bug). 0004: partly (v3 global without DRM device). `lodos_ahb`: no (LodOS host protocol).
+0001: yes (general wlroots capabilities; `LODOS_WLR_NODRM` switch is local). 0002: no (phosh client bug). 0004: partly (v3 global without DRM device). `lodos_ahb`: no (LodOS host protocol). 0005: no (works around a phosh client limit).

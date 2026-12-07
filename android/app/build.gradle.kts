@@ -152,7 +152,9 @@ val checkLodosWlFresh by tasks.registering {
     val staged = project.file("src/main/jniLibs/arm64-v8a/liblodos_wl.so")
     val sources = root.resolve("native/lodos-wl/src")
     inputs.files(fileTree(sources) { include("*.rs") })
-    inputs.file(staged)
+    inputs.files(staged)
+    // CI has no staged native build (gitignored); unit tests there don't need it.
+    onlyIf { System.getenv("CI") == null }
     doLast {
         val newestSource = sources.listFiles { file -> file.isFile && file.extension == "rs" }
             ?.maxOfOrNull { it.lastModified() }
