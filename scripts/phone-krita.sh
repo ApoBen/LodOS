@@ -112,6 +112,11 @@ test -n "$p"
 eval "$(tr '\000' '\n' </proc/$p/environ | sed 's/^/export /')"
 # Avoid Wayland-only /opt/mesa-lodos/lib colliding with X11 GLX in Xwayland clients.
 unset LD_LIBRARY_PATH LIBGL_DRIVERS_PATH LIBGL_KOPPER_DRI2 EGL_PLATFORM
+# Qt QSaveFile/QFile::copy fail under tawcroot ("Disk full?"), so Krita cannot self-install its default bundles and shows a modal "no resource bundles" dialog that blocks input. Seed them with plain cp (fresh resource dir if bundles are missing).
+if [ ! -d "$HOME/.local/share/krita/bundles" ]; then
+  rm -rf "$HOME/.local/share/krita"; mkdir -p "$HOME/.local/share/krita/bundles"
+  cp /usr/share/krita/bundles/*.bundle "$HOME/.local/share/krita/bundles/"
+fi
 exec /usr/bin/krita --nosplash --new-image RGBA,U8,900,1200
 GUEST
 cat > "$OUT/t438-krita.service" <<'UNIT'

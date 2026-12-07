@@ -43,3 +43,7 @@ Device under test: POCO X7 Pro (`1220x2712`, `520 dpi`, Mali-G720, non-rooted, `
 8. **Krita menus and toolbar too small on the 520 dpi phone (`UI_SCALE_OK=0`)**
    - **Observed symptom:** menu text about 1.3 mm tall, toolbar icons and Layers/Color panels cramped; the right-hand panels are cut off at the screen edge.
    - **Generic fix layer:** set one Qt/GTK scale factor for all X11 and Wayland clients in the Phosh session env (`GuestSessionService.kt`), derived from the physical DPI, not per-app; keep `phoc scale-to-fit` as in item 4.
+
+9. **Qt `QSaveFile`/`QFile::copy` fail in the guest ("Couldn't write kritarc. Disk full?"), so Krita never self-installs default bundles**
+   - **Observed symptom:** no brush presets, modal "You don't have any resource bundles enabled" dialog on startup that swallows all touch input (swipe changed no pixels, `STROKE_DRAWN=0`); `kritarc` is never saved. Disk is not full (308 GB free).
+   - **Generic fix layer:** tawcroot/guest syscall layer (find the failing syscall behind Qt's atomic temp-file+rename write; plain `cp`/`mv` work). Workaround in `phone-krita.sh`: seed `~/.local/share/krita/bundles` with plain `cp`.
