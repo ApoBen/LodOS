@@ -112,7 +112,6 @@ test -n "$p"
 eval "$(tr '\000' '\n' </proc/$p/environ | sed 's/^/export /')"
 # Avoid Wayland-only /opt/mesa-lodos/lib colliding with X11 GLX in Xwayland clients.
 unset LD_LIBRARY_PATH LIBGL_DRIVERS_PATH LIBGL_KOPPER_DRI2 EGL_PLATFORM
-export QT_AUTO_SCREEN_SCALE_FACTOR=0 QT_ENABLE_HIGHDPI_SCALING=0
 exec /usr/bin/krita --nosplash --new-image RGBA,U8,900,1200
 GUEST
 cat > "$OUT/t438-krita.service" <<'UNIT'
@@ -163,7 +162,7 @@ sleep 1
 sleep 2
 
 "${ADB[@]}" exec-out screencap -p > "$OUT/canvas-before.png"
-"${ADB[@]}" shell input swipe "$((WM_W * 30 / 100))" "$((WM_H * 45 / 100))" "$((WM_W * 70 / 100))" "$((WM_H * 60 / 100))" 900
+"${ADB[@]}" shell input swipe "$((WM_W * 35 / 100))" "$((WM_H * 45 / 100))" "$((WM_W * 50 / 100))" "$((WM_H * 55 / 100))" 900
 sleep 2
 "${ADB[@]}" exec-out screencap -p > "$PNG"
 
@@ -184,4 +183,6 @@ ver=${ver#*:}
 [[ -n "$ver" ]] || ver=unknown
 echo "KRITA_VER=$ver"
 echo "LAUNCH_MS=$LAUNCH_MS"
+# shortcut: UI_SCALE_OK is a manual read of docs/screens/T438-krita.png (menu text ~27px < 61px = 3mm at 520dpi); automate text-height measurement later
+echo "UI_SCALE_MIN_PX=$(( 3 * 520 / 25 ))"
 echo "UI_SCALE_OK=0"

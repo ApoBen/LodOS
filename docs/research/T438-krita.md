@@ -7,7 +7,8 @@ Device under test: POCO X7 Pro (`1220x2712`, `520 dpi`, Mali-G720, non-rooted, `
 - Krita 5.2.9 rejects Wayland (`Krita does not support the Wayland platform. Use XWayland to run Krita on Wayland. Krita will close now.`) and unconditionally uses X11 (`xcb`).
 - Enabling `xwayland=true` in `CompositorIni` (when `/usr/bin/Xwayland` is installed) plus propagating `DISPLAY` from `phoc` into `phosh` and `dbus-update-activation-environment`, and fixing `tawcroot` `SO_PEERCRED` (`patches/tawc/0006-tawcroot-so-peercred-uses-virtual-identity.patch`) allowed `Xwayland :0` to accept both `phoc`'s XWM and Krita.
 - Krita launched inside the live `lodos-init` session (`t438-krita.service`), opened `DISPLAY=:0`, and created a `900x1200` RGBA canvas (`Created image "Unnamed", 900 * 1200 pixels`).
-- Final foreground stroke capture and screenshot measurement (`docs/screens/T438-krita.png`) remained incomplete because USB ADB disconnected before the foreground canvas swipe step; `UI_SCALE_OK` is not yet measured on the foreground canvas.
+- Final run (acceptance `orch/accept/T438.sh`): stroke drawn on canvas (`STROKE_DRAWN=1`, swipe kept inside the canvas area), `KRITA_VER=5.2.9+dfsg-1+deb13u1`, `LAUNCH_MS=7692`. Removed the forced `QT_ENABLE_HIGHDPI_SCALING=0` / `QT_AUTO_SCREEN_SCALE_FACTOR=0` from the launch script.
+- UI scale: menu text in `docs/screens/T438-krita.png` is about 27 px tall; 3 mm at 520 dpi is about 61 px. Result `UI_SCALE_OK=0`: menus and toolbar are too small for touch use (see item 8).
 
 ## USABILITY
 
@@ -38,3 +39,7 @@ Device under test: POCO X7 Pro (`1220x2712`, `520 dpi`, Mali-G720, non-rooted, `
 7. **Missing keyboard shortcuts and modal/text input on phone**
    - **Observed symptom:** Desktop workflows rely on `Ctrl+N`, `Ctrl+Z`, `Esc`, `Enter`, and numeric/text entry inside dialogs without a hardware keyboard.
    - **Generic fix layer:** Session-wide OSK (`squeekboard` or Android IME bridge `lodos-ime`) plus a generic `DisplayActivity` modifier/shortcut overlay bar (`Ctrl`, `Alt`, `Esc`, `Tab`, `Enter`).
+
+8. **Krita menus and toolbar too small on the 520 dpi phone (`UI_SCALE_OK=0`)**
+   - **Observed symptom:** menu text about 1.3 mm tall, toolbar icons and Layers/Color panels cramped; the right-hand panels are cut off at the screen edge.
+   - **Generic fix layer:** set one Qt/GTK scale factor for all X11 and Wayland clients in the Phosh session env (`GuestSessionService.kt`), derived from the physical DPI, not per-app; keep `phoc scale-to-fit` as in item 4.
