@@ -137,6 +137,8 @@ done'
   mkdir -p "$RFS/etc/systemd/system/lodos-game.target.wants"
   ln -sfn /etc/systemd/system/lodos-game.service "$RFS/etc/systemd/system/lodos-game.target.wants/lodos-game.service"
   bash "$ROOT/scripts/install-gamecenter.sh" "$RFS"
+  bash "$ROOT/scripts/install-sudo-shim.sh" "$RFS"
+  printf 'lodos\n' > "$RFS/etc/hostname"
   # T344: non-root guest user (uid/gid 1000) for desktop sessions/apps; setup/apt keeps fake root.
   "$0" run /bin/sh -c '
 set -e

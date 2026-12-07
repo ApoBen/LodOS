@@ -13,6 +13,10 @@ object GuestUserSetup {
     const val UID = GuestLaunch.GUEST_UID
     const val GID = GuestLaunch.GUEST_GID
     const val HOME = GuestLaunch.GUEST_HOME
+    const val HOSTNAME = GuestLaunch.GUEST_HOSTNAME
+    private const val BASH_PS1_FALLBACK_MARKER = "# lodos-hostname"
+    private const val BASH_PS1_FALLBACK_LINE =
+        "[ -n \"\${PS1:-}\" ] && [ -n \"\${HOSTNAME:-}\" ] && PS1=\"\${PS1//\\\\h/\${HOSTNAME}}\" $BASH_PS1_FALLBACK_MARKER"
 
     /** Guest-side shell fragment mirroring `scripts/pc-guest.sh` setup (T344). */
     val ENSURE_USER_SHELL_SCRIPT: String = """
@@ -56,6 +60,44 @@ object GuestUserSetup {
                     val dst = File(homeDir, src.name)
                     if (!dst.exists()) src.copyTo(dst, overwrite = false)
                 }
+        }
+    }
+
+    /**
+     * T459: Set `/etc/hostname` to `lodos`, update `LXC_NAME` in `/etc/hosts`, and ensure bash PS1
+     * falls back from `\h` to `$HOSTNAME` when running under proot (where kernel nodename stays `localhost`).
+     */
+    fun ensureHostname(rootfs: File) {
+        val etcDir = File(rootfs, "etc")
+        if (etcDir.isDirectory) {
+            File(etcDir, "hostname").apply {
+                writeText("$HOSTNAME\n")
+                setReadable(true, false)
+            }
+            val hosts = File(etcDir, "hosts")
+            if (hosts.isFile) {
+                val text = hosts.readText()
+                var updated = text.replace("LXC_NAME", HOSTNAME)
+                if (!updated.lines().any { it.startsWith("127.0.1.1") }) {
+                    val prefix = if (updated.isEmpty() || updated.endsWith("\n")) "" else "\n"
+                    updated = "$updated${prefix}127.0.1.1\t$HOSTNAME\n"
+                }
+                if (updated != text) {
+                    hosts.writeText(updated)
+                    hosts.setReadable(true, false)
+                }
+            }
+        }
+        for (rcRel in listOf("etc/bash.bashrc", "etc/skel/.bashrc", "home/lodos/.bashrc", "root/.bashrc")) {
+            val rc = File(rootfs, rcRel)
+            if (rc.isFile) {
+                val content = rc.readText()
+                if (BASH_PS1_FALLBACK_MARKER !in content) {
+                    val prefix = if (content.isEmpty() || content.endsWith("\n")) "" else "\n"
+                    rc.appendText("$prefix$BASH_PS1_FALLBACK_LINE\n")
+                    rc.setReadable(true, false)
+                }
+            }
         }
     }
 

@@ -95,6 +95,7 @@ class GuestLaunchTest {
     @Test fun defaultEnv() {
         val e = GuestLaunch.buildEnv(spec())
         assertEquals("/root", e["HOME"])
+        assertEquals("lodos", e["HOSTNAME"])
         assertEquals("C.UTF-8", e["LANG"])
         assertEquals("/run/lodos", e["XDG_RUNTIME_DIR"])
         assertEquals("wayland-0", e["WAYLAND_DISPLAY"])

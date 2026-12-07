@@ -80,6 +80,7 @@ object GuestLaunch {
     const val GUEST_UID = 1000
     const val GUEST_GID = 1000
     const val GUEST_HOME = "/home/lodos"
+    const val GUEST_HOSTNAME = "lodos"
 
     private val PKG_BINS = setOf("apt", "apt-get", "apt-cache", "dpkg", "dpkg-deb", "dpkg-query")
     private val SHELL_BINS = setOf("sh", "bash", "dash")
@@ -197,6 +198,7 @@ object GuestLaunch {
             "HOME" to id.home,
             "USER" to id.user,
             "LOGNAME" to id.user,
+            "HOSTNAME" to GUEST_HOSTNAME,
             "PATH" to GUEST_PATH,
             "TERM" to "xterm",
             "LANG" to "C.UTF-8",

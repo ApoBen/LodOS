@@ -58,4 +58,28 @@ class GuestUserSetupTest {
         assertTrue(patched.contains("ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos-host/wayland-0"))
         assertEquals(patched, GuestUserSetup.patchPhocUnitForNonRoot(patched))
     }
+
+    @Test fun ensureHostnameWritesLodosUpdatesHostsAndAddsBashFallbackIdempotently() {
+        val rootfs = Files.createTempDirectory("guest-hostname").toFile()
+        File(rootfs, "etc").mkdirs()
+        File(rootfs, "home/lodos").mkdirs()
+        File(rootfs, "root").mkdirs()
+        File(rootfs, "etc/hostname").writeText("LXC_NAME\n")
+        File(rootfs, "etc/hosts").writeText("127.0.1.1\tLXC_NAME\n127.0.0.1\tlocalhost\n")
+        File(rootfs, "etc/bash.bashrc").writeText("PS1='\\u@\\h:\\w\\$ '\n")
+        File(rootfs, "home/lodos/.bashrc").writeText("PS1='\\u@\\h:\\w\\$ '\n")
+        File(rootfs, "root/.bashrc").writeText("# root\n")
+
+        GuestUserSetup.ensureHostname(rootfs)
+        assertEquals("lodos\n", File(rootfs, "etc/hostname").readText())
+        assertTrue(File(rootfs, "etc/hosts").readText().contains("127.0.1.1\tlodos"))
+        assertFalse(File(rootfs, "etc/hosts").readText().contains("LXC_NAME"))
+        assertTrue(File(rootfs, "etc/bash.bashrc").readText().contains("lodos-hostname"))
+        assertTrue(File(rootfs, "home/lodos/.bashrc").readText().contains("lodos-hostname"))
+        assertTrue(File(rootfs, "root/.bashrc").readText().contains("lodos-hostname"))
+
+        val before = File(rootfs, "home/lodos/.bashrc").readText()
+        GuestUserSetup.ensureHostname(rootfs)
+        assertEquals(before, File(rootfs, "home/lodos/.bashrc").readText())
+    }
 }

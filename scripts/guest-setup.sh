@@ -82,4 +82,8 @@ for spec in \
   fi
 done
 $R 'ln -sfn /etc/systemd/system/lodos-game.service /etc/systemd/system/lodos-game.target.wants/lodos-game.service'
+$R 'printf "lodos\n" > /etc/hostname; rm -f /usr/bin/sudo /usr/bin/pkexec'
+adb -s "$SERIAL" push "$PWD/guest/sudo/sudo" "$L/rootfs/debian/usr/local/bin/sudo" >/dev/null
+adb -s "$SERIAL" push "$PWD/guest/sudo/sudo" "$L/rootfs/debian/usr/local/bin/pkexec" >/dev/null
+$R 'chmod 755 /usr/local/bin/sudo /usr/local/bin/pkexec'
 echo "guest-setup done: cfg $((t1-t0))s, pkgs $((t2-t1))s"

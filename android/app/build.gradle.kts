@@ -325,6 +325,21 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.con
     dependsOn(stageGameCenterAssets)
 }
 
+// T459: bundle guest/sudo shim into APK assets so GuestSessionService installs it into rootfs.
+val sudoSrc = rootProject.projectDir.parentFile.resolve("guest/sudo")
+val sudoAssetsOut = layout.buildDirectory.dir("generated/lodosSudo")
+val stageSudoAssets by tasks.registering(Sync::class) {
+    into(sudoAssetsOut.map { it.dir("sudo") })
+    from(sudoSrc) {
+        exclude("**/__pycache__/**", "**/*.pyc")
+    }
+}
+
+android.sourceSets.getByName("main").assets.srcDir(sudoAssetsOut)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(stageSudoAssets)
+}
+
 dependencies {
     implementation(project(":winlator"))
     implementation("com.github.termux.termux-app:terminal-view:v0.118.0")

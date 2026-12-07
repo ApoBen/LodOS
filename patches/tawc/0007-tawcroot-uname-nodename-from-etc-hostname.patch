@@ -1,0 +1,79 @@
+diff --git a/tawcroot/src/syscalls_control.c b/tawcroot/src/syscalls_control.c
+index 7f887cc8..0bd24f3d 100644
+--- a/tawcroot/src/syscalls_control.c
++++ b/tawcroot/src/syscalls_control.c
+@@ -33,11 +33,15 @@
+ 
+ #include "dispatch.h"
+ #include "errno_neg.h"
++#include "path.h"
++#include "path_scratch.h"
+ #include "raw_sys.h"
+ #include "sigalt.h"
+ #include "signal_shadow.h"
+ #include "syscalls_control.h"
+ #include "sysnr.h"
++#include "tawc_string.h"
++#include "tawc_uapi.h"
+ #include "usercopy.h"
+ 
+ #ifndef PR_GET_SECCOMP
+@@ -468,8 +472,58 @@ static long handle_alarm(const tawcroot_syscall_args *args, ucontext_t *uc)
+ }
+ #endif
+ 
++static long handle_uname(const tawcroot_syscall_args *args, ucontext_t *uc)
++{
++	(void)uc;
++	if (!args->a) return TAWC_EFAULT;
++	/* Linux new_utsname: six 65-byte NUL-terminated fields; f[1] is nodename. */
++	struct { char f[6][65]; } uts;
++	memset(&uts, 0, sizeof uts);
++	long rv = TAWC_RAW(TAWC_SYS_uname, (long)&uts, 0, 0, 0, 0, 0);
++	if (rv < 0) return rv;
++
++	if (tawcroot_rootfs_fd >= 0) {
++		TAWCROOT_PATH_SCRATCH_AUTO(scratch);
++		char *suffix = scratch->buf[0];
++		tawcroot_path_result pr = tawcroot_path_translate(
++			"/etc/hostname", suffix, TAWCROOT_PATH_SCRATCH_SIZE,
++			TAWCROOT_PATH_FOLLOW, TAWCROOT_PATH_INTENT_READ);
++		if (pr.err == 0 && pr.base_fd >= 0) {
++			const char *p = suffix[0] ? suffix : ".";
++			long fd = tawc_openat(pr.base_fd, p,
++					      O_RDONLY | O_CLOEXEC, 0);
++			if (fd >= 0) {
++				char hbuf[65];
++				long nr = tawc_read((int)fd, hbuf, sizeof hbuf - 1);
++				tawc_close((int)fd);
++				if (nr > 0) {
++					long start = 0;
++					while (start < nr &&
++					       (hbuf[start] == ' ' || hbuf[start] == '\t'))
++						start++;
++					long end = start;
++					while (end < nr && hbuf[end] != '\n' &&
++					       hbuf[end] != '\r' && hbuf[end] != ' ' &&
++					       hbuf[end] != '\t' && hbuf[end] != '\0')
++						end++;
++					if (end > start) {
++						size_t hlen = (size_t)(end - start);
++						if (hlen > 64) hlen = 64;
++						memset(uts.f[1], 0, sizeof uts.f[1]);
++						memcpy(uts.f[1], hbuf + start, hlen);
++					}
++				}
++			}
++		}
++	}
++
++	long cr = tawc_copy_to_guest((void *)(uintptr_t)args->a, &uts, sizeof uts);
++	return cr < 0 ? cr : 0;
++}
++
+ void tawcroot_control_register(void)
+ {
++	tawcroot_dispatch_install(TAWC_SYS_uname,           handle_uname);
+ 	tawcroot_dispatch_install(TAWC_SYS_seccomp,         handle_seccomp);
+ 	tawcroot_dispatch_install(TAWC_SYS_prctl,           handle_prctl);
+ 	tawcroot_dispatch_install(TAWC_SYS_rt_sigaction,    handle_rt_sigaction);

@@ -486,6 +486,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 16:55 coord: T460: user uses own Steam account (logs in on phone), first test game Blasphemous 1.
+- 12-07 16:45 coord: user wants Steam + Game Center auto-detect -> T460 (vendor GameNative SteamService+JavaSteam unchanged, login by user, library/download, bridge list-steam to Game Center, launch via GameNative steam emu). deps T447.
 - 12-07 16:25 coord: user wants Steam today -> order T453 -> T459 (sudo/apt) -> T447 (Game Center launch) -> T449 -> T389 -> rest (deps rewired; T447 no longer waits T389).
 - 12-07 16:09 coord: phone replugged, PAUSE removed; T453 a1 still running.
 - 12-07 16:10 coord: user bug: apt fails in desktop terminal (uid 1000, no sudo, unknown password), prompt lodos@localhost -> T459 (passwordless sudo via root-exec socket bridge -> GuestLaunch ROOT, hostname lodos). Workaround: Android "Linux Terminal" icon = fake root.

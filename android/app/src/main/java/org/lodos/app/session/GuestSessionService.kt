@@ -342,6 +342,33 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             },
         )
     }
+    private val rootExecServer by lazy {
+        org.lodos.app.guest.RootExecSocketServer(
+            socketFile = File(filesDir, "run/${org.lodos.app.guest.RootExecProtocol.SOCKET_NAME}"),
+            pathsProvider = {
+                val sdcard = StorageAccess.sdcardPathOrNull(
+                    if (hasExternalStorageAccess()) StorageAccess.State.GRANTED else StorageAccess.State.NONE,
+                    Environment.getExternalStorageDirectory().absolutePath,
+                )
+                org.lodos.app.guest.GuestPaths(
+                    nativeLibDir = applicationInfo.nativeLibraryDir,
+                    filesDir = filesDir.absolutePath,
+                    rootfsDir = File(filesDir, "rootfs").absolutePath,
+                    runDir = File(filesDir, "run").apply { mkdirs() }.absolutePath,
+                    tmpDir = File(cacheDir, "proot-tmp").apply { mkdirs() }.absolutePath,
+                    sdcard = sdcard,
+                    shmDir = File(filesDir, "shm").apply { mkdirs() }.absolutePath,
+                )
+            },
+            extraBindsProvider = {
+                listOfNotNull(
+                    File(filesDir, DesktopLaunchPlan.DISPLAY_DIR_NAME)
+                        .takeIf { it.isDirectory }
+                        ?.let { it.absolutePath to DesktopLaunchPlan.GUEST_DISPLAY_DIR },
+                )
+            },
+        )
+    }
     lateinit var controller: SessionController
         private set
     private val listener: (SessionState) -> Unit = { s -> onState(s) }
@@ -370,6 +397,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 controller.stop()
                 fpsAutoController?.stop()
                 fpsAutoController = null
+                rootExecServer.close()
                 gameLaunchServer.close()
                 audioBridge.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -413,7 +441,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     override fun onDestroy() {
         controller.removeListener(listener)
-        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); fpsAutoController?.stop(); gameLaunchServer.close(); audioBridge.stop() }
+        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); fpsAutoController?.stop(); rootExecServer.close(); gameLaunchServer.close(); audioBridge.stop() }
         worker.shutdown()
         super.onDestroy()
     }
@@ -531,6 +559,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 is DesktopLaunchPlan.Step.WaitForSocket -> {
                     if (!DesktopLaunchPlan.awaitSocket(step.socket, step.timeoutMs)) {
                         controller.fail("display socket timeout: ${step.socket.name}")
+                        rootExecServer.close()
                         gameLaunchServer.close()
                         audioBridge.stop()
                         return
@@ -538,6 +567,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     audioBridge.start()
                     runCatching { gameLaunchServer.start() }
                         .onFailure { Log.w(TAG, "game launch bridge start failed: ${it.message}") }
+                    runCatching { rootExecServer.start() }
+                        .onFailure { Log.w(TAG, "root-exec bridge start failed: ${it.message}") }
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
@@ -561,6 +592,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         } catch (t: Throwable) {
             Log.e(TAG, "start failed", t)
             controller.fail("desktop start: ${t.message ?: t.javaClass.simpleName}")
+            rootExecServer.close()
             gameLaunchServer.close()
             audioBridge.stop()
         }
@@ -687,6 +719,11 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         // T347: idempotently ensure non-root desktop user lodos (uid/gid 1000, HOME=/home/lodos) exists on upgrade.
         runCatching { org.lodos.app.guest.GuestUserSetup.ensureLodosUser(rootfs) }
             .onFailure { Log.w(TAG, "lodos user setup failed", it) }
+        // T459: ensure guest hostname is "lodos" and sudo/pkexec shims replace /usr/bin/sudo.
+        runCatching { org.lodos.app.guest.GuestUserSetup.ensureHostname(rootfs) }
+            .onFailure { Log.w(TAG, "hostname setup failed", it) }
+        runCatching { installSudoShimIntoRootfs(rootfs) }
+            .onFailure { Log.w(TAG, "sudo shim install failed", it) }
         // T254/T347: Turkish XDG dirs in /home/lodos, linked to /sdcard when bound; Files sidebar gets "Telefon"
         runCatching { HomeLinks.apply(File(rootfs, "home/lodos"), storage) }
             .onFailure { Log.w(TAG, "home dirs setup failed", it) }
@@ -750,36 +787,45 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }
     }
 
+    private fun copyAssetToRootfs(assetPath: String, dest: File, executable: Boolean) {
+        dest.parentFile?.let { p ->
+            p.mkdirs()
+            p.setReadable(true, false)
+            p.setExecutable(true, false)
+        }
+        assets.open(assetPath).use { input ->
+            dest.outputStream().use { output -> input.copyTo(output) }
+        }
+        dest.setReadable(true, false)
+        if (executable) dest.setExecutable(true, false)
+    }
+
+    /** Sync bundled guest/sudo shim into /usr/local/bin/{sudo,pkexec} and drop /usr/bin/sudo. */
+    private fun installSudoShimIntoRootfs(rootfs: File) {
+        copyAssetToRootfs("sudo/sudo", File(rootfs, "usr/local/bin/sudo"), executable = true)
+        copyAssetToRootfs("sudo/sudo", File(rootfs, "usr/local/bin/pkexec"), executable = true)
+        File(rootfs, "usr/bin/sudo").takeIf { it.exists() }?.delete()
+        File(rootfs, "usr/bin/pkexec").takeIf { it.exists() }?.delete()
+    }
+
     /** Sync bundled guest/gamecenter files from APK assets into the guest rootfs. */
     private fun installGameCenterIntoRootfs(rootfs: File) {
-        fun copyAsset(assetPath: String, dest: File, executable: Boolean) {
-            dest.parentFile?.let { p ->
-                p.mkdirs()
-                p.setReadable(true, false)
-                p.setExecutable(true, false)
-            }
-            assets.open(assetPath).use { input ->
-                dest.outputStream().use { output -> input.copyTo(output) }
-            }
-            dest.setReadable(true, false)
-            if (executable) dest.setExecutable(true, false)
-        }
         val pkgDir = File(rootfs, "opt/lodos-gamecenter/lodos_gamecenter")
         pkgDir.parentFile?.apply { mkdirs(); setReadable(true, false); setExecutable(true, false) }
         pkgDir.apply { mkdirs(); setReadable(true, false); setExecutable(true, false) }
         assets.list("gamecenter/lodos_gamecenter")?.forEach { name ->
             if (name.endsWith(".py")) {
-                copyAsset("gamecenter/lodos_gamecenter/$name", File(pkgDir, name), executable = false)
+                copyAssetToRootfs("gamecenter/lodos_gamecenter/$name", File(pkgDir, name), executable = false)
             }
         }
-        copyAsset("gamecenter/lodos-gamecenter", File(rootfs, "usr/local/bin/lodos-gamecenter"), executable = true)
-        copyAsset("gamecenter/lodos-launch-game", File(rootfs, "usr/local/bin/lodos-launch-game"), executable = true)
-        copyAsset(
+        copyAssetToRootfs("gamecenter/lodos-gamecenter", File(rootfs, "usr/local/bin/lodos-gamecenter"), executable = true)
+        copyAssetToRootfs("gamecenter/lodos-launch-game", File(rootfs, "usr/local/bin/lodos-launch-game"), executable = true)
+        copyAssetToRootfs(
             "gamecenter/data/org.lodos.GameCenter.desktop",
             File(rootfs, "usr/share/applications/org.lodos.GameCenter.desktop"),
             executable = false,
         )
-        copyAsset(
+        copyAssetToRootfs(
             "gamecenter/data/org.lodos.GameCenter.svg",
             File(rootfs, "usr/share/icons/hicolor/scalable/apps/org.lodos.GameCenter.svg"),
             executable = false,
@@ -868,6 +914,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         if (s is SessionState.Stopped || s is SessionState.Failed) {
             fpsAutoController?.stop()
             fpsAutoController = null
+            rootExecServer.close()
             gameLaunchServer.close()
             audioBridge.stop()
             if (s is SessionState.Failed) publishInstall(installProgress.fail(s.reason))

@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+"""Passwordless root-exec shim for /usr/local/bin/sudo and /usr/local/bin/pkexec."""
+
+from __future__ import annotations
+
+import array
+import json
+import os
+import shlex
+import signal
+import socket
+import sys
+from typing import Mapping, Sequence
+
+DEFAULT_SOCKET_PATH = "/run/lodos/root-exec.sock"
+PROTOCOL_VERSION = 1
+
+ENV_WHITELIST = frozenset({
+    "TERM", "COLORTERM",
+    "LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES", "TZ",
+    "DEBIAN_FRONTEND", "DEBCONF_NONINTERACTIVE_SEEN", "APT_LISTCHANGES_FRONTEND",
+    "http_proxy", "https_proxy", "ftp_proxy", "no_proxy",
+    "HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "NO_PROXY",
+    "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS",
+    "COLUMNS", "LINES",
+    "EDITOR", "VISUAL", "PAGER",
+})
+
+FORWARDED_SIGNALS = tuple(
+    s for s in (
+        getattr(signal, "SIGINT", None),
+        getattr(signal, "SIGTERM", None),
+        getattr(signal, "SIGHUP", None),
+        getattr(signal, "SIGQUIT", None),
+        getattr(signal, "SIGWINCH", None),
+    )
+    if s is not None
+)
+
+
+class ShimUsageError(Exception):
+    def __init__(self, message: str, code: int = 1) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def _is_root_target(value: str) -> bool:
+    return value in ("root", "0")
+
+
+def parse_args(argv0: str, args: Sequence[str]) -> list[str]:
+    """Parse sudo or pkexec flags and return the command argv to run as root."""
+    prog = os.path.basename(argv0) or "sudo"
+    i = 0
+    n = len(args)
+    login_shell = False
+    shell_mode = False
+
+    if prog == "pkexec":
+        while i < n:
+            arg = args[i]
+            if arg == "--":
+                i += 1
+                break
+            if arg in ("--disable-internal-agent", "--keep-cwd"):
+                i += 1
+            elif arg == "--user":
+                if i + 1 >= n:
+                    raise ShimUsageError("pkexec: --user requires an argument")
+                if not _is_root_target(args[i + 1]):
+                    raise ShimUsageError(f"pkexec: only root target user is supported (got {args[i + 1]})")
+                i += 2
+            elif arg.startswith("--user="):
+                u = arg.split("=", 1)[1]
+                if not _is_root_target(u):
+                    raise ShimUsageError(f"pkexec: only root target user is supported (got {u})")
+                i += 1
+            elif arg in ("-h", "--help"):
+                raise ShimUsageError("usage: pkexec [--user root] COMMAND [ARGS...]", code=0)
+            elif arg == "--version":
+                raise ShimUsageError("lodos-pkexec 1.0", code=0)
+            elif arg.startswith("-"):
+                raise ShimUsageError(f"pkexec: unsupported option: {arg}")
+            else:
+                break
+        cmd = list(args[i:])
+        if not cmd:
+            raise ShimUsageError("usage: pkexec [--user root] COMMAND [ARGS...]")
+        return cmd
+
+    while i < n:
+        arg = args[i]
+        if arg == "--":
+            i += 1
+            break
+        if not arg.startswith("-") or arg == "-":
+            break
+        if arg in ("-h", "--help"):
+            raise ShimUsageError("usage: sudo [-EHiKknSs] [-u root] COMMAND [ARGS...]", code=0)
+        if arg in ("-V", "--version"):
+            raise ShimUsageError("lodos-sudo 1.0", code=0)
+        if arg in ("--preserve-env", "--non-interactive", "--set-home", "--stdin"):
+            i += 1
+            continue
+        if arg == "--login":
+            login_shell = True
+            i += 1
+            continue
+        if arg == "--shell":
+            shell_mode = True
+            i += 1
+            continue
+        if arg.startswith("--user="):
+            u = arg.split("=", 1)[1]
+            if not _is_root_target(u):
+                raise ShimUsageError(f"sudo: only root target user is supported (got {u})")
+            i += 1
+            continue
+        if arg.startswith("--group="):
+            g = arg.split("=", 1)[1]
+            if not _is_root_target(g):
+                raise ShimUsageError(f"sudo: only root target group is supported (got {g})")
+            i += 1
+            continue
+        if arg.startswith("--prompt="):
+            i += 1
+            continue
+        if arg.startswith("--"):
+            raise ShimUsageError(f"sudo: unsupported option: {arg}")
+
+        # Short options (possibly bundled, e.g. -ni or -u root).
+        j = 1
+        while j < len(arg):
+            ch = arg[j]
+            if ch in ("E", "H", "K", "k", "n", "S", "b"):
+                j += 1
+            elif ch == "i":
+                login_shell = True
+                j += 1
+            elif ch == "s":
+                shell_mode = True
+                j += 1
+            elif ch == "u":
+                val = arg[j + 1:] if j + 1 < len(arg) else (args[i + 1] if i + 1 < n else None)
+                if val is None:
+                    raise ShimUsageError("sudo: -u requires an argument")
+                if not _is_root_target(val):
+                    raise ShimUsageError(f"sudo: only root target user is supported (got {val})")
+                if j + 1 >= len(arg):
+                    i += 1
+                break
+            elif ch == "g":
+                val = arg[j + 1:] if j + 1 < len(arg) else (args[i + 1] if i + 1 < n else None)
+                if val is None:
+                    raise ShimUsageError("sudo: -g requires an argument")
+                if not _is_root_target(val):
+                    raise ShimUsageError(f"sudo: only root target group is supported (got {val})")
+                if j + 1 >= len(arg):
+                    i += 1
+                break
+            elif ch in ("p", "C", "c"):
+                if j + 1 >= len(arg):
+                    if i + 1 >= n:
+                        raise ShimUsageError(f"sudo: -{ch} requires an argument")
+                    i += 1
+                break
+            else:
+                raise ShimUsageError(f"sudo: unsupported option: -{ch}")
+        i += 1
+
+    cmd = list(args[i:])
+    if login_shell or shell_mode:
+        shell_cmd = ["/bin/bash", "-l"] if login_shell else ["/bin/bash"]
+        if cmd:
+            shell_cmd += ["-c", shlex.join(cmd)]
+        return shell_cmd
+    if not cmd:
+        raise ShimUsageError("usage: sudo [-EHiKknSs] [-u root] COMMAND [ARGS...]")
+    return cmd
+
+
+def filter_env(environ: Mapping[str, str]) -> dict[str, str]:
+    """Return only whitelisted environment variables without NUL bytes."""
+    out: dict[str, str] = {}
+    for k in sorted(environ):
+        if k not in ENV_WHITELIST:
+            continue
+        v = environ[k]
+        if "\x00" in k or "\x00" in v:
+            continue
+        out[k] = v
+    return out
+
+
+def build_request_payload(cmd: Sequence[str], cwd: str, env: Mapping[str, str]) -> bytes:
+    """Serialize the root-exec request JSON line."""
+    obj = {
+        "v": PROTOCOL_VERSION,
+        "argv": list(cmd),
+        "cwd": cwd,
+        "env": dict(env),
+    }
+    return (json.dumps(obj, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def _prepare_stdio_fds() -> tuple[list[int], list[int]]:
+    fds: list[int] = []
+    temps: list[int] = []
+    for target, mode in ((0, os.O_RDONLY), (1, os.O_WRONLY), (2, os.O_WRONLY)):
+        try:
+            os.fstat(target)
+            fds.append(target)
+        except OSError:
+            null_fd = os.open("/dev/null", mode)
+            fds.append(null_fd)
+            temps.append(null_fd)
+    return fds, temps
+
+
+def run_remote(
+    cmd: Sequence[str],
+    cwd: str,
+    env: Mapping[str, str],
+    socket_path: str = DEFAULT_SOCKET_PATH,
+) -> int:
+    """Send cmd+cwd+env+stdio fds to RootExecSocketServer, forward signals, return exit code."""
+    payload = build_request_payload(cmd, cwd, env)
+    fds, temp_fds = _prepare_stdio_fds()
+    prev_handlers: dict[int, object] = {}
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        sock.connect(socket_path)
+        sock.sendmsg(
+            [payload],
+            [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", fds))],
+        )
+        for fd in temp_fds:
+            os.close(fd)
+        temp_fds.clear()
+
+        def _forward_signal(signum: int, _frame: object) -> None:
+            sig_msg = (json.dumps({"v": PROTOCOL_VERSION, "sig": int(signum)}, separators=(",", ":")) + "\n").encode("utf-8")
+            try:
+                sock.sendall(sig_msg)
+            except OSError:
+                pass
+
+        for sig in FORWARDED_SIGNALS:
+            try:
+                prev_handlers[sig] = signal.getsignal(sig)
+                signal.signal(sig, _forward_signal)
+            except (OSError, ValueError):
+                pass
+
+        buf = b""
+        while b"\n" not in buf:
+            chunk = sock.recv(4096)
+            if not chunk:
+                break
+            buf += chunk
+            if len(buf) > 65536:
+                print("sudo: invalid oversized response from root-exec server", file=sys.stderr)
+                return 1
+
+        if b"\n" not in buf:
+            print("sudo: root-exec server closed connection unexpectedly", file=sys.stderr)
+            return 1
+
+        line = buf.split(b"\n", 1)[0].decode("utf-8", errors="replace")
+        resp = json.loads(line)
+        err = resp.get("error")
+        if isinstance(err, str) and err:
+            print(f"sudo: {err}", file=sys.stderr)
+        code = resp.get("code")
+        return int(code) if isinstance(code, int) and not isinstance(code, bool) else 1
+    except OSError as exc:
+        print(f"sudo: cannot connect to {socket_path}: {exc}", file=sys.stderr)
+        return 1
+    except (ValueError, json.JSONDecodeError) as exc:
+        print(f"sudo: protocol error: {exc}", file=sys.stderr)
+        return 1
+    finally:
+        for fd in temp_fds:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        for sig, handler in prev_handlers.items():
+            try:
+                signal.signal(sig, handler)
+            except (OSError, ValueError):
+                pass
+        sock.close()
+
+
+def main(argv: Sequence[str] | None = None, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
+    full_argv = list(sys.argv if argv is None else argv)
+    argv0 = full_argv[0] if full_argv else "sudo"
+    try:
+        cmd = parse_args(argv0, full_argv[1:])
+    except ShimUsageError as exc:
+        out = sys.stdout if exc.code == 0 else sys.stderr
+        print(str(exc), file=out)
+        return exc.code
+
+    if os.geteuid() == 0 and not os.path.exists(socket_path):
+        os.execvp(cmd[0], cmd)
+
+    try:
+        cwd = os.getcwd()
+    except OSError:
+        cwd = "/"
+    if not cwd.startswith("/"):
+        cwd = "/"
+
+    return run_remote(cmd, cwd, filter_env(os.environ), socket_path=socket_path)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
