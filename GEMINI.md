@@ -26,3 +26,6 @@ files: <paths>
 issues: <or none>
 ```
 Be terse. No prose essays. Don't claim success you didn't verify; the runner runs the accept script.
+
+## PRIVACY: phone screenshots (user 12-07, HARD RULE)
+Never capture or commit the user's own Android screen (launcher, app drawer, notifications, other apps). Take phone screenshots ONLY with `scripts/lodos-screencap.sh <out.png>`; it refuses (exit 3) unless org.lodos.app is in front. If it refuses, do not fall back to `adb screencap`; fix the launch instead. Before committing any image, look at it: no personal apps, names, messages or notifications.
