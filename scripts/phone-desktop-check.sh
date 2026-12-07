@@ -122,8 +122,10 @@ while (( $(date +%s) <= deadline )); do
     fi
   fi
   if [[ "$TOP" == *"$PKG/.DisplayActivity"* ]] && [[ -n "$PHOC_PID" ]]; then
-    if "${ADB[@]}" shell screencap -p "$REMOTE_DIR/T446-desktop.png" >/dev/null 2>&1 && \
-       "${ADB[@]}" pull "$REMOTE_DIR/T446-desktop.png" docs/screens/T446-desktop.png >/dev/null 2>&1; then
+    sc_rc=0
+    scripts/lodos-screencap.sh docs/screens/T446-desktop.png || sc_rc=$?
+    [[ "$sc_rc" -eq 3 ]] && exit 3
+    if [[ "$sc_rc" -eq 0 ]]; then
       luma=$(python3 - docs/screens/T446-desktop.png <<'PY'
 import sys
 from PIL import Image

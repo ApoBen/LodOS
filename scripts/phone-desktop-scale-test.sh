@@ -109,8 +109,10 @@ while (( $(date +%s) <= deadline )); do
   fi
   if [[ "$TOP" == *"$PKG/.DisplayActivity"* ]] && \
      "${ADB[@]}" shell 'ps -A -o NAME' | tr -d '\r' | grep -qE '(^|/)phosh([[:space:]]|$)'; then
-    if "${ADB[@]}" shell screencap -p "$REMOTE_DIR/T448-desktop.png" >/dev/null 2>&1 && \
-       "${ADB[@]}" pull "$REMOTE_DIR/T448-desktop.png" docs/screens/T448-desktop.png >/dev/null 2>&1; then
+    sc_rc=0
+    scripts/lodos-screencap.sh docs/screens/T448-desktop.png || sc_rc=$?
+    [[ "$sc_rc" -eq 3 ]] && exit 3
+    if [[ "$sc_rc" -eq 0 ]]; then
       luma=$(python3 - docs/screens/T448-desktop.png <<'PY'
 import sys
 from PIL import Image
@@ -135,8 +137,7 @@ done
 
 # Settle slightly for phosh shell icons/panel before final screenshot.
 sleep 2
-"${ADB[@]}" shell screencap -p "$REMOTE_DIR/T448-desktop.png" >/dev/null
-"${ADB[@]}" pull "$REMOTE_DIR/T448-desktop.png" docs/screens/T448-desktop.png >/dev/null
+scripts/lodos-screencap.sh docs/screens/T448-desktop.png
 
 # 3. Inspect SurfaceView pixel size, top black band, and guest phoc wlr-randr mode & scale.
 SURFACE=$("${ADB[@]}" shell "run-as $PKG cat files/display/surface_size" | tr -d '\r\n')

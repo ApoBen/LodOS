@@ -40,6 +40,13 @@ class GameLaunchBridgeTest {
         assertEquals("1", req.env["MANGOHUD"])
     }
 
+    @Test fun parsesSteamAppId() {
+        val ok = GameLaunchBridge.parseAndValidate("""{"exe":"/sdcard/a.exe","steam_appid":1145360}""", prefixes) { true }
+        assertEquals(1145360, ((ok as GameLaunchBridge.ParseResult.Ok).request.steamAppId))
+        val none = GameLaunchBridge.parseAndValidate("""{"exe":"/sdcard/a.exe"}""", prefixes) { true }
+        assertEquals(0, ((none as GameLaunchBridge.ParseResult.Ok).request.steamAppId))
+    }
+
     @Test fun rejectsNonexistentOrBlockedExe() {
         val json = """{"source":"lodos-gamecenter","exe":"/etc/shadow"}"""
         val blocked = GameLaunchBridge.parseAndValidate(json, prefixes) { true }

@@ -47,7 +47,7 @@ JS=$(g 'grep -c "JS ERROR" files/rootfs/tmp/lodos-gnome-shell.log 2>/dev/null ||
 CRASH=0
 [ -n "$(adb logcat -b crash -d 2>/dev/null | grep "$PKG")" ] && CRASH=1
 
-adb exec-out screencap -p > "$OUT"
+scripts/lodos-screencap.sh "$OUT" || exit $?
 echo "GNOME_SHELL_ALIVE=$ALIVE"
 echo "OVERVIEW_JS_ERRORS=${JS:-0}"
 echo "CRASH=$CRASH"

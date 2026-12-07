@@ -209,7 +209,8 @@ while true; do
   fi
   iter_t0=$(date +%s%3N)
   sc_rc=0
-  timeout 10 "${ADB[@]}" exec-out screencap -p >"$OUT/screencap.png" 2>/dev/null || sc_rc=$?
+  timeout 10 scripts/lodos-screencap.sh "$OUT/screencap.png" || sc_rc=$?
+  [[ "$sc_rc" -eq 3 ]] && exit 3
   iter_t1=$(date +%s%3N)
   sc_ms=$((iter_t1 - iter_t0))
   sc_sz=0
@@ -300,8 +301,10 @@ if [[ "$SKIP_COMPOSITOR_RESTART" != 1 && "$aborted" = 0 ]]; then
     done
     if [[ "$restarted" = 1 ]]; then
       sleep 2
-      if timeout 10 "${ADB[@]}" exec-out screencap -p >"$OUT/screencap-restart.png" 2>/dev/null && \
-         [[ -s "$OUT/screencap-restart.png" ]]; then
+      sc_rc=0
+      timeout 10 scripts/lodos-screencap.sh "$OUT/screencap-restart.png" || sc_rc=$?
+      [[ "$sc_rc" -eq 3 ]] && exit 3
+      if [[ "$sc_rc" -eq 0 && -s "$OUT/screencap-restart.png" ]]; then
         COMPOSITOR_RESTART_OK=1
         log_note "compositor restarted cleanly: new phoc=$new_phoc phosh=$new_phosh"
       fi

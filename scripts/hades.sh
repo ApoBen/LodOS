@@ -62,8 +62,7 @@ if "${ADB[@]}" shell "dumpsys activity activities 2>/dev/null | grep -q 'topResu
   "${ADB[@]}" shell am start -W -n org.lodos.app/.GameActivity >/dev/null 2>&1 || true
   sleep 1
 fi
-"${ADB[@]}" shell screencap -p "$REMOTE/T410-hades.png"
-"${ADB[@]}" pull "$REMOTE/T410-hades.png" docs/screens/T410-hades.png >/dev/null
+scripts/lodos-screencap.sh docs/screens/T410-hades.png
 kill "$LOG_PID" 2>/dev/null || true
 wait "$LOG_PID" 2>/dev/null || true
 LOG_PID=

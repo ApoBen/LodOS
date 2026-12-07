@@ -157,4 +157,5 @@
     <string name="main_btn_game_mode">Oyun Modu</string>
     <string name="main_btn_desktop">Linux Masaüstü</string>
     <string name="main_btn_settings">Ayarlar</string>
+    <string name="main_btn_steam">Steam</string>
 </resources>

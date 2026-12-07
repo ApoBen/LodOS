@@ -18,6 +18,7 @@ object GameLaunchBridge {
         val args: List<String>,
         val profileJson: String,
         val env: Map<String, String>,
+        val steamAppId: Int = 0,
     )
 
     sealed class ParseResult {
@@ -97,6 +98,7 @@ object GameLaunchBridge {
                 args = argsList,
                 profileJson = profileObj.toString(),
                 env = envMap,
+                steamAppId = root.optInt("steam_appid", 0).coerceAtLeast(0),
             )
         )
     }

@@ -135,8 +135,7 @@ fi
 [[ "$TOP" == *"$PKG/.MainActivity"* ]] || { echo "Expected MainActivity on top, got: $TOP" >&2; exit 1; }
 [[ "$TOP" != *"DisplayActivity"* ]] || { echo "MainActivity auto-routed to DisplayActivity: $TOP" >&2; exit 1; }
 
-"${ADB[@]}" shell screencap -p "$REMOTE_DIR/T445-menu.png"
-"${ADB[@]}" pull "$REMOTE_DIR/T445-menu.png" docs/screens/T445-menu.png >/dev/null
+scripts/lodos-screencap.sh docs/screens/T445-menu.png
 python3 - docs/screens/T445-menu.png <<'PY'
 import sys
 from PIL import Image, ImageStat
@@ -205,8 +204,10 @@ while (( $(date +%s) <= deadline )); do
     continue
   fi
   "${ADB[@]}" shell pidof "$PKG" >/dev/null || { tail -40 "$TMPDIR/game.log" >&2; echo 'App exited before rendering frame' >&2; exit 1; }
-  if "${ADB[@]}" shell screencap -p "$REMOTE_DIR/T445-game.png" >/dev/null 2>&1 && \
-     "${ADB[@]}" pull "$REMOTE_DIR/T445-game.png" docs/screens/T445-game.png >/dev/null 2>&1; then
+  sc_rc=0
+  scripts/lodos-screencap.sh docs/screens/T445-game.png || sc_rc=$?
+  [[ "$sc_rc" -eq 3 ]] && exit 3
+  if [[ "$sc_rc" -eq 0 ]]; then
     luma=$(python3 - docs/screens/T445-game.png <<'PY'
 import sys
 from PIL import Image

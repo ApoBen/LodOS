@@ -4,6 +4,7 @@
 # T288: Install and test ArtCraft (Rust native aarch64 .deb) in guest + run 1-2 apps, renderer check.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+SCREENCAP="$(pwd)/scripts/lodos-screencap.sh"
 source orch/env.sh
 
 SERIAL=${SERIAL:-${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}}
@@ -100,7 +101,7 @@ fi
 echo "RENDERER=$RENDERER"
 
 # Screenshot
-shot() { adb exec-out screencap -p > "$1"; }
+shot() { ANDROID_SERIAL="$SERIAL" "$SCREENCAP" "$1" || { local rc=$?; [[ $rc -eq 3 ]] && exit 3; return "$rc"; }; }
 X=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
 W=${X%x*}; H=${X#*x}; : "${W:=1220}"; : "${H:=2712}"
 shot docs/screens/T288-artcraft.png || true

@@ -166,10 +166,10 @@ sleep 1
 "${ADB[@]}" shell input tap "$((WM_W / 2))" "$((WM_H * 22 / 100))"
 sleep 2
 
-"${ADB[@]}" exec-out screencap -p > "$OUT/canvas-before.png"
+scripts/lodos-screencap.sh "$OUT/canvas-before.png"
 "${ADB[@]}" shell input swipe "$((WM_W * 35 / 100))" "$((WM_H * 45 / 100))" "$((WM_W * 50 / 100))" "$((WM_H * 55 / 100))" 900
 sleep 2
-"${ADB[@]}" exec-out screencap -p > "$PNG"
+scripts/lodos-screencap.sh "$PNG"
 
 TOP=$(top_activity)
 grep -q 'DisplayActivity' <<<"$TOP" || { echo "DISPLAY_NOT_TOP=$TOP" >&2; exit 1; }

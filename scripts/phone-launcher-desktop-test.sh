@@ -40,6 +40,6 @@ done
 }
 
 sleep 2
-"${ADB[@]}" exec-out screencap -p > "$OUT/T110.png"
+scripts/lodos-screencap.sh "$OUT/T110.png"
 cp "$OUT/T110.png" docs/screens/T110-launcher-phosh.png
 echo "PHONE_LAUNCHER_DESKTOP READY"

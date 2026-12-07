@@ -40,7 +40,7 @@ for _ in $(seq 1 180); do
   sleep 2
 done
 rm -f "$PNG"
-$A exec-out screencap -p > "$PNG"
+scripts/lodos-screencap.sh "$PNG"
 $A logcat -d -s LODOS_DISPLAY LODOS_WL
 
 frames=$($A logcat -d -s LODOS_WL | sed -nE 's/.*present #([0-9]+).*/\1/p' | sort -n | tail -1)

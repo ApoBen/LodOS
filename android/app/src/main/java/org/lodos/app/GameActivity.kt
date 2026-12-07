@@ -252,6 +252,7 @@ class GameActivity : Activity() {
         container.setDXWrapperConfig(launchConfig.dxvkConfigString())
         container.setExecArgs("")
 
+        val steamAppId = intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0)
         val guestExe = if (game != null) {
             val escapedExe = "Z:${game.absolutePath.replace(" ", "\\ ")}"
             val escapedArgs = extraArgs.joinToString(" ") { it.replace(" ", "\\ ") }
@@ -321,6 +322,7 @@ class GameActivity : Activity() {
         }
         io.execute {
             try {
+                if (steamAppId > 0) prepareSteam(context, container, steamAppId)
                 winHandler.start()
                 environment.startEnvironmentComponents()
                 startNs = System.nanoTime()
@@ -333,6 +335,16 @@ class GameActivity : Activity() {
                 Log.e(TAG, "HADES_LAUNCH=0", e)
             }
         }
+    }
+
+    /** Plain (non-real-Steam) GameNative path: swap steam_api(64).dll for the steampipe emu + write steam_settings. */
+    private fun prepareSteam(ctx: Context, container: Container, steamAppId: Int) {
+        app.gamenative.utils.ContainerUtils.current = container
+        val appId = "STEAM_$steamAppId"
+        Log.i("LodosSteam", "STEAM_EMU appid=$steamAppId")
+        Log.i("LodosSteam", "STEAM_EMU dir=${org.lodos.steam.SteamLib.dirOf(steamAppId)}")
+        kotlinx.coroutines.runBlocking { app.gamenative.utils.SteamUtils.replaceSteamApi(ctx, appId) }
+        Log.i("LodosSteam", "STEAM_EMU replaceSteamApi=done")
     }
 
     private fun applyLaunchSettings(

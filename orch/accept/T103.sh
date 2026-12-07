@@ -12,7 +12,7 @@ sleep 3
 ps=$(adb shell 'ps -A -o USER,NAME')
 echo "$ps" | grep -E '^u0_a[0-9]+ +phoc' || { echo "phoc not running as app uid"; echo "$ps" | grep -E 'pho|proot' ; exit 1; }
 echo "$ps" | grep -E '^u0_a[0-9]+ +phosh' || { echo "phosh not running as app uid"; exit 1; }
-adb exec-out screencap -p > /tmp/T103.live.png
+scripts/lodos-screencap.sh /tmp/T103.live.png
 python3 -I - <<'PY'
 from PIL import Image, ImageStat
 im=Image.open('/tmp/T103.live.png').convert('L')

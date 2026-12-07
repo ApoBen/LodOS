@@ -50,7 +50,7 @@ gpu="$base/files/gpu/panvk"
 guest="PROOT_TMP_DIR=$base/cache/proot-tmp PROOT_LOADER=$loader $proot -r $rfs --link2symlink --sysvipc --kill-on-exit -i 1000:1000 -b /dev -b $shm:/dev/shm -b /proc -b /sys -b $run:/run/lodos -b $display:/run/lodos-host -b $gpu:/opt/lodos-gpu/panvk -b $host:/run/lodos/t395-client.sh -w /home/lodos /usr/bin/env HOME=/home/lodos PATH=/usr/local/bin:/usr/bin:/bin"
 
 # Baseline: is the app session itself visible before any client launch?
-"${ADB[@]}" exec-out screencap -p >"$OUT/before.png"
+scripts/lodos-screencap.sh "$OUT/before.png"
 "${ADB[@]}" shell 'dumpsys activity activities | grep topResumedActivity' | tr -d '\r' >"$OUT/before-top.txt"
 "${ADB[@]}" logcat -d -s LODOS_WL LodOS.Session | tr -d '\r' >"$OUT/before.log"
 
@@ -105,7 +105,7 @@ for r in ngl cairo; do
     sleep 1
   done
   sleep 8
-  "${ADB[@]}" exec-out screencap -p >"$OUT/$r.png"
+  scripts/lodos-screencap.sh "$OUT/$r.png"
   "${ADB[@]}" shell 'dumpsys activity activities | grep topResumedActivity' | tr -d '\r' >"$OUT/$r-top.txt"
   "${ADB[@]}" shell run-as "$PKG" cat "files/rootfs/tmp/t395-nautilus-$r.log" 2>/dev/null | tr -d '\r' >"$OUT/$r.log" || true
   "${ADB[@]}" logcat -d -s LODOS_WL LodOS.Session AndroidRuntime | tr -d '\r' >"$OUT/$r-wl.log"

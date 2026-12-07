@@ -155,7 +155,7 @@ sed -e 's|export XDG_RUNTIME_DIR=/run/lodos WAYLAND_DISPLAY=wayland-0|export XDG
 # tawcroot cannot bind single files: stage the scripts in the shared run dir instead.
 [[ "${T394_RUNNER:-tawcroot}" = tawcroot ]] && "${ADB[@]}" shell "run-as $PKG sh -c 'cp $host files/run/t394-client.sh && cp $hostb files/run/t394-client-direct.sh'"
 start_client t394-client.sh "$OUT/pid"
-"${ADB[@]}" exec-out screencap -p >"$OUT/before.png"
+scripts/lodos-screencap.sh "$OUT/before.png"
 "${ADB[@]}" logcat -d -s LODOS_WL LodOS.Session | tr -d '\r' >"$OUT/before.log"
 
 # A run: gtk4-demo -> phoc -> lodos-wl. Presentations are counted from the
@@ -165,7 +165,7 @@ start_client t394-client.sh "$OUT/pid"
 [[ "$PROFILE" = 1 ]] && { top_sample "$OUT/top-a.txt"; sleep 1; }
 swipe_window
 [[ -n "${TOP_PID:-}" ]] && { wait "$TOP_PID" || true; TOP_PID=; }
-"${ADB[@]}" exec-out screencap -p >"$OUT/after.png"
+scripts/lodos-screencap.sh "$OUT/after.png"
 sleep 2
 "${ADB[@]}" logcat -d -s LODOS_WL LodOS.Session | tr -d '\r' >"$OUT/wl.log"
 cp "$OUT/after.png" "$PNG"
@@ -206,12 +206,12 @@ if [[ "$PROFILE" = 1 ]]; then
   "${ADB[@]}" shell run-as "$PKG" sh -c "kill $CLIENT_PID 2>/dev/null || true" >/dev/null 2>&1
   sleep 2
   start_client t394-client-direct.sh "$OUT/pid-b"
-  "${ADB[@]}" exec-out screencap -p >"$OUT/b-before.png"
+  scripts/lodos-screencap.sh "$OUT/b-before.png"
   "${ADB[@]}" logcat -c
   top_sample "$OUT/top-b.txt"; sleep 1
   swipe_window
   [[ -n "${TOP_PID:-}" ]] && { wait "$TOP_PID" || true; TOP_PID=; }
-  "${ADB[@]}" exec-out screencap -p >"$OUT/b-after.png"
+  scripts/lodos-screencap.sh "$OUT/b-after.png"
   sleep 2
   "${ADB[@]}" logcat -d -s LODOS_WL LodOS.Session | tr -d '\r' >"$OUT/wl-b.log"
   "${ADB[@]}" shell run-as "$PKG" cat files/rootfs/tmp/t394-client-b.log | tr -d '\r' >"$OUT/client-b.log"

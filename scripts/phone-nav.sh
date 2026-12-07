@@ -22,7 +22,7 @@ SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1)
 W=${SZ%x*}; H=${SZ#*x}; : "${W:=1220}"; : "${H:=2712}"
 X() { echo $(( $1 * W / 1220 )); }
 Y() { echo $(( $1 * H / 2712 )); }
-shot() { adb exec-out screencap -p > "$1"; }
+shot() { scripts/lodos-screencap.sh "$1" || exit $?; }
 tap() { adb shell input tap "$(X $1)" "$(Y $2)"; }
 swipe() { adb shell input swipe "$(X $1)" "$(Y $2)" "$(X $3)" "$(Y $4)" "$5"; }
 # mean abs gray diff (0-255) of image a vs b, optional vertical region fractions y0 y1

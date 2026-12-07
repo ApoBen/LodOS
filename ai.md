@@ -486,6 +486,10 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 21:00 coord: PRIVACY: 7 screenshots of user Android UI (app drawer T254/T251, notification w/ name in one T389-app-zc) purged from GitHub history (filter-branch in clean clone, force push 193873a->614f33c, same tree); local rebased. Added scripts/lodos-screencap.sh (refuses unless org.lodos in front) + GEMINI rule + T466 (convert 28 scripts). Local branch backup/pre-squash-20261207 still has old objects: NEVER push. User to file GitHub sensitive-data removal for cached views.
+- 12-07 20:35 coord: README EN/TR refreshed (docs/readme/hero.png phone-framed: gameplay+Krita+GameCenter; status table current), pushed 193873a with user OK. Regenerate hero after T456/T460 (scratchpad hero.py logic: PIL phone frames).
+- 12-07 20:30 coord: user sent Gabe follow-up (gameplay jpg). Check replies each session.
+- 12-07 20:25 coord: user keeps GameNative Steam (T460). Drafted Gabe follow-up as reply in Gmail thread (draft, NOT sent; attach T447-game.png): progress since 12-02 + GameNative Steam plan + ask re pressure-vessel w/o userns / ARM contact.
 - 12-07 19:25 coord: user: if T454 a3 fails no a4 (max 3 -> blocked), Steam T460 next (T460 no longer waits T456; T456 after T460).
 - 12-07 19:00 coord: user: Haiku not good enough -> back to agy (Hydrogen via AGY_EASY/HARD), AGY_OFF removed, impl agy on queued tasks; T460/T462/T465 stay opus-lead. HAIKU_OFF not set (haiku only for impl=haiku).
 - 12-07 19:00 coord: T465 + first-run setup (username rename, hostname, optional sudo pw verified host-side), impl opus-lead (wide rename).

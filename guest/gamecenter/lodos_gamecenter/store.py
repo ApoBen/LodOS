@@ -24,6 +24,7 @@ class GameRecord:
     name: str
     exe: str
     args: list[str] = field(default_factory=list)
+    steam_appid: int = 0  # >0: Steam game from the Android bridge (not persisted in library.json)
 
 
 def slugify_game_id(name: str, existing: set[str]) -> str:
@@ -114,7 +115,7 @@ class GameStore:
         return games
 
     def save_games(self, games: list[GameRecord]) -> None:
-        _atomic_write_json(self.library_path, [asdict(g) for g in games])
+        _atomic_write_json(self.library_path, [{k: v for k, v in asdict(g).items() if k != "steam_appid"} for g in games])
 
     def load_profiles(self) -> dict[str, GameCenterProfile]:
         if not self.profiles_path.is_file():

@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
+package org.lodos.app.launcher
+
+import android.os.StatFs
+import app.gamenative.service.SteamService
+import java.io.File
+import org.lodos.steam.SteamLib
+
+object SteamBackendImpl : SteamBackend {
+    private fun g(l: List<SteamLib.Game>) = l.map { SteamBackend.Game(it.appId, it.name) }
+    override fun loggedIn() = SteamService.isLoggedIn
+    override fun owned() = g(SteamLib.ownedGames())
+    override fun installed() = g(SteamLib.installedGames())
+    override fun exeOf(appId: Int) = SteamLib.exeOf(appId)
+    override fun dirOf(appId: Int) = SteamLib.dirOf(appId)
+    override fun dirSize(appId: Int) = SteamLib.dirSize(appId)
+    override fun installSize(appId: Int) = SteamLib.installSize(appId)
+    override fun freeBytes(appId: Int): Long {
+        var d: File? = File(SteamLib.installRoot())
+        while (d != null && !d.exists()) d = d.parentFile
+        return d?.let { StatFs(it.path).availableBytes } ?: 0L
+    }
+    override fun startInstall(appId: Int) = SteamLib.startInstall(appId)
+    override fun progress(appId: Int) = SteamLib.progress(appId)
+}

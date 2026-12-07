@@ -22,6 +22,7 @@ class GameLaunchSocketServer(
     private val socketFile: File,
     private val allowedPrefixes: List<String>,
     private val onLaunch: (GameLaunchBridge.BridgeRequest) -> Unit,
+    private val steam: SteamBridge = SteamBridge(SteamBackendImpl),
 ) {
     @Volatile private var server: LocalServerSocket? = null
     @Volatile private var boundSocket: LocalSocket? = null
@@ -67,6 +68,12 @@ class GameLaunchSocketServer(
             val line = BufferedReader(InputStreamReader(client.inputStream, StandardCharsets.UTF_8)).readLine()
             if (line == null) {
                 writeResponse(client, ok = false, error = "empty request")
+                return
+            }
+            val cmdReq = if (line.contains("\"cmd\"")) runCatching { JSONObject(line) }.getOrNull() else null
+            if (cmdReq != null && cmdReq.has("cmd")) {
+                client.outputStream.write((steam.handle(cmdReq).toString() + "\n").toByteArray(StandardCharsets.UTF_8))
+                client.outputStream.flush()
                 return
             }
             val res = GameLaunchBridge.parseAndValidate(

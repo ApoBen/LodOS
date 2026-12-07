@@ -215,8 +215,7 @@ top=$("${ADB[@]}" shell dumpsys activity activities | tr -d '\r' | grep topResum
 echo "DISPLAY_ACTIVITY=$([[ "$top" == *"$PKG/org.lodos.app.DisplayActivity"* || "$top" == *"$PKG/.DisplayActivity"* ]] && echo 1 || echo 0)"
 window=0
 if "${ADB[@]}" shell run-as "$PKG" ps -A | grep -E '[w]inecfg|[w]ine64' >/dev/null && ! "${ADB[@]}" shell run-as "$PKG" grep -qE 'could not load kernel32|failed to start wineboot|Assertion.*failed|failed to set .*protection' files/run/T409-wine.log; then
-  "${ADB[@]}" shell screencap -p "$L/T409-wine.png"
-  "${ADB[@]}" pull "$L/T409-wine.png" docs/screens/T409-wine.png >/dev/null
+  scripts/lodos-screencap.sh docs/screens/T409-wine.png
   window=1
 fi
 echo "WINE_WINDOW=$window"

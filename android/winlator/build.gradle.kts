@@ -3,7 +3,14 @@
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
+    id("com.google.devtools.ksp")
+    id("com.google.dagger.hilt.android")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    id("androidx.room")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
+
+room { schemaDirectory("$projectDir/schemas") }
 
 android {
     // Upstream Winlator sources refer to GameNative's app R namespace.
@@ -14,6 +21,7 @@ android {
         minSdk = 29
         buildConfigField("boolean", "MODERN_ANDROID", "false")
         buildConfigField("boolean", "XR_BUILD", "false")
+        buildConfigField("String", "STEAMGRIDDB_API_KEY", "\"\"")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild { cmake { abiFilters += "arm64-v8a" } }
     }
@@ -44,6 +52,30 @@ dependencies {
     implementation("com.github.tony19:logback-android:3.0.0")
     implementation("com.jakewharton.timber:timber:5.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // GameNative Steam stack (versions from GameNative gradle/libs.versions.toml)
+    implementation("io.github.joshuatam:javasteam:1.8.0.1-26-SNAPSHOT")
+    implementation("io.github.joshuatam:javasteam-depotdownloader:1.8.0.1-26-SNAPSHOT")
+    implementation("com.google.protobuf:protobuf-java:4.31.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
+    implementation("androidx.room:room-runtime:2.8.4")
+    implementation("androidx.room:room-ktx:2.8.4")
+    implementation("androidx.room:room-paging:2.8.4")
+    ksp("androidx.room:room-compiler:2.8.4")
+    implementation("com.google.dagger:hilt-android:2.55")
+    ksp("com.google.dagger:hilt-android-compiler:2.55")
+    implementation("commons-io:commons-io:2.18.0")
+    implementation("org.apache.commons:commons-lang3:3.17.0")
+    implementation("commons-validator:commons-validator:1.9.0")
+    implementation("com.squareup.okhttp3:okhttp:5.1.0")
+    implementation("com.squareup.okhttp3:okhttp-coroutines:5.1.0")
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:5.1.0")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.madgag.spongycastle:prov:1.58.0.0")
+    implementation("com.jcraft:jzlib:1.1.3")
+    implementation(platform("androidx.compose:compose-bom:2025.01.01"))
+    implementation("androidx.compose.material3:material3:1.3.1")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("com.materialkolor:material-kolor:2.0.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("org.robolectric:robolectric:4.14.1")

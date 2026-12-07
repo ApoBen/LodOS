@@ -17,7 +17,11 @@ if os.path.isdir("/opt/lodos-gamecenter/lodos_gamecenter"):
 else:
     sys.path.insert(0, ROOT)
 
-from lodos_gamecenter.bridge import BridgeError, DEFAULT_SOCKET_PATH, build_bridge_request, send_launch_request
+from lodos_gamecenter.bridge import (
+    BridgeError, DEFAULT_SOCKET_PATH, build_bridge_request, list_steam_owned, merged_games, send_launch_request,
+    steam_install, steam_progress, steam_status,
+)
+from lodos_gamecenter.store import GameStore
 from lodos_gamecenter.schema import GameCenterProfile, profile_to_launch_args
 
 
@@ -42,14 +46,34 @@ def _load_profile_arg(raw: str | None) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="lodos-launch-game")
-    parser.add_argument("--exe", required=True, help="Windows executable path under /sdcard or app storage")
+    parser.add_argument("--exe", default=None, help="Windows executable path under /sdcard or app storage")
     parser.add_argument("--profile", default=None, help="Profile JSON string or JSON file path")
     parser.add_argument("--name", default=None, help="Display name")
     parser.add_argument("--args", default=None, help="JSON array of executable arguments")
     parser.add_argument("--socket", default=DEFAULT_SOCKET_PATH, help="Unix socket path under /run/lodos")
+    parser.add_argument("--steam-appid", type=int, default=0, help="Launch as Steam game (Android applies Steam emu setup)")
+    parser.add_argument("--list-steam", action="store_true", help="Print Steam games as Game Center lists them")
+    parser.add_argument("--steam-status", action="store_true")
+    parser.add_argument("--steam-owned", action="store_true", help="Print owned Steam games (JSON)")
+    parser.add_argument("--steam-install", type=int, default=0, metavar="APPID")
+    parser.add_argument("--steam-progress", type=int, default=0, metavar="APPID")
     ns = parser.parse_args(argv)
 
     try:
+        if ns.list_steam:
+            for g in merged_games(GameStore(), ns.socket):
+                if g.steam_appid:
+                    print(f"{g.id}\t{g.name}\t{g.exe}")
+            return 0
+        for flag, fn in ((ns.steam_status, lambda: steam_status(ns.socket)),
+                         (ns.steam_owned, lambda: list_steam_owned(ns.socket)),
+                         (ns.steam_install, lambda: steam_install(ns.steam_install, ns.socket)),
+                         (ns.steam_progress, lambda: steam_progress(ns.steam_progress, ns.socket))):
+            if flag:
+                print(json.dumps(fn()))
+                return 0
+        if not ns.exe:
+            parser.error("--exe is required for launch")
         profile_payload = _load_profile_arg(ns.profile)
         extra_args = json.loads(ns.args) if ns.args else []
         if not isinstance(extra_args, list):
@@ -60,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
             name=ns.name,
             args=extra_args,
             source="lodos-gamecenter",
+            steam_appid=ns.steam_appid,
         )
         resp = send_launch_request(req, socket_path=ns.socket)
         print(json.dumps(resp))

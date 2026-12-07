@@ -75,8 +75,7 @@ if [[ "$ready" -ne 1 ]]; then
 fi
 
 sleep 2
-"${ADB[@]}" shell screencap -p "$REMOTE_DIR/T436-vpad.png"
-"${ADB[@]}" pull "$REMOTE_DIR/T436-vpad.png" docs/screens/T436-vpad.png >/dev/null
+scripts/lodos-screencap.sh docs/screens/T436-vpad.png
 
 # Compute landscape screen coordinates (GameActivity locks landscape).
 size=$("${ADB[@]}" shell wm size | sed -nE 's/.*Physical size: ([0-9]+)x([0-9]+).*/\1 \2/p' | head -1 | tr -d '\r')

@@ -12,7 +12,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "guest" / "gamecenter"))
 
 from lodos_gamecenter.app import run_cli  # noqa: E402
-from lodos_gamecenter.bridge import BridgeError, build_bridge_request, launch_game, validate_exe_path  # noqa: E402
+from lodos_gamecenter.bridge import BridgeError, merged_games, steam_progress, build_bridge_request, launch_game, validate_exe_path  # noqa: E402
 from lodos_gamecenter.schema import GameCenterProfile, apply_setting, profile_to_launch_args  # noqa: E402
 from lodos_gamecenter.store import GameStore  # noqa: E402
 
@@ -170,6 +170,59 @@ class GameCenterTests(unittest.TestCase):
                     GameCenterProfile(),
                     socket_path=sock_path,
                 )
+
+    def _fake_steam_server(self, td: str, replies: dict, seen: list):
+        sock_path = Path(td) / "s.sock"
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(str(sock_path))
+        srv.listen(4)
+
+        def _serve() -> None:
+            while True:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:
+                    return
+                with conn:
+                    data = b""
+                    while not data.endswith(b"\n"):
+                        c = conn.recv(4096)
+                        if not c:
+                            break
+                        data += c
+                    req = json.loads(data.decode())
+                    seen.append(req)
+                    conn.sendall((json.dumps(replies.get(req.get("cmd"), {"ok": True})) + "\n").encode())
+
+        threading.Thread(target=_serve, daemon=True).start()
+        return srv, sock_path
+
+    def test_merged_games_and_steam_launch(self) -> None:
+        exe = "/data/user/0/org.lodos.app/files/steam/220/g.exe"
+        replies = {
+            "list-steam": {"ok": True, "games": [{"appid": 220, "name": "HL2", "exe": exe}, {"bad": 1}]},
+            "steam-progress": {"ok": True, "progress": 0.5, "done": False},
+        }
+        seen: list[dict] = []
+        with tempfile.TemporaryDirectory() as td:
+            srv, sp = self._fake_steam_server(td, replies, seen)
+            try:
+                store = GameStore(Path(td) / "cfg")
+                store.add_game("/sdcard/Games/a.exe", name="A")
+                games = merged_games(store, sp)
+                self.assertEqual([g.id for g in games], ["a", "steam:220"])
+                self.assertEqual(steam_progress(220, sp)["progress"], 0.5)
+                launch_game(games[1], GameCenterProfile(), socket_path=sp)
+                self.assertEqual(seen[-1]["steam_appid"], 220)
+                self.assertEqual(seen[-1]["exe"], exe)
+                launch_game(games[0], GameCenterProfile(), socket_path=sp)
+                self.assertNotIn("steam_appid", seen[-1])
+            finally:
+                srv.close()
+            # unreachable socket: only library games
+            self.assertEqual([g.id for g in merged_games(store, Path(td) / "none.sock")], ["a"])
+            # steam records never persisted into library.json
+            self.assertNotIn("steam", (Path(td) / "cfg" / "library.json").read_text())
 
 
 if __name__ == "__main__":

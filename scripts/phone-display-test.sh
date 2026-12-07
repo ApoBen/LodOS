@@ -44,7 +44,7 @@ $A logcat -c
 $A shell am start -W -n "$PKG/.DisplayActivity"
 sleep 5
 rm -f "$PNG"
-$A exec-out screencap -p > "$PNG"
+scripts/lodos-screencap.sh "$PNG"
 
 echo "== device logs:"
 $A logcat -d -s LODOS_DISPLAY LODOS_WL SHM_FILL

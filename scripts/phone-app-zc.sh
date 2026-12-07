@@ -88,7 +88,7 @@ START_SECONDS=$(date +%s)
 "${ADB[@]}" shell run-as "$PKG" sh -c "\"$remote\"" >"$CLIENT_LOG" 2>&1 &
 GM=$!
 if [[ $ZC_CLIENT == simple-shm ]]; then sleep 20; else sleep 12; fi
-"${ADB[@]}" exec-out screencap -p >"$PNG"
+scripts/lodos-screencap.sh "$PNG"
 wait "$GM" || true
 ELAPSED=$(( $(date +%s) - START_SECONDS ))
 sleep 4   # lodos-wl logs LODOS_WL_STATS every 3 s while the counters change

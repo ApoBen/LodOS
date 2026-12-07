@@ -22,6 +22,7 @@ object GameLaunchContract {
     const val EXTRA_ARGS = "args"
     const val EXTRA_NAME = "name"
     const val EXTRA_ENV = "env"
+    const val EXTRA_STEAM_APPID = "steam_appid"
     const val EXTRA_GAME_PROFILE = "game_profile"
     const val EXTRA_ADD_EXE = "add_exe"
     const val EXTRA_ADD_NAME = "add_name"

@@ -140,7 +140,7 @@ esac
 echo "PHOC_INI_MODE=$(guest_sh 'grep -h ^mode= files/rootfs/tmp/lodos-desk-*.ini | head -1 | cut -d= -f2')"
 
 sleep 3
-"${ADB[@]}" exec-out screencap -p > "$OUT/T281-tablet-landscape.png"
+ANDROID_SERIAL="$TABLET_SERIAL" scripts/lodos-screencap.sh "$OUT/T281-tablet-landscape.png"
 [ -s "$OUT/T281-tablet-landscape.png" ] || { echo "empty screencap" >&2; exit 1; }
 cp "$OUT/T281-tablet-landscape.png" "$PNG"
 echo "APP_DESKTOP_READY=1 PNG=$PNG"

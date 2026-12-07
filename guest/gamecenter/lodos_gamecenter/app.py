@@ -11,7 +11,10 @@ import sys
 import threading
 from typing import Any, Callable
 
-from .bridge import BridgeError, DEFAULT_SOCKET_PATH, launch_game, validate_exe_path
+from .bridge import (
+    BridgeError, DEFAULT_SOCKET_PATH, launch_game, list_steam_owned, merged_games, steam_install, steam_progress,
+    validate_exe_path,
+)
 from .schema import (
     BOX64_PRESETS,
     CONTROLS_PROFILES,
@@ -98,6 +101,11 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             self.set_content(self._toast_overlay)
 
             self._library_list: Any = None
+            self._steam_list: Any = None
+            self._steam_hint: Any = None
+            self._steam_owned: list[dict] = []
+            self._steam_checked = False
+            self._steam_games: list[GameRecord] = []
             self._library_stack: Any = None
             self._build_library_page()
 
@@ -139,6 +147,18 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             box.set_margin_start(16)
             box.set_margin_end(16)
             box.append(self._library_list)
+            steam_title = Gtk.Label(label="Steam", xalign=0)
+            steam_title.add_css_class("heading")
+            self._steam_hint = Gtk.Label(
+                label="Steam girişi: Android uygulamasında Steam'e giriş yapın", wrap=True, xalign=0, visible=False
+            )
+            self._steam_hint.add_css_class("dim-label")
+            self._steam_list = Gtk.ListBox()
+            self._steam_list.add_css_class("boxed-list")
+            self._steam_list.set_selection_mode(Gtk.SelectionMode.NONE)
+            box.append(steam_title)
+            box.append(self._steam_hint)
+            box.append(self._steam_list)
             clamp.set_child(box)
 
             scrolled = Gtk.ScrolledWindow()
@@ -149,6 +169,26 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             page = Adw.NavigationPage(title="Game Center", tag="library", child=toolbar)
             self._nav.add(page)
             self._refresh_library()
+            self._fetch_steam()
+
+        def _fetch_steam(self) -> None:
+            def _worker() -> None:
+                try:
+                    owned = list_steam_owned(self._socket_path)
+                    inst = [g for g in merged_games(self._store, self._socket_path) if g.steam_appid]
+                except BridgeError:
+                    owned, inst = None, []
+                GLib.idle_add(self._on_steam, owned, inst)
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        def _on_steam(self, owned: list[dict] | None, inst: list[GameRecord]) -> bool:
+            self._steam_checked = True
+            self._steam_games = inst
+            self._steam_owned = owned or []
+            self._steam_hint.set_visible(owned is None)
+            self._refresh_library()
+            return False
 
         def _refresh_library(self) -> None:
             self._store.ensure_preseeded_hades()
@@ -158,8 +198,9 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                     break
                 self._library_list.remove(child)
 
-            games = self._store.load_games()
-            if not games:
+            games = self._store.load_games() + self._steam_games
+            self._render_steam_owned()
+            if not games and not self._steam_checked:
                 self._library_stack.set_visible_child_name("empty")
                 return
 
@@ -174,9 +215,80 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 )
                 row.set_size_request(-1, 64)
                 row.add_prefix(Gtk.Image.new_from_icon_name("input-gaming-symbolic"))
+                if game.steam_appid:
+                    badge = Gtk.Label(label="Steam")
+                    badge.add_css_class("accent")
+                    row.add_suffix(badge)
                 row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
                 row.connect("activated", lambda _r, g=game: self._open_game_page(g))
                 self._library_list.append(row)
+
+        def _render_steam_owned(self) -> None:
+            while (child := self._steam_list.get_first_child()) is not None:
+                self._steam_list.remove(child)
+            have = {g.steam_appid for g in self._steam_games}
+            for item in self._steam_owned:
+                appid = item.get("appid")
+                if not isinstance(appid, int) or appid in have:
+                    continue
+                row = Adw.ActionRow(title=GLib.markup_escape_text(str(item.get("name", appid))), subtitle="Kurulu değil")
+                btn = Gtk.Button(label="Kur", valign=Gtk.Align.CENTER)
+                btn.add_css_class("suggested-action")
+                btn.connect("clicked", lambda b, a=appid, r=row: self._install_steam(a, b, r))
+                row.add_suffix(btn)
+                self._steam_list.append(row)
+
+        def _install_steam(self, appid: int, button: Any, row: Any) -> None:
+            button.set_sensitive(False)
+            row.set_subtitle("Başlıyor…")
+            busy = {"b": False}
+
+            def _poll_worker() -> None:
+                try:
+                    r = steam_progress(appid, self._socket_path)
+                    err = None
+                except BridgeError as exc:
+                    r, err = {}, str(exc)
+                GLib.idle_add(_poll_done, r, err)
+
+            def _poll_done(r: dict, err: str | None) -> bool:
+                busy["b"] = False
+                if err:
+                    row.set_subtitle(GLib.markup_escape_text(err))
+                    button.set_sensitive(True)
+                    busy["stop"] = True
+                elif r.get("done"):
+                    self._fetch_steam()
+                    busy["stop"] = True
+                else:
+                    row.set_subtitle(f"İndiriliyor %{int(float(r.get('progress', 0)) * 100)}")
+                return False
+
+            def _tick() -> bool:
+                if busy.get("stop"):
+                    return False
+                if not busy["b"]:
+                    busy["b"] = True
+                    threading.Thread(target=_poll_worker, daemon=True).start()
+                return True
+
+            def _start_worker() -> None:
+                try:
+                    steam_install(appid, self._socket_path)
+                    err = None
+                except BridgeError as exc:
+                    err = str(exc)
+                GLib.idle_add(_started, err)
+
+            def _started(err: str | None) -> bool:
+                if err:
+                    row.set_subtitle(GLib.markup_escape_text(err))
+                    button.set_sensitive(True)
+                else:
+                    GLib.timeout_add_seconds(2, _tick)
+                return False
+
+            threading.Thread(target=_start_worker, daemon=True).start()
 
         def _pick_exe(self) -> None:
             dialog = Gtk.FileDialog(title="Windows .exe Seç")
@@ -264,7 +376,8 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             remove_row.add_prefix(Gtk.Image.new_from_icon_name("user-trash-symbolic"))
             remove_row.add_css_class("error")
             remove_row.connect("activated", lambda _r: self._remove_game(game))
-            actions_group.add(remove_row)
+            if not game.steam_appid:
+                actions_group.add(remove_row)
             outer.append(actions_group)
 
             clamp = Adw.Clamp(maximum_size=600, child=outer)
@@ -466,7 +579,7 @@ def run_cli(argv: list[str] | None = None) -> int:
         print(f"ADDED {game.id} {game.name}")
 
     if args.list:
-        for game in store.load_games():
+        for game in merged_games(store, args.socket):
             prof = store.get_profile(game.id)
             print(f"{game.id}\t{game.name}\t{game.exe}\t{summarize_profile(prof)}")
 
@@ -477,7 +590,8 @@ def run_cli(argv: list[str] | None = None) -> int:
         print(f"UPDATED {game.id} {summarize_profile(prof)}")
 
     if args.launch_game_name:
-        game = store.find_game(args.launch_game_name)
+        q = args.launch_game_name.strip().lower()
+        game = store.find_game(q) or next((g for g in merged_games(store, args.socket) if q in (g.id, g.name.lower())), None)
         if game is None:
             print(f"game not found: {args.launch_game_name}", file=sys.stderr)
             return 1

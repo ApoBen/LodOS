@@ -145,8 +145,10 @@ while (( $(date +%s) <= deadline )); do
   if [[ "$TOP" == *"$PKG/.DisplayActivity"* ]] && \
      grep -E '(^|/)phosh([[:space:]]|$)' >/dev/null <<<"$("${ADB[@]}" shell 'ps -A -o NAME' | tr -d '\r')" && \
      "${ADB[@]}" shell "run-as $PKG test -S files/run/game-launch.sock" >/dev/null 2>&1; then
-    if "${ADB[@]}" shell screencap -p "$REMOTE_DIR/desktop.png" >/dev/null 2>&1 && \
-       "${ADB[@]}" pull "$REMOTE_DIR/desktop.png" "$TMPDIR/desktop.png" >/dev/null 2>&1; then
+    sc_rc=0
+    scripts/lodos-screencap.sh "$TMPDIR/desktop.png" || sc_rc=$?
+    [[ "$sc_rc" -eq 3 ]] && exit 3
+    if [[ "$sc_rc" -eq 0 ]]; then
       luma=$(max_center_luma "$TMPDIR/desktop.png")
       if (( luma > 40 )); then
         desk_ok=1
@@ -162,8 +164,7 @@ done
   exit 1
 }
 sleep 2
-"${ADB[@]}" shell screencap -p "$REMOTE_DIR/desktop.png" >/dev/null
-"${ADB[@]}" pull "$REMOTE_DIR/desktop.png" "$TMPDIR/desktop.png" >/dev/null
+scripts/lodos-screencap.sh "$TMPDIR/desktop.png"
 cp "$TMPDIR/desktop.png" docs/screens/T447-appgrid.png
 run_in_guest 'python3 -c "import gi; gi.require_version(\"Gdk\",\"4.0\"); gi.require_version(\"Gtk\",\"4.0\"); from gi.repository import Gdk, Gtk; Gtk.init(); t=Gtk.IconTheme.get_for_display(Gdk.Display.get_default()); assert t.has_icon(\"org.lodos.GameCenter\"); p=t.lookup_icon(\"org.lodos.GameCenter\",None,64,1,Gtk.TextDirection.NONE,0); f=p.get_file(); assert f and \"org.lodos.GameCenter.svg\" in (f.get_path() or \"\"), f" >/dev/null'
 DESKTOP_DIRECT=1
@@ -176,14 +177,15 @@ gc_ok=0
 for _ in $(seq 1 30); do
   sleep 1
   if grep -E 'lodos-gamecenter|lodos_gamecenter|python3' >/dev/null <<<"$("${ADB[@]}" shell "ps -ef" | tr -d '\r')"; then
-    if "${ADB[@]}" shell screencap -p "$REMOTE_DIR/T447-gamecenter.png" >/dev/null 2>&1 && \
-       "${ADB[@]}" pull "$REMOTE_DIR/T447-gamecenter.png" docs/screens/T447-gamecenter.png >/dev/null 2>&1; then
+    sc_rc=0
+    scripts/lodos-screencap.sh docs/screens/T447-gamecenter.png || sc_rc=$?
+    [[ "$sc_rc" -eq 3 ]] && exit 3
+    if [[ "$sc_rc" -eq 0 ]]; then
       luma=$(max_window_luma docs/screens/T447-gamecenter.png)
       diff=$(mean_img_diff "$TMPDIR/desktop.png" docs/screens/T447-gamecenter.png)
       if (( luma > 40 )) && awk -v d="$diff" 'BEGIN{exit !(d+0 > 3.0)}'; then
         sleep 3
-        "${ADB[@]}" shell screencap -p "$REMOTE_DIR/T447-gamecenter.png" >/dev/null 2>&1 && \
-          "${ADB[@]}" pull "$REMOTE_DIR/T447-gamecenter.png" docs/screens/T447-gamecenter.png >/dev/null 2>&1
+        scripts/lodos-screencap.sh docs/screens/T447-gamecenter.png
         gc_ok=1
         break
       fi
@@ -233,8 +235,10 @@ while (( $(date +%s) <= deadline )); do
     continue
   fi
   "${ADB[@]}" shell pidof "$PKG" >/dev/null || { tail -40 "$TMPDIR/bridge_game.log" >&2; echo 'App exited before rendering frame' >&2; exit 1; }
-  if "${ADB[@]}" shell screencap -p "$REMOTE_DIR/T447-game.png" >/dev/null 2>&1 && \
-     "${ADB[@]}" pull "$REMOTE_DIR/T447-game.png" docs/screens/T447-game.png >/dev/null 2>&1; then
+  sc_rc=0
+  scripts/lodos-screencap.sh docs/screens/T447-game.png || sc_rc=$?
+  [[ "$sc_rc" -eq 3 ]] && exit 3
+  if [[ "$sc_rc" -eq 0 ]]; then
     luma=$(max_center_luma docs/screens/T447-game.png)
     if (( luma > 40 )) && "${ADB[@]}" shell "ps -ef | grep -qi '[H]ades\.exe'"; then
       frame_ok=1

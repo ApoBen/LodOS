@@ -163,7 +163,7 @@ FOCUS=$("${ADB[@]}" shell "dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"
 grep -q 'BlackActivity' <<<"$FOCUS" && WAS_BLACK=1
 "${ADB[@]}" shell am start -W -n "$PKG/.DisplayActivity" --es client session --ez start_session false >/dev/null
 sleep 2.5
-"${ADB[@]}" exec-out screencap -p > "$PNG"
+scripts/lodos-screencap.sh "$PNG"
 if [ "$WAS_BLACK" = 1 ]; then
   "${ADB[@]}" shell am start -n "$PKG/.BlackActivity" >/dev/null 2>&1 || true
   WAS_BLACK=0

@@ -15,6 +15,8 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io")
+        // JavaSteam (GameNative fork) is only published as a snapshot.
+        maven("https://central.sonatype.com/repository/maven-snapshots/") { mavenContent { snapshotsOnly() } }
     }
 }
 

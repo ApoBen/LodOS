@@ -18,6 +18,5 @@ adb shell input text 'cat%s/etc/debian_version'
 adb shell input keyevent 66
 sleep 2
 mkdir -p docs/screens
-adb shell screencap -p /data/local/tmp/lodos/T057-terminal.png
-adb pull /data/local/tmp/lodos/T057-terminal.png docs/screens/T057-terminal.png >/dev/null
+scripts/lodos-screencap.sh docs/screens/T057-terminal.png
 adb shell am force-stop org.lodos.app

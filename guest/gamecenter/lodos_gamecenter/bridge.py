@@ -12,7 +12,7 @@ import socket
 from typing import Any
 
 from .schema import GameCenterProfile, profile_to_launch_args
-from .store import GameRecord
+from .store import GameRecord, GameStore
 
 DEFAULT_SOCKET_PATH = "/run/lodos/game-launch.sock"
 
@@ -54,13 +54,14 @@ def build_bridge_request(
     name: str | None = None,
     args: list[str] | None = None,
     source: str = "lodos-gamecenter",
+    steam_appid: int = 0,
 ) -> dict[str, Any]:
     clean_exe = validate_exe_path(exe)
     display_name = (name or "").strip() or posixpath.basename(clean_exe)
     clean_args = [str(a) for a in (args or [])]
     if any("\0" in a for a in clean_args):
         raise BridgeError("argument contains NUL byte")
-    return {
+    req: dict[str, Any] = {
         "source": source,
         "exe": clean_exe,
         "name": display_name,
@@ -68,6 +69,9 @@ def build_bridge_request(
         "profile": profile_payload.get("profile", profile_payload),
         "env": profile_payload.get("env", {}),
     }
+    if steam_appid > 0:
+        req["steam_appid"] = int(steam_appid)
+    return req
 
 
 def send_launch_request(
@@ -121,5 +125,50 @@ def launch_game(
         name=game.name,
         args=game.args,
         source="lodos-gamecenter",
+        steam_appid=getattr(game, "steam_appid", 0),
     )
     return send_launch_request(req, socket_path=socket_path)
+
+
+def steam_request(cmd: dict[str, Any], socket_path: str | Path = DEFAULT_SOCKET_PATH, timeout_s: float = 15.0) -> dict[str, Any]:
+    return send_launch_request(cmd, socket_path=socket_path, timeout_s=timeout_s)
+
+
+def steam_status(socket_path: str | Path = DEFAULT_SOCKET_PATH) -> dict[str, Any]:
+    return steam_request({"cmd": "steam-status"}, socket_path)
+
+
+def list_steam(socket_path: str | Path = DEFAULT_SOCKET_PATH) -> list[dict[str, Any]]:
+    return steam_request({"cmd": "list-steam"}, socket_path).get("games", [])
+
+
+def list_steam_owned(socket_path: str | Path = DEFAULT_SOCKET_PATH) -> list[dict[str, Any]]:
+    return steam_request({"cmd": "list-steam-owned"}, socket_path).get("games", [])
+
+
+def steam_install(appid: int, socket_path: str | Path = DEFAULT_SOCKET_PATH) -> dict[str, Any]:
+    return steam_request({"cmd": "steam-install", "appid": int(appid)}, socket_path)
+
+
+def steam_progress(appid: int, socket_path: str | Path = DEFAULT_SOCKET_PATH) -> dict[str, Any]:
+    return steam_request({"cmd": "steam-progress", "appid": int(appid)}, socket_path)
+
+
+def steam_records(items: list[dict[str, Any]]) -> list[GameRecord]:
+    out = []
+    for g in items:
+        try:
+            appid = int(g["appid"])
+            out.append(GameRecord(id=f"steam:{appid}", name=str(g["name"]), exe=str(g["exe"]), steam_appid=appid))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def merged_games(store: GameStore, socket_path: str | Path = DEFAULT_SOCKET_PATH) -> list[GameRecord]:
+    """Library games plus installed Steam games; the one list GUI and CLI both show."""
+    try:
+        steam = steam_records(list_steam(socket_path))
+    except BridgeError:
+        steam = []
+    return store.load_games() + steam

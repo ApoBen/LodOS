@@ -82,7 +82,7 @@ sleep 2
 
 # 7. Screenshot
 OUT="$LOG_HOST_DIR/screen.png"
-"${ADB[@]}" exec-out screencap -p > "$OUT"
+scripts/lodos-screencap.sh "$OUT"
 cp "$OUT" docs/screens/T166-ime.png
 
 echo "IME_E2E_LOG_PATH=$IME_E2E_LOG_PATH"

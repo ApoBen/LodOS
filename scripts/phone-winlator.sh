@@ -46,8 +46,7 @@ tar -C "$STAGE" --exclude='./imagefs/usr/lib/libc.so' --exclude='./imagefs/usr/l
 "${ADB[@]}" logcat -c
 "${ADB[@]}" shell am start -W -n "$PKG/.GameActivity" >/dev/null
 sleep 30
-"${ADB[@]}" shell screencap -p "$REMOTE/T440-winecfg.png"
-"${ADB[@]}" pull "$REMOTE/T440-winecfg.png" docs/screens/T440-winecfg.png >/dev/null
+scripts/lodos-screencap.sh docs/screens/T440-winecfg.png
 LOG=$("${ADB[@]}" logcat -d -s T440-Wine:I '*:S' | tr -d '\r')
 grep -q 'mapped=' <<<"$LOG" && echo WINE_WINDOW=1 || { echo WINE_WINDOW=0; exit 1; }
 grep -m1 'WINE_VER=' <<<"$LOG" | sed 's/.*WINE_VER=wine-/WINE_VER=/'

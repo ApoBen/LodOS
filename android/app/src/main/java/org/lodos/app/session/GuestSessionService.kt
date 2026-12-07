@@ -327,13 +327,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     private val gameLaunchServer by lazy {
         GameLaunchSocketServer(
             socketFile = File(filesDir, "run/${GameLaunchBridge.SOCKET_NAME}"),
-            allowedPrefixes = GameLaunchBridge.defaultAllowedPrefixes(filesDir, packageName),
+            allowedPrefixes = GameLaunchBridge.defaultAllowedPrefixes(filesDir, packageName) + (dataDir.path.trimEnd('/') + "/Steam/") + (runCatching { org.lodos.steam.SteamLib.installRoot().trimEnd('/') + "/" }.getOrNull()?.let { listOf(it) } ?: emptyList()),
             onLaunch = { req ->
                 val launchIntent = Intent(this, GameActivity::class.java)
                     .putExtra(GameLaunchContract.EXTRA_EXE, req.exe)
                     .putExtra(GameLaunchContract.EXTRA_NAME, req.name)
                     .putExtra(GameLaunchContract.EXTRA_ARGS, req.args.toTypedArray())
                     .putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, req.profileJson)
+                    .putExtra(GameLaunchContract.EXTRA_STEAM_APPID, req.steamAppId)
                     .putExtra(GameLaunchContract.EXTRA_ENV, android.os.Bundle().apply {
                         req.env.forEach { (k, v) -> putString(k, v) }
                     })
