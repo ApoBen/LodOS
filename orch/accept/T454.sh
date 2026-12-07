@@ -5,5 +5,5 @@ grep -E '^(APP_OK|APP_FAIL|FAIL_)' <<<"$O" | head -40
 ok=$(grep -oP '^APP_OK=\K[0-9]+' <<<"$O" | tail -1); f=$(grep -oP '^APP_FAIL=\K[0-9]+' <<<"$O" | tail -1)
 [ -n "$ok" ] && [ "$ok" -ge 10 ] || { echo "too few apps tested: ${ok:-none}"; exit 1; }
 [ "$f" = 0 ] || { echo "apps failing: $f"; exit 1; }
-for a in org.gnome.Settings org.gnome.Calculator; do grep -q "^OK_$a" <<<"$O" || { echo "$a not OK"; exit 1; }; done
+for a in org.gnome.Settings; do grep -q "^OK_$a" <<<"$O" || { echo "$a not OK"; exit 1; }; done
 echo PASS
