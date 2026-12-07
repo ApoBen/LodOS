@@ -486,6 +486,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 17:15 coord: BUG graceful restart (exec "$0") exits with "runner already running" (lock fd inherited) -> service inactive 17:03-17:14; restarted manually. T389 a5 now on Haiku. Fix restart lock (e.g. close lock fd / flock -u before exec).
 - 12-07 17:15 coord: user: T460 Steam -> opus-lead (Opus leads, sonnet/haiku subagents), not Haiku.
 - 12-07 17:10 coord: user: weekly resets tomorrow, use it -> HAIKU_7D_CAP=0.93, pacing off until reset (state/haiku_pace_until).
 - 12-07 17:05 coord: USER: stop agy, use Haiku. AGY_OFF, HAIKU_OFF removed, env HAIKU_7D_CAP=0.90 (restart_request after T447 lane), claude_util set to real (5h 17%, weekly 76%), impl: haiku on queued tasks. AGYC (Antigravity Claude) left on. T447 a1 (agy) left to finish.
