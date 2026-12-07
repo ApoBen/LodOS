@@ -485,12 +485,17 @@ class ProbeActivity : Activity() {
             Requires=lodos-sessbus.service
             [Service]
             Type=simple
+            Restart=always
+            RestartSec=1
             Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
             Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
             Environment=GSETTINGS_BACKEND=memory
             Environment=XDG_CURRENT_DESKTOP=Phosh:GNOME
             Environment=XDG_SESSION_TYPE=wayland
             Environment=XDG_SESSION_DESKTOP=phosh
+            Environment=PANVK_KBASE_SYNC_FILE=eventfd
+            Environment=LODOS_KBASE_GROUP_PRIO=HIGH
+            ExecStartPre=/bin/sh -c 'rm -f /run/lodos/wayland-0 /run/lodos/wayland-0.lock /tmp/.X0-lock'
             ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos/session_bus
             ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos-host/wayland-0
             ExecStart=/usr/bin/phoc -C /tmp/lodos-desk-phoc.ini
@@ -504,6 +509,8 @@ class ProbeActivity : Activity() {
             Requires=lodos-phoc.service
             [Service]
             Type=simple
+            Restart=always
+            RestartSec=1
             Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
             Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
             Environment=GSETTINGS_BACKEND=memory

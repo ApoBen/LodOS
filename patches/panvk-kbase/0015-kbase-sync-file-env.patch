@@ -1,0 +1,153 @@
+From: LodOS contributors
+Subject: [PATCH] panvk/kbase: add PANVK_KBASE_SYNC_FILE=0|eventfd modes for compositor sync
+
+What: when PANVK_KBASE_SYNC_FILE=0, skip kbase_kmod_csf_export_cqs64_fence() and fall back to 0006 CPU-wait + -1 (ENOTSUP). When PANVK_KBASE_SYNC_FILE=eventfd, wait on a single persistent worker thread via kbase_cpu_sync->pending_wait and signal an eventfd instead of using the kernel KCPU fence export queue.
+Why: under multi-client GPU contention on Mali kbase CSF, exporting KCPU CQS_WAIT+FENCE_SIGNAL sync_file FDs from phoc caused 12.29-18.4 s/frame stalls and SurfaceFlinger hangs, while synchronous glFinish() in phoc shaved ~5-10 FPS off guest zero-copy throughput under thermal load. Using an async eventfd on phoc (paired with poll() in lodos-wl ahb_zc) preserves zero-wait phoc compositing without touching the KCPU queue or passing KCPU fences to SurfaceFlinger, while guest apps retain 0008 hardware sync_file exports.
+Upstreamable: no (Android SurfaceFlinger / kbase KCPU fence interop workaround).
+
+---
+diff --git a/src/panfrost/vulkan/panvk_physical_device.c b/src/panfrost/vulkan/panvk_physical_device.c
+--- a/src/panfrost/vulkan/panvk_physical_device.c
++++ b/src/panfrost/vulkan/panvk_physical_device.c
+@@ -18,5 +18,7 @@
+ #include <fcntl.h>
+ #include <poll.h>
++#include <pthread.h>
+ #include <string.h>
++#include <sys/eventfd.h>
+ #include <sys/ioctl.h>
+ #include <unistd.h>
+@@ -1024,4 +1026,115 @@
+ }
+ 
++struct kbase_eventfd_job {
++   panvk_kbase_sync_wait_func wait;
++   void *data;
++   uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT];
++   int efd;
++};
++
++#define KBASE_EVENTFD_QSIZE 64
++static struct {
++   pthread_mutex_t lock;
++   pthread_cond_t cond;
++   pthread_once_t once;
++   struct kbase_eventfd_job ring[KBASE_EVENTFD_QSIZE];
++   unsigned head;
++   unsigned tail;
++} kbase_efd_q = {
++   .lock = PTHREAD_MUTEX_INITIALIZER,
++   .cond = PTHREAD_COND_INITIALIZER,
++   .once = PTHREAD_ONCE_INIT,
++};
++
++static void *
++kbase_eventfd_worker(void *unused)
++{
++   (void)unused;
++   while (true) {
++      struct kbase_eventfd_job job;
++      pthread_mutex_lock(&kbase_efd_q.lock);
++      while (kbase_efd_q.head == kbase_efd_q.tail)
++         pthread_cond_wait(&kbase_efd_q.cond, &kbase_efd_q.lock);
++      job = kbase_efd_q.ring[kbase_efd_q.head % KBASE_EVENTFD_QSIZE];
++      kbase_efd_q.head++;
++      pthread_mutex_unlock(&kbase_efd_q.lock);
++
++      uint64_t deadline = os_time_get_nano() + 2000000000ULL;
++      job.wait(job.data, job.targets, deadline);
++      uint64_t one = 1;
++      (void)write(job.efd, &one, sizeof(one));
++      close(job.efd);
++   }
++   return NULL;
++}
++
++static void
++kbase_eventfd_start_worker(void)
++{
++   pthread_t th;
++   if (pthread_create(&th, NULL, kbase_eventfd_worker, NULL) == 0)
++      pthread_detach(th);
++}
++
++static int
++kbase_export_eventfd(struct vk_device *device, struct kbase_cpu_sync *ks)
++{
++   VkResult result =
++      kbase_cpu_sync_wait_one(device, ks, VK_SYNC_WAIT_PENDING, UINT64_MAX);
++   if (result != VK_SUCCESS)
++      return -1;
++
++   mtx_lock(&ks->mutex);
++   if (ks->state == KBASE_CPU_SYNC_SIGNALED) {
++      mtx_unlock(&ks->mutex);
++      return eventfd(1, EFD_CLOEXEC);
++   }
++   if ((ks->state == KBASE_CPU_SYNC_PENDING || ks->state == KBASE_CPU_SYNC_WAITING) &&
++       ks->pending_wait == kbase_sync_file_wait_func) {
++      struct kbase_sync_file_waiter *waiter = ks->pending_data;
++      int d = dup(waiter->fd);
++      mtx_unlock(&ks->mutex);
++      return d;
++   }
++   panvk_kbase_sync_wait_func wait_fn = ks->pending_wait;
++   void *wait_data = ks->pending_data;
++   uint64_t targets[PANVK_KBASE_SYNC_TARGET_COUNT];
++   memcpy(targets, ks->targets, sizeof(targets));
++   mtx_unlock(&ks->mutex);
++
++   if (!wait_fn)
++      return eventfd(1, EFD_CLOEXEC);
++
++   int out_fd = eventfd(0, EFD_CLOEXEC);
++   if (out_fd < 0)
++      return -1;
++   int worker_fd = fcntl(out_fd, F_DUPFD_CLOEXEC, 0);
++   if (worker_fd < 0) {
++      close(out_fd);
++      return -1;
++   }
++
++   pthread_once(&kbase_efd_q.once, kbase_eventfd_start_worker);
++   pthread_mutex_lock(&kbase_efd_q.lock);
++   if (kbase_efd_q.tail - kbase_efd_q.head >= KBASE_EVENTFD_QSIZE) {
++      pthread_mutex_unlock(&kbase_efd_q.lock);
++      close(worker_fd);
++      close(out_fd);
++      errno = ENOTSUP;
++      return -1;
++   }
++   kbase_efd_q.ring[kbase_efd_q.tail % KBASE_EVENTFD_QSIZE] = (struct kbase_eventfd_job){
++      .wait = wait_fn,
++      .data = wait_data,
++      .efd = worker_fd,
++   };
++   memcpy(kbase_efd_q.ring[kbase_efd_q.tail % KBASE_EVENTFD_QSIZE].targets, targets,
++          sizeof(targets));
++   kbase_efd_q.tail++;
++   pthread_cond_signal(&kbase_efd_q.cond);
++   pthread_mutex_unlock(&kbase_efd_q.lock);
++   return out_fd;
++}
++
+ static VkResult
+ kbase_cpu_sync_export_sync_file(struct vk_device *device,
+@@ -1036,4 +1149,17 @@
+    int fd;
+ 
++   const char *sf_env = getenv("PANVK_KBASE_SYNC_FILE");
++   if (sf_env && !strcmp(sf_env, "0")) {
++      errno = ENOTSUP;
++      fd = -1;
++      goto out;
++   }
++   if (sf_env && !strcmp(sf_env, "eventfd")) {
++      fd = kbase_export_eventfd(device, ks);
++      if (fd < 0)
++         errno = ENOTSUP;
++      goto out;
++   }
++
+    VkResult result =
+       kbase_cpu_sync_wait_one(device, ks, VK_SYNC_WAIT_PENDING, UINT64_MAX);

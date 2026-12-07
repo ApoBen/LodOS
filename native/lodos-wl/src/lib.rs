@@ -53,9 +53,55 @@ use std::{
 static FRAMES_POSTED: AtomicU64 = AtomicU64::new(0);
 #[cfg(target_os = "android")]
 static FRAME_DONE_SENT: AtomicU64 = AtomicU64::new(0);
+static LAST_GUEST_GPU_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_CHOREOGRAPHER_MS: AtomicU64 = AtomicU64::new(0);
+static LAST_WATCHDOG_TRIP_MS: AtomicU64 = AtomicU64::new(0);
+
+pub const GPU_WATCHDOG_STALL_MS: u64 = 2_000;
+pub const GPU_WATCHDOG_BUSY_WINDOW_MS: u64 = 10_000;
+const GPU_WATCHDOG_COOLDOWN_MS: u64 = 5_000;
+
+fn monotonic_ms() -> u64 {
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    unsafe {
+        libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts);
+    }
+    (ts.tv_sec as u64)
+        .saturating_mul(1_000)
+        .saturating_add((ts.tv_nsec as u64) / 1_000_000)
+}
+
+/// Returns `Some(stall_ms)` when DisplayActivity Choreographer stalls >2 s while guest GPU is busy.
+pub fn evaluate_gpu_watchdog(
+    now_ms: u64,
+    last_choreographer_ms: u64,
+    last_guest_gpu_ms: u64,
+    guest_client_busy: bool,
+) -> Option<u64> {
+    if last_choreographer_ms == 0 {
+        return None;
+    }
+    let stall_ms = now_ms.saturating_sub(last_choreographer_ms);
+    let recent_frame = last_guest_gpu_ms > 0
+        && now_ms.saturating_sub(last_guest_gpu_ms) <= GPU_WATCHDOG_BUSY_WINDOW_MS;
+    if stall_ms > GPU_WATCHDOG_STALL_MS && (guest_client_busy || recent_frame) {
+        Some(stall_ms)
+    } else {
+        None
+    }
+}
+
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) fn note_guest_gpu_activity() {
+    LAST_GUEST_GPU_MS.store(monotonic_ms(), Ordering::Relaxed);
+}
 
 pub(crate) fn note_frame_posted() {
     FRAMES_POSTED.fetch_add(1, Ordering::Relaxed);
+    note_guest_gpu_activity();
 }
 
 pub fn frames_posted() -> u64 {
@@ -2845,6 +2891,52 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_presentedFrames
     frames_posted() as jlong
 }
 
+/// JNI entry: records an Android Choreographer frame tick for DisplayActivity.
+#[no_mangle]
+pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_choreographerTick(
+    _env: *mut JNIEnv,
+    _thiz: jobject,
+) {
+    LAST_CHOREOGRAPHER_MS.store(monotonic_ms(), Ordering::Relaxed);
+}
+
+/// JNI entry: clears Choreographer watchdog baseline when DisplayActivity pauses.
+#[no_mangle]
+pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_resetGpuWatchdog(
+    _env: *mut JNIEnv,
+    _thiz: jobject,
+) {
+    LAST_CHOREOGRAPHER_MS.store(0, Ordering::Relaxed);
+}
+
+/// JNI entry: returns non-zero (true) and logs GPU_WATCHDOG_TRIP when Choreographer stalls >2s while guest GPU is busy.
+#[no_mangle]
+pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_pollGpuWatchdog(
+    _env: *mut JNIEnv,
+    _thiz: jobject,
+    guest_client_busy: u8,
+) -> u8 {
+    let now = monotonic_ms();
+    let Some(stall_ms) = evaluate_gpu_watchdog(
+        now,
+        LAST_CHOREOGRAPHER_MS.load(Ordering::Relaxed),
+        LAST_GUEST_GPU_MS.load(Ordering::Relaxed),
+        guest_client_busy != 0,
+    ) else {
+        return 0;
+    };
+    let prev = LAST_WATCHDOG_TRIP_MS.load(Ordering::Relaxed);
+    if now.saturating_sub(prev) < GPU_WATCHDOG_COOLDOWN_MS {
+        return 0;
+    }
+    LAST_WATCHDOG_TRIP_MS.store(now, Ordering::Relaxed);
+    log_msg(&format!(
+        "GPU_WATCHDOG_TRIP: DisplayActivity Choreographer stalled {}ms while guest GPU busy; stopping guest GPU clients",
+        stall_ms
+    ));
+    1
+}
+
 /// JNI entry: touch event in SurfaceView pixels; pointer ids are stable Android pointer ids.
 /// # Safety
 /// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
@@ -3008,6 +3100,21 @@ mod presented_frame_tests {
         let before = frames_posted();
         note_frame_posted();
         assert!(frames_posted() > before);
+    }
+
+    #[test]
+    fn gpu_watchdog_trips_only_on_stall_while_busy() {
+        assert_eq!(super::evaluate_gpu_watchdog(10_000, 0, 9_500, true), None);
+        assert_eq!(super::evaluate_gpu_watchdog(10_000, 8_500, 9_500, true), None);
+        assert_eq!(super::evaluate_gpu_watchdog(25_000, 20_000, 5_000, false), None);
+        assert_eq!(
+            super::evaluate_gpu_watchdog(12_500, 10_000, 12_000, false),
+            Some(2_500)
+        );
+        assert_eq!(
+            super::evaluate_gpu_watchdog(25_000, 20_000, 0, true),
+            Some(5_000)
+        );
     }
 }
 

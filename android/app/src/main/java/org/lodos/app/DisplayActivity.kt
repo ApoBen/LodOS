@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.Choreographer
 import android.view.PixelCopy
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -269,12 +270,17 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onPause() {
         hudHandler.removeCallbacks(hudRefresh)
+        stopGpuWatchdog()
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
         if (performanceHud != null) hudHandler.post(hudRefresh)
+        if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT) {
+            startGpuWatchdog()
+            if (sessionStartRequested) GuestSessionService.ensureCompositor(this)
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -361,6 +367,9 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onDestroy() {
+        stopGpuWatchdog()
+        gpuWatchdogThread?.interrupt()
+        gpuWatchdogThread = null
         super.onDestroy()
         // Unregister debug IME commit receiver
         if (BuildConfig.DEBUG) {
@@ -783,6 +792,60 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         return lit >= 8
     }
 
+    @Volatile private var gpuWatchdogActive = false
+    private var gpuWatchdogThread: Thread? = null
+
+    private val choreoCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!gpuWatchdogActive || isFinishing || isDestroyed) return
+            runCatching { choreographerTick() }
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    private fun startGpuWatchdog() {
+        if (gpuWatchdogActive) return
+        gpuWatchdogActive = true
+        runCatching { choreographerTick() }
+        Choreographer.getInstance().postFrameCallback(choreoCallback)
+        if (gpuWatchdogThread?.isAlive == true) return
+        gpuWatchdogThread = Thread({
+            var deadCompositorStrikes = 0
+            while (!Thread.currentThread().isInterrupted && !isFinishing && !isDestroyed) {
+                try {
+                    Thread.sleep(500L)
+                } catch (_: InterruptedException) {
+                    break
+                }
+                if (!gpuWatchdogActive) {
+                    deadCompositorStrikes = 0
+                    continue
+                }
+                val gpuBusy = GuestSessionService.hasLiveGuestGpuClients()
+                if (runCatching { pollGpuWatchdog(if (gpuBusy) 1 else 0) != 0 }.getOrDefault(false)) {
+                    Log.w(TAG, "GPU_WATCHDOG: DisplayActivity Choreographer stall detected; aborting guest GPU clients")
+                    GuestSessionService.abortGpuClients(this@DisplayActivity)
+                }
+                if (firstFrameSeen && !GuestSessionService.hasLiveCompositor()) {
+                    deadCompositorStrikes++
+                    if (deadCompositorStrikes >= 4) {
+                        deadCompositorStrikes = 0
+                        Log.w(TAG, "GPU_WATCHDOG: compositor missing while DisplayActivity visible; requesting restart")
+                        GuestSessionService.ensureCompositor(this@DisplayActivity)
+                    }
+                } else {
+                    deadCompositorStrikes = 0
+                }
+            }
+        }, "lodos-gpu-watchdog").apply { isDaemon = true; start() }
+    }
+
+    private fun stopGpuWatchdog() {
+        gpuWatchdogActive = false
+        Choreographer.getInstance().removeFrameCallback(choreoCallback)
+        runCatching { resetGpuWatchdog() }
+    }
+
     private external fun start(socketPath: String, surface: Surface, refreshMilliHz: Int, width: Int, height: Int)
     private external fun touch(id: Int, action: Int, x: Float, y: Float)
     private external fun stylus(eraser: Int, action: Int, x: Float, y: Float, pressure: Float, tiltX: Float, tiltY: Float, buttons: Int)
@@ -790,6 +853,9 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     private external fun releaseWindow()
     private external fun stop()
     private external fun presentedFrames(): Long
+    private external fun choreographerTick()
+    private external fun resetGpuWatchdog()
+    private external fun pollGpuWatchdog(guestClientBusy: Int): Int
 
     companion object {
         private const val TAG = "LODOS_DISPLAY"

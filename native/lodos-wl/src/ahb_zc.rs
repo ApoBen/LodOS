@@ -472,7 +472,7 @@ mod android {
 
     /// Shows the slot's AHardwareBuffer on screen (no copy). Takes ownership of the acquire fence.
     pub fn present(buf: &AllocatedBuffer, fence: Option<OwnedFd>) -> Result<(), i32> {
-        use std::os::unix::io::IntoRawFd;
+        use std::os::unix::io::AsRawFd;
         let fail = |why: String| {
             fallback(&why);
             Err(-libc::EIO)
@@ -489,8 +489,22 @@ mod android {
             Ok(sc) => sc as *mut c_void,
             Err(e) => return fail(e),
         };
-        let fence_fd = fence.map_or(-1, |f| f.into_raw_fd());
-        // SAFETY: valid transaction/control/buffer; the fence fd ownership moves into setBuffer.
+        // Wait for the guest acquire fence in lodos-wl (bounded) instead of passing a raw
+        // Mali KCPU sync_file FD into SurfaceFlinger, which can block SurfaceFlinger under
+        // multi-client CSF contention.
+        if let Some(acq) = fence {
+            let mut pfd = libc::pollfd {
+                fd: acq.as_raw_fd(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            let rc = unsafe { libc::poll(&mut pfd, 1, 50) };
+            if rc == 0 {
+                crate::log_msg("ahb_zc: acquire_fence poll timed out (50ms); presenting without SF fence");
+            }
+            drop(acq);
+        }
+        // SAFETY: valid transaction/control/buffer; fence already waited/closed above.
         unsafe {
             submit_ahb(
                 s,
@@ -499,7 +513,7 @@ mod android {
                 host.ptr() as *mut c_void,
                 buf.width,
                 buf.height,
-                fence_fd,
+                -1,
             );
             (s.ahb_acquire)(host.ptr() as *mut c_void);
             if let Some(prev) = d.last.replace(CachedBuffer {

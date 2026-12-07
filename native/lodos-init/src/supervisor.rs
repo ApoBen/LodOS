@@ -868,6 +868,10 @@ impl Supervisor {
         }
     }
 
+    fn dependencies_ready(&self, name: &str) -> bool {
+        unit_dependencies_ready(&self.units, &self.states, name)
+    }
+
     pub fn process_due_restarts(&mut self) {
         if self.shutting_down {
             return;
@@ -879,7 +883,7 @@ impl Supervisor {
             .filter_map(|(name, st)| {
                 if !st.manual_stop && st.active_state == ActiveState::Activating {
                     if let Some(at) = st.next_restart_at {
-                        if now >= at {
+                        if now >= at && self.dependencies_ready(name) {
                             return Some(name.clone());
                         }
                     }
@@ -1460,5 +1464,71 @@ fn lookup_group(name: &str) -> Result<libc::gid_t, String> {
             return Err(format!("group not found: {}", name));
         }
         Ok((*gr).gr_gid)
+    }
+}
+
+fn unit_dependencies_ready(
+    units: &BTreeMap<String, UnitFile>,
+    states: &BTreeMap<String, UnitRuntime>,
+    name: &str,
+) -> bool {
+    let Some(unit) = units.get(name) else {
+        return true;
+    };
+    for req in &unit.unit.requires {
+        if units.contains_key(req)
+            && states.get(req).map(|s| s.active_state) != Some(ActiveState::Active)
+        {
+            return false;
+        }
+    }
+    for after in &unit.unit.after {
+        if states.get(after).map(|s| s.active_state) == Some(ActiveState::Activating) {
+            return false;
+        }
+    }
+    true
+}
+
+#[cfg(test)]
+mod restart_tests {
+    use super::*;
+    use crate::unit::UnitSection;
+
+    fn make_unit(name: &str, requires: &[&str], after: &[&str]) -> UnitFile {
+        UnitFile {
+            name: name.to_string(),
+            path: PathBuf::from(format!("/etc/systemd/system/{}", name)),
+            unit: UnitSection {
+                requires: requires.iter().map(|s| s.to_string()).collect(),
+                after: after.iter().map(|s| s.to_string()).collect(),
+                ..Default::default()
+            },
+            service: ServiceSection::default(),
+            install: InstallSection::default(),
+        }
+    }
+
+    #[test]
+    fn dependent_restart_waits_for_required_compositor() {
+        let mut units = BTreeMap::new();
+        units.insert("lodos-phoc.service".into(), make_unit("lodos-phoc.service", &[], &[]));
+        units.insert(
+            "lodos-phosh.service".into(),
+            make_unit("lodos-phosh.service", &["lodos-phoc.service"], &["lodos-phoc.service"]),
+        );
+        let mut states = BTreeMap::new();
+        let mut phoc_st = UnitRuntime::default();
+        phoc_st.active_state = ActiveState::Activating;
+        let mut phosh_st = UnitRuntime::default();
+        phosh_st.active_state = ActiveState::Activating;
+        states.insert("lodos-phoc.service".into(), phoc_st);
+        states.insert("lodos-phosh.service".into(), phosh_st);
+
+        assert!(unit_dependencies_ready(&units, &states, "lodos-phoc.service"));
+        assert!(!unit_dependencies_ready(&units, &states, "lodos-phosh.service"));
+
+        states.get_mut("lodos-phoc.service").unwrap().active_state = ActiveState::Active;
+        assert!(unit_dependencies_ready(&units, &states, "lodos-phosh.service"));
     }
 }

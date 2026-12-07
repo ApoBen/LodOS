@@ -157,6 +157,7 @@ impl PresentSink for ImmediateReleaseSink {
 
         #[cfg(target_os = "android")]
         if self.zc {
+            crate::note_guest_gpu_activity();
             crate::ahb_zc::present(frame.buffer, frame.acquire_fence)?;
             crate::note_frame_posted();
             crate::ahb_zc::count_frame();

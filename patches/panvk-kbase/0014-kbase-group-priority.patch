@@ -1,0 +1,48 @@
+From: LodOS contributors
+Subject: [PATCH] panfrost/kbase: select CSF group priority via LODOS_KBASE_GROUP_PRIO (default LOW)
+
+What: replace hardcoded .priority = 0 (HIGH) on kbase CSF queue group creation in kbase_kmod.c with kbase_csf_group_priority(), reading LODOS_KBASE_GROUP_PRIO (LOW/default -> 2, MEDIUM -> 1, HIGH -> 0).
+Why: zenithblue/kbase_kmod.c hardcodes HIGH priority to resist CSG rotation on Pixel, allowing heavy guest Vulkan/Zink clients to starve the Android compositor / SurfaceFlinger and phoc under multi-client load. Defaulting non-compositor clients to LOW lets Mali CSF preempt guest apps in favor of phoc (HIGH) and Android UI.
+Upstreamable: no (relies on downstream kbase_kmod.c and Android compositor coexistence policy).
+
+---
+diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
+--- a/src/panfrost/lib/kmod/kbase_kmod.c
++++ b/src/panfrost/lib/kmod/kbase_kmod.c
+@@ -66,2 +66,15 @@
+ 
++static uint8_t
++kbase_csf_group_priority(void)
++{
++   const char *v = getenv("LODOS_KBASE_GROUP_PRIO");
++   if (!v || !v[0] || !strcmp(v, "LOW") || !strcmp(v, "low") || !strcmp(v, "2"))
++      return 2; /* BASE_QUEUE_GROUP_PRIORITY_LOW */
++   if (!strcmp(v, "MEDIUM") || !strcmp(v, "medium") || !strcmp(v, "1"))
++      return 1; /* BASE_QUEUE_GROUP_PRIORITY_MEDIUM */
++   if (!strcmp(v, "HIGH") || !strcmp(v, "high") || !strcmp(v, "0"))
++      return 0; /* BASE_QUEUE_GROUP_PRIORITY_HIGH */
++   return 2;
++}
++
+ static bool
+@@ -552,5 +565,3 @@
+             .cs_min = cs_queue_count,
+-            .priority = 0, /* BASE_QUEUE_GROUP_PRIORITY_HIGH: resist CSG rotation so the
+-                              * Pixel kbase off-slot heap-reclaim shrinker cannot
+-                              * empty our tiler heaps under memory pressure. */
++            .priority = kbase_csf_group_priority(),
+             .tiler_max = 1,
+@@ -582,5 +593,3 @@
+          .cs_min = cs_queue_count,
+-         .priority = 0, /* BASE_QUEUE_GROUP_PRIORITY_HIGH: resist CSG rotation so the
+-                              * Pixel kbase off-slot heap-reclaim shrinker cannot
+-                              * empty our tiler heaps under memory pressure. */
++         .priority = kbase_csf_group_priority(),
+          .tiler_max = 1,
+@@ -740,5 +749,3 @@
+       .buffer_size = ringbuf_size,
+-      .priority = 0, /* BASE_QUEUE_GROUP_PRIORITY_HIGH: resist CSG rotation so the
+-                              * Pixel kbase off-slot heap-reclaim shrinker cannot
+-                              * empty our tiler heaps under memory pressure. */
++      .priority = kbase_csf_group_priority(),
+    };

@@ -486,6 +486,11 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-07 16:25 coord: user wants Steam today -> order T453 -> T459 (sudo/apt) -> T447 (Game Center launch) -> T449 -> T389 -> rest (deps rewired; T447 no longer waits T389).
+- 12-07 16:09 coord: phone replugged, PAUSE removed; T453 a1 still running.
+- 12-07 16:10 coord: user bug: apt fails in desktop terminal (uid 1000, no sudo, unknown password), prompt lodos@localhost -> T459 (passwordless sudo via root-exec socket bridge -> GuestLaunch ROOT, hostname lodos). Workaround: Android "Linux Terminal" icon = fake root.
+- 12-07 16:00 coord: user unplugged phone during T453 a1 (agent still running w/o adb) -> PAUSE set so no retry burns attempts. Resume: plug phone + rm orch/PAUSE.
+- 12-07 15:35 coord: user approved push: squashed 198 local commits -> 91dc8ad (history had game folder name), pushed to GitHub. Local backup branch backup/pre-squash-20261207 (do NOT push). Game Center logo fix 3231418 (stale icon cache). Steam emu DLLs in winlator assets = gbe_fork (LGPL), same as GameNative.
 - 12-07 15:20 coord: TEMP workaround reverted (ef0e1eb), APK installed (apps on GPU again). PAUSE removed -> T453 next.
 - 12-07 15:10 coord: T449 made generic (any game/res; accept 1280x720 + 1024x768, no Hades code in GameActivity). Hades = test game only.
 - 12-07 01:00 coord: user ideas -> T456 remove Epiphany/Calculator/Clocks/foot(+yelp?), T457 own "LodOS Ayarlar" GTK4 app (driver PanVK/System/Software, apps GPU/CPU replaces TEMP 765c534, FPS, scale; via bridge->LodosSettings, restart session), T458 research vendor Mali driver for desktop via vk-bridge (gates System option). All after T453.

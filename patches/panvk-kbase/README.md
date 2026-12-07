@@ -161,3 +161,17 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Why**: `gtk4-demo:zfq0` still stalled in `kbase_wait_graphics_targets()` (`kbase_kmod_csf_wait_event`) during `kbase_renew_tiler_heap()` and spent ~7 ms creating replacement tiler heaps synchronously on the submit thread (T389).
 - **Test**: `scripts/check-patches.sh`, `orch/accept/T181.sh`, `bash scripts/build-panvk-kbase-glibc.sh`, and phone zero-copy / scroll runs (`docs/research/phone-zero-copy.md`).
 - **Upstreamable**: no; relies on the downstream kbase tiler heap renewal and kmod API.
+
+### `0014-kbase-group-priority.patch`
+
+- **What**: replace hardcoded `.priority = 0` (`BASE_QUEUE_GROUP_PRIORITY_HIGH`) in `kbase_kmod.c` with `kbase_csf_group_priority()`, reading `LODOS_KBASE_GROUP_PRIO` (`LOW`/unset -> `2`, `MEDIUM` -> `1`, `HIGH` -> `0`).
+- **Why**: upstream `panvk-kbase-android` sets all CSF queue groups to `HIGH` to resist CSG rotation for heap reclaim, causing heavy guest Vulkan/Zink apps (e.g. Krita, glmark2) to starve `phoc` and Android SurfaceFlinger. Defaulting guest clients to `LOW` (`2`) while configuring `lodos-phoc.service` with `LODOS_KBASE_GROUP_PRIO=HIGH` keeps `phoc` + Android UI preemptive and restores `FPS_APP >= 100` (`phone-app-zc.sh`).
+- **Test**: `scripts/check-patches.sh`, `orch/accept/T181.sh`, `bash scripts/build-panvk-kbase-glibc.sh`, `scripts/phone-gpu-safety.sh`, and `scripts/phone-app-zc.sh` (`docs/research/phone-gpu-safety.md`).
+- **Upstreamable**: no; depends on downstream `kbase_kmod.c` and Android/compositor scheduling policy.
+
+### `0015-kbase-sync-file-env.patch`
+
+- **What**: support `PANVK_KBASE_SYNC_FILE=0` (falls back to `0006` CPU-wait + `-1`) and `PANVK_KBASE_SYNC_FILE=eventfd` (waits on a single persistent worker thread via `kbase_cpu_sync->pending_wait` and signals an `eventfd`, paired with `poll()` in `lodos-wl` `ahb_zc.rs`), while leaving `0008` async KCPU `sync_file` export enabled for guest GPU apps.
+- **Why**: under multi-client GPU contention on Mali kbase CSF, exporting KCPU `CQS_WAIT + FENCE_SIGNAL` `sync_file` FDs from `phoc` into Android `SurfaceFlinger` (`ASurfaceTransaction_setBuffer`) caused 12.29–18.4 s/frame `phoc` stalls and >10 s `screencap` / `SystemUI` / `system_server` ANRs. Using `PANVK_KBASE_SYNC_FILE=eventfd` on `lodos-phoc.service` (with `poll()` in `ahb_zc.rs`) avoids touching the KCPU export queue or passing KCPU fences to SurfaceFlinger, avoids synchronous `glFinish()` blocking inside `phoc`, and preserves `FPS_APP >= 100` while guest clients keep `0008` + `0009-0013` enabled without `DEVICE_LOST`.
+- **Test**: `scripts/check-patches.sh`, `orch/accept/T181.sh`, `bash scripts/build-panvk-kbase-glibc.sh`, `scripts/phone-gpu-safety.sh`, and `scripts/phone-app-zc.sh` (`docs/research/phone-gpu-safety.md`).
+- **Upstreamable**: no; Android SurfaceFlinger / kbase KCPU fence interop workaround.

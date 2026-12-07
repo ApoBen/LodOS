@@ -50,6 +50,8 @@ class GuestSessionService : Service() {
     companion object {
         const val ACTION_START = "org.lodos.app.session.START"
         const val ACTION_STOP = "org.lodos.app.session.STOP"
+        const val ACTION_RESTART_COMPOSITOR = "org.lodos.app.session.RESTART_COMPOSITOR"
+        const val ACTION_ABORT_GPU_CLIENTS = "org.lodos.app.session.ABORT_GPU_CLIENTS"
         const val CHANNEL = "guest_session"
         const val NOTIF_ID = 0x10D0
         private const val EXTRA_SDCARD_GRANTED = "sdcard_granted"
@@ -205,6 +207,113 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         fun stop(ctx: Context) {
             ctx.startService(Intent(ctx, GuestSessionService::class.java).setAction(ACTION_STOP))
         }
+
+        fun ensureCompositor(ctx: Context) {
+            ctx.startService(Intent(ctx, GuestSessionService::class.java).setAction(ACTION_RESTART_COMPOSITOR))
+        }
+
+        fun abortGpuClients(ctx: Context) {
+            ctx.startService(Intent(ctx, GuestSessionService::class.java).setAction(ACTION_ABORT_GPU_CLIENTS))
+        }
+
+        fun hasLiveCompositor(): Boolean = GuestProcessGuard.isLiveCompositor()
+
+        fun hasLiveGuestGpuClients(): Boolean = GuestProcessGuard.hasGuestGpuClient()
+
+        internal fun patchCompositorUnits(
+            phocText: String,
+            phoshText: String?,
+            ahbWlr: Boolean,
+        ): Pair<String, String?> {
+            var phoc = org.lodos.app.guest.GuestUserSetup.patchPhocUnitForNonRoot(phocText)
+            phoc = phoc.lines().filterNot { line ->
+                line == "Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1" ||
+                    line.startsWith("Environment=PANVK_KBASE_SYNC_FILE=") ||
+                    line.startsWith("Environment=LODOS_KBASE_GROUP_PRIO=") ||
+                    line.startsWith("Restart=") ||
+                    line.startsWith("RestartSec=") ||
+                    line.contains("/run/lodos/wayland-0.lock")
+            }.joinToString("\n")
+            val phocInject = buildString {
+                append("[Service]\n")
+                append("Restart=always\n")
+                append("RestartSec=1\n")
+                append("Environment=PANVK_KBASE_SYNC_FILE=eventfd\n")
+                append("Environment=LODOS_KBASE_GROUP_PRIO=HIGH\n")
+                if (ahbWlr) append("Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1\n")
+                append("ExecStartPre=/bin/sh -c 'rm -f /run/lodos/wayland-0 /run/lodos/wayland-0.lock /tmp/.X0-lock'\n")
+            }
+            phoc = phoc.replace("[Service]\n", phocInject)
+
+            val phosh = phoshText?.let { raw ->
+                val cleaned = raw.lines().filterNot { line ->
+                    line.startsWith("Restart=") || line.startsWith("RestartSec=")
+                }.joinToString("\n")
+                cleaned.replace("[Service]\n", "[Service]\nRestart=always\nRestartSec=1\n")
+            }
+            return phoc to phosh
+        }
+    }
+
+    internal object GuestProcessGuard {
+        private val GPU_WORKLOAD_TOKENS = listOf(
+            "glmark2", "krita", "vkcube", "gtk4-demo", "gimp", "blender",
+            "kicad", "wine", "firefox", "libreoffice", "ptyxis", "nautilus",
+        )
+        private val KEEP_ALIVE_TOKENS = listOf(
+            "org.lodos.app", "lodos-init", "phoc", "phosh", "Xwayland",
+            "dbus-daemon", "elogind", "squeekboard", "lodos-ime", "proot", "tawcroot",
+        )
+
+        private fun isZombie(pidDir: File): Boolean {
+            val stat = runCatching { File(pidDir, "stat").readText() }.getOrNull() ?: return true
+            val rp = stat.lastIndexOf(')')
+            if (rp < 0 || rp + 2 >= stat.length) return false
+            return stat[rp + 2] == 'Z'
+        }
+
+        private fun readCmdline(pidDir: File): String? =
+            runCatching { File(pidDir, "cmdline").readBytes() }.getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let { bytes -> String(bytes, Charsets.UTF_8).replace('\u0000', ' ').trim() }
+
+        private fun hasGuestGpuEnv(pidDir: File): Boolean =
+            runCatching { File(pidDir, "environ").readBytes() }.getOrNull()
+                ?.let { String(it, Charsets.UTF_8) }
+                ?.let { env -> env.contains("VK_ICD_FILENAMES=") || env.contains("GALLIUM_DRIVER=zink") } == true
+
+        fun isLiveCompositor(procDir: File = File("/proc")): Boolean {
+            var hasPhoc = false
+            var hasPhosh = false
+            val dirs = procDir.listFiles() ?: return false
+            for (d in dirs) {
+                val pid = d.name.toIntOrNull() ?: continue
+                if (pid <= 1) continue
+                val cmd = readCmdline(d) ?: continue
+                if ((cmd.contains("/usr/bin/phoc") || cmd.startsWith("phoc ")) && !isZombie(d)) hasPhoc = true
+                if ((cmd.contains("/usr/libexec/phosh") || cmd.startsWith("phosh ")) && !isZombie(d)) hasPhosh = true
+                if (hasPhoc && hasPhosh) return true
+            }
+            return false
+        }
+
+        fun findGuestGpuClientPids(procDir: File = File("/proc"), selfPid: Int = Process.myPid()): List<Int> {
+            val dirs = procDir.listFiles() ?: return emptyList()
+            val out = mutableListOf<Int>()
+            for (d in dirs) {
+                val pid = d.name.toIntOrNull() ?: continue
+                if (pid <= 1 || pid == selfPid) continue
+                val cmd = readCmdline(d) ?: continue
+                if (KEEP_ALIVE_TOKENS.any { tok -> cmd.contains(tok) }) continue
+                if (GPU_WORKLOAD_TOKENS.any { tok -> cmd.contains(tok) } || hasGuestGpuEnv(d)) {
+                    if (!isZombie(d)) out += pid
+                }
+            }
+            return out
+        }
+
+        fun hasGuestGpuClient(procDir: File = File("/proc"), selfPid: Int = Process.myPid()): Boolean =
+            findGuestGpuClientPids(procDir, selfPid).isNotEmpty()
     }
 
     inner class LocalBinder : Binder() {
@@ -265,6 +374,25 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 audioBridge.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
+            }
+            ACTION_ABORT_GPU_CLIENTS -> {
+                Thread {
+                    val pids = GuestProcessGuard.findGuestGpuClientPids()
+                    for (pid in pids) {
+                        runCatching { Process.sendSignal(pid, 9) }
+                    }
+                    Log.w(TAG, "GPU_WATCHDOG: stopped guest GPU client pids=$pids")
+                }.start()
+            }
+            ACTION_RESTART_COMPOSITOR -> {
+                goForeground(controller.state)
+                worker.execute {
+                    if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
+                        Log.w(TAG, "compositor dead in running session; restarting session")
+                        controller.stop()
+                        runDesktop(sdcardGranted = true, debugExternalDisplay = false, displayHostStarted = true)
+                    }
+                }
             }
             else -> {
                 debugAudioTest = intent?.getBooleanExtra(EXTRA_DEBUG_AUDIO, false) == true
@@ -413,6 +541,10 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
+                    if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
+                        Log.w(TAG, "compositor missing in active session; restarting cleanly")
+                        controller.stop()
+                    }
                     if (org.lodos.app.guest.GuestLaunch.guestEnv(step.spec)["LODOS_FPS_AUTO"] == "1") {
                         fpsAutoController?.stop()
                         fpsAutoController = FpsAutoController(
@@ -594,31 +726,27 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             }
         }.onFailure { Log.w(TAG, "fastfetch setup failed", it) }
         // T344/T347: elogind exits under uid 1000; drop hard elogind/login1 gating from lodos-phoc.service.
+        // T453: restart phoc/phosh automatically, clean stale sockets, keep phoc HIGH without KCPU sync_file.
         val phocUnit = File(rootfs, "etc/systemd/system/lodos-phoc.service")
+        val phoshUnit = File(rootfs, "etc/systemd/system/lodos-phosh.service")
         if (phocUnit.isFile) {
             val ahbWlr = LodosSettingsStore(this).read().zeroCopy &&
                 File(filesDir, "gpu/wlr-lodos/lib").isDirectory
-            var unitText = org.lodos.app.guest.GuestUserSetup.patchPhocUnitForNonRoot(phocUnit.readText())
-            unitText = unitText.lines().filterNot {
-                it == "Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1"
-            }.joinToString("\n")
-            if (ahbWlr) {
-                unitText = unitText.replace("[Service]\n", "[Service]\nEnvironment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1\n")
-            }
-            phocUnit.writeText(unitText)
+            val (patchedPhoc, _) = patchCompositorUnits(phocUnit.readText(), null, ahbWlr)
+            phocUnit.writeText(patchedPhoc)
         }
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
         script.writeText(if (gnomeMode) gnomeShellScript(favs) else mobileShellScript(favs))
         script.setExecutable(true, false)
         script.setReadable(true, false)
-        val unit = File(rootfs, "etc/systemd/system/lodos-phosh.service")
-        if (unit.isFile) {
-            var text = unit.readText().replace("Environment=GSETTINGS_BACKEND=memory\n", "")
+        if (phoshUnit.isFile) {
+            var text = phoshUnit.readText().replace("Environment=GSETTINGS_BACKEND=memory\n", "")
             text = text.replace("ExecStart=/usr/libexec/phosh", "ExecStart=/tmp/lodos-phosh-start.sh")
             text = text.lines().filterNot { it.startsWith("Environment=TZ=") || it.startsWith("Environment=LANG=") }.joinToString("\n")
             text = text.replace("[Service]\n", "[Service]\nEnvironment=TZ=$tz\nEnvironment=LANG=$lang\n")
-            unit.writeText(text)
+            val (_, patchedPhosh) = patchCompositorUnits("", text, false)
+            if (patchedPhosh != null) phoshUnit.writeText(patchedPhosh)
         }
     }
 
