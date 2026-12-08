@@ -8,6 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.lodos.app.launcher.SteamBackend
+import org.lodos.app.launcher.SteamBackend.Game
 import org.lodos.app.launcher.SteamBridge
 
 class SteamBridgeTest {
@@ -26,8 +27,8 @@ class SteamBridgeTest {
                 exe = if (i == 2) "/d/B.exe" else "",
                 lastPlayed = if (i == 2) 1234L else 0L,
             )
-        }
-        override fun installed() = listOf(Game(2, "B"))
+        }.toMutableList()
+        override fun installed(): List<Game> = listOf(Game(2, "B"))
         override fun exeOf(appId: Int) = if (appId == 2) "/d/B.exe" else ""
         override fun dirOf(appId: Int) = "/d"
         override fun dirSize(appId: Int) = 42L
@@ -44,8 +45,8 @@ class SteamBridgeTest {
 
     private class UnknownSpace(var free: Long = 0) : SteamBackend {
         override fun loggedIn() = true
-        override fun owned() = listOf(Game(1, "Game1", installed = false))
-        override fun installed() = emptyList()
+        override fun owned(): List<Game> = listOf(Game(1, "Game1", installed = false))
+        override fun installed(): List<Game> = emptyList()
         override fun exeOf(appId: Int) = ""
         override fun dirOf(appId: Int) = "/d"
         override fun dirSize(appId: Int) = 0L
@@ -60,7 +61,7 @@ class SteamBridgeTest {
         override fun openLogin(): String? = null
     }
 
-    private fun call(f: Fake, json: String) = SteamBridge(f).handle(JSONObject(json))
+    private fun call(f: SteamBackend, json: String) = SteamBridge(f).handle(JSONObject(json))
 
     @Test fun status() {
         val r = call(Fake(), """{"cmd":"steam-status"}""")
@@ -173,5 +174,15 @@ class SteamBridgeTest {
         val r = call(UnknownSpace(free = 10), """{"cmd":"steam-install","appid":1}""")
         assertFalse(r.getBoolean("ok"))
         assertTrue(r.getString("error").startsWith("not enough space"))
+    }
+
+    @Test fun installBadAppId() {
+        assertFalse(call(Fake(), """{"cmd":"steam-install","appid":0}""").getBoolean("ok"))
+        assertEquals("bad appid", call(Fake(), """{"cmd":"steam-install"}""").getString("error"))
+    }
+
+    @Test fun installNotLoggedIn() {
+        assertFalse(call(Fake(login = false), """{"cmd":"steam-install","appid":2}""").getBoolean("ok"))
+        assertEquals("not logged in", call(Fake(login = false), """{"cmd":"steam-install","appid":1}""").getString("error"))
     }
 }
