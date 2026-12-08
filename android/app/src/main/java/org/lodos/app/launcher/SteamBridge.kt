@@ -77,6 +77,7 @@ class SteamBridge(private val b: SteamBackend) {
             "steam-install" -> install(req.optInt("appid", -1), req.optBoolean("verify", false))
             "steam-progress" -> {
                 val appId = req.optInt("appid", -1)
+                if (appId <= 0) return err("bad appid")
                 val p = b.progress(appId)
                 if (p == null) err(b.downloadError(appId) ?: "no download") else ok().put("progress", p.first.toDouble()).put("done", p.second)
             }
@@ -112,7 +113,8 @@ class SteamBridge(private val b: SteamBackend) {
         if (!b.loggedIn()) return err("not logged in")
         val need = b.installSize(appId)
         val free = b.freeBytes(appId)
-        if (need > 0 && free < need + need / 10) return err("not enough space: need $need free $free")
+        if (need > 0 && free > 0 && free < need + need / 10) return err("not enough space: need $need free $free")
+        if (need > 0 && free <= 0) return ok().put("warning", "unknown free space")
         return b.startInstall(appId, verify)?.let { err(it) } ?: ok()
     }
 

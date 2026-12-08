@@ -47,8 +47,10 @@ class TestGenReal(unittest.TestCase):
                 cls.bad[c] = str(ex)
         cls.in_pnext = gen.discover_in_pnext(cls.reg, cls.g)
         cls.tree = ET.parse(VKXML).getroot()
+        cls.marsh, cls.tgen = cls.gen_to_tmp()
 
-    def gen_to_tmp(self):
+    @classmethod
+    def gen_to_tmp(cls):
         """Run gen.main() end-to-end into a temp dir; return (marshal.c, test_gen.c)."""
         d = tempfile.mkdtemp()
         old = sys.argv
@@ -77,27 +79,21 @@ class TestGenReal(unittest.TestCase):
             if s in self.in_pnext:
                 self.assertEqual(self.reg.structs[s][0].name, 'sType')
                 self.assertEqual(self.reg.structs[s][1].name, 'pNext')
-        # topo: a member referencing struct T (value, pointer, array or fixed)
-        # pulls T into used_structs via need_struct, so T is emitted no later
-        # than its referencing struct; a reference to a *non-used* struct would
-        # break enc/dec ordering.
+        # topo: any member that resolves to a struct (value, pointer, array)
+        # pulls it in via need_struct, so the dep is emitted BEFORE the user;
+        # a reversed order would emit enc/dec calls before their prototypes.
         for i, s in enumerate(self.g.used_structs):
             for d in self.reg.structs[s]:
-                if d.depth or not d.dims:
-                    continue
                 t = self.reg.res(d.base)
-                try:
-                    k = self.reg.kind(t)
-                except gen.Unsupported:
-                    continue
-                if k == 'struct':
-                    self.assertIn(t, self.g.used_structs[:i + 1],
-                                  '%s used before %s' % (t, s))
+                if t == s or self.reg.cat.get(t) != 'struct':
+                    continue  # skip self-reference (pNext) and non-structs
+                self.assertIn(t, self.g.used_structs[:i],
+                              '%s (dep of %s) emitted after %s' % (t, s, s))
 
     def test_pnext_assert_path_and_chain_wire_format(self):
         # wire contract: pNext = u8 present [+ u32 count [+ per-chain u32 sType +
         # struct body]]; unknown sType hits the assert (chains otherwise unhandled).
-        marsh, tgen = self.gen_to_tmp()
+        marsh, tgen = self.marsh, self.tgen
         self.assertIn('uint8_t p_ = pnext != NULL;', marsh)
         self.assertIn('c_ = c_->pNext) cnt_++;', marsh)
         self.assertIn('VKB_PUT(b, n, &cnt_, 4);', marsh)

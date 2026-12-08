@@ -42,6 +42,24 @@ class SteamBridgeTest {
         override fun openLogin(): String? { loginOpened++; return null }
     }
 
+    private class UnknownSpace(var free: Long = 0) : SteamBackend {
+        override fun loggedIn() = true
+        override fun owned() = listOf(SteamBackend.Game(1, "Game1", installed = false))
+        override fun installed() = emptyList()
+        override fun exeOf(appId: Int) = ""
+        override fun dirOf(appId: Int) = "/d"
+        override fun dirSize(appId: Int) = 0L
+        override fun installSize(appId: Int) = 100L
+        override fun freeBytes(appId: Int) = free
+        override fun startInstall(appId: Int, verify: Boolean): String? = null
+        override fun progress(appId: Int) = null
+        override fun downloadError(appId: Int) = null
+        override fun personaName() = ""
+        override fun avatarUrl() = ""
+        override fun friendsCount() = 0
+        override fun openLogin(): String? = null
+    }
+
     private fun call(f: Fake, json: String) = SteamBridge(f).handle(JSONObject(json))
 
     @Test fun status() {
@@ -122,5 +140,38 @@ class SteamBridgeTest {
         assertTrue(r.getBoolean("ok"))
         assertEquals(3, r.getInt("count"))
         assertFalse(call(Fake(login = false), """{"cmd":"steam-friends"}""").getBoolean("ok"))
+    }
+
+    @Test fun progressBadAppId() {
+        val r = call(Fake(), """{"cmd":"steam-progress","appid":0}""")
+        assertFalse(r.getBoolean("ok"))
+        assertEquals("bad appid", r.getString("error"))
+        val r2 = call(Fake(), """{"cmd":"steam-progress"}""")
+        assertFalse(r2.getBoolean("ok"))
+        assertEquals("bad appid", r2.getString("error"))
+    }
+
+    @Test fun progressWithDownloadError() {
+        val r = call(Fake(), """{"cmd":"steam-progress","appid":8}""")
+        assertFalse(r.getBoolean("ok"))
+        assertEquals("native Steam engine failed to start", r.getString("error"))
+    }
+
+    @Test fun installUnknownSpace() {
+        val r = call(UnknownSpace(free = 0), """{"cmd":"steam-install","appid":1}""")
+        assertTrue(r.getBoolean("ok"))
+        assertTrue(r.has("warning"))
+        assertEquals("unknown free space", r.getString("warning"))
+    }
+
+    @Test fun installKnownSpaceEnough() {
+        val r = call(UnknownSpace(free = 1000), """{"cmd":"steam-install","appid":1}""")
+        assertTrue(r.getBoolean("ok"))
+    }
+
+    @Test fun installKnownSpaceNotEnough() {
+        val r = call(UnknownSpace(free = 10), """{"cmd":"steam-install","appid":1}""")
+        assertFalse(r.getBoolean("ok"))
+        assertTrue(r.getString("error").startsWith("not enough space"))
     }
 }
