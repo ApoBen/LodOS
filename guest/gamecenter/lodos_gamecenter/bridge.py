@@ -160,8 +160,8 @@ def steam_app_info(appid: int, socket_path: str | Path = DEFAULT_SOCKET_PATH) ->
     return steam_request({"cmd": "steam-app-info", "appid": int(appid)}, socket_path)
 
 
-def steam_install(appid: int, socket_path: str | Path = DEFAULT_SOCKET_PATH) -> dict[str, Any]:
-    return steam_request({"cmd": "steam-install", "appid": int(appid)}, socket_path)
+def steam_install(appid: int, socket_path: str | Path = DEFAULT_SOCKET_PATH, verify: bool = False) -> dict[str, Any]:
+    return steam_request({"cmd": "steam-install", "appid": int(appid), "verify": verify}, socket_path)
 
 
 def steam_progress(appid: int, socket_path: str | Path = DEFAULT_SOCKET_PATH) -> dict[str, Any]:

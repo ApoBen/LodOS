@@ -59,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--steam-owned", action="store_true", help="Print owned Steam games (JSON)")
     parser.add_argument("--steam-app-info", type=int, default=0, metavar="APPID")
     parser.add_argument("--steam-install", type=int, default=0, metavar="APPID")
+    parser.add_argument("--steam-verify", action="store_true", help="with --steam-install: re-hash installed files against the manifest, refetch bad chunks")
     parser.add_argument("--steam-progress", type=int, default=0, metavar="APPID")
     ns = parser.parse_args(argv)
 
@@ -73,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
                          (ns.steam_login, lambda: steam_login(ns.socket)),
                          (ns.steam_owned, lambda: list_steam_owned(ns.socket)),
                          (ns.steam_app_info, lambda: steam_app_info(ns.steam_app_info, ns.socket)),
-                         (ns.steam_install, lambda: steam_install(ns.steam_install, ns.socket)),
+                         (ns.steam_install, lambda: steam_install(ns.steam_install, ns.socket, ns.steam_verify)),
                          (ns.steam_progress, lambda: steam_progress(ns.steam_progress, ns.socket))):
             if flag:
                 print(json.dumps(fn()))

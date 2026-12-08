@@ -487,6 +487,12 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 14:20 coord: user: keep going until Claude hard limit -> HAIKU_7D_CAP 1.00, OPUS_5H_SOFT 0.99, restart_request.
+- 12-08 14:20 coord: user: long black screen (~85 s) -> T469 notes: loading overlay (never black) + startup breakdown, target <=30 s 2nd launch.
+- 12-08 14:15 coord: T469 progress: black screen fixed (DXVK + ColdClient like GameNative), Blasphemous title ~90 FPS (user confirmed); post-title NRE in game's Resources.Load open. Told lead: fix exe selection (DST server exe), test DST + The Forest, don't sink in one game.
+- 12-08 14:20 coord: Pages enabled by user; Deploy Pages run OK -> https://apoben.github.io/LodOS/ live (200). Profile ApoBen/ApoBen README: LodOS badge + project row (user OK), pushed 0348910. Future site updates: gh workflow run pages.yml.
+- 12-08 14:10 coord: new website (Vanilla OS-style sections Oyna/Steam/Çalış/Rootsuz/Açık, Outfit font, generic requirements, TR/EN single file) replaced docs/site, README links https://apoben.github.io/LodOS/, pushed 1fc9c84. Pages NOT enabled yet: user Settings->Pages->Source GitHub Actions, then run 'Deploy Pages' (workflow_dispatch). Retake screenshots after T456 (fuller Krita, Steam library w/o private list, 3D game).
+- 12-08 13:55 coord: T471 (free model) reviewed: SharedPoolPtr removed, rows copied inside with_buffer_contents (ShmRows), partial copy gated; android cross-build OK. T473 done. Pushed e72b069 (T460-steam.png now = black game over desktop, LodOS-only, ok).
 - 12-08 13:45 coord: user OK: T470 + T471 impl opus-lead; T472/T473 stay codex->free fallback.
 - 12-08 13:40 coord: external audit (user's other agent, ~/İndirilenler/rapor.md) verified (exported comps, RECEIVER_EXPORTED, SharedPoolPtr, ci-native grep, continue-on-error, CMakeFiles) -> T470 security (deps T469), T471 lodos-wl SHM, T472 stability (deps T470), T473 CI; all impl codex. O-6 release key, O-7 steam_api.dll/GalaxyCommunication.exe licensing, O-8 javasteam SNAPSHOT, D-7 docs = before first release (user decision).
 - 12-08 13:25 coord: T469 +3rd case The Forest (242760, 3D); hypothesis steam_api emu save/cloud/auth blocking.

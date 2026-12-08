@@ -162,10 +162,10 @@ object SteamLib {
     @Volatile private var errorTreePlanted = false
 
     /** null = started; else error text. */
-    fun startInstall(appId: Int): String? {
+    fun startInstall(appId: Int, verify: Boolean = false): String? {
         if (SteamService.getAppInfoOf(appId) == null) return "unknown app"
         downloadErrors.remove(appId)
-        return if (SteamService.downloadApp(appId, app.gamenative.service.download.SteamDownloadMode.INSTALL) != null) null
+        return if (SteamService.downloadApp(appId, if (verify) app.gamenative.service.download.SteamDownloadMode.VERIFY else app.gamenative.service.download.SteamDownloadMode.INSTALL) != null) null
         else "download not started"
     }
 

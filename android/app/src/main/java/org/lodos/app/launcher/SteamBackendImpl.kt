@@ -35,7 +35,7 @@ class SteamBackendImpl(
         while (d != null && !d.exists()) d = d.parentFile
         return d?.let { StatFs(it.path).availableBytes } ?: 0L
     }
-    override fun startInstall(appId: Int) = SteamLib.startInstall(appId)
+    override fun startInstall(appId: Int, verify: Boolean) = SteamLib.startInstall(appId, verify)
     override fun progress(appId: Int) = SteamLib.progress(appId)
     override fun downloadError(appId: Int) = SteamLib.downloadError(appId)
     override fun personaName() = SteamLib.personaName()

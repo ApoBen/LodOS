@@ -5,14 +5,16 @@
 # screen, press a key INTO LodOS (adb input only while org.lodos.app is in front), detect "past the menu".
 # Prints LOAD_TITLE_S, INGAME_REACHED=0/1, LOAD_INGAME_S. Exit 0 only if in game.
 # General in-game signal: after keypresses the game frame (game area, controls overlay masked) keeps changing
-# (>= 3 of 6 successive samples differ from the title frame by mean abs diff > 6/255) AND the game process
-# stays alive with RSS growth/CPU activity. No game-specific log parsing.
+# (>= 4 successive samples where consecutive frames differ (animation) AND the frame differs from the title and is
+# not black). A static/black or unchanged screen after the key press (hang/crash) never counts. No game-specific parsing.
 # shortcut: frame diff cannot tell a cutscene from gameplay; upgrade to per-game log markers if needed.
 set -euo pipefail
 export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
 source orch/env.sh
 export STEAM_TEST_APPID=${STEAM_TEST_APPID:-774361}
+# Blasphemous (Unity Mono) only runs with FEX STABILITY (TSO on); GameNative default is INTERMEDIATE too, so this is a per-game preset.
+[[ "$STEAM_TEST_APPID" == 774361 ]] && export STEAM_TEST_PROFILE=${STEAM_TEST_PROFILE-'{"emulator":"FEXCore","fexcorePreset":"STABILITY"}'}
 ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=( -s "$ANDROID_SERIAL" )
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 t0=$(date +%s)
@@ -47,18 +49,21 @@ done
 echo "LOAD_TITLE_S=$(( $(date +%s) - t0 ))"
 sleep 5; shot "$T/title.png"
 
-# Key press only while LodOS is in front (screencap refuses otherwise).
-changed=0; reached=0
-for k in 1 2 3 4 5 6; do
+# Press LodOS's own on-screen A button (adb tap only while LodOS is in front; screencap refuses otherwise).
+# adb keyevents do not reach the guest gamepad, the touch overlay does.
+changed=0; reached=0; prev="$T/title.png"
+for k in $(seq 1 14); do
   scripts/lodos-screencap.sh "$T/chk.png" >/dev/null || { echo "LodOS not in front, abort"; exit 3; }
-  "${ADB[@]}" shell input keyevent KEYCODE_BUTTON_A
-  sleep 2; "${ADB[@]}" shell input keyevent KEYCODE_ENTER
-  sleep 6
+  read -r W H < <(python3 -c 'import sys;from PIL import Image;print(*Image.open(sys.argv[1]).size)' "$T/chk.png")
+  "${ADB[@]}" shell input tap $((W*876/1000)) $((H*524/1000))
+  sleep 8
   shot "$T/cur.png" || exit 3
-  d=$(diff "$T/title.png" "$T/cur.png")
-  echo "sample $k diff=$d"
-  if python3 -c "import sys;sys.exit(0 if float('$d')>6 else 1)"; then changed=$((changed+1)); fi
-  (( changed >= 3 )) && { reached=1; break; }
+  d=$(diff "$prev" "$T/cur.png"); dt=$(diff "$T/title.png" "$T/cur.png"); l=$(luma "$T/cur.png")
+  echo "sample $k step_diff=$d title_diff=$dt luma=$l"
+  # animated (consecutive frames differ), not black, and not the title any more
+  if python3 -c "import sys;sys.exit(0 if float('$d')>2 and float('$dt')>6 and $l>8 else 1)"; then changed=$((changed+1)); else changed=0; fi
+  prev="$T/cur.png"; cp "$T/cur.png" "$T/prev.png"; prev="$T/prev.png"
+  (( changed >= 4 )) && { reached=1; break; }
 done
 if [[ $reached == 1 ]]; then echo "LOAD_INGAME_S=$(( $(date +%s) - t0 ))"; echo "INGAME_REACHED=1"; exit 0; fi
 echo "INGAME_REACHED=0"; exit 1

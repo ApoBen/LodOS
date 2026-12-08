@@ -124,7 +124,8 @@ exename=$(basename "${exe//\\//}")
 echo "LAUNCHING appid=$appid name=$gname"
 
 "${ADB[@]}" logcat -c
-LG --exe "'$exe'" --name "'$gname'" --steam-appid "$appid" ${STEAM_TEST_PROFILE:+--profile "'$STEAM_TEST_PROFILE'"} >/dev/null
+q() { printf "'%s'" "${1//\'/\'\\\'\'}"; }  # shell-quote (names like Don't Starve)
+LG --exe "$(q "$exe")" --name "$(q "$gname")" --steam-appid "$appid" ${STEAM_TEST_PROFILE:+--profile "'$STEAM_TEST_PROFILE'"} >/dev/null
 
 frame_ok=0
 deadline=$(( $(date +%s) + 180 ))
@@ -135,7 +136,7 @@ while (( $(date +%s) <= deadline )); do
   if [[ "$TOP" == *"$PKG/.GameActivity"* ]] && "${ADB[@]}" shell "ps -ef | grep -qiF '[${exename:0:1}]${exename:1}'"; then
     sc_rc=0
     scripts/lodos-screencap.sh "$TMPDIR/frame.png" || sc_rc=$?
-    [[ "$sc_rc" -eq 3 ]] && exit 3
+    [[ "$sc_rc" -eq 3 ]] && { sleep 3; continue; } # transient: focus null while GameActivity starts
     if [[ "$sc_rc" -eq 0 ]] && (( $(max_center_luma "$TMPDIR/frame.png") > 40 )); then
       cp "$TMPDIR/frame.png" docs/screens/T460-steam.png
       frame_ok=1; break

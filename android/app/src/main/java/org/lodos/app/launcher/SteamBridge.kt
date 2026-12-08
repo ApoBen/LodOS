@@ -26,7 +26,7 @@ interface SteamBackend {
     fun dirSize(appId: Int): Long
     fun installSize(appId: Int): Long
     fun freeBytes(appId: Int): Long
-    fun startInstall(appId: Int): String?
+    fun startInstall(appId: Int, verify: Boolean = false): String?
     fun progress(appId: Int): Pair<Float, Boolean>?
     fun downloadError(appId: Int): String? = null
     fun personaName(): String = ""
@@ -74,7 +74,7 @@ class SteamBridge(private val b: SteamBackend) {
                 }
             }
             "steam-app-info" -> appInfo(req.optInt("appid", -1))
-            "steam-install" -> install(req.optInt("appid", -1))
+            "steam-install" -> install(req.optInt("appid", -1), req.optBoolean("verify", false))
             "steam-progress" -> {
                 val appId = req.optInt("appid", -1)
                 val p = b.progress(appId)
@@ -107,13 +107,13 @@ class SteamBridge(private val b: SteamBackend) {
             .put("error", b.downloadError(appId) ?: "")
     }
 
-    private fun install(appId: Int): JSONObject {
+    private fun install(appId: Int, verify: Boolean): JSONObject {
         if (appId <= 0) return err("bad appid")
         if (!b.loggedIn()) return err("not logged in")
         val need = b.installSize(appId)
         val free = b.freeBytes(appId)
         if (need > 0 && free < need + need / 10) return err("not enough space: need $need free $free")
-        return b.startInstall(appId)?.let { err(it) } ?: ok()
+        return b.startInstall(appId, verify)?.let { err(it) } ?: ok()
     }
 
     private fun ok() = JSONObject().put("ok", true)
