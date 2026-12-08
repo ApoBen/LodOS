@@ -488,6 +488,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 18:05 coord: user: black on EVERY reopen; repro (session alive, surface black). T463 unblocked (deps T460 only), impl haiku, urgent.
+- 12-08 17:08 coord: user took the phone; phone tasks (T469, T470, T472, T474, T478-T482) wait until replug; PC-only tasks continue.
 - 12-08 17:15 coord: user OK: PRs opened GameNative#2589 (vsync pace) and termux/proot#433 (PROOT_FAST_FSTAT). proot 0001 not sent (ported from Local Desktop GPL-3 -> proot GPL-2: needs their consent); 0003 depends on 0001. tawc: #40 (same getcwd issue) still unanswered -> no new issue. GitLab freedesktop signup page opened for user (panvk 0003 next).
 - 12-08 17:00 coord: T480 + Unity engine profile (auto-detect UnityPlayer.dll; Box64 UNITYPLAYER preset fast variant, Unity args, big-core pin; community config wins).
 - 12-08 16:50 coord: +T482 game touch mode setting (Trackpad w/ sensitivity / Direct touch), reuse Winlator TouchpadView, per game + global, haiku, deps T469.
