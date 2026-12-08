@@ -16,7 +16,7 @@ setf(){ sed -i "0,/^$2:.*/s//$2: $3/" "$1"; }
 phone_ok(){ [ ! -f "$O/PHONE_OFF" ] && adb get-state 2>/dev/null | grep -q device; }
 tablet_ok(){ [ -n "${TABLET_SERIAL:-}" ] && adb -s "$TABLET_SERIAL" get-state 2>/dev/null | grep -q device; }
 checklist(){ bash "$O/checklist.sh" >/dev/null 2>&1; }
-commit(){ ( flock 8; git add -A >/dev/null 2>&1; local o; o=$(git commit -qm "$1" 2>&1) || { echo "$o" | grep -q 'pre-commit' && { log "COMMIT BLOCKED ($1): $(echo "$o" | head -2 | tr '\n' ' ')"; notify-send -u critical -a LodOS "LodOS: commit engellendi" "Kişisel/gizli veri bulundu, bkz runner.log" 2>/dev/null; }; }; true ) 8>"$S/git.lock"; }
+commit(){ ( flock 8; git symbolic-ref -q HEAD >/dev/null || { log "ALERT detached HEAD before commit ($1): not committing, PAUSE set"; touch "$O/PAUSE"; notify-send -u critical -a LodOS "LodOS: git HEAD ayrıldı" "Runner durduruldu, koordinatöre haber ver" 2>/dev/null; exit 0; }; git add -A >/dev/null 2>&1; local o; o=$(git commit -qm "$1" 2>&1) || { echo "$o" | grep -q 'pre-commit' && { log "COMMIT BLOCKED ($1): $(echo "$o" | head -2 | tr '\n' ' ')"; notify-send -u critical -a LodOS "LodOS: commit engellendi" "Kişisel/gizli veri bulundu, bkz runner.log" 2>/dev/null; }; }; true ) 8>"$S/git.lock"; }
 
 deps_done(){ # $1 task file
   local d; for d in $(field "$1" deps | tr ',' ' '); do
