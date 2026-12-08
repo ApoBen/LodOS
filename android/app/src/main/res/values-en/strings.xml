@@ -155,6 +155,7 @@
     <string name="game_settings_saved">Game settings saved.</string>
     <string name="game_settings_reset_done">Game profile reset to default.</string>
     <string name="game_settings_invalid_values">Invalid profile values.</string>
+    <string name="game_starting">Starting… %1$d s</string>
     <string name="main_btn_game_mode">Game Mode</string>
     <string name="main_btn_desktop">Linux Desktop</string>
     <string name="main_btn_settings">Settings</string>

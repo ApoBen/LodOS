@@ -267,7 +267,12 @@ if [ -f tools/test_check_strings.py ] && [ -f tools/check-strings.py ]; then
     }
     run_check "check-strings" check_strings
 else
-    record_skip "check-strings" "tools/check-strings.py absent"
+    # T496: tools/ variant absent; fall back to scripts/check-strings.py
+    if [ -f scripts/check-strings.py ]; then
+        run_check "check-strings" python3 -I scripts/check-strings.py
+    else
+        record_skip "check-strings" "no check-strings script present"
+    fi
 fi
 
 # 8. Cross-language Rust <-> C AHB-WSI E2E test (needs cargo + cc)

@@ -155,6 +155,7 @@
     <string name="game_settings_saved">Oyun ayarları kaydedildi.</string>
     <string name="game_settings_reset_done">Oyun profili varsayılana sıfırlandı.</string>
     <string name="game_settings_invalid_values">Geçersiz profil değerleri.</string>
+    <string name="game_starting">Başlatılıyor… %1$d sn</string>
     <string name="main_btn_game_mode">Oyun Modu</string>
     <string name="main_btn_desktop">Linux Masaüstü</string>
     <string name="main_btn_settings">Ayarlar</string>
