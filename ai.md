@@ -460,6 +460,8 @@ P5 generalize + github + CI
 [x] T442 imagefs_bionic.txz fetched (no wine inside) | [!] T439 a14 closure 1277 errs -> abandoned closure; todo max16 DEPTH-0 recipe (stub only 31 imports com.winlator uses); coord disabled :app->:winlator dep (was breaking :app) | [!] T438 a5 failed on that build break -> todo max7 + diag REVIEW | [ ] T443 RESEARCH+FETCH GN default Proton wcp (PC agy, feeds T440)
 [x] T444-T448,T450-T454,T459-T460,T466-T468,T471,T473 | [ ] T469 phone Steam load (haiku) -> T470 security (deps T469) -> T472 stability (deps T470,T475) | [ ] T474 screencap heads-up guard (deps T469) | [x] T475 HttpRootfsRepo atomic+.part (gradle, needs_phone=no) | [ ] T476 O-7 steam/gog asset licenses (PC, needs_phone=no) | [ ] T477 selftest+ime warnings (PC, needs_phone=no) | [U] T464 (deps T460,T469) -> T449,T455-T458,T461-T463,T465 | [!] T389 parked (scroll 47 OK)
 
+[ ] T510 vk-bridge gen.py test_gen.py self-check (PC, free) | [ ] T511 docs/patches broken md links fixed (PC, free) | [ ] T514 RESEARCH tawc Epiphany NO_WINDOW reuse scan (agy, net) -> then requeue T368 | T368/T369 blocked w/ REVIEW (no blind retry)
+
 ## OPEN (need user)
 - 2026-12-08 USER FAR-FUTURE GOAL (parked, do NOT queue yet): Elden Ring (DX12, user-owned) with performance mods + FSR (OptiScaler-style upscaler/FG) as a showcase. Prereqs in order: Alien: Isolation (DX11) solid on phone -> one DX12 game via vkd3d-proton on PanVK proves DX12 -> lodos-fg/FSR work -> then Elden Ring offline (launch eldenring.exe directly, no EAC).
 - 2026-12-07 USER: T460 Steam login on phone (LodOS > Steam > QR or user/pass tab), then Game Center > Steam > Kur Blasphemous; then tell coord -> T460 todo. ALL queued tasks (T449,455-458,461-465) depend on T460/T464 => runner idle until then.
@@ -488,6 +490,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 coord review: done ok T476,T477,T495-T498 (accepts PASS). Blocked: T089/T091/T093/T116 superseded/GPU-blocked, T368 -> T514 research, T369 parked. +T510,T511 PC free tasks; dropped no-op T512/T513 (already pass). PC-only todo now 6 (+T514 agy). Not committed (runner commits).
 - 12-09 impl: T494 a2: shellcheck fixes already committed (f4fef2f4); a1's accept failure was only "shellcheck not on PATH" -> added ~/.cache/bin PATH line to untracked orch/local/env (env.sh sources it); accept T494 PASS.
 - 12-09 00:05 coord: final check: runner active, 4 lanes (T475 T476 T477 T494 via free cloud), LOCAL_OFF had been committed by a wip commit -> removed; Qwen picks up when cloud quotas hit; Haiku reviewer refills queue (every 10 tasks / 2h idle). Backup timer active. Disk ok.
 - 12-08 23:46 coord: Haiku caps reverted (7d 0.90, 5h default 0.85) - the 0.50 was for the Qwen-test session only.
