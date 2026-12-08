@@ -488,6 +488,9 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 18:15 coord: user: detailed staged loading bar (T469) + real pause on back/background via Winlator pauseGameProcesses (T483); Esc injection rejected (unsafe per game).
+- 12-08 18:10 coord: user: single back exits game -> +T483 back guard (back = in-game menu, confirmed exit), haiku, deps T463. Hades launches fine; Steam games still problematic; first launch slow (T469 overlay/startup).
+- 12-08 18:06 coord: stopped T469 a6 (+its accept) to free the phone; T469 max 6->9 (not blocked). T463 a1 (black on reopen) running on haiku.
 - 12-08 18:05 coord: user: black on EVERY reopen; repro (session alive, surface black). T463 unblocked (deps T460 only), impl haiku, urgent.
 - 12-08 17:08 coord: user took the phone; phone tasks (T469, T470, T472, T474, T478-T482) wait until replug; PC-only tasks continue.
 - 12-08 17:15 coord: user OK: PRs opened GameNative#2589 (vsync pace) and termux/proot#433 (PROOT_FAST_FSTAT). proot 0001 not sent (ported from Local Desktop GPL-3 -> proot GPL-2: needs their consent); 0003 depends on 0001. tawc: #40 (same getcwd issue) still unanswered -> no new issue. GitLab freedesktop signup page opened for user (panvk 0003 next).
