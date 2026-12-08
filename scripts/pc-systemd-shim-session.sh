@@ -12,7 +12,7 @@
 # PASS = phosh session comes up AND the shim handled >=1 systemd1 call (shim log). Prints SHIM_SESSION=PASS|FAIL.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 RFS=$ROOT/build/pc-rootfs
 SRV=org.freedesktop.systemd1.service
 LOG=$ROOT/build/T308-shim-phosh.log

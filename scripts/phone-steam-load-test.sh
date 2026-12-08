@@ -16,7 +16,7 @@
 # shortcut: a looping menu backdrop counts as INGAME_REACHED; informational only.
 set -uo pipefail
 export LC_ALL=C
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 1
 source orch/env.sh
 # Blasphemous (Unity Mono) only runs with FEX STABILITY (TSO on); this is a per-game preset kept from a1.
 steam_profile() {

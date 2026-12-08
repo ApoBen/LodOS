@@ -5,7 +5,7 @@
 #   COLORTEST phase1=R,G,B phase2=R,G,B COLORS_OK=<0|1>   (OK = both centre pixels R>200,G<60,B<60)
 set -uo pipefail
 export LC_ALL=C
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 1
 source orch/env.sh
 ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=( -s "$ANDROID_SERIAL" )
 tools/colortest/build.sh || exit 1

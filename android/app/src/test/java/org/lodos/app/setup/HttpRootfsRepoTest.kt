@@ -107,13 +107,12 @@ class HttpRootfsRepoTest {
         val d = Files.createTempDirectory("rfs").toFile()
         val spec = RootfsSpec("", "", "test")
         val archive = File(d, "rootfs.archive")
-        val extractor = RootfsExtractor { _, _ ->
-            val tmp = File(d, "rootfs.tmp")
-            tmp.mkdirs()
-            File(tmp, "etc").mkdirs()
-            File(tmp, "etc/debian_version").writeText("12.9")
-            File(tmp, ".lodos-complete").createNewFile()
-            tmp.renameTo(File(d, "rootfs"))
+        val extractor = RootfsExtractor { archive: File, destination: File ->
+            // destination is tmpDir = File(d, "rootfs.tmp")
+            File(destination, "etc").mkdirs()
+            File(destination, "etc/debian_version").writeText("12.9")
+            File(destination, ".lodos-complete").createNewFile()
+            // Don't rename; the implementation handles the rename
         }
         val r = repo(d, spec, extractor)
         r.extract(archive.absolutePath, {}).getOrThrow()

@@ -5,7 +5,7 @@
 # runs with `set -euo pipefail`. Scratch dir = the T171 PanVK rootfs (already has proot, Debian arm64
 # and the PanVK ICD from scripts/phone-guest-panvk.sh). Provides: ROOT, ADB, L, PROOT_DIR, RFS, guest <cmd>.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-cd "$ROOT"
+cd "$ROOT" || exit 1
 source orch/env.sh
 [ -n "${ANDROID_SERIAL:-}" ] || { echo "ANDROID_SERIAL is required" >&2; exit 1; }
 ADB=(adb -s "$ANDROID_SERIAL")

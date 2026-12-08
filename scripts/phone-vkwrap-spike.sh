@@ -3,7 +3,7 @@
 # Copyright (C) 2026 LodOS contributors
 # T056: test whether the pinned Android bionic wrapper ICD can load in the glibc guest.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 ROOT=$PWD
 source orch/env.sh
 SERIAL=${SERIAL:-${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}}

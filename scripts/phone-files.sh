@@ -5,7 +5,7 @@
 # Touches only org.lodos.app and its private rootfs (+ scratch under build/phone-files). Prints KEY=VALUE checks.
 set -u; export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+cd "$ROOT" || exit 1
 [ -f orch/env.sh ] && source orch/env.sh
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/development/android}"
 export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/default}"

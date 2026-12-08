@@ -6,7 +6,7 @@
 # run with `set -euo pipefail`. Provides: ROOT, ADB, L, PROOT_DIR, RFS, TB, DOC,
 # lodos_guest_prepare (rootfs + proot + ICD push) and guest <shell-cmd>.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-cd "$ROOT"
+cd "$ROOT" || exit 1
 source orch/env.sh
 [ -n "${TABLET_SERIAL:-}" ] || { echo "TABLET_SERIAL is required" >&2; exit 1; }
 ADB=(adb -s "$TABLET_SERIAL")

@@ -5,7 +5,7 @@
 # native/<crate> that has a Cargo.toml. Prints OK/FAIL/SKIP <crate> per crate;
 # exits 1 if any FAIL.
 set -uo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 ROOT="$(pwd)"
 export CARGO_TARGET_DIR="$ROOT/build/ci-target"
 
