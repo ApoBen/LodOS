@@ -52,6 +52,7 @@ class GuestSessionService : Service() {
         const val ACTION_STOP = "org.lodos.app.session.STOP"
         const val ACTION_RESTART_COMPOSITOR = "org.lodos.app.session.RESTART_COMPOSITOR"
         const val ACTION_ABORT_GPU_CLIENTS = "org.lodos.app.session.ABORT_GPU_CLIENTS"
+        const val ACTION_RESTART_SESSION = "org.lodos.app.session.RESTART_SESSION"
         const val CHANNEL = "guest_session"
         const val NOTIF_ID = 0x10D0
         private const val EXTRA_SDCARD_GRANTED = "sdcard_granted"
@@ -219,6 +220,11 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
         fun ensureCompositor(ctx: Context) {
             ctx.startService(Intent(ctx, GuestSessionService::class.java).setAction(ACTION_RESTART_COMPOSITOR))
+        }
+
+        /** T463: DisplayActivity saw black for too long while the compositor is alive -> full session restart. */
+        fun restartSession(ctx: Context) {
+            ctx.startService(Intent(ctx, GuestSessionService::class.java).setAction(ACTION_RESTART_SESSION))
         }
 
         fun abortGpuClients(ctx: Context) {
@@ -443,6 +449,16 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     }
                     Log.w(TAG, "GPU_WATCHDOG: stopped guest GPU client pids=$pids")
                 }.start()
+            }
+            ACTION_RESTART_SESSION -> {
+                goForeground(controller.state)
+                worker.execute {
+                    if (controller.state is SessionState.Running) {
+                        Log.w(TAG, "DISPLAY_STALL: black display on a running session; restarting session")
+                        controller.stop()
+                        runDesktop(sdcardGranted = true, debugExternalDisplay = false, displayHostStarted = true)
+                    }
+                }
             }
             ACTION_RESTART_COMPOSITOR -> {
                 goForeground(controller.state)

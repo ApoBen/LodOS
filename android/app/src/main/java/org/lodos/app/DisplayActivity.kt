@@ -60,6 +60,7 @@ import org.lodos.app.input.LodosInputConnection
 import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.logs.DaemonLogs
 import org.lodos.app.session.DesktopLaunchPlan
+import org.lodos.app.session.DisplayStallTracker
 import org.lodos.app.session.GuestSessionService
 import org.lodos.app.setup.InstallProgress
 import org.lodos.app.setup.InstallProgressStore
@@ -214,6 +215,15 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         installOverlay = layoutInflater.inflate(R.layout.overlay_install_progress, root, false)
         root.addView(installOverlay, FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        stallOverlay = TextView(this).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            setTextColor(android.graphics.Color.WHITE)
+            gravity = android.view.Gravity.CENTER
+            text = getString(R.string.display_stall_restarting)
+            visibility = View.GONE
+        }
+        root.addView(stallOverlay, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         runCatching {
                 val dir = File(filesDir, "gamepad_shm").apply { mkdirs() }
                 val file = File(dir, "gamepad.mem")
@@ -271,6 +281,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     override fun onPause() {
         GuestSessionService.clearActiveDisplayActivity(this)
         hudHandler.removeCallbacks(hudRefresh)
+        uiHandler.removeCallbacks(stallProbe)
         stopGpuWatchdog()
         super.onPause()
     }
@@ -281,6 +292,8 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         if (performanceHud != null) hudHandler.post(hudRefresh)
         if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT) {
             startGpuWatchdog()
+            uiHandler.removeCallbacks(stallProbe)
+            uiHandler.postDelayed(stallProbe, STALL_PROBE_MS)
             if (sessionStartRequested) GuestSessionService.ensureCompositor(this)
         }
     }
@@ -369,6 +382,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacks(stallProbe)
         stopGpuWatchdog()
         gpuWatchdogThread?.interrupt()
         gpuWatchdogThread = null
@@ -797,6 +811,45 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     @Volatile private var gpuWatchdogActive = false
     private var gpuWatchdogThread: Thread? = null
 
+    // T463: a black desktop must never last: after 10 s black (compositor alive) show an overlay and restart the session.
+    private val stallTracker = DisplayStallTracker()
+    private var stallProbeInFlight = false
+    private lateinit var stallOverlay: TextView
+    private val stallProbe = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            uiHandler.postDelayed(this, STALL_PROBE_MS)
+            if (stallProbeInFlight || installOverlay.visibility == View.VISIBLE ||
+                !displaySurface.holder.surface.isValid || !GuestSessionService.hasLiveCompositor()
+            ) {
+                stallTracker.reset()
+                return
+            }
+            val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
+            stallProbeInFlight = true
+            try {
+                PixelCopy.request(displaySurface, bitmap, { result ->
+                    stallProbeInFlight = false
+                    if (isFinishing || isDestroyed) return@request
+                    val visible = result == PixelCopy.SUCCESS && hasVisibleContent(bitmap)
+                    when (stallTracker.onProbe(visible, android.os.SystemClock.elapsedRealtime())) {
+                        DisplayStallTracker.Verdict.OK, DisplayStallTracker.Verdict.BLACK -> stallOverlay.visibility = View.GONE
+                        DisplayStallTracker.Verdict.STALLED -> stallOverlay.visibility = View.VISIBLE
+                        DisplayStallTracker.Verdict.RESTART -> {
+                            Log.w(TAG, "DISPLAY_STALL: 10 s black with live compositor; restarting session")
+                            stallOverlay.visibility = View.VISIBLE
+                            GuestSessionService.restartSession(this@DisplayActivity)
+                        }
+                    }
+                }, uiHandler)
+            } catch (t: Throwable) {
+                stallProbeInFlight = false
+                stallTracker.reset()
+                Log.w(TAG, "stall probe failed: ${t.javaClass.simpleName}")
+            }
+        }
+    }
+
     private val choreoCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!gpuWatchdogActive || isFinishing || isDestroyed) return
@@ -861,6 +914,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
         private const val TAG = "LODOS_DISPLAY"
+        private const val STALL_PROBE_MS = 2_000L
         const val SOCKET_NAME = DesktopLaunchPlan.SOCKET_NAME
 
         init {

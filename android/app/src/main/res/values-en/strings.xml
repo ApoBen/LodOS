@@ -81,6 +81,7 @@
     <string name="install_stage_desktop_detail">Installing desktop components</string>
     <string name="install_stage_firstboot_detail">Starting the desktop…</string>
     <string name="install_stage_failed">Installation failed</string>
+    <string name="display_stall_restarting">Restarting desktop</string>
     <string name="install_retry">Tap Start to try again.</string>
     <string name="install_progress_description">Install progress: %1$d%%</string>
     <!-- T315: Game launcher / library (English) -->

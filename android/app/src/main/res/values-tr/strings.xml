@@ -81,6 +81,7 @@
     <string name="install_stage_desktop_detail">Masaüstü bileşenleri kuruluyor</string>
     <string name="install_stage_firstboot_detail">Masaüstü başlatılıyor…</string>
     <string name="install_stage_failed">Kurulum başarısız</string>
+    <string name="display_stall_restarting">Masaüstü yeniden başlatılıyor</string>
     <string name="install_retry">Yeniden denemek için Başlat düğmesine dokunun.</string>
     <string name="install_progress_description">Kurulum ilerlemesi: %1$d%%</string>
     <!-- T315: Oyun başlatıcı / kütüphane -->
