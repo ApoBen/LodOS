@@ -488,6 +488,11 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 16:35 coord: user: no game-specific work. T469 reframed: general Steam pipeline (exe pick, loading overlay, first frame, colors, clean exit) checked over ALL installed games; in-game failures -> docs/compat.md, not blockers. Accept rewritten.
+- 12-08 16:30 coord: T469 a3 (haiku) idled on ScheduleWakeup 30 min -> killed; note: no wakeups/idle waits.
+- 12-08 16:15 coord: Blasphemous in GAMEPLAY (54 FPS) during T469 a3; user: washed-out colors -> sRGB/gamma note added to T469.
+- 12-08 16:10 coord: user OK -> posted GameNative API permission request: GameNative disc 2556 comment 20233715. Check replies each session; T480/T481 network gated until OK.
+- 12-08 16:05 coord: DECISION user: prefer community-known-working settings. T480 step0 = GameNative best-config + shadercache (opt-in, gated on GameNative OK). +T481 long-press 'Topluluğa katkıda bulun' via GameNative submitGameFeedback (ProtonDB: link only, no API, wrong platform). Draft to GameNative in orch/local/outreach/gamenative-api.md (NOT sent).
 - 12-08 15:35 coord: T469 a2 went to zai glm (HAIKU_OFF blocked impl=haiku). Removed orch/HAIKU_OFF (haiku still only for impl=haiku tasks), killed zai run; a3 -> haiku after accept. Free models: opencode shared limit off 4h, router hydrogen cooldown. Alien download 63.6%.
 - 12-08 15:40 coord: user: +T478 shortcuts (Game Center->Linux desktop, Linux app->Android home pin, Steam icons; haiku, deps T469), +T479 LodOS Ayarlar 'Öğren' gesture animations (free, deps T457), +T480 game smoothness (Blasphemous ~30 FPS heavy stutter; measure+GameNative presets; haiku, deps T469).
 - 12-08 15:30 coord: adb server restarted (phone visible on USB but not in adb). App restart lost Steam login+download; opened SteamLoginActivity -> auto-login, resumed Alien download at 12.4%. Bug noted in T469 (auto-start SteamService + resume downloads). Ponytail plugin is user-level -> runner claude -p (Haiku) sessions get it (seen in T469.a1.json); agy/opencode do not.
@@ -791,3 +796,5 @@ P5 generalize + github + CI
 - 12-03 17:50 user approved plan docs/plan/lodosplan.md. Parked T313,T394,T404,T413 (+T402-T406,T411,T414,T415 already done/not queued). Gates T417,T418 (status user). Push text 'HAZIR - telefonda dene, onayla'. Runner restarted.
 - 12-03 18:10 coord: hid DisplayActivity gamepad toggle (🎮) + main game launcher button (AŞAMA 2 locked; showed after flavor merge). User: app stuck at 'masaüstü başlatılıyor' while T391 a1 running (phoc/phosh alive inside, DisplayActivity 1.4 fps) -> recheck after T391.
 - 12-03 19:10 review: T422 ok (PICK C). +T423 PC sw-WSI proof (pcdisplay) +T424 wrapper sw-WSI research (PC); T410 deps +T423,T424, D52. T391/T419 stay parked.
+- 12-08 T469 a3: accept FAIL (DST static after title 36s; Blasphemous app left foreground ~67s+, RAM near full). No code changes. Notes in T469.md a3.
+- 12-08 T469 follow-up: logcat shows system LMK kills (normal_mem_pressure) of other apps at 15:59; Blasphemous exit unattributed. Retry pending memory headroom.
