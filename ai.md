@@ -488,6 +488,10 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 00:05 coord: final check: runner active, 4 lanes (T475 T476 T477 T494 via free cloud), LOCAL_OFF had been committed by a wip commit -> removed; Qwen picks up when cloud quotas hit; Haiku reviewer refills queue (every 10 tasks / 2h idle). Backup timer active. Disk ok.
+- 12-08 23:46 coord: Haiku caps reverted (7d 0.90, 5h default 0.85) - the 0.50 was for the Qwen-test session only.
+- 12-08 23:45 coord: user: +T499 GOG/Epic/Amazon, T500 Android dirs+clipboard, T501 open-with, T502 bug report (PC), T503 release prep (PC), T504 controls editor, T505 external display (later), T506 mic/camera, T507 notification bridge, T508 power/thermal, T509 session restore. Phone ones wait for PHONE_OFF removal.
+- 12-08 23:30 coord: review.sh uses Claude Haiku while AGY_OFF (reviewer only queues tasks); review_prompt: keep >=5 PC-only todo tasks for Qwen. +T493-T498 PC tasks. PHONE_OFF overnight (demo).
 - 12-08 22:10 coord: user: no new Opus tasks; T469 impl -> haiku after current a7 (opus) run; no other opus-lead open.
 - 12-08 21:55 coord: +T484 Steam game properties (launch choice+remember, launch args, file location, favorites synced, verify, DLC toggles, Cloud saves toggle, Workshop subscribed items); reuse GameNative LaunchInfo/CloudConfigStore/cloud/workshop; haiku, deps T469.
 - 12-08 21:35 coord: user: Opus for T463 + T469 (10 Haiku attempts failed) -> impl opus-lead, max 10/12; killed Gemini T463 a5.

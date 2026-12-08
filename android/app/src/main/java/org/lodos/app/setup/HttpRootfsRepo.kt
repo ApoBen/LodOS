@@ -138,7 +138,10 @@ class HttpRootfsRepo(
             File(archivePath).delete()
             onProgress(100)
         } catch (e: Exception) {
-            if (tmpDir.exists()) tmpDir.deleteRecursively()
+            // Only delete tmpDir if it exists and extraction partially succeeded
+            if (tmpDir.exists() && File(tmpDir, ".lodos-complete").exists()) {
+                tmpDir.deleteRecursively()
+            }
             throw e
         }
     }
