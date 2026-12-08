@@ -488,6 +488,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 17:15 coord: user OK: PRs opened GameNative#2589 (vsync pace) and termux/proot#433 (PROOT_FAST_FSTAT). proot 0001 not sent (ported from Local Desktop GPL-3 -> proot GPL-2: needs their consent); 0003 depends on 0001. tawc: #40 (same getcwd issue) still unanswered -> no new issue. GitLab freedesktop signup page opened for user (panvk 0003 next).
 - 12-08 17:00 coord: T480 + Unity engine profile (auto-detect UnityPlayer.dll; Box64 UNITYPLAYER preset fast variant, Unity args, big-core pin; community config wins).
 - 12-08 16:50 coord: +T482 game touch mode setting (Trackpad w/ sensitivity / Direct touch), reuse Winlator TouchpadView, per game + global, haiku, deps T469.
 - 12-08 16:40 coord: pushed f6f8fbb (T469 wip a1/a2, review checkpoint, coord task files). Images checked (T460-steam.png = Team17 splash only).
@@ -801,3 +802,4 @@ P5 generalize + github + CI
 - 12-03 19:10 review: T422 ok (PICK C). +T423 PC sw-WSI proof (pcdisplay) +T424 wrapper sw-WSI research (PC); T410 deps +T423,T424, D52. T391/T419 stay parked.
 - 12-08 T469 a3: accept FAIL (DST static after title 36s; Blasphemous app left foreground ~67s+, RAM near full). No code changes. Notes in T469.md a3.
 - 12-08 T469 follow-up: logcat shows system LMK kills (normal_mem_pressure) of other apps at 15:59; Blasphemous exit unattributed. Retry pending memory headroom.
+- 12-08 T469 a5: accept FAIL. Alien (214490): STEAM_EMU launch logged but no wine/.exe process spawned; GameActivity idle ~1 fps. COLORS_OK still unmeasured (R/B swap unfixed). Notes T469.md a5.
