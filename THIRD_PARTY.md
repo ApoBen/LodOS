@@ -48,3 +48,21 @@ All third-party repositories cloned into `third_party/src/` (gitignored) or refe
 | `hangover` (Wine ARM64EC) | `https://github.com/AndreRH/hangover.git` | `main` (`wine` submodule `3ea3a14941b6a122b892c84141ce9662c008081e`) | `56e385b7ff490edd281b288f420677093563560b` | `LGPL-2.1-or-later` | Yes (LGPL-2.1 §3) | ARM64EC Wine runtime for Windows apps; local execmod patch in `patches/wine/` |
 | `javasteam` / `javasteam-depotdownloader` (`io.github.joshuatam`, GameNative's fork of Longi94/JavaSteam) | `https://github.com/joshuatam/JavaSteam` (upstream `https://github.com/Longi94/JavaSteam`) | `gamenative-latest` | Maven snapshot `1.8.0.1-26-SNAPSHOT` (prebuilt, `central.sonatype.com` snapshots) | `MIT` | Yes | Steam protocol client used unchanged by GameNative `SteamService`; dependency of `android/winlator` |
 | `GameNative` Steam service files (`app.gamenative.{service,db,data,utils,enums,events,steam,steamcontroller,...}`, 174 files) | `https://github.com/utkarshdalal/GameNative` | `master` | `beb443bf25cf21109f4a1e222e613f72ccfae7ff` | `GPL-3.0-or-later` | Yes | Vendored byte-identical by `tools/steam-closure.py --copy` into `android/winlator/src/main/java/app/gamenative`; cut symbols are depth-0 stubs in `.../java/stubs/app/gamenative` |
+
+## Proprietary Assets (Must Remove Before Release)
+
+The following proprietary assets are included in `android/winlator/src/main/assets` for testing (T469) and must be removed or replaced with GPL-3-compatible alternatives before the official release:
+
+| Asset | Source | Location | SHA-256 | License | GPL-3 Compatible | Action |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `steam_api.dll` | Valve Corporation | `android/winlator/src/main/assets/steampipe/steam_api.dll` | `4cc9dfcab8b4df0db507fa91d0acec6e58693fd4edd78dc80d39bda8072d08ed` | Proprietary (Valve) | No | `remove-before-release` |
+| `steam_api64.dll` | Valve Corporation | `android/winlator/src/main/assets/steampipe/steam_api64.dll` | `513430ac8b869b0eed258d9e5feba5176a35446b3b61a63d01ab1d87683cdd1b` | Proprietary (Valve) | No | `remove-before-release` |
+| `GalaxyCommunication.exe` | GOG.com / GroovePlanet | `android/winlator/src/main/assets/gog/GalaxyCommunication.exe` | `bf80ad644973ee6c2f950711075f2c0f2ad868d55f0183015f12f16806e4d463` | Proprietary (GOG Galaxy) | No | `remove-before-release` |
+| `experimental-drm-20261029.tzst` (gbe_fork steamclient) | gbe_fork (Goldberg) | Downloaded at runtime by `SteamService.downloadSteamEmulator()` to `ImageFs.getFilesDir()` | (download: 15527222 bytes, `ed751aaf8ee8ad6531fed736a7514b85-2`) | **NOT FOUND** (no LICENSE in archive) | **UNKNOWN** (needs verification) | `bundle` (downloaded at runtime) or `remove-before-release` if license is non-GPL-3 |
+
+**Notes:**
+- `steam_api.dll`/`steam_api64.dll` are replaced with gbe_fork DLLs in `SteamUtils.replaceSteamApi()` (GameNative SteamUtils.kt:281).
+- `experimental-drm-20261029.tzst` contains `steamclient.dll`, `steamclient64.dll`, `steamclient_loader_x64.exe`, `GameOverlayRenderer*.dll`, and `StubDRM*.dll` - a drop-in replacement for Valve's Steam client.
+- gbe_fork license is **unverified** and must be explicitly checked (source: `https://downloads.gamenative.app/experimental-drm-20261029.tzst` or GameNative GitHub issues/discord) before including in release.
+- If gbe_fork is GPL-3 compatible, add to main table above with proper license reference.
+- If gbe_fork is not GPL-3 compatible, remove all three proprietary assets and implement a different Steam client solution (e.g., full Steam emulators, winesteam, etc.).

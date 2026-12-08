@@ -488,6 +488,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 16:50 coord: +T482 game touch mode setting (Trackpad w/ sensitivity / Direct touch), reuse Winlator TouchpadView, per game + global, haiku, deps T469.
+- 12-08 16:40 coord: pushed f6f8fbb (T469 wip a1/a2, review checkpoint, coord task files). Images checked (T460-steam.png = Team17 splash only).
 - 12-08 16:35 coord: user: no game-specific work. T469 reframed: general Steam pipeline (exe pick, loading overlay, first frame, colors, clean exit) checked over ALL installed games; in-game failures -> docs/compat.md, not blockers. Accept rewritten.
 - 12-08 16:30 coord: T469 a3 (haiku) idled on ScheduleWakeup 30 min -> killed; note: no wakeups/idle waits.
 - 12-08 16:15 coord: Blasphemous in GAMEPLAY (54 FPS) during T469 a3; user: washed-out colors -> sRGB/gamma note added to T469.
