@@ -4,6 +4,7 @@ package org.lodos.app.launcher
 
 import java.io.File
 import java.nio.file.Files
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -285,6 +286,81 @@ class GameLibraryTest {
         assertEquals(1, LauncherProfileHelper.columnCountForWidthDp(360))
         assertEquals(2, LauncherProfileHelper.columnCountForWidthDp(720))
         assertEquals(3, LauncherProfileHelper.columnCountForWidthDp(1024))
+    }
+
+    @Test
+    fun duplicateIdsInSavedFileThrowCorruptAndPreserveFile() {
+        val dir = tempDir()
+        val lib = GameLibrary(dir)
+        // save() rejects duplicates, so craft the duplicate-id file directly
+        val hades = GameEntry.create(id = "hades", name = "Hades", exe = "/sdcard/Games/Hades.exe")
+        val payload = JSONObject()
+            .put("version", GameLibrary.VERSION)
+            .put(
+                "games",
+                JSONArray().apply {
+                    put(hades.toJson())
+                    put(hades.copy(name = "Hades II").toJson()) // same id, different name
+                },
+            )
+            .toString()
+        lib.file.writeText(payload, Charsets.UTF_8)
+
+        try {
+            lib.load()
+            fail("Expected GameLibraryCorruptException for duplicate ids on disk")
+        } catch (e: GameLibraryCorruptException) {
+            assertTrue("Message should mention the duplicate id: ${e.message}", e.message.orEmpty().contains("hades"))
+        }
+        assertEquals("Corrupt file must be left untouched", payload, lib.file.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun saveRejectsDuplicateIdsWithoutTouchingFile() {
+        val dir = tempDir()
+        val lib = GameLibrary(dir)
+        val original = listOf(GameEntry.create(id = "g1", name = "One", exe = "/sdcard/one.exe"))
+        lib.save(original)
+        val before = lib.file.readText(Charsets.UTF_8)
+
+        try {
+            lib.save(original + GameEntry.create(id = "g1", name = "Dup", exe = "/sdcard/two.exe"))
+            fail("Expected duplicate id rejection on save")
+        } catch (_: IllegalArgumentException) {
+            // expected
+        }
+        assertEquals(before, lib.file.readText(Charsets.UTF_8))
+    }
+
+    @Test
+    fun generateIdSlugifiesAndDisambiguates() {
+        assertEquals("hades", GameLibrary.generateId("Hades", emptySet()))
+        assertEquals("hollow-knight-ii", GameLibrary.generateId("Hollow Knight II", emptySet()))
+        assertEquals("game", GameLibrary.generateId("  !!!  ", emptySet())) // no alphanumerics -> fallback
+        assertEquals("game-2", GameLibrary.generateId("???", setOf("game")))
+        assertEquals("game-3", GameLibrary.generateId("???", setOf("game", "game-2")))
+        assertEquals("hades", GameLibrary.generateId("Hades", setOf("celeste")))
+    }
+
+    @Test
+    fun addIfAbsentTrimsExeAndKeepsQuotedNamesRoundTrip() {
+        val dir = tempDir()
+        val lib = GameLibrary(dir)
+        val added = lib.addIfAbsent("  /sdcard/Games/Hades/Hades.exe  ", null)
+        assertEquals(1, added.size)
+        assertEquals("/sdcard/Games/Hades/Hades.exe", added[0].exe)
+
+        // Names with quotes/apostrophes must survive save/load untouched
+        val tricky = listOf("""It's "Hades" II""", "O'Brien's Quest", "Say \"Hello\"")
+        var current = added
+        for ((i, name) in tricky.withIndex()) {
+            current = lib.add(GameEntry.create(id = "tricky-$i", name = name, exe = "/sdcard/Games/g$i.exe"))
+        }
+        val reloaded = GameLibrary(dir).load()
+        assertEquals(current, reloaded)
+        tricky.forEach { name ->
+            assertTrue(reloaded.any { it.name == name })
+        }
     }
 
     @Test
