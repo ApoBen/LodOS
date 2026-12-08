@@ -3,6 +3,7 @@
 R=/mnt/SSD/LodOS; O=$R/orch; S=$O/state; L=$O/logs
 cd "$R" || exit 1
 now=$(date +%s)
+[ -f "$O/AGY_OFF" ] && { echo "$(date "+%F %T") REVIEW skipped (AGY_OFF)" >> "$L/runner.log"; exit 2; }
 if [ -f "$S/claude_limited_until" ] && [ "$now" -lt "$(cat "$S/claude_limited_until")" ]; then
   echo "$(date '+%F %T') REVIEW skipped (claude cooldown)" >> "$L/runner.log"; exit 2; fi
 out="$L/review-$(date +%Y%m%d-%H%M%S).json"

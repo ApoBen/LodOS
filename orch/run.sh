@@ -241,7 +241,7 @@ $prev"
     for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex" "$HOME/.claude" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
     ( cd "$R" && timeout 4h $BW "$O/claudex-run.sh" claude_qwen -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
        --append-system-prompt "$(cat "$O/qwen-prompt.md")" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
-    local qrc=$?; rm -f "$S/qwen_busy"
+    local qrc=$?; rm -f "$S/qwen_busy"; systemctl --user stop llama-qwen4   # user 12-08: free RAM/CPU when idle
     log "QWEN $id a$att finished rc=$qrc"
   elif agy_limited && codex_limited && zai_ok; then
     # z.ai GLM (free flash model) via claudex profile, Claude Code harness; 1 lane at a time; bwrap like opencode

@@ -75,14 +75,19 @@ class HttpRootfsRepo(
         }
         connection = conn
         try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw java.io.IOException("HTTP $code")
-            // HTTP 416: retry from offset 0
-            if (offset > 0 && code == 416) {
+            // HTTP 416 (Range Not Satisfiable): stale .part; delete it and retry once from offset 0
+            if (offset > 0 && conn.responseCode == HttpURLConnection.HTTP_REQ_RANGE_NOT_SATISFIABLE) {
                 part.delete()
                 meta.delete()
+                conn.disconnect()
+                conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
+                }
+                connection = conn
                 offset = 0
             }
+            val code = conn.responseCode
+            if (code !in 200..299) throw java.io.IOException("HTTP $code")
             if (offset > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
                 offset = 0
                 FileOutputStream(part, false).close()
