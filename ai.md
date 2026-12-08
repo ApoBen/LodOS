@@ -488,6 +488,9 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 23:20 coord: INCIDENT: T475 a4 (zai GLM) ran 'git stash && git checkout 60873271' -> repo detached, Qwen commits T485/T486 off-branch, coordinator edits stashed. Recovered: master + cherry-picked (09ad707 tasks, 187fca2 T485, a9ed859 T486), T469 resume note restored, stash dropped; rescue branch rescue/detached-20261208 kept. GEMINI.md: agents may not run git commands that move HEAD/stash. One-off mirror backup ~/backups/LodOS-20261208.git.
+- 12-08 22:35 coord: user: Qwen 24/7 -> LOCAL_OFF removed; +8 PC-only tasks T485-T492 (local: yes, impl free): D-2 init forking, D-4 tar sparse, D-6 arg quoting, D-7/O-6 docs, D-9 clippy, O-8 pin javasteam, Game Center py tests, README/CHANGELOG.
+- 12-08 22:25 coord: user: STOP Opus (5h util 0.91) -> killed T469 a7 + accept; T469 status user, impl opus-lead, resume note written (Alien 32-bit fixed, colortest + WRAPPER_EMULATE_BGRA8 in progress). Qwen IQ4_XS bench: 24 min (was 45.5), correct, old Q4_K_XL deleted.
 - 12-08 22:10 coord: user: no new Opus tasks; T469 impl -> haiku after current a7 (opus) run; no other opus-lead open.
 - 12-08 21:55 coord: +T484 Steam game properties (launch choice+remember, launch args, file location, favorites synced, verify, DLC toggles, Cloud saves toggle, Workshop subscribed items); reuse GameNative LaunchInfo/CloudConfigStore/cloud/workshop; haiku, deps T469.
 - 12-08 21:35 coord: user: Opus for T463 + T469 (10 Haiku attempts failed) -> impl opus-lead, max 10/12; killed Gemini T463 a5.
