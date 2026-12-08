@@ -277,7 +277,19 @@ else
     record_skip "ahb-e2e" "cargo or cc not installed"
 fi
 
-# 9. Rust host test suite via scripts/ci-native.sh (needs cargo)
+# 9. gamecenter & sudo-shim Python unittest suites (pure PC)
+if [ -d tests/gamecenter ]; then
+    run_check "gamecenter-tests" python3 -m unittest discover -s tests/gamecenter
+else
+    record_skip "gamecenter-tests" "tests/gamecenter missing"
+fi
+if [ -d tests/sudo ]; then
+    run_check "sudo-shim-tests" python3 -m unittest discover -s tests/sudo
+else
+    record_skip "sudo-shim-tests" "tests/sudo missing"
+fi
+
+# 10. Rust host test suite via scripts/ci-native.sh (needs cargo)
 if command -v cargo >/dev/null 2>&1; then
     run_check "ci-native" bash scripts/ci-native.sh
 else

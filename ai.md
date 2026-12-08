@@ -488,6 +488,9 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 15:35 coord: T469 a2 went to zai glm (HAIKU_OFF blocked impl=haiku). Removed orch/HAIKU_OFF (haiku still only for impl=haiku tasks), killed zai run; a3 -> haiku after accept. Free models: opencode shared limit off 4h, router hydrogen cooldown. Alien download 63.6%.
+- 12-08 15:40 coord: user: +T478 shortcuts (Game Center->Linux desktop, Linux app->Android home pin, Steam icons; haiku, deps T469), +T479 LodOS Ayarlar 'Öğren' gesture animations (free, deps T457), +T480 game smoothness (Blasphemous ~30 FPS heavy stutter; measure+GameNative presets; haiku, deps T469).
+- 12-08 15:30 coord: adb server restarted (phone visible on USB but not in adb). App restart lost Steam login+download; opened SteamLoginActivity -> auto-login, resumed Alien download at 12.4%. Bug noted in T469 (auto-start SteamService + resume downloads). Ponytail plugin is user-level -> runner claude -p (Haiku) sessions get it (seen in T469.a1.json); agy/opencode do not.
 - 12-08 15:25 review: T460/T467/T468/T471/T473 verified ok (T471 79 lib tests + SharedPoolPtr removed; T473 CI/selftest ok); T470/T472/T474 model->neon-high; split O-1+D-3 -> T475 (gradle), +T476 O-7 asset license audit (PC), +T477 selftest+lodos-ime warnings (PC); 4 runnable todos (1 phone + 1 gradle + 2 PC).
 - 12-08 15:20 coord: user: continue with Haiku + free models (no Opus). open opus-lead tasks -> impl haiku; HAIKU_7D_CAP 0.90; phone reconnected; restart_request.
 - 12-08 15:15 coord: Claude hard limit hit 14:30 -> T469 a2 fell to free deepseek (43 min, phone disconnected). Killed it, cleared haiku_limited_until (weekly reset 15:00). Phone NOT connected (adb empty).
