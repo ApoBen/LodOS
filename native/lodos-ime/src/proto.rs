@@ -274,6 +274,28 @@ mod tests {
     }
 
     #[test]
+    fn commit_turkish_chars_full_path() {
+        // "ğüşıöçİ" (T495): wire round-trip AND the text.rs cp/byte math the
+        // commit-text path relies on must stay exact for all 8 code points.
+        let t = "ğüşıöçİ";
+        use crate::text::{byte_to_cp, cp_to_byte, span_to_bytes};
+        let m = AppMsg::Commit(t.to_owned());
+        let line = encode_app(&m);
+        assert_eq!(line, format!("commit {}", STANDARD.encode(t.as_bytes())));
+        assert_eq!(decode_app(&line), Ok(m));
+        // every code point index maps back, and byte offsets are consistent
+        assert_eq!(cp_to_byte(t, 0), 0);
+        for cp in 0..t.chars().count() as u32 {
+            let b = cp_to_byte(t, cp);
+            assert_eq!(byte_to_cp(t, b), cp);
+        }
+        assert_eq!(cp_to_byte(t, t.chars().count() as u32), t.len());
+        // cursor mid-text: delete-all-around span must equal the whole text
+        let cur = cp_to_byte(t, 4); // cursor after "ğüşı"
+        assert_eq!(span_to_bytes(t, cur, 4, 4), (8, 6));
+    }
+
+    #[test]
     fn empty_commit_roundtrip() {
         let m = AppMsg::Commit(String::new());
         let line = encode_app(&m);

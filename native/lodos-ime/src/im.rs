@@ -201,7 +201,7 @@ fn upload_keymap(vk: &ZwpVirtualKeyboardV1) -> Result<(), Box<dyn Error>> {
     // SAFETY: the name is a valid NUL-terminated string; the call has no other
     // preconditions.
     let raw = unsafe {
-        libc::memfd_create(b"lodos-keymap\0".as_ptr() as *const libc::c_char, libc::MFD_CLOEXEC)
+        libc::memfd_create(c"lodos-keymap".as_ptr() as *const libc::c_char, libc::MFD_CLOEXEC)
     };
     if raw < 0 {
         return Err(std::io::Error::last_os_error().into());
