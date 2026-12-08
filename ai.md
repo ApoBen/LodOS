@@ -488,6 +488,8 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 18:35 coord: user has no Codex -> orch/CODEX_OFF (no quota notifications); don't mention Codex in reports.
+- 12-08 18:30 coord: T463 a1 no repro (quick cycles), a2 added 10s-black watchdog (fallback); hint added: long background + trim-memory repro. T469 had gone blocked (6/6) -> todo, max 9.
 - 12-08 18:15 coord: user: detailed staged loading bar (T469) + real pause on back/background via Winlator pauseGameProcesses (T483); Esc injection rejected (unsafe per game).
 - 12-08 18:10 coord: user: single back exits game -> +T483 back guard (back = in-game menu, confirmed exit), haiku, deps T463. Hades launches fine; Steam games still problematic; first launch slow (T469 overlay/startup).
 - 12-08 18:06 coord: stopped T469 a6 (+its accept) to free the phone; T469 max 6->9 (not blocked). T463 a1 (black on reopen) running on haiku.
