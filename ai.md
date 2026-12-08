@@ -488,6 +488,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 impl: T494 a2: shellcheck fixes already committed (f4fef2f4); a1's accept failure was only "shellcheck not on PATH" -> added ~/.cache/bin PATH line to untracked orch/local/env (env.sh sources it); accept T494 PASS.
 - 12-09 00:05 coord: final check: runner active, 4 lanes (T475 T476 T477 T494 via free cloud), LOCAL_OFF had been committed by a wip commit -> removed; Qwen picks up when cloud quotas hit; Haiku reviewer refills queue (every 10 tasks / 2h idle). Backup timer active. Disk ok.
 - 12-08 23:46 coord: Haiku caps reverted (7d 0.90, 5h default 0.85) - the 0.50 was for the Qwen-test session only.
 - 12-08 23:45 coord: user: +T499 GOG/Epic/Amazon, T500 Android dirs+clipboard, T501 open-with, T502 bug report (PC), T503 release prep (PC), T504 controls editor, T505 external display (later), T506 mic/camera, T507 notification bridge, T508 power/thermal, T509 session restore. Phone ones wait for PHONE_OFF removal.
