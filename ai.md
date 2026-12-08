@@ -493,6 +493,7 @@ P5 generalize + github + CI
 - 12-08 21:35 coord: user: Opus for T463 + T469 (10 Haiku attempts failed) -> impl opus-lead, max 10/12; killed Gemini T463 a5.
 - 12-08 21:30 coord: PC laggy (Qwen Q4_K_XL+MTP paging, load 9.8) -> stopped T475 qwen run + llama-qwen4, LOCAL_OFF until IQ4_XS is tested.
 - 12-08 21:25 coord: Qwen MTP test: draft acceptance 0.78-0.86 but RAM-bound paging (Q4_K_XL 24.7G + MTP 2G > 23G cap) -> gen 0.5-4 tok/s, PC laggy; my bench also collided with runner's first Qwen task (T475 a3). Runner now stops llama-qwen4 after each Qwen task; CPUWeight 20. Proposal: UD-IQ4_XS (20.5G, still 4-bit, same engram file) to fit in RAM.
+- 12-08 22:40 coord: T463 was re-opened by a stale wip commit (T475 a2) -> set back to done, killed its Gemini a6 run. Usage limit reached; Qwen + 8 PC tasks queued (T485-T492); T469 parked for Opus.
 - 12-08 20:50 coord: known-good demo APK saved orch/local/apk/lodos-demo-20261208.apk (commit ec349cb, local tag demo-20261208, not pushed). PHONE_OFF removed; phone tasks resume. Before demo: adb install -r that APK.
 - 12-08 20:45 coord: URGENT fix: T463 a2 PixelCopy watchdog -> restart loop on phone; disabled (STALL_WATCHDOG_ENABLED=false), APK built+installed, 105 s stable + 3 reopen cycles OK. PHONE_OFF kept until user decides (demo tomorrow).
 - 12-08 20:00 coord: user: raise Qwen RAM cap -> MemoryHigh 23G / Max 25G (others need ~6-8 GB; swap 15/16 GB full, oomd inactive; llama OOMScore 1000 = first to go).
