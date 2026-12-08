@@ -460,3 +460,31 @@ fn bench_real_trixie_tarball() {
     }
     assert!(tested > 0, "no cached trixie tarball found in {}", rootfs_dir.display());
 }
+
+#[test]
+fn gnusparse_entry_returns_error() {
+    let tmp = TempDir::new().unwrap();
+    let archive_path = tmp.path().join("sparse.tar");
+    let dst = tmp.path().join("out");
+
+    // Build a tar with a GNU sparse entry type.
+    let f = File::create(&archive_path).unwrap();
+    let mut builder = Builder::new(f);
+    let mut header = Header::new_gnu();
+    header.set_entry_type(EntryType::GNUSparse);
+    header.set_size(0);
+    header.set_mode(0o644);
+    header.set_mtime(FIXTURE_MTIME_FILE);
+    header.set_cksum();
+    builder.append_data(&mut header, "sparse-file", io::empty()).unwrap();
+    builder.finish().unwrap();
+
+    let result = extract_tarball(&archive_path, &dst);
+    assert!(result.is_err(), "GNUSparse entry must return an error");
+    let err_msg = format!("{}", result.unwrap_err());
+    assert!(
+        err_msg.to_lowercase().contains("sparse"),
+        "error message should mention 'sparse', got: {}",
+        err_msg
+    );
+}
