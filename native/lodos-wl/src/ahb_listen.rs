@@ -157,12 +157,6 @@ impl PresentSink for ImmediateReleaseSink {
 
         #[cfg(target_os = "android")]
         if self.zc {
-            if frame_num % 60 == 0 {
-                if let Ok(px) = read_slot(frame.buffer) {
-                    let nz = px.iter().filter(|b| **b != 0).count();
-                    crate::log_msg(&format!("T463DBG slot={} frame={} nonzero={} of {} sum={:016x}", slot_id, frame_num, nz, px.len(), slot_checksum(frame.buffer).unwrap_or(0)));
-                }
-            }
             crate::note_guest_gpu_activity();
             crate::ahb_zc::present(frame.buffer, frame.acquire_fence)?;
             crate::note_frame_posted();

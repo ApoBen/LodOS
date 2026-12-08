@@ -488,6 +488,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 19:10 coord: user OK: Baloo file indexer disabled (balooctl6 disable; re-enable: balooctl6 enable) to free ~2 GB RAM for Qwen4. Gradle idletimeout already 600000.
 - 12-08 18:50 coord: user: Haiku caps 0.50 (5h+7d) for this session only while coordinator tests Qwen4; REVERT to 7d 0.90 / 5h default afterwards.
 - 12-08 18:35 coord: user has no Codex -> orch/CODEX_OFF (no quota notifications); don't mention Codex in reports.
 - 12-08 18:30 coord: T463 a1 no repro (quick cycles), a2 added 10s-black watchdog (fallback); hint added: long background + trim-memory repro. T469 had gone blocked (6/6) -> todo, max 9.

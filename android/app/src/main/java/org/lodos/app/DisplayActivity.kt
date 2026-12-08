@@ -207,7 +207,6 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
             }
         }.apply { isFocusableInTouchMode = true }
         displaySurface = surfaceView
-        surfaceView.setZOrderMediaOverlay(true) // T463 DIAG-ONLY
         surfaceView.holder.addCallback(this)
         surfaceView.setOnTouchListener { view, event -> onTouchEvent(view.width, view.height, event) }
         val root = FrameLayout(this)
@@ -260,7 +259,6 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         installTitle = installOverlay.findViewById(R.id.install_overlay_title)
         renderInstall(InstallProgress(InstallStage.SETUP, StageStatus.ACTIVE, 0))
         setContentView(root)
-        root.setBackgroundColor(android.graphics.Color.MAGENTA) // T463 DIAG-ONLY
         applyImmersive()
 
         // Register debug IME commit receiver (only in DEBUG builds) after surface is set
@@ -354,7 +352,6 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         // Record actual SurfaceView pixel size before starting lodos-wl so GuestSessionService matches mode to surface.
         runCatching { File(runDir, "surface_size").writeText("${width}x${height}\n") }
         start(sockPath, holder.surface, chosenRefreshMilliHz, width, height)
-        displaySurface.invalidate() // T463 experiment: window drawn before the surface existed never punches the SurfaceView hole
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && chosenModeHz > 0f) holder.surface.setFrameRate(chosenModeHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
 
         val clientMode = intent?.getStringExtra("client")
