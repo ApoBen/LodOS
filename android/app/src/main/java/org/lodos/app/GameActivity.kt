@@ -454,6 +454,7 @@ class GameActivity : ComponentActivity() {
                 put("WRAPPER_USE_BCN_CACHE", "1")
                 put("WRAPPER_BCN_GPU", "0")
                 put("WRAPPER_ASTC_BLOCK", "8x8")
+                                put("WRAPPER_LOG_LEVEL", "info")
                 put("GALLIUM_DRIVER", "zink")
                 put("LIBGL_KOPPER_DISABLE", "true")
                 put("LD_LIBRARY_PATH", "${imageFs.libDir}:/system/lib64:${wineRoot.path}/lib")
@@ -463,6 +464,7 @@ class GameActivity : ComponentActivity() {
                 put("WINE_DISABLE_FULLSCREEN_HACK", "1")
                 put("DXVK_LOG_LEVEL", "none")
                 put("WINEDEBUG", extraEnv?.getString("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
+                runCatching { File(filesDir, "colortest/env").readLines().forEach { l -> l.split("=", limit = 2).let { if (it.size == 2) put(it[0], it[1]) } } } // TMPDEBUG
                 applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
             })
             setTerminationCallback { status -> Log.i(TAG, "GUEST_EXIT=$status") }
@@ -589,6 +591,7 @@ class GameActivity : ComponentActivity() {
             if (dest != null && FileUtils.isSymlink(dest)) dest.delete()
             dest
         }
+        linkWow64Dlls(wineRoot, File(windowsDir, "syswow64"))
         val dxvkKv = DXVKHelper.parseConfig(config.dxvkConfigString())
 
         if (config.dxvkVersion != "none") {
@@ -660,6 +663,16 @@ class GameActivity : ComponentActivity() {
             runCatching { ProcessHelper.getAffinityMaskAsHexString(config.cpuList) }.getOrNull()?.let { hexMask ->
                 envVars.put("GUEST_PROGRAM_LAUNCHER_COMMAND", "/system/bin/taskset $hexMask ${wineRoot.path}/bin/$guestExe")
             }
+        }
+    }
+
+    /** WoW64 prefix: wineboot does not run on Android, so 32-bit games fail "could not load kernel32.dll" without i386 builtins in syswow64. */
+    private fun linkWow64Dlls(wineRoot: File, syswow64Dir: File) {
+        syswow64Dir.mkdirs()
+        File(wineRoot, "lib/wine/i386-windows").listFiles()?.forEach { f ->
+            if (!f.isFile) return@forEach
+            val dst = File(syswow64Dir, f.name)
+            if (!dst.exists() && !FileUtils.isSymlink(dst)) FileUtils.symlink("../../../../../../opt/wine/lib/wine/i386-windows/${f.name}", dst.absolutePath)
         }
     }
 

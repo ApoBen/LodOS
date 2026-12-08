@@ -488,6 +488,9 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 22:10 coord: user: no new Opus tasks; T469 impl -> haiku after current a7 (opus) run; no other opus-lead open.
+- 12-08 21:55 coord: +T484 Steam game properties (launch choice+remember, launch args, file location, favorites synced, verify, DLC toggles, Cloud saves toggle, Workshop subscribed items); reuse GameNative LaunchInfo/CloudConfigStore/cloud/workshop; haiku, deps T469.
+- 12-08 21:35 coord: user: Opus for T463 + T469 (10 Haiku attempts failed) -> impl opus-lead, max 10/12; killed Gemini T463 a5.
 - 12-08 21:30 coord: PC laggy (Qwen Q4_K_XL+MTP paging, load 9.8) -> stopped T475 qwen run + llama-qwen4, LOCAL_OFF until IQ4_XS is tested.
 - 12-08 21:25 coord: Qwen MTP test: draft acceptance 0.78-0.86 but RAM-bound paging (Q4_K_XL 24.7G + MTP 2G > 23G cap) -> gen 0.5-4 tok/s, PC laggy; my bench also collided with runner's first Qwen task (T475 a3). Runner now stops llama-qwen4 after each Qwen task; CPUWeight 20. Proposal: UD-IQ4_XS (20.5G, still 4-bit, same engram file) to fit in RAM.
 - 12-08 20:50 coord: known-good demo APK saved orch/local/apk/lodos-demo-20261208.apk (commit ec349cb, local tag demo-20261208, not pushed). PHONE_OFF removed; phone tasks resume. Before demo: adb install -r that APK.

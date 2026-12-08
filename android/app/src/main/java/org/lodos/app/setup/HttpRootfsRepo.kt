@@ -69,14 +69,14 @@ class HttpRootfsRepo(
         meta.writeText("$url\n${spec.sha256}")
         var offset = part.length()
         if (!part.exists()) part.createNewFile()
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        var conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
             if (offset > 0) setRequestProperty("Range", "bytes=$offset-")
         }
         connection = conn
         try {
             // HTTP 416 (Range Not Satisfiable): stale .part; delete it and retry once from offset 0
-            if (offset > 0 && conn.responseCode == HttpURLConnection.HTTP_REQ_RANGE_NOT_SATISFIABLE) {
+            if (offset > 0 && conn.responseCode == 416) {
                 part.delete()
                 meta.delete()
                 conn.disconnect()

@@ -90,7 +90,7 @@ grok_limited(){ [ -f "$O/GROK_OFF" ] || [ ! -x "$GROK" ] || { [ -f "$S/grok_limi
 # local implementer (ollama via codex --oss): only cheap, non-GPU/non-device tasks; never the last attempt. touch orch/LOCAL_OFF to disable
 # backend: llama.cpp server (user unit llama-coder.service, port 8089, MoE experts partly on CPU; ~1.4x ollama), started on demand, stopped after
 LOCAL_MODEL=${LOCAL_MODEL:-qwen4-lodos}   # user 12-08: Qwen4-35B-A3B via llama-qwen4.service + Claude Code (claudex profile claude_qwen)
-local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && [ ! -s "$S/qwen_busy" ] && [ -f "$HOME/models/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf" ] && [ -x "$HOME/development/llama.cpp/build/bin/llama-server" ]; }
+local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && [ ! -s "$S/qwen_busy" ] && [ -f "$HOME/models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" ] && [ -x "$HOME/development/llama.cpp/build/bin/llama-server" ]; }
 local_up(){ systemctl --user start llama-qwen4; local i; for i in $(seq 90); do curl -s -m 2 127.0.0.1:8089/health | grep -q ok && return 0; sleep 2; done; return 1; }
 local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] || [ "$(field "$f" needs_tablet)" = yes ] && return 1
