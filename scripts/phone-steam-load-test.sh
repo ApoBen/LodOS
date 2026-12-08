@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T469: launch installed Steam games (STEAM_TEST_APPID=<id> for one, else all installed ones, fastest first) and
-# measure how long the game takes to get past the title screen into a running scene.
-# After the title appears the test presses LodOS's own on-screen A button (adb keyevents do not reach the guest
-# gamepad) once per sample, which walks any "press any button" / main-menu / dialog default focus.
-# In-game signal (general, no game names or log parsing): the game area keeps changing on its own for 4
-# consecutive samples (consecutive frames differ > 2) while being non-black and different from the title frame.
-# A static screen (loading, modal, hang) or the title itself never counts: a game stuck after the title fails.
-# Prints LOAD_TITLE_S, INGAME_REACHED=0/1, LOAD_INGAME_S. Exit 0 only if some game reaches the game.
-# shortcut: a looping background (menu with animated backdrop) counts as in-game; upgrade to per-game log markers if needed.
-set -euo pipefail
+# T469: general Steam launch pipeline check. For every installed Steam game (--all, default) or one game
+# (STEAM_TEST_APPID=<id>) it prints one line:
+#   GAME appid=<id> name=<name> EXE_OK=<0|1> OVERLAY_OK=<0|1> FIRST_FRAME=<0|1> COLORS_OK=<0|1> CLEAN_EXIT=<0|1> \
+#        LOAD_TITLE_S=<s> INGAME_REACHED=<0|1>
+# and a final SUMMARY line. Each check is measured on the phone; none is per-game code.
+#   EXE_OK      the launched exe is the client (not a server/dedicated exe) and the launch bridge accepted it
+#   OVERLAY_OK  before the first game frame the screen is not bare black (loading view with text/spinner)
+#   FIRST_FRAME a non-black game frame appears (title or later); LOAD_TITLE_S = seconds to that frame
+#   COLORS_OK   NOT MEASURED YET: needs a known-colour test exe; always 0 until that exists (see docs/compat.md)
+#   CLEAN_EXIT  after the app is force-stopped no LodOS guest/wine process is left running
+#   INGAME_REACHED  the centre of the screen keeps animating on its own (informational, not a pipeline check)
+# shortcut: OVERLAY_OK is a brightness heuristic on one screenshot (not a view-tree check), upgrade with uiautomator.
+# shortcut: a looping menu backdrop counts as INGAME_REACHED; informational only.
+set -uo pipefail
 export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT"
 source orch/env.sh
-# Blasphemous (Unity Mono) only runs with FEX STABILITY (TSO on); GameNative default is INTERMEDIATE too, so this is a per-game preset.
+# Blasphemous (Unity Mono) only runs with FEX STABILITY (TSO on); this is a per-game preset kept from a1.
 steam_profile() {
   local appid=$1
   [[ "$appid" == 774361 ]] && echo '{"emulator":"FEXCore","fexcorePreset":"STABILITY"}' || echo ""
@@ -39,6 +43,14 @@ print(round(ImageStat.Stat(ImageChops.difference(Image.open(sys.argv[1]),Image.o
 PY
 }
 luma() { python3 -c 'import sys;from PIL import Image,ImageStat;print(int(ImageStat.Stat(Image.open(sys.argv[1])).mean[0]))' "$1"; }
+# fraction (per mille) of bright pixels in the whole frame: a loading view has some text/spinner, a black screen has none
+bright_permille() { python3 - "$1" <<'PY'
+import sys
+from PIL import Image
+im=Image.open(sys.argv[1]).convert("L").resize((160,90))
+px=list(im.getdata()); print(1000*sum(1 for p in px if p>40)//len(px))
+PY
+}
 
 # Tap LodOS's on-screen A button only while LodOS is in front (screencap refuses otherwise).
 press_a() { scripts/lodos-screencap.sh "$T/chk.png" >/dev/null || return 1
@@ -46,55 +58,76 @@ press_a() { scripts/lodos-screencap.sh "$T/chk.png" >/dev/null || return 1
   "${ADB[@]}" shell input tap $((W*876/1000)) $((H*524/1000))
 }
 
-# One game: launch, wait for title, nudge the menu, watch for a scene that animates by itself.
-try_game() {
-  local title=0
-  grep -E 'LAUNCHING|STEAM_' "$T/launch.log" | head -3 || true
-  for _ in $(seq 1 60); do
-    if shot "$T/a.png" && (( $(luma "$T/a.png") > 8 )); then title=1; break; fi
-    sleep 3
-  done
-  [[ $title == 1 ]] || { echo "LOAD_TITLE_S=-1"; return 1; }
-  echo "LOAD_TITLE_S=$(( $(date +%s) - t0 ))"
-  sleep 5; shot "$T/title.png"
+# Launch one game and measure the checks; sets the global vars read by emit_line.
+run_game() {
+  local appid=$1 name=$2 exe=$3 t0 prof
+  t0=$(date +%s); prof=$(steam_profile "$appid")
+  EXE_OK=0; OVERLAY_OK=0; FIRST_FRAME=0; COLORS_OK=0; CLEAN_EXIT=0; LOAD_TITLE_S=-1; INGAME_REACHED=0
+  if grep -qiE 'server|dedicated' <<<"$exe"; then EXE_OK=0; else EXE_OK=1; fi
 
-  local changed=0 prev="$T/title.png" k d dt l
-  for k in $(seq 1 $(( SAMPLE_WAIT / 9 ))); do
-    press_a || { echo "LodOS not in front, abort"; return 3; }
-    sleep 8
-    shot "$T/cur.png" || return 3
-    d=$(diff "$prev" "$T/cur.png"); dt=$(diff "$T/title.png" "$T/cur.png"); l=$(luma "$T/cur.png")
-    echo "sample $k step_diff=$d title_diff=$dt luma=$l"
-    # animated (consecutive frames differ), not black, and past the title
-    if python3 -c "import sys;sys.exit(0 if float('$d')>2 and float('$dt')>6 and $l>8 else 1)"; then
-      changed=$((changed+1))
-    else
-      changed=0
-    fi
-    prev="$T/cur.png"
-    (( changed >= 4 )) && { echo "LOAD_INGAME_S=$(( $(date +%s) - t0 ))"; echo "INGAME_REACHED=1"; return 0; }
-  done
-  echo "INGAME_REACHED=0"
-  return 1
-}
-
-games=()
-if [[ -n "${STEAM_TEST_APPID:-}" ]]; then
-  games=("$STEAM_TEST_APPID")
-else
-  list=$(STEAM_LIST_ONLY=1 bash scripts/phone-steam-test.sh 2>/dev/null | sed -n 's/^steam:\([0-9]\{1,\}\)\t.*/\1/p' | sort -n)
-  [[ -n "$list" ]] && mapfile -t games <<<"$list"
-fi
-[[ ${#games[@]} -gt 0 ]] || { echo "no installed Steam game"; exit 1; }
-
-for appid in "${games[@]}"; do
-  t0=$(date +%s)
-  prof=$(steam_profile "$appid")
   "${ADB[@]}" shell am force-stop org.lodos.app >/dev/null 2>&1 || true
   sleep 2
-  STEAM_TEST_APPID=$appid STEAM_TEST_PROFILE=$prof bash scripts/phone-steam-test.sh >"$T/launch.log" 2>&1 \
-    || { tail -5 "$T/launch.log"; echo "appid=$appid launch failed"; continue; }
-  if try_game; then exit 0; fi
-  sleep 1
-done
-echo "no installed Steam game reached gameplay"; exit 1
+  if ! STEAM_TEST_APPID=$appid STEAM_TEST_PROFILE=$prof bash scripts/phone-steam-test.sh >"$T/launch.log" 2>&1; then
+    tail -5 "$T/launch.log"; echo "appid=$appid launch failed"; EXE_OK=0; return
+  fi
+
+  # Loading phase: first screenshot must not be bare black (OVERLAY_OK), then wait for a non-black game frame.
+  local title=0 prev k d dt l changed=0
+  for _ in $(seq 1 60); do
+    if shot "$T/a.png"; then
+      if (( $(luma "$T/a.png") > 8 )); then title=1; break; fi
+      (( OVERLAY_OK == 0 )) && (( $(bright_permille "$T/a.png") > 0 )) && OVERLAY_OK=1
+    fi
+    sleep 3
+  done
+  if [[ $title == 1 ]]; then FIRST_FRAME=1; LOAD_TITLE_S=$(( $(date +%s) - t0 )); fi
+  echo "LOAD_TITLE_S=$LOAD_TITLE_S"
+  if [[ $title == 1 ]]; then
+    sleep 5; shot "$T/title.png"; prev="$T/title.png"
+    for k in $(seq 1 $(( SAMPLE_WAIT / 9 ))); do
+      press_a || { echo "LodOS not in front, abort sampling"; break; }
+      sleep 8
+      shot "$T/cur.png" || break
+      d=$(diff "$prev" "$T/cur.png"); dt=$(diff "$T/title.png" "$T/cur.png"); l=$(luma "$T/cur.png")
+      echo "sample $k step_diff=$d title_diff=$dt luma=$l"
+      if python3 -c "import sys;sys.exit(0 if float('$d')>2 and float('$dt')>6 and $l>8 else 1)"; then
+        changed=$((changed+1))
+      else
+        changed=0
+      fi
+      prev="$T/cur.png"
+      (( changed >= 4 )) && { INGAME_REACHED=1; echo "LOAD_INGAME_S=$(( $(date +%s) - t0 ))"; break; }
+    done
+  fi
+
+  # Clean exit: stop the app and make sure nothing LodOS-owned is left running.
+  "${ADB[@]}" shell am force-stop org.lodos.app >/dev/null 2>&1 || true
+  sleep 3
+  if [[ -z "$("${ADB[@]}" shell "ps -A 2>/dev/null | grep -E 'wineserver|\.exe|org\.lodos' | grep -v grep" | tr -d '\r')" ]]; then
+    CLEAN_EXIT=1
+  fi
+}
+
+emit_line() {
+  echo "GAME appid=$1 name=$2 EXE_OK=$EXE_OK OVERLAY_OK=$OVERLAY_OK FIRST_FRAME=$FIRST_FRAME COLORS_OK=$COLORS_OK CLEAN_EXIT=$CLEAN_EXIT LOAD_TITLE_S=$LOAD_TITLE_S INGAME_REACHED=$INGAME_REACHED"
+}
+
+# Installed games: id<TAB>name<TAB>exe lines from the Game Center list (same as phone-steam-test.sh).
+list=$(STEAM_LIST_ONLY=1 bash scripts/phone-steam-test.sh 2>/dev/null | grep -P '^steam:[0-9]+\t' || true)
+if [[ -n "${STEAM_TEST_APPID:-}" ]]; then
+  list=$(grep -P "^steam:${STEAM_TEST_APPID}\t" <<<"$list" || true)
+fi
+[[ -n "$list" ]] || { echo "no installed Steam game"; exit 1; }
+
+total=0; pass=0
+while IFS=$'\t' read -r idf name exe; do
+  appid=${idf#steam:}
+  run_game "$appid" "$name" "$exe"
+  emit_line "$appid" "$name"
+  total=$((total+1))
+  if [[ $EXE_OK == 1 && $OVERLAY_OK == 1 && $FIRST_FRAME == 1 && $COLORS_OK == 1 && $CLEAN_EXIT == 1 ]]; then
+    pass=$((pass+1))
+  fi
+done <<<"$list"
+echo "SUMMARY games=$total all_checks_pass=$pass"
+(( pass == total )) || exit 1
