@@ -103,6 +103,7 @@ fi
 
 # 5. Installed games and what Game Center lists (same merge function).
 inst=$(LG --list-steam)  # id<TAB>name<TAB>exe
+if [[ "${STEAM_LIST_ONLY:-0}" == 1 ]]; then echo "$inst"; exit 0; fi
 GC_STEAM_LISTED=$(grep -c '^steam:' <<<"$inst" || true)
 n=$(LG "--steam-status" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("installed",0))')
 STEAM_INSTALLED=$n

@@ -458,9 +458,10 @@ P5 generalize + github + CI
 [!] T439 blocked a10 (closure pulled Steam/html5/download trees, javasteam KeyValue) -> todo max12 + REVIEW cut-prefix recipe + accept KT_ERRORS summary | [ ] T441 RESEARCH GN launch chain map for T440 (PC agy) | T440 model neon
 [x] T441 GN launch chain doc | [!] T439 a12 hollow KT_ERRORS=0 (javasteam SNAPSHOT unresolvable; closure exempted SteamApp.kt which imports dragonbra) -> coord removed javasteam dep, todo max14 + REVIEW cut SteamApp | [ ] T442 RESEARCH+FETCH GN imagefs archive (PC agy) | T440 deps T439 (+imagefs per T442)
 [x] T442 imagefs_bionic.txz fetched (no wine inside) | [!] T439 a14 closure 1277 errs -> abandoned closure; todo max16 DEPTH-0 recipe (stub only 31 imports com.winlator uses); coord disabled :app->:winlator dep (was breaking :app) | [!] T438 a5 failed on that build break -> todo max7 + diag REVIEW | [ ] T443 RESEARCH+FETCH GN default Proton wcp (PC agy, feeds T440)
-[x] T444-T446,T450 | [~] T448 desktop scale/touch | [ ] T449 Hades aspect/touch, T451 launch bench, T447 GameCenter Heroic, T452 phone rootfs slim (deps T451), T438 Krita reopened max9 deps +T448 | then T391->T419->T389 (60 FPS)
+[x] T444-T448,T450-T454,T459-T460,T466-T468,T471,T473 | [ ] T469 phone Steam load (haiku) -> T470 security (deps T469) -> T472 stability (deps T470,T475) | [ ] T474 screencap heads-up guard (deps T469) | [ ] T475 HttpRootfsRepo atomic+.part (gradle, needs_phone=no) | [ ] T476 O-7 steam/gog asset licenses (PC, needs_phone=no) | [ ] T477 selftest+ime warnings (PC, needs_phone=no) | [U] T464 (deps T460,T469) -> T449,T455-T458,T461-T463,T465 | [!] T389 parked (scroll 47 OK)
 
 ## OPEN (need user)
+- 2026-12-08 USER FAR-FUTURE GOAL (parked, do NOT queue yet): Elden Ring (DX12, user-owned) with performance mods + FSR (OptiScaler-style upscaler/FG) as a showcase. Prereqs in order: Alien: Isolation (DX11) solid on phone -> one DX12 game via vkd3d-proton on PanVK proves DX12 -> lodos-fg/FSR work -> then Elden Ring offline (launch eldenring.exe directly, no EAC).
 - 2026-12-07 USER: T460 Steam login on phone (LodOS > Steam > QR or user/pass tab), then Game Center > Steam > Kur Blasphemous; then tell coord -> T460 todo. ALL queued tasks (T449,455-458,461-465) depend on T460/T464 => runner idle until then.
 - 2026-12-06 01:40 NOW: PAUSE+AGY_OFF removed (agy quota renewed); codex acct2 still out till 2027-01-02. Phone must be plugged (all todo needs_phone). Next: T410 Hades 1280x720 >=60fps via vendored Winlator (T440 done: winecfg on phone), then T436 virtual gamepad (GameNative inputcontrols), T438 Krita reopen. D52 = vendor GameNative code, never reimplement.
 - 2026-12-03 PRIVACY before next push: 109 unpushed commits contain your personal Hades path/release folder name (scripts, docs, ai.md); now moved to orch/local/env. Want history squashed/filtered before push? (coord will not push without OK)
@@ -487,6 +488,12 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 15:25 review: T460/T467/T468/T471/T473 verified ok (T471 79 lib tests + SharedPoolPtr removed; T473 CI/selftest ok); T470/T472/T474 model->neon-high; split O-1+D-3 -> T475 (gradle), +T476 O-7 asset license audit (PC), +T477 selftest+lodos-ime warnings (PC); 4 runnable todos (1 phone + 1 gradle + 2 PC).
+- 12-08 15:20 coord: user: continue with Haiku + free models (no Opus). open opus-lead tasks -> impl haiku; HAIKU_7D_CAP 0.90; phone reconnected; restart_request.
+- 12-08 15:15 coord: Claude hard limit hit 14:30 -> T469 a2 fell to free deepseek (43 min, phone disconnected). Killed it, cleared haiku_limited_until (weekly reset 15:00). Phone NOT connected (adb empty).
+- 12-08 14:30 coord: PRIVACY: lodos-screencap captured a WhatsApp heads-up over LodOS (deleted at once, orch/local only, never committed). +T474 heads-up detection in screencap guard (codex/free, deps T469). Coordinator keeps visual check of every image before push.
+- 12-08 14:30 coord: started Alien: Isolation (214490) download via bridge (progress 0.5% after 20 s; 303G free). Helper: scratchpad steam-install.sh (lodos-launch-game --steam-install/--steam-progress).
+- 12-08 14:25 coord: 3D test game -> Alien: Isolation (214490) instead of The Forest.
 - 12-08 14:20 coord: user: keep going until Claude hard limit -> HAIKU_7D_CAP 1.00, OPUS_5H_SOFT 0.99, restart_request.
 - 12-08 14:20 coord: user: long black screen (~85 s) -> T469 notes: loading overlay (never black) + startup breakdown, target <=30 s 2nd launch.
 - 12-08 14:15 coord: T469 progress: black screen fixed (DXVK + ColdClient like GameNative), Blasphemous title ~90 FPS (user confirmed); post-title NRE in game's Resources.Load open. Told lead: fix exe selection (DST server exe), test DST + The Forest, don't sink in one game.

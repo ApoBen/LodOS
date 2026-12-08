@@ -83,6 +83,8 @@
     <string name="install_stage_failed">Kurulum başarısız</string>
     <string name="install_retry">Yeniden denemek için Başlat düğmesine dokunun.</string>
     <string name="install_progress_description">Kurulum ilerlemesi: %1$d%%</string>
+    <!-- T469: oyun açılırken siyah ekran yerine yükleme görünümü -->
+    <string name="game_starting">Başlatılıyor… %1$d sn</string>
     <!-- T315: Oyun başlatıcı / kütüphane (Türkçe varsayılan) -->
     <string name="launcher_title">Oyun Kütüphanesi</string>
     <string name="launcher_open_button">Oyun Kütüphanesi</string>

@@ -11,5 +11,5 @@ export PATH="$ANDROID_HOME/cmake/4.1.2/bin:$ANDROID_NDK/toolchains/llvm/prebuilt
 
 # Rust (user-local cargo bin: cargo-ndk); idempotent
 case ":$PATH:" in *":$HOME/.cargo/bin:"*) ;; *) export PATH="$HOME/.cargo/bin:$PATH" ;; esac
-export HAIKU_7D_CAP=1.00   # user 12-08 14:20: use weekly until the hard limit (resets 15:00)
-export OPUS_5H_SOFT=0.99   # user 12-08: until limit
+export HAIKU_7D_CAP=0.90   # user 12-08 15:20: Haiku + free models; new week, keep coordinator margin
+export OPUS_5H_SOFT=0.90

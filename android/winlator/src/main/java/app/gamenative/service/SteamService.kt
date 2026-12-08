@@ -2099,9 +2099,8 @@ class SteamService : Service(), IChallengeUrlChanged {
                 Timber.d("Using manifest for depot ${depot.depotId}  size=${mi.size}")
 
                 /* 1️⃣ exact launch entry that isn't a stub */
-                man?.files?.firstOrNull { f ->
-                    f.fileName.lowercase() in launchTargets && !f.isStub()
-                }?.let {
+                // LodOS: dev launch entries are authoritative and tried in launch order (upstream's isStub() rejects "*steam*" exes such as dontstarve_steam_x64.exe)
+                launchTargets.firstNotNullOfOrNull { t -> man?.files?.firstOrNull { f -> f.fileName.lowercase().replace('\\', '/') == t } }?.let {
                     Timber.i("Picked via launch entry: ${it.fileName}")
                     return it.fileName.replace('\\', '/').toString()
                 }

@@ -5,6 +5,7 @@ package org.lodos.app
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Color
+import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.hardware.input.InputManager
 import android.os.Bundle
@@ -13,9 +14,13 @@ import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.PixelCopy
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -109,6 +114,11 @@ class GameActivity : ComponentActivity() {
         }
     }
     private var achievementWatcher: AchievementWatcher? = null
+    private var loadingOverlay: View? = null
+    private var loadingElapsed: TextView? = null
+    private var loadingStartMs = 0L
+    private var loadingBlackSamples = 0
+    private var loadingHidden = false
     private lateinit var keyboard: Keyboard
     private lateinit var launcher: BionicProgramLauncherComponent
     private lateinit var performanceHud: PerformanceHudView
@@ -310,7 +320,39 @@ class GameActivity : ComponentActivity() {
             }
             root.addView(steamBtn, steamParams)
         }
+
+        // Never a bare black screen while the guest boots (T283/T469): name + spinner + elapsed until the first game frame.
+        val ld = resources.displayMetrics.density
+        val loading = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        column.addView(TextView(this).apply {
+            text = gameName
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            gravity = Gravity.CENTER
+        })
+        column.addView(ProgressBar(this).apply {
+            layoutParams = LinearLayout.LayoutParams((48 * ld).toInt(), (48 * ld).toInt()).apply {
+                topMargin = (20 * ld).toInt()
+            }
+            isIndeterminate = true
+        })
+        column.addView(TextView(this).apply {
+            text = getString(R.string.game_starting, 0)
+            setTextColor(0xFFB0B0B0.toInt())
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, (12 * ld).toInt(), 0, 0)
+            loadingElapsed = this
+        })
+        loading.addView(column, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        loadingOverlay = loading
+        root.addView(loading, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        startLoadingWatch()
 
         registerInputDeviceListeners(controllerManager)
         inputControlsView.post {
@@ -436,6 +478,8 @@ class GameActivity : ComponentActivity() {
         }
         io.execute {
             try {
+                // GameNative default (STARTUP_SELECTION_ESSENTIAL): no non-essential Windows services, less RAM/startup work.
+                runCatching { com.winlator.core.WineUtils.changeServicesStatus(container, true) }
                 if (steamAppId > 0) prepareSteam(context, container, steamAppId)
                 winHandler.start()
                 environment.startEnvironmentComponents()
@@ -627,6 +671,62 @@ class GameActivity : ComponentActivity() {
             if (dst.exists() || FileUtils.isSymlink(dst)) dst.delete()
             FileUtils.symlink("../../../../../../opt/wine/lib/wine/aarch64-windows/$dll", dst.absolutePath)
         }
+    }
+
+    /**
+     * Loading view stays until the guest surface shows its first non-black frame (the overlay is a normal view, so
+     * reading the SurfaceView's pixels sees the game only). Falls back to hiding if pixels cannot be read at all.
+     */
+    private fun startLoadingWatch() {
+        loadingStartMs = System.currentTimeMillis()
+        var readFailures = 0
+        var bmp: Bitmap? = null
+        val ticker = object : Runnable {
+            override fun run() {
+                if (loadingHidden || isFinishing || isDestroyed) return
+                val waitedS = (System.currentTimeMillis() - loadingStartMs) / 1000
+                loadingElapsed?.text = getString(R.string.game_starting, waitedS)
+                if (waitedS > 120) hideLoadingOverlay()  // safety: never trap the user behind the loading view
+                val w = xServerView.width
+                val h = xServerView.height
+                if (w > 0 && h > 0) {
+                    val target = bmp?.takeIf { it.width == w && it.height == h }
+                        ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { bmp = it }
+                    val requested = runCatching {
+                        PixelCopy.request(xServerView, target, { result ->
+                            if (result == PixelCopy.SUCCESS) {
+                                readFailures = 0
+                                if (meanLuma(target) > 8) hideLoadingOverlay()
+                            }
+                        }, hudHandler)
+                    }.isSuccess
+                    if (!requested && ++readFailures >= 3) hideLoadingOverlay()
+                }
+                hudHandler.postDelayed(this, 1000)
+            }
+        }
+        hudHandler.post(ticker)
+    }
+
+    private fun meanLuma(bmp: Bitmap): Int {
+        var sum = 0L
+        var n = 0
+        val px = IntArray(bmp.width)
+        for (y in 0 until bmp.height step 8) {
+            bmp.getPixels(px, 0, bmp.width, 0, y, bmp.width, 1)
+            for (p in px) {
+                sum += ((p shr 16 and 0xFF) * 3 + (p shr 8 and 0xFF) * 6 + (p and 0xFF)) / 10
+                n++
+            }
+        }
+        return if (n == 0) 0 else (sum / n).toInt()
+    }
+
+    private fun hideLoadingOverlay() {
+        if (loadingHidden) return
+        loadingHidden = true
+        loadingOverlay?.visibility = View.GONE
+        Log.i(TAG, "LOADING_OVERLAY_HIDDEN=1 after_s=${(System.currentTimeMillis() - loadingStartMs) / 1000}")
     }
 
     private fun setControlsVisible(visible: Boolean) {
