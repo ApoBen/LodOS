@@ -50,6 +50,5 @@ SELFTEST pass=<n> fail=<n> skip=<n>
 
 `.github/workflows/ci.yml` runs on `push` and `pull_request` (`ubuntu-latest`):
 
-1. `selftest`: sets up Python 3.12 and JDK 17, runs `bash scripts/selftest.sh`, and runs `./gradlew assembleDebug` in `android/` (`continue-on-error: true`).
-2. `native`: installs stable Rust + `libxkbcommon-dev` and runs `bash scripts/ci-native.sh`.
-3. `jvm`: sets up JDK 17 and runs `./gradlew testDebugUnitTest` in `android/`.
+1. `selftest`: sets up Python 3.12, stable Rust (with the `x86_64-unknown-linux-musl` target), checks out the pinned Vulkan-Headers, and runs `bash scripts/selftest.sh` (which also runs `scripts/ci-native.sh`).
+2. `android`: sets up JDK 17, builds the debug APK (`./gradlew assembleDebug -PskipNative=true`) and runs `./gradlew testDebugUnitTest -PskipNative=true`; both are required. `-PskipNative=true` skips NDK/staged native artefacts, which CI does not have.
