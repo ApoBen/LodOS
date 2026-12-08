@@ -77,9 +77,12 @@ class SteamBridge(private val b: SteamBackend) {
             "steam-install" -> install(req.optInt("appid", -1), req.optBoolean("verify", false))
             "steam-progress" -> {
                 val appId = req.optInt("appid", -1)
-                if (appId <= 0) return err("bad appid")
-                val p = b.progress(appId)
-                if (p == null) err(b.downloadError(appId) ?: "no download") else ok().put("progress", p.first.toDouble()).put("done", p.second)
+                if (appId <= 0) {
+                    err("bad appid")
+                } else {
+                    val p = b.progress(appId)
+                    if (p == null) err(b.downloadError(appId) ?: "no download") else ok().put("progress", p.first.toDouble()).put("done", p.second)
+                }
             }
             "steam-login" -> b.openLogin()?.let { err(it) } ?: ok()
             "steam-friends" -> if (!b.loggedIn()) err("not logged in") else ok().put("count", b.friendsCount())

@@ -232,7 +232,7 @@ MA_ANDROID_IDLE=373
 
 ### Refresh rate & vsync verification
 - `DisplayActivity` selects mode 3 (`120.00001 Hz`), sets `preferredDisplayModeId=3`, calls `Surface.setFrameRate(120.0f, FRAME_RATE_COMPATIBILITY_DEFAULT, CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)`, and passes `120000 mHz` to `lodos-wl` (`lodos-wl: output 1080x2400 refresh=120000mHz`, `lodos-wl: choreographer vsync active`).
-- `dumpsys display` confirms `PRIORITY_APP_REQUEST_BASE_MODE_REFRESH_RATE -> 120.00001`, and `dumpsys SurfaceFlinger` confirms `SurfaceView[...DisplayActivity](BLAST) requestedFrameRate: {120.00 Hz FrameRateCompatibility::Default}`.
+- `dumpsys display` confirms `PRIORITY_APP_REQUEST_BASE_MODE_REFRESH_RATE -> 120.00001`, and `dumpsys SurfaceFlinger` confirms `SurfaceView[...DisplayActivity] (BLAST) requestedFrameRate: {120.00 Hz FrameRateCompatibility::Default}`.
 - Active panel mode (`dumpsys SurfaceFlinger` `activeMode`) stayed at `60.00 Hz` (`REFRESH_HZ=60`) because HyperOS's global display setting (`secure/user_refresh_rate=60`, `system/peak_refresh_rate=60`) asserts a higher-priority vote `PRIORITY_MIUI_REFRESH_RATE -> mMaxRefreshRate=60.0` (not modified per read-only phone rules).
 - With `libshmfill --bench 240`, `AChoreographer`-paced presentation locked to **60.0 FPS** (`present_rate=60.0fps`, 241 total frames, then 0 frames idle), proving the compositor/vsync pipeline sustains full active panel rate without stalls.
 

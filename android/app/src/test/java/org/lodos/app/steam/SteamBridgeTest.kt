@@ -16,7 +16,7 @@ class SteamBridgeTest {
         var loginOpened = 0
         override fun loggedIn() = login
         override fun owned() = (1..ownedCount).map { i ->
-            SteamBackend.Game(
+            Game(
                 appId = i,
                 name = "Game$i",
                 capsuleUrl = "https://example.com/$i/capsule.jpg",
@@ -27,7 +27,7 @@ class SteamBridgeTest {
                 lastPlayed = if (i == 2) 1234L else 0L,
             )
         }
-        override fun installed() = listOf(SteamBackend.Game(2, "B"))
+        override fun installed() = listOf(Game(2, "B"))
         override fun exeOf(appId: Int) = if (appId == 2) "/d/B.exe" else ""
         override fun dirOf(appId: Int) = "/d"
         override fun dirSize(appId: Int) = 42L
@@ -44,7 +44,7 @@ class SteamBridgeTest {
 
     private class UnknownSpace(var free: Long = 0) : SteamBackend {
         override fun loggedIn() = true
-        override fun owned() = listOf(SteamBackend.Game(1, "Game1", installed = false))
+        override fun owned() = listOf(Game(1, "Game1", installed = false))
         override fun installed() = emptyList()
         override fun exeOf(appId: Int) = ""
         override fun dirOf(appId: Int) = "/d"
