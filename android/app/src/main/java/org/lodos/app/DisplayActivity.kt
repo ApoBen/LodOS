@@ -293,7 +293,9 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT) {
             startGpuWatchdog()
             uiHandler.removeCallbacks(stallProbe)
-            uiHandler.postDelayed(stallProbe, STALL_PROBE_MS)
+            // Disabled (user 12-08): PixelCopy cannot see zero-copy ASurfaceTransaction frames, so the probe read a
+            // working desktop as black and restarted the session in a loop. Re-enable only with a probe that sees real frames.
+            if (STALL_WATCHDOG_ENABLED) uiHandler.postDelayed(stallProbe, STALL_PROBE_MS)
             if (sessionStartRequested) GuestSessionService.ensureCompositor(this)
         }
     }
@@ -915,6 +917,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
     companion object {
         private const val TAG = "LODOS_DISPLAY"
         private const val STALL_PROBE_MS = 2_000L
+        private const val STALL_WATCHDOG_ENABLED = false
         const val SOCKET_NAME = DesktopLaunchPlan.SOCKET_NAME
 
         init {
