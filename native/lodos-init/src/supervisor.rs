@@ -774,7 +774,9 @@ impl Supervisor {
             })
             .collect();
         for (name, pid) in dead_forking {
-            self.on_unit_exited(&name, pid, Some(0), None);
+            // D-2: unknown exit status for a dead non-owned (forking) main PID
+            // must count as failure, not success.
+            self.on_unit_exited(&name, pid, None, None);
         }
         reaped
     }
@@ -1507,6 +1509,79 @@ mod restart_tests {
             service: ServiceSection::default(),
             install: InstallSection::default(),
         }
+    }
+
+    /// Spawn /bin/true, wait for it to exit and be reaped; return its (dead) pid.
+    fn dead_forking_pid() -> u32 {
+        let mut child = Command::new("/bin/true")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn /bin/true");
+        let pid = child.id();
+        let _ = child.wait();
+        // ensure no longer visible as alive
+        while pid_alive(pid) {
+            std::thread::yield_now();
+        }
+        pid
+    }
+
+    fn forking_supervisor(dir: &Path, name: &str, restart: RestartPolicy) -> Supervisor {
+        fs::create_dir_all(dir).unwrap();
+        let mut sup = Supervisor::new(SupervisorConfig::default_for_root(dir)).unwrap();
+        let mut unit = make_unit(name, &[], &[]);
+        unit.service.restart = restart;
+        sup.units.insert(name.to_string(), unit);
+        sup.states.entry(name.to_string()).or_default();
+        sup
+    }
+
+    /// D-2: dead non-owned (forking) main PID with Restart=on-failure is treated as
+    /// failure -> Activating/AutoRestart with next_restart_at set.
+    #[test]
+    fn dead_forking_pid_restarts_on_failure() {
+        let dir = std::env::temp_dir().join(format!("lodos-init-d2-restart-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let mut sup = forking_supervisor(&dir, "forking.service", RestartPolicy::OnFailure);
+        let pid = dead_forking_pid();
+        {
+            let st = sup.states.get_mut("forking.service").unwrap();
+            st.active_state = ActiveState::Active;
+            st.owned_child = false;
+            st.main_pid = Some(pid);
+            st.started_at = Some(Instant::now());
+        }
+        sup.reap_zombies();
+        let st = sup.states.get("forking.service").unwrap();
+        assert_eq!(st.active_state, ActiveState::Activating);
+        assert_eq!(st.sub_state, SubState::AutoRestart);
+        assert!(st.next_restart_at.is_some());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// D-2: dead non-owned (forking) main PID with Restart=no -> Failed (unknown status
+    /// is not silently counted as success).
+    #[test]
+    fn dead_forking_pid_fails_without_restart() {
+        let dir = std::env::temp_dir().join(format!("lodos-init-d2-failed-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let mut sup = forking_supervisor(&dir, "forking2.service", RestartPolicy::No);
+        let pid = dead_forking_pid();
+        {
+            let st = sup.states.get_mut("forking2.service").unwrap();
+            st.active_state = ActiveState::Active;
+            st.owned_child = false;
+            st.main_pid = Some(pid);
+            st.started_at = Some(Instant::now());
+        }
+        sup.reap_zombies();
+        let st = sup.states.get("forking2.service").unwrap();
+        assert_eq!(st.active_state, ActiveState::Failed);
+        assert_eq!(st.sub_state, SubState::Failed);
+        assert!(st.next_restart_at.is_none());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
