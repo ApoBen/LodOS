@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 source /mnt/SSD/LodOS/orch/env.sh
 test -d "$ANDROID_NDK"

@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 out=$(timeout 20m bash scripts/phone-app-rootfs.sh 2>&1) || { echo "$out" | tail -30; exit 1; }

@@ -21,14 +21,19 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      # Pinned like THIRD_PARTY.md; gitignored locally, fetched here so the
+      # vk-bridge codegen test runs instead of SKIP.
+      - name: Check out pinned Vulkan-Headers
+        uses: actions/checkout@v4
+        with:
+          repository: KhronosGroup/Vulkan-Headers
+          ref: d277a0a3cda9c682708c93279f0c72cd6b0ae3f3
+          path: third_party/src/Vulkan-Headers
 
       - name: Install system packages
         run: |
@@ -36,36 +41,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config libxkbcommon-dev libwayland-dev
 
+      # Includes scripts/ci-native.sh, so there is no separate native job.
       - name: Run pure-PC self-test suite
         run: bash scripts/selftest.sh
 
-      - name: Build Android debug APK (best-effort)
-        continue-on-error: true
-        run: |
-          if [ -x android/gradlew ]; then
-            cd android && ./gradlew assembleDebug
-          fi
-
-  native:
-    name: Native host tests
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install system packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential pkg-config python3 libxkbcommon-dev
-
-      - name: Run host native tests
-        run: bash scripts/ci-native.sh
-
-  jvm:
-    name: Android JVM unit tests
+  android:
+    name: Android APK build + JVM unit tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -78,6 +59,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      # Required. -PskipNative=true: CI has no staged NDK artefacts and does
+      # not need them to build the APK's Kotlin/Java side.
+      - name: Build debug APK
+        run: ./gradlew assembleDebug -PskipNative=true
 
       - name: Run debug unit tests
         run: ./gradlew testDebugUnitTest -PskipNative=true

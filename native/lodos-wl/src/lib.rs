@@ -273,21 +273,22 @@ impl<T> LatestSlot<T> {
     }
 }
 
-struct SharedPoolPtr(*const u8);
-unsafe impl Send for SharedPoolPtr {}
-
+/// A copy job owns the pixels read from the SHM pool inside
+/// `with_buffer_contents`; the mapping pointer is invalid after the closure.
 struct ShmCopyJob {
-    ptr: SharedPoolPtr,
-    len: usize,
-    data: BufferData,
+    rows: ShmRows,
     cached: Option<FrameCache>,
-    damage: Option<(usize, usize)>,
     buffer: wl_buffer::WlBuffer,
     layer_surface: Option<WlSurface>,
     hidden: bool,
     presenter: Option<Arc<Mutex<WinPresenter>>>,
 }
-struct ShmCopyCompletion { job: ShmCopyJob, result: Result<FrameCache, String>, elapsed_us: u64 }
+struct ShmCopyCompletion {
+    buffer: wl_buffer::WlBuffer,
+    layer_surface: Option<WlSurface>,
+    result: Result<FrameCache, String>,
+    elapsed_us: u64,
+}
 struct ShmCopyWorker<J: Send + 'static> { slot: Arc<(Mutex<LatestSlot<J>>, std::sync::Condvar)> }
 impl<J: Send + 'static> ShmCopyWorker<J> {
     fn new(run: impl Fn(J) + Send + 'static) -> Self {
@@ -311,23 +312,14 @@ impl<J: Send + 'static> ShmCopyWorker<J> {
 #[cfg(target_os = "android")]
 fn run_shm_copy_worker_job(job: ShmCopyJob, completion_tx: smithay::reexports::calloop::channel::Sender<ShmCopyCompletion>) {
     let start = Instant::now();
-    let result = run_shm_copy_job(job.ptr.0, job.len, job.data, job.cached.clone(), job.damage);
+    let ShmCopyJob { rows, cached, buffer, layer_surface, hidden, presenter } = job;
+    let (format, stride) = (rows.data.format, rows.data.stride);
+    let result = finish_shm_copy(rows, cached);
     let elapsed_us = start.elapsed().as_micros() as u64;
-    if let (Ok(fc), Some(presenter)) = (&result, &job.presenter) {
-        if !job.hidden { if let Ok(mut p) = presenter.lock() { p.ingest_and_post(fc.clone(), job.data.format, job.data.stride, elapsed_us); } }
+    if let (Ok(fc), Some(presenter)) = (&result, &presenter) {
+        if !hidden { if let Ok(mut p) = presenter.lock() { p.ingest_and_post(fc.clone(), format, stride, elapsed_us); } }
     }
-    let _ = completion_tx.send(ShmCopyCompletion { job, result, elapsed_us });
-}
-
-// Common copy entry point used by the platform commit path.
-fn run_shm_copy_job(
-    pool_ptr: *const u8,
-    pool_len: usize,
-    data: BufferData,
-    cached: Option<FrameCache>,
-    damage_rows: Option<(usize, usize)>,
-) -> Result<FrameCache, String> {
-    copy_shm_buffer(pool_ptr, pool_len, data, cached, damage_rows)
+    let _ = completion_tx.send(ShmCopyCompletion { buffer, layer_surface, result, elapsed_us });
 }
 
 #[cfg(not(target_os = "android"))]
@@ -337,8 +329,9 @@ fn headless_copy_sync(
     data: BufferData,
     cached: Option<FrameCache>,
     damage_rows: Option<(usize, usize)>,
+    partial_allowed: bool,
 ) -> Result<FrameCache, String> {
-    run_shm_copy_job(pool_ptr, pool_len, data, cached, damage_rows)
+    copy_shm_buffer(pool_ptr, pool_len, data, cached, damage_rows, partial_allowed)
 }
 
 #[cfg(test)]
@@ -940,12 +933,12 @@ fn monotonic_now() -> Duration {
 impl App {
     #[cfg(target_os = "android")]
     fn finish_shm_copy(&mut self, done: ShmCopyCompletion) {
-        let ShmCopyCompletion { job, result, elapsed_us } = done;
+        let ShmCopyCompletion { buffer, layer_surface, result, elapsed_us } = done;
         match result {
             Ok(fc) => {
                 if let Ok(mut st) = self.stats.lock() { st.shm_copy_frames = st.shm_copy_frames.saturating_add(1); }
                 let (w, h) = (fc.width, fc.height);
-                if let Some(surface) = &job.layer_surface {
+                if let Some(surface) = &layer_surface {
                     if let Some(layer) = self.layers.iter_mut().find(|l| l.toplevel.wl_surface() == surface) {
                         layer.size = (w, h);
                         layer.frame_cache = Some(fc.clone());
@@ -955,8 +948,8 @@ impl App {
             Err(e) => log_msg(&format!("lodos-wl: shm copy skip: {e}")),
         }
         let _ = elapsed_us;
-        // The worker has finished reading the pool mapping; release is event-loop owned.
-        job.buffer.release();
+        // The worker now owns the only copy of the pool pixels; release is event-loop owned.
+        buffer.release();
     }
 
     fn timestamp_ms(&self) -> u32 {
@@ -1367,13 +1360,24 @@ impl ClientData for ClientState {
     }
 }
 
-fn copy_shm_buffer(
+/// Pixels already copied out of a SHM mapping. The mapping pointer is only valid
+/// inside `with_buffer_contents`, so async paths move this owned copy instead.
+struct ShmRows {
+    y0: usize,
+    y1: usize,
+    px: Vec<u32>,
+    data: BufferData,
+}
+
+/// Copies the selected rows out of the SHM mapping; must run inside `with_buffer_contents`.
+fn read_shm_rows(
     pool_ptr: *const u8,
     pool_len: usize,
     data: BufferData,
-    cached: Option<FrameCache>,
+    cached: Option<&FrameCache>,
     damage_rows: Option<(usize, usize)>,
-) -> Result<FrameCache, String> {
+    partial_allowed: bool,
+) -> Result<ShmRows, String> {
     if data.width <= 0 || data.height <= 0 || data.offset < 0 {
         return Err(format!(
             "invalid dims {}x{} off={}",
@@ -1396,6 +1400,36 @@ fn copy_shm_buffer(
         return Err(format!("buffer end {end} > pool_len {pool_len}"));
     }
 
+    let reusable = cached.is_some_and(|fc| {
+        fc.width == data.width && fc.height == data.height && fc.shm_format == data.format
+    });
+    // Buffer damage is only trusted for untransformed, unscaled surfaces.
+    let (y0, y1) = if reusable && partial_allowed {
+        match damage_rows {
+            Some((lo, hi)) => (lo.min(h), hi.min(h)),
+            None => (0, h),
+        }
+    } else {
+        (0, h)
+    };
+
+    let mut px = vec![0u32; (y1 - y0) * w];
+    unsafe {
+        for y in y0..y1 {
+            let src_row = pool_ptr.add(off + y * src_stride);
+            let dst_row = px.as_mut_ptr().add((y - y0) * w) as *mut u8;
+            ptr::copy_nonoverlapping(src_row, dst_row, row_bytes);
+        }
+    }
+    Ok(ShmRows { y0, y1, px, data })
+}
+
+/// Swizzles (on the worker for async copies) and assembles the frame cache from owned rows.
+fn finish_shm_copy(rows: ShmRows, cached: Option<FrameCache>) -> Result<FrameCache, String> {
+    let ShmRows { y0, y1, px, data } = rows;
+    let w = data.width as usize;
+    let h = data.height as usize;
+
     let (win_fmt, swizzle_rb, force_opaque) = match data.format {
         wl_shm::Format::Argb8888 => (WINDOW_FORMAT_RGBA_8888, true, false),
         wl_shm::Format::Xrgb8888 => (WINDOW_FORMAT_RGBX_8888, true, true),
@@ -1404,28 +1438,18 @@ fn copy_shm_buffer(
         other => return Err(format!("unsupported wl_shm format {other:?}")),
     };
 
-    let total_px = w.checked_mul(h).ok_or("pixel count overflow")?;
-    let reusable = cached.as_ref().is_some_and(|fc| {
-        fc.width == data.width && fc.height == data.height && fc.shm_format == data.format
-    });
-    let full = !reusable || damage_rows.is_none();
-    let (mut rgba, row_range) = if reusable && !full {
-        (cached.unwrap().rgba, damage_rows.unwrap())
+    let full = y0 == 0 && y1 == h;
+    let mut rgba = if full {
+        px
     } else {
-        (vec![0u32; total_px], (0, h))
+        let mut fc = cached.ok_or("partial copy without cached frame")?;
+        fc.rgba[y0 * w..y1 * w].copy_from_slice(&px);
+        fc.rgba
     };
-    let (y0, y1) = (row_range.0.min(h), row_range.1.min(h));
-    unsafe {
-        for y in y0..y1 {
-            let src_row = pool_ptr.add(off + y * src_stride);
-            let dst_row = rgba.as_mut_ptr().add(y * w) as *mut u8;
-            ptr::copy_nonoverlapping(src_row, dst_row, row_bytes);
-        }
-    }
     if swizzle_rb {
-        for px in &mut rgba[y0 * w..y1 * w] {
-            let v = *px;
-            *px = (if force_opaque {
+        for p in &mut rgba[y0 * w..y1 * w] {
+            let v = *p;
+            *p = (if force_opaque {
                 0xFF00_0000
             } else {
                 v & 0xFF00_0000
@@ -1433,8 +1457,8 @@ fn copy_shm_buffer(
                 | (v.rotate_left(16) & 0x00FF_00FF);
         }
     } else if force_opaque {
-        for px in &mut rgba[y0 * w..y1 * w] {
-            *px |= 0xFF00_0000;
+        for p in &mut rgba[y0 * w..y1 * w] {
+            *p |= 0xFF00_0000;
         }
     }
 
@@ -1448,6 +1472,18 @@ fn copy_shm_buffer(
     })
 }
 
+fn copy_shm_buffer(
+    pool_ptr: *const u8,
+    pool_len: usize,
+    data: BufferData,
+    cached: Option<FrameCache>,
+    damage_rows: Option<(usize, usize)>,
+    partial_allowed: bool,
+) -> Result<FrameCache, String> {
+    let rows = read_shm_rows(pool_ptr, pool_len, data, cached.as_ref(), damage_rows, partial_allowed)?;
+    finish_shm_copy(rows, cached)
+}
+
 impl CompositorHandler for App {
     fn compositor_state(&mut self) -> &mut CompositorState {
         &mut self.compositor_state
@@ -1457,7 +1493,7 @@ impl CompositorHandler for App {
     }
     fn commit(&mut self, surface: &WlSurface) {
         let commit_at = Instant::now();
-        let (buf_assign, damage_rows, frame_cbs, pres_fbs) =
+        let (buf_assign, damage_rows, partial_allowed, frame_cbs, pres_fbs) =
             compositor::with_states(surface, |states| {
                 let mut cached = states.cached_state.get::<SurfaceAttributes>();
                 let cur = cached.current();
@@ -1478,6 +1514,9 @@ impl CompositorHandler for App {
                     Some((lo.max(0) as usize, hi.max(0) as usize))
                 };
                 cur.damage.clear();
+                // Row damage is in buffer space only for untransformed, unscaled surfaces.
+                let partial_allowed =
+                    cur.buffer_scale == 1 && cur.buffer_transform == wl_output::Transform::Normal;
                 let cbs = std::mem::take(&mut cur.frame_callbacks);
                 let pres = std::mem::take(
                     &mut states
@@ -1486,7 +1525,7 @@ impl CompositorHandler for App {
                         .current()
                         .callbacks,
                 );
-                (buf, damage_rows, cbs, pres)
+                (buf, damage_rows, partial_allowed, cbs, pres)
             });
         let hidden_kiosk = self.is_hidden_kiosk_toplevel(surface);
         let buffer_removed = matches!(buf_assign, Some(BufferAssignment::Removed));
@@ -1505,12 +1544,15 @@ impl CompositorHandler for App {
                     let layer_surface = Some(surface.clone());
                     let presenter = self.presenter.clone();
                     let hidden = hidden_kiosk;
-                    let prepared = with_buffer_contents(&buffer, |ptr, len, data| ShmCopyJob {
-                        ptr: SharedPoolPtr(ptr), len, data, cached, damage: damage_rows,
-                        buffer: buffer.clone(), layer_surface, hidden, presenter,
+                    let prepared = with_buffer_contents(&buffer, |ptr, len, data| -> Result<ShmCopyJob, String> {
+                        let rows = read_shm_rows(ptr, len, data, cached.as_ref(), damage_rows, partial_allowed)?;
+                        Ok(ShmCopyJob {
+                            rows, cached, buffer: buffer.clone(), layer_surface, hidden, presenter,
+                        })
                     });
                     match prepared {
-                        Ok(job) => if let Some(old) = self.shm_worker.submit(job) { old.buffer.release(); },
+                        Ok(Ok(job)) => if let Some(old) = self.shm_worker.submit(job) { old.buffer.release(); },
+                        Ok(Err(e)) => { log_msg(&format!("lodos-wl: shm copy skip: {e}")); buffer.release(); }
                         Err(e) => { log_msg(&format!("lodos-wl: with_buffer_contents err: {e:?}")); buffer.release(); }
                     }
                 }
@@ -1529,7 +1571,7 @@ impl CompositorHandler for App {
                         .and_then(|i| self.layers.get_mut(i))
                         .and_then(|layer| layer.frame_cache.take());
                     let res = with_buffer_contents(&buffer, |ptr, len, data| {
-                        headless_copy_sync(ptr, len, data, cached, damage_rows)
+                        headless_copy_sync(ptr, len, data, cached, damage_rows, partial_allowed)
                             .map(|fc| (fc, data.format, data.stride))
                     });
                     let conv_us = t0.elapsed().as_micros() as u64;
@@ -3141,6 +3183,7 @@ mod damage_copy_tests {
             data(8, 20),
             None,
             None,
+            true,
         )
         .unwrap();
         src[8 * 5..8 * 15].fill(0xFFAA_BBCC);
@@ -3150,6 +3193,7 @@ mod damage_copy_tests {
             data(8, 20),
             Some(first),
             Some((5, 15)),
+            true,
         )
         .unwrap();
         assert!(updated.rgba[..8 * 5].iter().all(|p| *p == 0xFF33_2211));
@@ -3164,10 +3208,64 @@ mod damage_copy_tests {
             data(6, 12),
             Some(updated),
             Some((3, 4)),
+            true,
         )
         .unwrap();
         assert_eq!((resized.width, resized.height), (6, 12));
         assert!(resized.rgba.iter().all(|p| *p == 0xFF66_5544));
+    }
+
+    #[test]
+    fn transformed_surface_forces_full_copy() {
+        let mut src = vec![0xFF11_2233u32; 8 * 20];
+        let first = copy_shm_buffer(
+            src.as_ptr() as *const u8,
+            src.len() * 4,
+            data(8, 20),
+            None,
+            None,
+            true,
+        )
+        .unwrap();
+        src.fill(0xFFAA_BBCC);
+        let updated = copy_shm_buffer(
+            src.as_ptr() as *const u8,
+            src.len() * 4,
+            data(8, 20),
+            Some(first),
+            Some((5, 15)),
+            false,
+        )
+        .unwrap();
+        // Partial damage is ignored, so rows outside the damage rect are refreshed too.
+        assert!(updated.rgba.iter().all(|p| *p == 0xFFCC_BBAA));
+    }
+
+    #[test]
+    fn t471_pool_resize_after_commit_does_not_corrupt_worker_copy() {
+        let mut pool = vec![0xFF11_2233u32; 8 * 20];
+        let rows = read_shm_rows(
+            pool.as_ptr() as *const u8,
+            pool.len() * 4,
+            data(8, 20),
+            None,
+            None,
+            true,
+        )
+        .unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let worker = ShmCopyWorker::new(move |rows: ShmRows| {
+            // The pool may be resized/munmapped while the worker is still pending.
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            let _ = tx.send(finish_shm_copy(rows, None));
+        });
+        worker.submit(rows);
+        // Simulate `wl_shm_pool.resize` on the client after commit.
+        pool.resize(16, 0xFFAA_BBCC);
+        pool.shrink_to_fit();
+        let fc = rx.recv().unwrap().unwrap();
+        assert_eq!(fc.rgba.len(), 8 * 20);
+        assert!(fc.rgba.iter().all(|p| *p == 0xFF33_2211));
     }
 
     #[test]
@@ -3181,6 +3279,7 @@ mod damage_copy_tests {
             data(w as i32, h as i32),
             None,
             None,
+            true,
         )
         .unwrap();
         let full_us = full_t.elapsed().as_micros().max(1);
@@ -3193,6 +3292,7 @@ mod damage_copy_tests {
             data(w as i32, h as i32),
             Some(full),
             Some((100, 140)),
+            true,
         )
         .unwrap();
         let damage_us = damage_t.elapsed().as_micros().max(1);

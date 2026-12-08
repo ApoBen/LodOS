@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 f=/mnt/SSD/LodOS/docs/research/P3-lodos-fg-framegen.md
 [ -f "$f" ]

@@ -33,7 +33,9 @@ for spec in "${crates[@]}"; do
         fail=1
         printf '%s\n' "$out" | tail -40 >&2
     fi
-    tests=$(grep -E '^test result:' <<<"$out" | awk '{s+=$4} END{print s+0}')
+    # awk (not grep): under pipefail a failing build with no "test result:"
+    # line must still print its CRATE FAIL below, not abort the whole lane.
+    tests=$(awk '/^test result:/{s+=$4} END{print s+0}' <<<"$out")
     echo "CRATE $name $status tests=$tests"
 done
 

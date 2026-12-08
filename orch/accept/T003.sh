@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 f=/mnt/SSD/LodOS/docs/research/S1-gpu-bridge.md
 test -f $f

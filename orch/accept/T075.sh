@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 d=docs/research/P2-compat-presets.md

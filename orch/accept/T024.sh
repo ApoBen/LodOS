@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 out=$(timeout 40m bash scripts/guest-box64.sh 2>&1) || { echo "$out" | tail -30; exit 1; }

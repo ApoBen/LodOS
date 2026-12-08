@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 out=$(timeout 30m bash scripts/phone-guest-display-test.sh 2>&1) || { echo "$out" | tail -40; exit 1; }

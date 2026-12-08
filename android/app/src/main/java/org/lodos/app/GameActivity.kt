@@ -159,7 +159,10 @@ class GameActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Must run before WinHandler loads libevshim.so so Java and Wine mmap the same gamepad_shm dir.
         Os.setenv("EVSHIM_BASE_PATH", applicationContext.filesDir.absolutePath, true)
-        val launchConfig = GameLaunchConfig.parse(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE))
+        val parsedConfig = GameLaunchConfig.parse(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE))
+        // GameNative default for Steam games: DXVK (wined3d over zink GL used >5 GB RSS and stayed black/slow).
+        val launchConfig = if (intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0) > 0 && parsedConfig.dxvkVersion == "none")
+            parsedConfig.copy(dxvkVersion = com.winlator.core.DefaultVersion.DXVK) else parsedConfig
         launchConfig.appliedLogLines().forEach { Log.i(TAG, it) }
         PrefManager.init(this)
         val controllerManager = ControllerManager.getInstance()
@@ -360,7 +363,10 @@ class GameActivity : ComponentActivity() {
         steamContainer = container
 
         val guestExe = if (game != null) {
-            val escapedExe = "Z:${game.absolutePath.replace(" ", "\\ ")}"
+            // GameNative default for Steam games (useLegacyDRM=false): ColdClientLoader + gbe_fork steamclient.
+            val escapedExe = if (intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0) > 0)
+                "C:\\Program\\ Files\\ (x86)\\Steam\\steamclient_loader_x64.exe"
+            else "Z:${game.absolutePath.replace(" ", "\\ ")}"
             val escapedArgs = extraArgs.joinToString(" ") { it.replace(" ", "\\ ") }
             if (escapedArgs.isNotEmpty()) "wine explorer /desktop=shell,$screen $escapedExe $escapedArgs"
             else "wine explorer /desktop=shell,$screen $escapedExe"
@@ -410,10 +416,11 @@ class GameActivity : ComponentActivity() {
                 put("LIBGL_KOPPER_DISABLE", "true")
                 put("LD_LIBRARY_PATH", "${imageFs.libDir}:/system/lib64:${wineRoot.path}/lib")
                 put("VK_ICD_FILENAMES", File(imageFs.rootDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json").path)
+                if (steamAppId > 0) put("PROTON_DISABLE_LSTEAMCLIENT", "1")
                 put("WINE_NO_DUPLICATE_EXPLORER", "1")
                 put("WINE_DISABLE_FULLSCREEN_HACK", "1")
                 put("DXVK_LOG_LEVEL", "none")
-                put("WINEDEBUG", "err+seh")
+                put("WINEDEBUG", extraEnv?.getString("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
                 applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
             })
             setTerminationCallback { status -> Log.i(TAG, "GUEST_EXIT=$status") }
@@ -423,6 +430,7 @@ class GameActivity : ComponentActivity() {
             addComponent(XServerComponent(xServer, UnixSocketConfig.createSocket(imageFs.rootDir.path, UnixSocketConfig.XSERVER_PATH)))
             addComponent(ALSAServerComponent(UnixSocketConfig.createSocket(imageFs.rootDir.path, UnixSocketConfig.ALSA_SERVER_PATH), ALSAClient.Options.fromKeyValueSet(null)))
             addComponent(NetworkInfoUpdateComponent())
+            if (steamAppId > 0) addComponent(com.winlator.xenvironment.components.SteamClientComponent())
             addComponent(launcher)
             addComponent(WineRequestComponent())
         }
@@ -447,10 +455,23 @@ class GameActivity : ComponentActivity() {
     private fun prepareSteam(ctx: Context, container: Container, steamAppId: Int) {
         app.gamenative.utils.ContainerUtils.current = container
         val appId = "STEAM_$steamAppId"
-        Log.i("LodosSteam", "STEAM_EMU appid=$steamAppId")
-        Log.i("LodosSteam", "STEAM_EMU dir=${SteamLib.dirOf(steamAppId)}")
-        kotlinx.coroutines.runBlocking { app.gamenative.utils.SteamUtils.replaceSteamApi(ctx, appId) }
-        Log.i("LodosSteam", "STEAM_EMU replaceSteamApi=done")
+        val appDir = File(SteamLib.dirOf(steamAppId))
+        Log.i("LodosSteam", "STEAM_EMU appid=$steamAppId dir=$appDir")
+        val archive = app.gamenative.ui.STEAM_EMULATOR_ARCHIVE
+        if (!app.gamenative.service.SteamService.isFileInstallable(ctx, archive)) {
+            Log.i("LodosSteam", "STEAM_EMU downloading $archive")
+            kotlinx.coroutines.runBlocking { app.gamenative.service.SteamService.downloadFile({ }, context = ctx, fileName = archive).await() }
+        }
+        // C:\Program Files (x86)\Steam\steamapps\common\<name> -> game dir (ColdClientLoader.ini Exe is relative to the loader).
+        val common = File(container.rootDir, ".wine/drive_c/Program Files (x86)/Steam/steamapps/common").apply { mkdirs() }
+        val link = File(common, appDir.name)
+        if (!link.exists()) com.winlator.core.FileUtils.symlink(appDir.absolutePath, link.absolutePath)
+        container.executablePath = currentExePath?.let { File(it).relativeToOrSelf(appDir).path } ?: ""
+        kotlinx.coroutines.runBlocking { app.gamenative.utils.SteamUtils.replaceSteamclientDll(ctx, appId) }
+        // writeColdClientIni is `internal` in the vendored module (name-mangled): call it unchanged via reflection.
+        app.gamenative.utils.SteamUtils::class.java.declaredMethods.first { it.name.startsWith("writeColdClientIni") && it.parameterCount == 3 }
+            .invoke(app.gamenative.utils.SteamUtils, steamAppId, container, null)
+        Log.i("LodosSteam", "STEAM_EMU replaceSteamApi=done coldclient exe=${container.executablePath}")
         achievementWatcher?.stop()
         achievementWatcher = SteamLib.startAchievementWatcher(ctx, steamAppId, container.language)
     }

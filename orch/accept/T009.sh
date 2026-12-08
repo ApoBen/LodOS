@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 bash tools/ahbprobe/build.sh

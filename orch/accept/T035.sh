@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 out=$(timeout 25m bash native/vk-bridge/test/host_zink.sh 2>&1) || { echo "$out" | tail -30; exit 1; }

@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 f=/mnt/SSD/LodOS/docs/research/S4-wine.md
 for s in '## Options' '## DXVK' '## Proot' '## Recommendation' '## Sources'; do grep -q "^$s" $f; done

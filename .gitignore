@@ -3,6 +3,7 @@ orch/state/
 third_party/src/
 rootfs/
 build/
+/CMakeFiles/
 .gradle/
 **/build/
 local.properties

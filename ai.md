@@ -487,6 +487,13 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 13:45 coord: user OK: T470 + T471 impl opus-lead; T472/T473 stay codex->free fallback.
+- 12-08 13:40 coord: external audit (user's other agent, ~/İndirilenler/rapor.md) verified (exported comps, RECEIVER_EXPORTED, SharedPoolPtr, ci-native grep, continue-on-error, CMakeFiles) -> T470 security (deps T469), T471 lodos-wl SHM, T472 stability (deps T470), T473 CI; all impl codex. O-6 release key, O-7 steam_api.dll/GalaxyCommunication.exe licensing, O-8 javasteam SNAPSHOT, D-7 docs = before first release (user decision).
+- 12-08 13:25 coord: T469 +3rd case The Forest (242760, 3D); hypothesis steam_api emu save/cloud/auth blocking.
+- 12-08 13:20 coord: user: Don't Starve Together (322330) same hang -> general cause; added as 2nd case to T469.
+- 12-08 13:08 coord: user: continue with Opus, Steam games black screen. T469 impl opus-lead, HAIKU_7D_CAP 0.99 + OPUS_5H_SOFT 0.97 (user: up to 99%), PAUSE removed (AGY_OFF/AGYC_OFF/HAIKU_OFF kept), restart_request.
+- 12-07 22:35 coord: user OK: purged T057-terminal.png + T445-menu.png (Android status bar: media thumb / Instagram icon) from history, force push 5fa137b->9ae381c (same tree). Moved to orch/local/private-screens, gitignored. Local backup/pre-purge2-20261207: NEVER push. All 76 remaining GitHub images checked visually (LodOS screens only).
+- 12-07 22:17 coord: T468 DONE a1 (overlay: Arkadaşlar/Başarımlar, Davet et, friends blurred in screenshot), pushed. Runner PAUSE + AGY_OFF now in effect.
 - 12-07 22:20 coord: user: stop agy after T468 -> PAUSE + AGY_OFF. Pushed squashed Steam work (1 commit) WITHOUT T467-library/login.png (private: owned games, Android status bar/QR; gitignored). Local backup/pre-squash-20261207b: NEVER push.
 - 12-07 22:08 coord: T467 DONE, visual OK (Kütüphane header, blurred avatar, 3-col covers, KURULU badge, labeled tabs). Minor: non-Steam Hades has no cover (placeholder). docs/screens/T467-library.png shows user's owned-game list: ask user before push.
 - 12-07 21:52 coord: T467 a1 accept PASS but logcat lshal SIGSEGV (app uid, no source calls it) -> note in T467; a2 running.

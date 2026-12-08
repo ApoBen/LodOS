@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 out=$(bash scripts/phone-wl-test.sh 2>&1)

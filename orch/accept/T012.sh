@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 out=$(bash native/vk-bridge/build-host.sh 2>&1)

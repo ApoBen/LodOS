@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 out=$(timeout 15m bash scripts/phone-app-probe.sh 2>&1) || { echo "$out" | tail -30; exit 1; }

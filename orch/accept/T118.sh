@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 set -o pipefail
 cd /mnt/SSD/LodOS/native/vk-bridge

@@ -245,7 +245,9 @@ val stageGameNativeEvshim by tasks.registering {
         source.copyTo(destination, overwrite = true)
     }
 }
-tasks.named("preBuild").configure { dependsOn(stageGameNativeEvshim) }
+if (!skipNative) {
+    tasks.named("preBuild").configure { dependsOn(stageGameNativeEvshim) }
+}
 
 // Turnip is an optional staged build artifact. Keep APK builds usable when it is absent.
 val stageTurnip by tasks.registering {

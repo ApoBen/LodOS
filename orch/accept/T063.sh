@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS/native/vk-bridge
 source ../../orch/env.sh

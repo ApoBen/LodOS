@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 source /mnt/SSD/LodOS/orch/env.sh
 cd /mnt/SSD/LodOS/android

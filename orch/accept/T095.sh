@@ -1,3 +1,4 @@
+#!/bin/bash
 set -e
 cd /mnt/SSD/LodOS
 f=patches/bionic-vulkan-wrapper/README.md

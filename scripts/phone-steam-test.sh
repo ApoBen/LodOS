@@ -124,7 +124,7 @@ exename=$(basename "${exe//\\//}")
 echo "LAUNCHING appid=$appid name=$gname"
 
 "${ADB[@]}" logcat -c
-LG --exe "'$exe'" --name "'$gname'" --steam-appid "$appid" >/dev/null
+LG --exe "'$exe'" --name "'$gname'" --steam-appid "$appid" ${STEAM_TEST_PROFILE:+--profile "'$STEAM_TEST_PROFILE'"} >/dev/null
 
 frame_ok=0
 deadline=$(( $(date +%s) + 180 ))
