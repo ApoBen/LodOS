@@ -13,7 +13,7 @@ cd "$R" || exit 1
 log(){ echo "$(date '+%F %T') $*" | tee -a "$L/runner.log"; }
 field(){ sed -n "s/^$2: *//p" "$1" | head -1; }
 setf(){ sed -i "0,/^$2:.*/s//$2: $3/" "$1"; }
-phone_ok(){ adb get-state 2>/dev/null | grep -q device; }
+phone_ok(){ [ ! -f "$O/PHONE_OFF" ] && adb get-state 2>/dev/null | grep -q device; }
 tablet_ok(){ [ -n "${TABLET_SERIAL:-}" ] && adb -s "$TABLET_SERIAL" get-state 2>/dev/null | grep -q device; }
 checklist(){ bash "$O/checklist.sh" >/dev/null 2>&1; }
 commit(){ ( flock 8; git add -A >/dev/null 2>&1; local o; o=$(git commit -qm "$1" 2>&1) || { echo "$o" | grep -q 'pre-commit' && { log "COMMIT BLOCKED ($1): $(echo "$o" | head -2 | tr '\n' ' ')"; notify-send -u critical -a LodOS "LodOS: commit engellendi" "Kişisel/gizli veri bulundu, bkz runner.log" 2>/dev/null; }; }; true ) 8>"$S/git.lock"; }
@@ -89,13 +89,13 @@ GROK=$HOME/.local/bin/grok
 grok_limited(){ [ -f "$O/GROK_OFF" ] || [ ! -x "$GROK" ] || { [ -f "$S/grok_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/grok_limited_until")" ]; }; }
 # local implementer (ollama via codex --oss): only cheap, non-GPU/non-device tasks; never the last attempt. touch orch/LOCAL_OFF to disable
 # backend: llama.cpp server (user unit llama-coder.service, port 8089, MoE experts partly on CPU; ~1.4x ollama), started on demand, stopped after
-LOCAL_MODEL=${LOCAL_MODEL:-qwen3-coder-lodos}
-local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && [ -f "$HOME/models/qwen3-coder-30b.gguf" ] && [ -x "$HOME/development/llama.cpp/build/bin/llama-server" ]; }
-local_up(){ ollama stop qwen3-coder-lodos:latest >/dev/null 2>&1; systemctl --user start llama-coder; local i; for i in $(seq 90); do curl -s -m 2 127.0.0.1:8089/health | grep -q ok && return 0; sleep 2; done; return 1; }
+LOCAL_MODEL=${LOCAL_MODEL:-qwen4-lodos}   # user 12-08: Qwen4-35B-A3B via llama-qwen4.service + Claude Code (claudex profile claude_qwen)
+local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && [ ! -s "$S/qwen_busy" ] && [ -f "$HOME/models/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf" ] && [ -x "$HOME/development/llama.cpp/build/bin/llama-server" ]; }
+local_up(){ systemctl --user start llama-qwen4; local i; for i in $(seq 90); do curl -s -m 2 127.0.0.1:8089/health | grep -q ok && return 0; sleep 2; done; return 1; }
 local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] || [ "$(field "$f" needs_tablet)" = yes ] && return 1
   grep -qsE 'adb|TABLET_SERIAL|lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland|vulkan|zink|ICD|/dev/dri' "$R/$a" && return 1
-  [ "$(field "$f" local)" = yes ] || [ "$m" = gemini-4-neon-low ] || { [ "$m" != gemini-4-carbon-high ] && codex_limited; }; }
+  [ "$(field "$f" local)" != no ]; }   # user 12-08: Qwen4 takes any non-device, non-GPU task (opt out with local: no)
 # 9router (local gateway, free Gemini API): key in orch/local/9router.key; touch orch/ROUTER_OFF to disable
 ROUTER_MODELS=${ROUTER_MODELS:-"gemini/gemini-4-hydrogen gemini/gemini-3.8-flash gemini/gemini-3.7-flash gemini/gemini-4-argon"}   # groq: = direct Groq provider (key orch/local/groq.key)   # tried in order; per-model 10min cooldown on quota (ROUTER_COOLDOWN)
 router_pick(){ local m k; for m in $ROUTER_MODELS; do case $m in groq:*) [ -s "$O/local/groq.key" ] || continue;; esac; k="$S/router_limited_until.$(echo "$m" | tr '/' '_')"; { [ -f "$k" ] && [ "$(date +%s)" -lt "$(cat "$k")" ]; } || { echo "$m"; return 0; }; done; return 1; }
@@ -233,6 +233,16 @@ $prev"
       return 0
     fi
     log "OPENCODE $id a$att finished rc=$orc"
+  elif agy_limited && codex_limited && [ "$att" -lt "$((max))" ] && local_ok && local_eligible "$f"; then
+    # Qwen4 local (free, 24/7): Claude Code harness via claudex profile claude_qwen; one task at a time; bwrap like zai
+    echo "$id" > "$S/qwen_busy"; log "RUN $id a$att implementer=qwen ($LOCAL_MODEL)"
+    local_up || log "LOCAL llama-qwen4 failed to start"
+    local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
+    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex" "$HOME/.claude" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
+    ( cd "$R" && timeout 4h $BW "$O/claudex-run.sh" claude_qwen -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
+       --append-system-prompt "$(cat "$O/qwen-prompt.md")" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
+    local qrc=$?; rm -f "$S/qwen_busy"
+    log "QWEN $id a$att finished rc=$qrc"
   elif agy_limited && codex_limited && zai_ok; then
     # z.ai GLM (free flash model) via claudex profile, Claude Code harness; 1 lane at a time; bwrap like opencode
     echo "$id" > "$S/zai_busy"; log "RUN $id a$att implementer=zai (${ZAI_MODEL:-glm-4.7-flash})"
@@ -285,14 +295,6 @@ $prev"
       log "router quota (rc=$rrc) $ROUTER_MODEL -> cooldown ${ROUTER_COOLDOWN:-600}s"; return 0
     fi
     log "ROUTER $id a$att finished rc=$rrc"
-  elif agy_limited && [ "$att" -lt "$((max-1))" ] && local_ok && local_eligible "$f"; then
-    log "RUN $id a$att implementer=local ($LOCAL_MODEL)"
-    local_up || log "LOCAL llama-coder failed to start"
-    timeout 2h "$CODEX" exec -c model_provider=llamacpp -m "$LOCAL_MODEL" -s workspace-write --skip-git-repo-check -C "$R" \
-       -c "sandbox_workspace_write.writable_roots=[\"$HOME/.cargo\",\"$HOME/.gradle\",\"$HOME/.cache\",\"/tmp\"]" \
-       "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" </dev/null >"$out" 2>&1
-    local lrc=$?; systemctl --user stop llama-coder
-    log "LOCAL $id a$att finished rc=$lrc"
   elif agy_limited && ! codex_limited; then
     log "RUN $id a$att implementer=codex (agy off/cooldown)"
     timeout 3h "$CODEX" exec -s workspace-write --skip-git-repo-check -C "$R" \

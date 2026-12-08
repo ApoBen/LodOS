@@ -488,6 +488,12 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-08 20:50 coord: known-good demo APK saved orch/local/apk/lodos-demo-20261208.apk (commit ec349cb, local tag demo-20261208, not pushed). PHONE_OFF removed; phone tasks resume. Before demo: adb install -r that APK.
+- 12-08 20:45 coord: URGENT fix: T463 a2 PixelCopy watchdog -> restart loop on phone; disabled (STALL_WATCHDOG_ENABLED=false), APK built+installed, 105 s stable + 3 reopen cycles OK. PHONE_OFF kept until user decides (demo tomorrow).
+- 12-08 20:00 coord: user: raise Qwen RAM cap -> MemoryHigh 23G / Max 25G (others need ~6-8 GB; swap 15/16 GB full, oomd inactive; llama OOMScore 1000 = first to go).
+- 12-08 19:55 coord: Qwen4-35B-A3B UD-Q4_K_XL local implementer live: llama-qwen4.service (cpu-moe, -b/-ub 4096 -> prompt 115-163 tok/s, gen ~9 tok/s; cgroup MemoryHigh 20G/Max 22G, no swap, OOMScore 1000, nice/idle IO), claudex profile claude_qwen (Claude Code harness, ~/.claudex/local-aliases.sh), orch/qwen-prompt.md appended; run.sh: qwen branch before zai, any non-phone/non-GPU task, qwen_busy single lane; LOCAL_OFF removed. Old llama-coder path removed.
+- 12-08 19:12 coord: user takes phone -> orch/PHONE_OFF (run.sh phone_ok honors it; no new phone tasks). Remove when user says replugged.
+- 12-08 19:08 coord: logcat-check ignores HyperOS 'TurboSchedMonitor setSchedAffinity' noise (blocked T463 a4). Qwen4 download 15/36 GB.
 - 12-08 19:10 coord: user OK: Baloo file indexer disabled (balooctl6 disable; re-enable: balooctl6 enable) to free ~2 GB RAM for Qwen4. Gradle idletimeout already 600000.
 - 12-08 18:50 coord: user: Haiku caps 0.50 (5h+7d) for this session only while coordinator tests Qwen4; REVERT to 7d 0.90 / 5h default afterwards.
 - 12-08 18:35 coord: user has no Codex -> orch/CODEX_OFF (no quota notifications); don't mention Codex in reports.

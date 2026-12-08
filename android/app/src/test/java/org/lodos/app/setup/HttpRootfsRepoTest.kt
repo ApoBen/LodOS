@@ -30,7 +30,6 @@ class HttpRootfsRepoTest {
                             if (line.isEmpty()) break
                             if (line.startsWith("Range:", true)) range = line.substringAfter("bytes=").substringBefore('-').toIntOrNull() ?: 0
                         }
-                        range = range.coerceIn(0, bytes.size)
                         val length = bytes.size - range
                         val out = c.getOutputStream()
                         val status = if (range > 0) "206 Partial Content" else "200 OK"
@@ -88,4 +87,87 @@ class HttpRootfsRepoTest {
         Thread.sleep(40); r.cancel(); assertTrue(done.await(3, TimeUnit.SECONDS)); assertTrue(result!!.isFailure)
         s.stop(); d.deleteRecursively()
     }
+
+    @Test fun failedExtractLeavesRootfsUntouched() {
+        val d = Files.createTempDirectory("rfs").toFile()
+        val spec = RootfsSpec("", "", "test")
+        val extractor = RootfsExtractor { _, _ -> throw RuntimeException("fake extract fail") }
+        val r = repo(d, spec, extractor)
+        r.extract("/fake/archive.tgz", {}).getOrThrow() // should fail
+        assertFalse(File(d, "rootfs/.lodos-complete").exists())
+        assertFalse(File(d, "rootfs/etc/debian_version").exists())
+        assertFalse(File(d, "rootfs/archive.tgz").exists())
+        d.deleteRecursively()
+    }
+
+    @Test fun successfulExtractCreatesLodosCompleteDeletesArchive() {
+        val d = Files.createTempDirectory("rfs").toFile()
+        val spec = RootfsSpec("", "", "test")
+        val archive = File(d, "rootfs.archive")
+        val extractor = RootfsExtractor { _, _ ->
+            val tmp = File(d, "rootfs.tmp")
+            tmp.mkdirs()
+            File(tmp, "etc").mkdirs()
+            File(tmp, "etc/debian_version").writeText("12.9")
+            File(tmp, ".lodos-complete").createNewFile()
+            tmp.renameTo(File(d, "rootfs"))
+        }
+        val r = repo(d, spec, extractor)
+        r.extract(archive.absolutePath, {}).getOrThrow()
+        assertTrue(File(d, "rootfs/.lodos-complete").exists())
+        assertTrue(File(d, "rootfs/etc/debian_version").exists())
+        assertFalse(archive.exists())
+        d.deleteRecursively()
+    }
+
+    @Test fun http416DeletesPartAndRetries() {
+        val data = ByteArray(1000) { 1 }
+        val s = TestServer416(data)
+        val d = Files.createTempDirectory("rfs").toFile()
+        val cache = File(d, "cache")
+        cache.mkdirs()
+        val part = File(cache, "rootfs.part")
+        part.createNewFile()
+        part.writeBytes(byteArrayOf(0x00)) // partial download
+        val r = repo(d)
+        // First connection returns 416, second returns 200
+        val result = r.download("http://127.0.0.1:${s.port}/rootfs", {})
+        assertTrue(result.isSuccess)
+        assertArrayEquals(data, File(result.getOrThrow()).readBytes())
+        s.stop()
+        d.deleteRecursively()
+    }
+}
+
+private class TestServer416(private val bytes: ByteArray) {
+    private val socket = ServerSocket(0, 10, java.net.InetAddress.getByName("127.0.0.1"))
+    val port get() = socket.localPort
+    @Volatile private var running = true
+    @Volatile private var responseCount = 0
+    private val worker = Thread {
+        while (running) try {
+            val client = socket.accept()
+            Thread {
+                client.use { c ->
+                    val input = c.getInputStream().bufferedReader()
+                    var range = 0
+                    while (true) {
+                        val line = input.readLine() ?: break
+                        if (line.isEmpty()) break
+                        if (line.startsWith("Range:", true)) range = line.substringAfter("bytes=").substringBefore('-').toIntOrNull() ?: 0
+                    }
+                    val length = bytes.size - range
+                    val out = c.getOutputStream()
+                    val status = if (range > 0 && responseCount == 0) "416 Range Not Satisfiable" else "200 OK"
+                    responseCount++
+                    out.write("HTTP/1.1 $status\r\nContent-Length: $length\r\nConnection: close\r\n\r\n".toByteArray())
+                    if (range == 0) {
+                        for (i in range until bytes.size) out.write(bytes[i].toInt())
+                    }
+                    out.flush()
+                }
+            }.start()
+        } catch (_: Exception) { if (running) throw RuntimeException("test server failed") }
+    }.apply { isDaemon = true; start() }
+    fun stop() { running = false; socket.close(); worker.join(1000) }
 }

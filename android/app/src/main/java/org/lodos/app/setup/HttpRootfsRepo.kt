@@ -37,13 +37,36 @@ class HttpRootfsRepo(
         }
     )
 
-    override fun isInstalled() = File(rootfsDir, "etc/debian_version").isFile
+    override fun isInstalled() = File(rootfsDir, ".lodos-complete").isFile || File(rootfsDir, "etc/debian_version").isFile
 
     override fun download(url: String, onProgress: (Int) -> Unit): Result<String> = runCatching {
         cancelled = false
         cacheDir.mkdirs()
         val part = File(cacheDir, "rootfs.part")
+        val meta = File(cacheDir, "rootfs.part.meta")
         val target = File(cacheDir, "rootfs.archive")
+        // Check for stale part with different URL/SHA
+        var existingUrl: String? = null
+        var existingSha: String? = null
+        if (meta.exists()) {
+            meta.inputStream().use { input ->
+                val lines = mutableListOf<String>()
+                input.bufferedReader().use { br ->
+                    repeat(2) {
+                        val line = br.readLine()
+                        if (line != null) lines.add(line)
+                    }
+                }
+                existingUrl = lines.getOrNull(0)
+                existingSha = lines.getOrNull(1)
+            }
+        }
+        if (existingUrl != null && existingSha != null && existingUrl != url && existingSha != spec.sha256) {
+            part.delete()
+            meta.delete()
+        }
+        // Write current metadata
+        meta.writeText("$url\n${spec.sha256}")
         var offset = part.length()
         if (!part.exists()) part.createNewFile()
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -54,6 +77,12 @@ class HttpRootfsRepo(
         try {
             val code = conn.responseCode
             if (code !in 200..299) throw java.io.IOException("HTTP $code")
+            // HTTP 416: retry from offset 0
+            if (offset > 0 && code == 416) {
+                part.delete()
+                meta.delete()
+                offset = 0
+            }
             if (offset > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
                 offset = 0
                 FileOutputStream(part, false).close()
@@ -93,9 +122,20 @@ class HttpRootfsRepo(
 
     override fun extract(archivePath: String, onProgress: (Int) -> Unit): Result<Unit> = runCatching {
         onProgress(0)
-        extractor.extract(File(archivePath), rootfsDir)
-        check(isInstalled()) { "Extracted rootfs is missing etc/debian_version" }
-        onProgress(100)
+        val tmpDir = File(rootfsDir.parentFile, "${rootfsDir.name}.tmp")
+        if (tmpDir.exists()) tmpDir.deleteRecursively()
+        try {
+            extractor.extract(File(archivePath), tmpDir)
+            check(File(tmpDir, "etc/debian_version").isFile) { "Extracted rootfs is missing etc/debian_version" }
+            File(tmpDir, ".lodos-complete").createNewFile()
+            if (rootfsDir.exists()) rootfsDir.deleteRecursively()
+            if (!tmpDir.renameTo(rootfsDir)) throw java.io.IOException("Cannot replace rootfs dir with tmp")
+            File(archivePath).delete()
+            onProgress(100)
+        } catch (e: Exception) {
+            if (tmpDir.exists()) tmpDir.deleteRecursively()
+            throw e
+        }
     }
 
     override fun cancel() { cancelled = true; connection?.disconnect() }

@@ -33,7 +33,7 @@ class SteamBridgeTest {
         override fun dirSize(appId: Int) = 42L
         override fun installSize(appId: Int) = 50L
         override fun freeBytes(appId: Int) = free
-        override fun startInstall(appId: Int): String? { started = appId; return null }
+        override fun startInstall(appId: Int, verify: Boolean): String? { started = appId; return null }
         override fun progress(appId: Int) = if (appId == 2) 0.5f to false else null
         override fun downloadError(appId: Int) = if (appId == 8) "native Steam engine failed to start" else null
         override fun personaName() = "TestUser"
