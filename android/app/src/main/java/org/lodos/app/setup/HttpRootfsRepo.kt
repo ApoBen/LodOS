@@ -127,7 +127,8 @@ class HttpRootfsRepo(
 
     override fun extract(archivePath: String, onProgress: (Int) -> Unit): Result<Unit> = runCatching {
         onProgress(0)
-        val tmpDir = File(rootfsDir.parentFile, "${rootfsDir.name}.tmp")
+        val parentDir = rootfsDir.parentFile ?: throw java.io.IOException("rootfsDir has no parent directory")
+        val tmpDir = File(parentDir, "${rootfsDir.name}.tmp")
         if (tmpDir.exists()) tmpDir.deleteRecursively()
         try {
             extractor.extract(File(archivePath), tmpDir)
@@ -138,11 +139,14 @@ class HttpRootfsRepo(
             File(archivePath).delete()
             onProgress(100)
         } catch (e: Exception) {
-            // Only delete tmpDir if it exists and extraction partially succeeded
+            // Delete tmpDir only if it exists and extraction partially succeeded
             if (tmpDir.exists() && File(tmpDir, ".lodos-complete").exists()) {
                 tmpDir.deleteRecursively()
             }
             throw e
+        } finally {
+            // Delete archive in all cases (both success and failure) to avoid orphaned files
+            File(archivePath).delete()
         }
     }
 

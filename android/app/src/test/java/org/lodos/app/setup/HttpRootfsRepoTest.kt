@@ -91,9 +91,12 @@ class HttpRootfsRepoTest {
     @Test fun failedExtractLeavesRootfsUntouched() {
         val d = Files.createTempDirectory("rfs").toFile()
         val spec = RootfsSpec("", "", "test")
-        val extractor = RootfsExtractor { _, _ -> throw RuntimeException("fake extract fail") }
+        val extractor = RootfsExtractor { archive: File, destination: File ->
+            throw RuntimeException("fake extract fail")
+        }
         val r = repo(d, spec, extractor)
-        r.extract("/fake/archive.tgz", {}).getOrThrow() // should fail
+        val result = r.extract("/fake/archive.tgz", {})
+        assertTrue(result.isFailure)
         assertFalse(File(d, "rootfs/.lodos-complete").exists())
         assertFalse(File(d, "rootfs/etc/debian_version").exists())
         assertFalse(File(d, "rootfs/archive.tgz").exists())
