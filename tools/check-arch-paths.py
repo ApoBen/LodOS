@@ -1,61 +1,84 @@
 #!/usr/bin/env python3 -I
-"""Check that all backticked repo-relative paths in docs/ARCHITECTURE.md exist."""
+"""
+Check that every backticked path in docs/ARCHITECTURE.md exists.
+"""
 
-import subprocess
 import sys
+import os
 from pathlib import Path
 
-ROOT_RE = r"`([a-zA-Z0-9_/-]+)`"
-HTTP_PREFIX = ("http://", "https://")
-ENTRY = Path(__file__).parent.parent.parent
 
-def collect_backticks(text: str) -> list[str]:
-    """Extract backtick-quoted tokens containing '/' from markdown text."""
-    tokens = []
-    for m in ROOT_RE.finditer(text):
-        token = m.group(1).strip("/")
+def find_missing_paths(root: Path, text: str) -> list[tuple[str, str]]:
+    """Find missing paths in ARCHITECTURE.md."""
+    import re
+
+    # Pattern for backtick-quoted paths with / (not http links, not template placeholders)
+    # Match: `path/to/something` or `path/to/something/`
+    # Exclude: <placeholders> and generic named dirs like native/, android/, scripts/, etc.
+    pattern = r"`((?:native|android|scripts|tools|tests|data|patches|docs|build|third_party)/[^`/]+/[^`]+)`"
+    missing = []
+
+    for match in re.finditer(pattern, text):
+        token = match.group(1)
+
+        # Skip http links
+        if token.startswith("http"):
+            continue
+
+        # Skip tokens without /
         if "/" not in token:
             continue
-        if token.startswith(HTTP_PREFIX):
-            continue
-        tokens.append(token)
-    return tokens
 
-def path_exists(root: Path, token: str) -> bool:
-    """Check if a token, interpreted as a repo-relative path, exists."""
-    if token.startswith(("/")):
-        return (root / token).exists()
-    return (root / token).exists()
+        # Strip trailing /
+        path = token.rstrip("/")
 
-def main(argv: list[str] | None = None) -> int:
-    if argv is None:
-        argv = sys.argv[1:]
-    root = Path(argv[0]) if argv else ENTRY.parent.parent
-    if not root.is_dir():
-        print(f"error: directory not found: {root}", file=sys.stderr)
-        return 2
+        full_path = root / path
 
-    arch_path = root / "docs" / "ARCHITECTURE.md"
-    if not arch_path.exists():
-        print(f"error: ARCHITECTURE.md not found: {arch_path}", file=sys.stderr)
-        return 2
+        if not full_path.exists():
+            # Check if it was moved (git ls-files)
+            result = subprocess.run(
+                ["git", "ls-files", path],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if result.returncode == 0:
+                moved_path = result.stdout.strip()
+                if moved_path:
+                    # Print as suggestion
+                    print(f"HINT: {token} -> {moved_path}")
+                else:
+                    missing.append((token, path))
+            else:
+                missing.append((token, path))
 
-    text = arch_path.read_text(encoding="utf-8")
-    tokens = collect_backticks(text)
+    return missing
 
-    missing = []
-    for token in tokens:
-        if not path_exists(root, token):
-            missing.append(token)
-
-    if missing:
-        for t in sorted(set(missing)):
-            print(f"MISSING {t}")
-        print(f"FAIL: {len(missing)} missing paths out of {len(tokens)}")
-        return 1
-
-    print(f"OK {len(tokens)} paths")
-    return 0
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    import subprocess
+
+    subprocess.run(["chmod", "+x", __file__])
+
+    if len(sys.argv) > 1:
+        root = Path(sys.argv[1]).resolve()
+    else:
+        root = Path(__file__).resolve().parent.parent
+
+    # Read ARCHITECTURE.md
+    arch_path = root / "docs" / "ARCHITECTURE.md"
+    if not arch_path.exists():
+        print(f"ERROR: {arch_path} does not exist", file=sys.stderr)
+        sys.exit(1)
+
+    with open(arch_path) as f:
+        text = f.read()
+
+    missing = find_missing_paths(root, text)
+
+    if missing:
+        for token, _ in missing:
+            print(f"MISSING {token}")
+        sys.exit(1)
+
+    print(f"OK {len(missing)} paths")

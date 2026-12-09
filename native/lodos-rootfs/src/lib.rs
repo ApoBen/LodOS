@@ -696,3 +696,180 @@ where
     summary.ms = t0.elapsed().as_millis() as u64;
     Ok(summary)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flate2::write::GzEncoder;
+    use flate2::Compression;
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+    use tempfile::TempDir;
+
+    // ---- sanitize_rel_path: traversal guards ----
+
+    #[test]
+    fn sanitize_accepts_normal_and_dot_components() {
+        // "." components are dropped; ".." and leading "/" are rejected.
+        assert_eq!(
+            sanitize_rel_path(Path::new("usr/lib/./os-release")).unwrap(),
+            Path::new("usr/lib/os-release")
+        );
+        // Empty and "." only sanitize to an empty (dst-relative) path.
+        assert_eq!(sanitize_rel_path(Path::new("")).unwrap(), PathBuf::new());
+        assert_eq!(sanitize_rel_path(Path::new(".")).unwrap(), PathBuf::new());
+    }
+
+    #[test]
+    fn sanitize_rejects_parent_and_absolute_escapes() {
+        for raw in ["../evil", "a/../../evil", "..", "a/.."] {
+            let err = sanitize_rel_path(Path::new(raw)).unwrap_err();
+            assert!(
+                matches!(err, ExtractError::PathTraversal(_)),
+                "expected PathTraversal for {raw:?}, got {err:?}"
+            );
+        }
+        // Absolute paths are rejected.
+        let err = sanitize_rel_path(Path::new("/etc/passwd")).unwrap_err();
+        assert!(matches!(err, ExtractError::PathTraversal(_)));
+        // A leading "./" is fine, so ".." anywhere but the start is the danger.
+        assert!(sanitize_rel_path(Path::new("./usr/bin")).is_ok());
+    }
+
+    #[test]
+    fn sanitize_rejects_embedded_nul_bytes() {
+        // Path with a NUL byte mid-string (built via OsString, not a Rust literal).
+        let raw = OsString::from_vec(b"usr\x00/evil".to_vec());
+        let err = sanitize_rel_path(Path::new(&raw)).unwrap_err();
+        let debug = format!("{err:?}");
+        assert!(
+            matches!(&err, ExtractError::PathTraversal(s) if s.contains("NUL")),
+            "expected NUL PathTraversal, got {debug}"
+        );
+    }
+
+    // ---- extract via public API: traversal guard inside extract_archive_stream ----
+
+    #[test]
+    fn extract_rejects_hardlink_targeting_parent_escape() {
+        let tmp = TempDir::new().unwrap();
+        let archive_path = tmp.path().join("hardlink_evil.tar.gz");
+        let dst = tmp.path().join("dest");
+
+        // Raw tar with a hardlink entry whose linkname is "../outside".
+        let gz = GzEncoder::new(File::create(&archive_path).unwrap(), Compression::fast());
+        let mut gz = gz;
+        write_raw_tar_entry(&mut gz, "link", Some("../outside"), EntryType::Link, b"");
+        finish_raw_tar(&mut gz);
+        gz.finish().unwrap();
+
+        let err = extract_tarball(&archive_path, &dst).unwrap_err();
+        let debug = format!("{err:?}");
+        assert!(
+            matches!(
+                &err,
+                ExtractError::PathTraversal(_) | ExtractError::InvalidHardlink(_)
+            ),
+            "expected traversal/hardlink rejection, got {debug}"
+        );
+        assert!(!tmp.path().join("outside").exists());
+    }
+
+    fn write_raw_tar_entry<W: Write>(
+        out: &mut W,
+        raw_name: &str,
+        raw_linkname: Option<&str>,
+        entry_type: EntryType,
+        data: &[u8],
+    ) {
+        let mut header = tar::Header::new_ustar();
+        header.set_entry_type(entry_type);
+        header.set_size(data.len() as u64);
+        header.set_mode(0o644);
+        header.set_mtime(1_700_000_123);
+        let ustar = header.as_ustar_mut().unwrap();
+        let name_bytes = raw_name.as_bytes();
+        ustar.name.fill(0);
+        ustar.name[..name_bytes.len()].copy_from_slice(name_bytes);
+        if let Some(link) = raw_linkname {
+            let link_bytes = link.as_bytes();
+            ustar.linkname.fill(0);
+            ustar.linkname[..link_bytes.len()].copy_from_slice(link_bytes);
+        }
+        header.set_cksum();
+        out.write_all(header.as_bytes()).unwrap();
+        out.write_all(data).unwrap();
+        let rem = data.len() % 512;
+        if rem != 0 {
+            out.write_all(&vec![0u8; 512 - rem]).unwrap();
+        }
+    }
+
+    fn finish_raw_tar<W: Write>(out: &mut W) {
+        out.write_all(&[0u8; 1024]).unwrap();
+    }
+
+    // ---- detect_format: magic bytes then extension fallback ----
+
+    #[test]
+    fn detect_format_prefers_magic_over_extension() {
+        // gzip magic wins even for a misnamed file.
+        assert_eq!(
+            detect_format(&[0x1f, 0x8b, 0x08, 0x00], Path::new("not-really.tar.zst")).unwrap(),
+            ArchiveFormat::TarGz
+        );
+        // xz magic wins over a gz-looking name.
+        assert_eq!(
+            detect_format(
+                &[0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00],
+                Path::new("mislabel.tar.gz")
+            )
+            .unwrap(),
+            ArchiveFormat::TarXz
+        );
+        // zstd magic wins.
+        assert_eq!(
+            detect_format(
+                &[0x28, 0xb5, 0x2f, 0xfd, 0xb5, 0x2f],
+                Path::new("wrong.tar.gz")
+            )
+            .unwrap(),
+            ArchiveFormat::TarZst
+        );
+    }
+
+    #[test]
+    fn detect_format_falls_back_to_extension_case_insensitively() {
+        // No magic (unknown bytes) -> extension decides.
+        let unknown = [0x00u8; 8];
+        let cases = [
+            ("rootfs.TAR.GZ", ArchiveFormat::TarGz),
+            ("rootfs.tgz", ArchiveFormat::TarGz),
+            ("rootfs.tar.xz", ArchiveFormat::TarXz),
+            ("rootfs.TXZ", ArchiveFormat::TarXz),
+            ("rootfs.tar.zst", ArchiveFormat::TarZst),
+            ("rootfs.tzst", ArchiveFormat::TarZst),
+        ];
+        for (name, want) in cases {
+            assert_eq!(
+                detect_format(&unknown, Path::new(name)).unwrap(),
+                want,
+                "for {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn detect_format_rejects_unknown_without_recognized_magic_or_ext() {
+        // Unknown magic + unknown extension -> UnsupportedFormat.
+        let unknown = [0x00u8; 8];
+        let err = detect_format(&unknown, Path::new("rootfs.tar")).unwrap_err();
+        assert!(
+            matches!(err, ExtractError::UnsupportedFormat(_)),
+            "expected UnsupportedFormat, got {err:?}"
+        );
+        // Short magic that resembles gzip start but is truncated still falls through.
+        assert!(detect_format(&[0x1f], Path::new("x.bin")).is_err());
+    }
+
+}
