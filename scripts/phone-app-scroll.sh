@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Measure GTK4 list scrolling inside the app-owned phoc session.
+# Usage: phone-app-scroll.sh [PROFILE=1 T396_DEMO=listview_colors]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T394: measure GTK4 list scrolling inside the app-owned phoc session.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# App desktop session with DEFAULT settings, glmark2 vs phoc for zero-copy stats.
+# Usage: phone-app-zc.sh [LODOS_AHB_DMAHEAP=mtk_mm GLMARK_BENCH=... ZC_CLIENT=glmark2|simple-shm]
+# Needs: phone, gpu
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T389: app desktop session with DEFAULT settings (zero-copy on), glmark2 (zink/PanVK) ~30 s against the

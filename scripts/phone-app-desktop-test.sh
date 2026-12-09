@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Start normal GuestSessionService desktop flow as app uid and capture phosh desktop.
+# Usage: phone-app-desktop-test.sh [no args]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T103: start the normal GuestSessionService desktop flow as the app uid and

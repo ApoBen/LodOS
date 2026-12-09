@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Install and test ArtCraft (Rust native aarch64 .deb) in guest + run 1-2 apps, renderer check.
+# Usage: phone-artcraft.sh [no args]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T288: Install and test ArtCraft (Rust native aarch64 .deb) in guest + run 1-2 apps, renderer check.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build APK with jniLibs (proot, loader, lodos-wl), install, run ProbeActivity at app uid, dump LODOS_PROBE log.
+# Usage: phone-app-probe.sh [no args]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T017: build APK with jniLibs (proot, loader, lodos-wl), install, run ProbeActivity at app uid, dump LODOS_PROBE log.

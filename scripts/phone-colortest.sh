@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Known-colour pipeline test for tools/colortest via GameActivity/DXVK.
+# Usage: phone-colortest.sh [no args]
+# Needs: phone, gpu
 # SPDX-License-Identifier: GPL-3.0-or-later
 # T469: known-colour pipeline test. Runs tools/colortest (DX11 clear to pure red; phase1 R8G8B8A8, phase2 ResizeBuffers
 # to B8G8R8A8 + new size) through the normal GameActivity/DXVK path and prints

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Launch every visible .desktop app one by one and check that it maps a toplevel and stays alive.
+# Usage: phone-app-smoke.sh [SKIP_BUILD=1 RUNNER=proot|tawcroot SMOKE_ONLY=id,id SMOKE_WAIT=seconds]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T454: start the app desktop session on phone, then launch every visible

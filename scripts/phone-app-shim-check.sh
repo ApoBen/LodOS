@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Verify systemd1 D-Bus shim activation inside real app-started phone desktop session.
+# Usage: phone-app-shim-check.sh [SKIP_BUILD=1]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T318: verify systemd1 D-Bus shim activation inside the real app-started phone

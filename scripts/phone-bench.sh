@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Run guest GL/Vulkan benchmarks in a bounded temporary Plan B phoc session.
+# Usage: phone-bench.sh [PANVK_BUILD=path]
+# Needs: phone, gpu
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T313: run guest GL/Vulkan benchmarks in a bounded temporary Plan B phoc session.

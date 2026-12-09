@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Measure app process start to first committed Wayland toplevel in phone guest.
+# Usage: phone-app-startup.sh [no args]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # T320: measure app process start to first committed Wayland toplevel in the phone guest.
 set -euo pipefail

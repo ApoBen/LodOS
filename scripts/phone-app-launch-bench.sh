@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Benchmark cold + 2x warm first-mapped-window launches for nautilus, gnome-text-editor, gnome-control-center, kgx.
+# Usage: phone-app-launch-bench.sh [SKIP_BUILD=1]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T451: boot the app desktop session on phone and benchmark cold + 2x warm first-mapped-window

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build APK, push rootfs tar.gz, run ProbeActivity to extract/install rootfs and probe DMA heap.
+# Usage: phone-app-rootfs.sh [ROOTFS=rootfs|rootfs2 FRESH=1]
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T020: build APK with jniLibs, push Debian trixie rootfs tar.gz, run ProbeActivity(probe=rootfs)
