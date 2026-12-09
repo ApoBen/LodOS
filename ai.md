@@ -76,6 +76,8 @@ D52 2026-12-03 user: stop re-deriving what GameNative/Winlator already solved. V
 D51 2026-12-03 user: Hades FIRST. Game mode = no phoc/phosh: rootful Xwayland -shm directly on lodos-wl, GameNative bionic wine (app uid, no proot) via DISPLAY; Vulkan = GameNative's own system-driver wrapper (D48 path; glibc vk-bridge ICD doesn't fit bionic wine). T391/T419 parked, T409 dep T417 removed.
 D52 2026-12-03 game display (T422): path C = game-mode Xwayland -extension MIT-SHM + MESA_VK_WSI_DEBUG=sw (Mesa put_image present, render stays on system Mali via GN wrapper; CPU copy accepted for demo). Zero-copy later = GN-style DRI3 AHB (modifier 1255) server (option A/B).
 
+D53 2026-12-09 review: Claude implementer (haiku) removed from todo tasks -> codex; blocked tasks with no root cause -> hold (no blind retry); phone fail -> diagnosis task first (T562)
+
 ## HARD LIMITS (unsolvable rootless)
 real systemd; flatpak/snap/docker/podman (no userns); kernel anticheat; VA-API hw decode; raw sockets/<1024 ports/vpn/kmods; direct usb/bt; 16K-page devices problematic (future)
 
@@ -468,6 +470,11 @@ P5 generalize + github + CI
 [ ] T539-T544 native crate +tests (audio, rootfs, wine-launcher, audio-relay, init x2) | [ ] T545-T552 native crate README.md x8 | [ ] T553-T561 scripts/*.sh header comment (purpose/Usage/Needs) 9 batches; all PC free local:yes, no gradle
 [ ] T525 tools/wlctl.py unittest w/ fake socket (PC, free) | [ ] T526 check-arch-paths.py + fix docs/ARCHITECTURE.md stale paths (PC, free) | [ ] T527 check-patches.sh fixture tests (PC, free)
 
+[ ] T562 PHONE T389 diagnosis: per-stage frame ms during app scroll (phone, agy) -> T389 deps; no fix yet
+[ ] T389 requeued (status todo, max 8) after T562 VERDICT; REUSE line added
+[P] T409 T368 T369 T166 T091 T093 T116 parked/superseded (status hold, REVIEW 12-09)
+[~] haiku->codex for 17 todo Android/Kotlin tasks (user: Claude last)
+
 ## OPEN (need user)
 - 2026-12-09 USER REPORT: current build: NO Steam game runs, only Hades works. User installing Forza Horizon 4 (Steam, DX12-only) to test this evening. Evening: phone T469 Steam-launch debug first; FH4 needs DX12 (vkd3d-proton on PanVK not proven yet).
 - 2026-12-09 USER GAME PLAN: (1) make Alien: Isolation, Dont Starve Together, Blasphemous run reliably (T469 first) -> (2) DX12 test = Forza Horizon 4 (vkd3d-proton; also tests in-game auto hardware detection + Xbox/MS services). Expectation ref: GTX1060 3GB PC runs FH4 lowest 1080p ~80fps; user hopes phone gets close. RULE: game names are only TEST CASES picked by user - every fix must be GENERIC (all games), never per-game hacks.
@@ -499,6 +506,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 review(headless): blocked->hold T409(superseded T439/440) T368 T369 T166 T091 T093 T116; T389 split->T562 diag (phone) then requeue; 17 todo haiku->codex; queue ok (5 PC free + phone T469/T500/T501/T506/T507/T509). opencode free quota off 4h (runner). No done tasks needed reopen (T538-T556 accept-pass).
 - 12-09 16:05 review(headless): done ok T526,T541,T543-T546 (accept PASS, spot-checked). T469 REVIEW: accept fails on COLORS_OK=0 (no known-colour test) -> recipe added, no blind retry; phone-gated (user evening). Queue: 14 PC-only free todo (T548-T561) + 4 doing (T538,T539,T542,T547) = Qwen/free busy; no new tasks needed. Blocked kept: T089/T091/T093/T116 (GPU, carbon 5-7x), T166 (phone), T368/T369 (REVIEW), T389 (user accepted ~50fps), T409 (retired).
 - 12-09 14:45 coord: qwen slow on Rust tasks (T539 a1: 68 tool calls, 10 full cargo outputs -> ctx 65k full, gen 15->4 tok/s, "Prompt is too long"). Added rule 8 to orch/qwen-prompt.md (cut cargo output, batch fixes, max 4 runs).
 - 12-09 12:20 coord: GTA setup finished (209G, unins000.dat) -> LodOS throttle removed (qwen/lodos back to defaults), watcher stopped.
