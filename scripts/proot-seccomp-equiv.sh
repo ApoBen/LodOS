@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: verify that the bsearch-style seccomp BPF tree returns the same verdict as the linear jump chain for all syscall numbers.
+# Usage: scripts/proot-seccomp-equiv.sh (no args; compiles and runs a small C equivalence check)
+# Needs: pc (cc)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TMP=$(mktemp -d)

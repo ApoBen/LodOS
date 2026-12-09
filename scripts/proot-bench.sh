@@ -5,6 +5,8 @@
 # Prints one machine-parseable line per runner:
 #   RUNNER=<name> FORK_EXEC_US=<n> STAT_US=<n> OPEN_US=<n> PY_START_MS=<n> FSTAT_US=<n> MMAP_US=<n> GETDENTS_US=<n> APP_START_MS=<n|na>
 # Runs inside a temporary directory; never mutates build/pc-rootfs or the host session.
+# Usage: scripts/proot-bench.sh (env: PROOT_BENCH_ROOTFS, PROOT_BENCH_PROOT, PROOT_BENCH_TAWCROOT, CC, FORK_N, STAT_N, FSTAT_N, OPEN_N, MMAP_N, GETDENTS_N, APP_RUNS)
+# Needs: pc (built proot/tawcroot + build/pc-rootfs)
 set -euo pipefail
 export LC_ALL=C
 

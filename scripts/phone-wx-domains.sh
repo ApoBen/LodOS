@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Purpose: build wxtest, install the debug APK on the phone, and compare SELinux domains and W^X exec between the app uid and run-as shell.
+# Usage: scripts/phone-wx-domains.sh (no args; reads $ANDROID_SERIAL via adb if set)
+# Needs: phone, pc (gradle/ndk build)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"

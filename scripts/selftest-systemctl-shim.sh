@@ -4,6 +4,8 @@
 # T285 selftest: install the systemctl shim into a throwaway bwrap sandbox rootfs
 # and exercise start/status/is-active/stop. Guest commands go through
 # scripts/spike-sandbox.sh only (R78: private /proc, no host /proc or /run/user).
+# Usage: scripts/selftest-systemctl-shim.sh (no args; creates a throwaway bwrap rootfs)
+# Needs: pc
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SB="$ROOT/scripts/spike-sandbox.sh"

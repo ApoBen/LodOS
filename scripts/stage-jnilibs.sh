@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T017/T022/D4: stage native libs and executables into APK jniLibs as lib*.so.
+# Usage: scripts/stage-jnilibs.sh (no args; builds rust/C/aarch64 artifacts and copies them into android/app/src/main/jniLibs)
+# Needs: pc (cargo-ndk, clang)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=android/app/src/main/jniLibs/arm64-v8a

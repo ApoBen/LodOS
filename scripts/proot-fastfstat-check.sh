@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Measure PROOT_FAST_FSTAT directory visibility and startup impact.
+# Usage: scripts/proot-fastfstat-check.sh (no args; builds proot + uses build/pc-rootfs)
+# Needs: pc
 set -euo pipefail
 export LC_ALL=C
 

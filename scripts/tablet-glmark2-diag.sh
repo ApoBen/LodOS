@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Usage: TABLET_SERIAL=<tablet-serial> [GLMARK2_SIZE=1280x720] scripts/tablet-glmark2-diag.sh
+# Needs: phone (tablet), gpu (Adreno/Turnip)
 # Copyright (C) 2026 LodOS contributors
 # T170: glmark2 per-frame overhead diagnosis on the tablet (zink -> glibc Turnip -> KGSL).
 # Same binary/size as scripts/tablet-glmark2.sh (T162). Runs one variant per entry in VARIANTS,

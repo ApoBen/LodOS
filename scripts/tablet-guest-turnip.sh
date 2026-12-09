@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Run the glibc Turnip compute probe in Debian arm64 proot on the tablet.
+# Usage: TABLET_SERIAL=<tablet-serial> scripts/tablet-guest-turnip.sh
+# Needs: phone (tablet), gpu (Adreno/KGSL)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"

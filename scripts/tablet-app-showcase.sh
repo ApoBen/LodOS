@@ -5,6 +5,8 @@
 # T280: real app path on the tablet: current debug APK in the launcher -> phosh desktop on
 # GPU (phoc gles2 -> Mesa zink -> glibc Turnip ICD, direct KGSL). Leaves the desktop visible,
 # prints APP_GL_RENDERER=<string> and saves docs/screens/T280-tablet-app.png. TABLET_SERIAL only.
+# Usage: TABLET_SERIAL=<tablet-serial> scripts/tablet-app-showcase.sh
+# Needs: phone (tablet), pc (gradle build)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source orch/env.sh

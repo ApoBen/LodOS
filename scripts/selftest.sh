@@ -3,6 +3,8 @@
 # Copyright (C) 2026 LodOS contributors
 # Pure-PC self-test suite (no phone, tablet, GPU, or network required).
 # Prints [PASS] / [FAIL] / [SKIP] per check and final `SELFTEST pass=<n> fail=<n> skip=<n>`.
+# Usage: scripts/selftest.sh (no args; runs every pure-PC check)
+# Needs: pc
 set -uo pipefail
 export LC_ALL=C
 

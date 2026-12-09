@@ -5,6 +5,8 @@
 # tablet with the glibc Turnip Vulkan ICD for Mesa zink. Source this file; the caller must
 # run with `set -euo pipefail`. Provides: ROOT, ADB, L, PROOT_DIR, RFS, TB, DOC,
 # lodos_guest_prepare (rootfs + proot + ICD push) and guest <shell-cmd>.
+# Usage: source scripts/tablet-guest-lib.sh; TABLET_SERIAL=<tablet-serial> must be set
+# Needs: phone (tablet), pc (build helpers)
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT" || exit 1
 source orch/env.sh

@@ -5,6 +5,8 @@
 # Builds native/lodos-wl bin `ahb-selftest` (feature ahb-import) for arm64, pushes it to
 # /data/local/tmp/lodos/ and runs it as the adb shell user. Prints the binary's output;
 # the last line matching AHB_IMPORT_OK px=R,G,B,A is the result.
+# Usage: TABLET_SERIAL=<tablet-serial> scripts/tablet-ahb-selftest.sh
+# Needs: phone (tablet), pc (cargo-ndk build)
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/orch/env.sh"
