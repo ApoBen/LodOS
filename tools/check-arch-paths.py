@@ -20,9 +20,12 @@ if __name__ == "__main__":
     with open(arch_path, "r", encoding="utf-8") as f:
         for line_num, line in enumerate(f, 1):
             # Backticked tokens with '/' and not starting with http, only clear paths
-            matches = re.findall(r"`((?:android|native|scripts|data|tools|tests|docs|patches)/[^`/]+(?:/[^`]*)?[^`]+?)`", line)
+            matches = re.findall(r"`((?:android|native|scripts|data|tools|tests|docs|patches)/[^`/]+(?:/[^`]*)?)`", line)
             for token in matches:
                 if token.startswith("http"):
+                    continue
+                # Skip tokens that contain spaces (command invocations)
+                if " " in token:
                     continue
                 path = token.rstrip("/")
                 # Check if path exists in git (as file or directory)
