@@ -258,6 +258,113 @@ pub fn read_request<R: Read>(r: R) -> io::Result<Result<Request, String>> {
     Ok(decode_request(&line))
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::net::UnixListener;
+    use std::thread;
+    use tempfile::TempDir;
+
+    #[test]
+    fn encode_decode_roundtrip_all_commands() {
+        let reqs = vec![
+            Request::Start(vec!["a.service".into(), "b.service".into()]),
+            Request::Stop(vec!["a.service".into()]),
+            Request::Restart(vec!["x.service".into()]),
+            Request::Status("y.service".into()),
+            Request::IsActive("z.service".into()),
+            Request::Enable { units: vec!["e.service".into()], now: false },
+            Request::Enable { units: vec!["e2.service".into()], now: true },
+            Request::Disable { units: vec!["d.service".into()], now: false },
+            Request::Disable { units: vec!["d2.service".into()], now: true },
+            Request::ListUnits { all: false },
+            Request::ListUnits { all: true },
+            Request::DaemonReload,
+            Request::Ping,
+        ];
+        for req in &reqs {
+            let line = encode_request(req);
+            assert!(line.ends_with('\n'), "encoded line must end with newline");
+            assert_eq!(&decode_request(&line).unwrap(), req, "roundtrip failed for {:?}", req);
+        }
+    }
+
+    #[test]
+    fn decode_errors_on_empty_unknown_and_arity() {
+        assert_eq!(decode_request(""), Err("empty request".to_string()));
+        assert_eq!(decode_request("\n"), Err("empty request".to_string()));
+        assert_eq!(decode_request("bogus\n"), Err("unknown command: bogus".to_string()));
+        assert_eq!(decode_request("start\n"), Err("start requires at least one unit".to_string()));
+        assert_eq!(decode_request("stop\n"), Err("stop requires at least one unit".to_string()));
+        assert_eq!(decode_request("status\n"), Err("status requires a unit name".to_string()));
+        assert_eq!(
+            decode_request("status\ta.service\tb.service\n"),
+            Err("status requires a unit name".to_string())
+        );
+        assert_eq!(
+            decode_request("is-active\n"),
+            Err("is-active requires a unit name".to_string())
+        );
+        assert_eq!(decode_request("enable-now\n"), Err("enable requires at least one unit".to_string()));
+        assert_eq!(decode_request("disable\n"), Err("disable requires at least one unit".to_string()));
+    }
+
+    #[test]
+    fn encode_sanitizes_and_decode_ignores_empty_fields() {
+        // Unit names with newline/tab/CR must not be able to inject protocol lines.
+        let req = Request::Start(vec!["a.service\nstop\r\nb\tc".into()]);
+        let line = encode_request(&req);
+        assert_eq!(line.matches('\n').count(), 1, "must be exactly one line");
+        assert_eq!(decode_request(&line).unwrap(), Request::Start(vec!["a.servicestopbc".into()]));
+        // Empty fields are dropped by decode.
+        assert_eq!(decode_request("start\ta.service\t\tb.service\n").unwrap(), Request::Start(vec!["a.service".into(), "b.service".into()]));
+    }
+
+    #[test]
+    fn response_roundtrip_via_vec() {
+        let resp = Response::with_code(3, "out-data", "err-data");
+        let mut buf: Vec<u8> = Vec::new();
+        write_response(&mut buf, &resp).unwrap();
+        let got = read_response(buf.as_slice()).unwrap();
+        assert_eq!(got, resp);
+        // Empty streams still roundtrip.
+        let mut buf: Vec<u8> = Vec::new();
+        write_response(&mut buf, &Response::ok("")).unwrap();
+        let got = read_response(buf.as_slice()).unwrap();
+        assert_eq!(got.exit_code, 0);
+        assert_eq!(got.stdout, "");
+        assert_eq!(got.stderr, "");
+    }
+
+    #[test]
+    fn read_response_rejects_malformed_headers() {
+        // Missing/garbled EXIT header.
+        let err = read_response(&b"OUT 0\nERR 0\n"[..]).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+        // Garbled OUT length.
+        assert_eq!(read_response(&b"EXIT 0\nOUT x\nERR 0\n"[..]).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        // Truncated body: header promises 5 bytes, stream ends early.
+        assert!(read_response(&b"EXIT 1\nOUT 5\nERR 0\nab"[..]).is_err());
+    }
+
+    #[test]
+    fn send_request_over_unix_socket() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("s.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let req = read_request(stream.try_clone().unwrap()).unwrap().unwrap();
+            assert_eq!(req, Request::Status("a.service".into()));
+            write_response(stream, &Response::ok("active")).unwrap();
+        });
+        let resp = send_request(&path, &Request::Status("a.service".into())).unwrap();
+        server.join().unwrap();
+        assert_eq!(resp.exit_code, 0);
+        assert_eq!(resp.stdout, "active");
+    }
+}
+
 pub fn send_request(socket_path: &Path, req: &Request) -> io::Result<Response> {
     let mut stream = UnixStream::connect(socket_path)?;
     let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));

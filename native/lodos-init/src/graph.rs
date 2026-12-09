@@ -290,6 +290,84 @@ mod tests {
     }
 
     #[test]
+    fn after_overrides_requires_ordering() {
+        // A Requires=B and After=B: the explicit After edge (B -> A) is added
+        // first and the Requires edge is then skipped, so the order is
+        // deterministic even though both relations exist.
+        let mut units = BTreeMap::new();
+        units.insert(
+            "a.service".into(),
+            mk("a.service", "[Unit]\nRequires=b.service\nAfter=b.service\n[Service]\nExecStart=/bin/true\n").1,
+        );
+        units.insert(
+            "b.service".into(),
+            mk("b.service", "[Service]\nExecStart=/bin/true\n").1,
+        );
+        let order = resolve_start_order(&["a.service".into()], &units).unwrap();
+        // b before a (Requires edge is skipped; After edge is the one used).
+        let pos_b = order.iter().position(|x| x == "b.service").unwrap();
+        let pos_a = order.iter().position(|x| x == "a.service").unwrap();
+        assert!(pos_b < pos_a, "b must come before a: {:?}", order);
+    }
+
+    #[test]
+    fn self_dependency_is_immediate_cycle() {
+        let mut units = BTreeMap::new();
+        units.insert(
+            "a.service".into(),
+            mk("a.service", "[Unit]\nAfter=a.service\n[Service]\nExecStart=/bin/true\n").1,
+        );
+        let err = resolve_start_order(&["a.service".into()], &units).expect_err("must cycle");
+        match err {
+            GraphError::Cycle(nodes) => assert_eq!(nodes, vec!["a.service", "a.service"]),
+            other => panic!("expected cycle, got {:?}", other),
+        }
+        // Same via Requires.
+        units.insert(
+            "b.service".into(),
+            mk("b.service", "[Unit]\nRequires=b.service\n[Service]\nExecStart=/bin/true\n").1,
+        );
+        let err = resolve_start_order(&["b.service".into()], &units).expect_err("must cycle");
+        assert!(matches!(err, GraphError::Cycle(n) if n == vec!["b.service", "b.service"]));
+    }
+
+    #[test]
+    fn requested_unknown_units_are_ignored() {
+        let mut units = BTreeMap::new();
+        units.insert(
+            "a.service".into(),
+            mk("a.service", "[Service]\nExecStart=/bin/true\n").1,
+        );
+        // Unknown names in `requested` are skipped, not an error.
+        let order = resolve_start_order(
+            &["nope.service".into(), "a.service".into(), "missing.service".into()],
+            &units,
+        )
+        .unwrap();
+        assert_eq!(order, vec!["a.service"]);
+    }
+
+    #[test]
+    fn stop_order_falls_back_to_history_on_cycle() {
+        let mut units = BTreeMap::new();
+        units.insert(
+            "a.service".into(),
+            mk("a.service", "[Unit]\nAfter=b.service\n[Service]\nExecStart=/bin/true\n").1,
+        );
+        units.insert(
+            "b.service".into(),
+            mk("b.service", "[Unit]\nAfter=a.service\n[Service]\nExecStart=/bin/true\n").1,
+        );
+        // topo_sort_subset fails -> reverse started_history for running units only.
+        let stop = resolve_stop_order(
+            &["a.service".into(), "b.service".into()],
+            &units,
+            &["b.service".into(), "c.service".into(), "a.service".into()],
+        );
+        assert_eq!(stop, vec!["a.service", "b.service"]);
+    }
+
+    #[test]
     fn missing_requires_errors_but_missing_wants_ok() {
         let mut units = BTreeMap::new();
         units.insert(
