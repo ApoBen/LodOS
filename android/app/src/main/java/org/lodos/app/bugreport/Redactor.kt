@@ -10,14 +10,40 @@ object Redactor {
     /** Bare Android serial-looking token (T204 port): 10-24 uppercase alphanumerics, letters and digits. */
     private val serialToken = Regex("""\b(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10,24}\b""")
     private val ipv4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
+    /** 64-bit SteamIDs (17 digits starting with 76561...) identify the account (T502). */
+    private val steamId = Regex("""(?<![0-9])76561\d{14}(?![0-9])""")
+    /** Home directories on host, guest (proot) and wine prefixes (T502). */
+    private val homePath = Regex("""(?i)(/home/|/Users/|(/data/data/[^\s:'"]+?)/rootfs/home/)[^/\s:'"]+""")
+    /** Wine profile directories keep the profile name (T502): .../wineprefixes/<name>/drive_c. */
+    private val wineProfilePath = Regex("""(?i)(wineprefixes/)[^\s:'"]+/drive_c""")
+    private val windowsUserProfile = Regex("""(?i)\b([A-Z]:\\(?:users|windows\\profiles)\\)[^\\\s:'"]+""")
+    /** Steam persona/account names: "persona_name=<name>", persona: <name>, steamuser=<name>, "account_name": "<name>". */
+    private val steamAccount = Regex(
+        """(?i)\b(persona(?:_name|\s+name)?|steam(?:user(?:name)?|_account)|account(?:_name)?)\b(\s*[=:]\s*|"\s*:\s*)("[^"]*"|'[^']*'|[^\s,;)]+)""")
 
     fun redact(s: String): String {
         val withoutEmail = email.replace(s, "<email>")
         val withoutPaths = storagePath.replace(withoutEmail) { match ->
             "<sdcard>/..."
         }
-        val withoutSerial = serial.replace(withoutPaths) { "${it.groupValues[1]}=<serial>" }
-        val withoutSerialToken = serialToken.replace(withoutSerial, "<serial>")
+        val withoutHome = homePath.replace(withoutPaths) { m ->
+            if (m.groupValues[2].isNotEmpty()) "${m.groupValues[2]}/home/<user>"
+            else m.groupValues[1] + "<user>"
+        }
+        val withoutWindows = windowsUserProfile.replace(withoutHome) { "${it.groupValues[1]}<user>" }
+        // Keep wine prefix paths usable for diagnosis: redact only the profile name before /drive_c.
+        val withoutWine = wineProfilePath.replace(withoutWindows) { "${it.groupValues[1]}<user>/drive_c" }
+        // Keep the quote style of the original value when replacing a steam account name.
+        val withoutSteam = steamAccount.replace(withoutWine) { m ->
+            val value = m.groupValues[3]
+            val quote = if (value.startsWith('"')) "\"" else if (value.startsWith('\'')) "'" else ""
+            val placeholder = "$quote<steam-user>$quote"
+            m.value.replace(value, placeholder)
+        }
+        val withoutSerial = serial.replace(withoutSteam) { "${it.groupValues[1]}=<serial>" }
+        // 64-bit SteamIDs always start with 76561.
+        val withoutSteamId = steamId.replace(withoutSerial, "<steam-id>")
+        val withoutSerialToken = serialToken.replace(withoutSteamId, "<serial>")
         return ipv4.replace(withoutSerialToken) { if (it.value == "127.0.0.1") it.value else "<ip>" }
     }
 }
