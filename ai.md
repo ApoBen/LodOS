@@ -507,6 +507,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 20:55 coord: full cheap audit of T520-T561 done tasks: 38/38 accept re-run PASS; heuristic scan of 33 new test files: no trivial tests (asserts/test >=1.5) except known T538 allow(dead_code) and pre-existing empty damage_copy anchor test; all paths cited in native/*/README.md exist; 4 random headers truthful.
 - 12-09 20:40 coord: hard-task check: T543/T544 (qwen, lodos-init tests) good. T538 (zai a3) PASS but weak: ~10x #[allow(dead_code)] "used in tests" instead of cfg(test)/removal + generic Safety docs; behaviour unchanged, acceptable, revisit later. T539 (lodos-audio tests): qwen a1 ctx-overflow, a2 fail; a3 router restarting on gemini quota since 18:38.
 - 12-09 20:25 coord: user late -> NO_SHUTDOWN back (no timer; remove when user returns). Spot-check qwen work T533/T540/T546/T557: good quality (real traversal/NUL tests, accurate README, truthful headers); nit: runner commits swept other lanes' WIP files (T526 check-arch-paths.py in T533/T540 commits). Queued T563-T570. pcdisplay false-positive: task_res greps phosh/wayland in task text -> header tasks serialized (left as is).
 - 12-09 review(headless): blocked->hold T409(superseded T439/440) T368 T369 T166 T091 T093 T116; T389 split->T562 diag (phone) then requeue; 17 todo haiku->codex; queue ok (5 PC free + phone T469/T500/T501/T506/T507/T509). opencode free quota off 4h (runner). No done tasks needed reopen (T538-T556 accept-pass).
