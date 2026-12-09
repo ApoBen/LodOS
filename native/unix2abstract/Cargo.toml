@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+[package]
+name = "unix2abstract"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Host lint target for the C LD_PRELOAD shim (unix2abstract.c)"
+
+[lib]
+path = "src/lib.rs"

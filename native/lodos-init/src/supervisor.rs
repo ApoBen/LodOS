@@ -1518,10 +1518,14 @@ mod restart_tests {
             make_unit("lodos-phosh.service", &["lodos-phoc.service"], &["lodos-phoc.service"]),
         );
         let mut states = BTreeMap::new();
-        let mut phoc_st = UnitRuntime::default();
-        phoc_st.active_state = ActiveState::Activating;
-        let mut phosh_st = UnitRuntime::default();
-        phosh_st.active_state = ActiveState::Activating;
+        let phoc_st = UnitRuntime {
+            active_state: ActiveState::Activating,
+            ..Default::default()
+        };
+        let phosh_st = UnitRuntime {
+            active_state: ActiveState::Activating,
+            ..Default::default()
+        };
         states.insert("lodos-phoc.service".into(), phoc_st);
         states.insert("lodos-phosh.service".into(), phosh_st);
 
