@@ -276,7 +276,7 @@ All native Android components target `aarch64-linux-android` API 29 with 16 KB E
 - **Gradle (`android/app/build.gradle.kts`)**:
   - Compiles Kotlin (`jvmTarget = 17`, `compileSdk = 36`, `targetSdk = 35`) and JNI C (`android/app/src/main/cpp/CMakeLists.txt`).
   - `preBuild` automatically invokes:
-    - `stageAudioDaemon`: `scripts/build-audio-relay.sh` + `scripts/build-rs.sh native/lodos-audio --features android` -> `liblodos_audio.so`, `liblodos_audio_relay.so`.
+    - `stageAudioDaemon`: `scripts/build-audio-relay.sh` + `scripts/build-rs.sh native/lodos-audio` -> `liblodos_audio.so`, `liblodos_audio_relay.so`.
     - `stageImeClient`: `scripts/build-lodos-ime.sh aarch64` -> `liblodos_ime.so`.
     - `stageTermuxJni`: `scripts/build-termux-jni.sh` -> 16 KB-aligned `libtermux.so`.
     - `stageTurnip`: copies Turnip `.so` if present in build dir (warns and skips if absent).
@@ -290,7 +290,7 @@ All native Android components target `aarch64-linux-android` API 29 with 16 KB E
 
 ## Patches and upstream
 
-Third-party source trees are never committed; LodOS keeps diffs under `patches/<project>/` against pinned upstream commits recorded in `THIRD_PARTY.md` and `UPSTREAM.md`:
+Third-party source trees are never committed; LodOS keeps diffs under `patches/` against pinned upstream commits recorded in `THIRD_PARTY.md` and `UPSTREAM.md`:
 
 - `patches/bionic-vulkan-wrapper/` (`0001-lodos-android-mali-build.patch`, `0002-lodos-no-cutils-icd-exports.patch`): NDK r30 Mali-only build without `libdrm`/`X11`/`libcutils.so`, exporting only `vk_icd*`.
 - `patches/mesa/` (`0001-egl-wayland-zink-kopper-without-render-node.patch`): Honors `LIBGL_KOPPER_DRI2=1` in Wayland EGL when `/dev/dri` is absent.
