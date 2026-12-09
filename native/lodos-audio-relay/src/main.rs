@@ -111,6 +111,24 @@ mod tests {
         assert!(sockaddr("@audio").is_ok());
         assert!(sockaddr("").is_err());
     }
+    #[test] fn parse_args_reports_missing_values_and_help() {
+        assert_eq!(parse_args(["relay", "--fifo"]).unwrap_err(), "missing value for --fifo");
+        assert_eq!(parse_args(["relay", "--sock", "@a"]).unwrap_err(), "missing --fifo");
+        assert!(parse_args(["relay", "--help"]).unwrap_err().starts_with("usage:"));
+        assert!(parse_args(["relay", "--fifo", "", "--sock", "s"]).is_ok());
+    }
+    #[test] fn sockaddr_rejects_empty_abstract_and_overlong_names() {
+        assert!(sockaddr("@").is_err());
+        let too_long_fs = format!("/tmp/{}", "x".repeat(200));
+        assert!(sockaddr(&too_long_fs).is_err());
+        // Filesystem names need a NUL terminator: max len() is sun_path.len() - 1.
+        // Abstract names skip the leading '@' and need no NUL: max len() is sun_path.len().
+        let max = std::mem::size_of::<libc::sockaddr_un>() -
+            std::mem::size_of::<libc::sa_family_t>() - 1;
+        assert!(sockaddr(&"x".repeat(max)).is_ok());
+        assert!(sockaddr(&format!("@{}", "y".repeat(max + 1))).is_err());
+        assert!(sockaddr(&format!("@{}", "y".repeat(max + 2))).is_err());
+    }
     #[test] fn reconnect_retry_is_bounded_and_repeatable() {
         let failed_at = Instant::now();
         let retry_at = reconnect_at(failed_at);
