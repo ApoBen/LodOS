@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Fetch pinned GameNative runtime components and LodOS's arm64 glibc guest base; verify sha256 before extraction.
+# Usage: scripts/fetch-gamenative.sh (no args; output under build/gamenative/)
+# Needs: net
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Fetch pinned GameNative runtime components and LodOS's arm64 glibc guest base.
 # Archives are treated as data and verified before extraction.

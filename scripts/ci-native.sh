@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Host-only native test lane: cargo test a fixed set of crates; prints CRATE <name> PASS|FAIL lines.
+# Usage: scripts/ci-native.sh (no args)
+# Needs: pc (cargo); no GPU, display, adb or gradle
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Host-only native test lane: no GPU, display, adb or gradle needed.

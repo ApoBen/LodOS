@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# T023: build bionic vkb_server + guest ICD, then run guest glibc compute and offscreen triangle readback tests.
+# Usage: scripts/guest-vkwork-test.sh (no args; env LODOS_VK_SOCK, NOBUILD=1 skips apt check)
+# Needs: phone (adb) + gpu + net
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T023: Guest glibc Vulkan ICD v0 (libvulkan_lodos.so) -> vk-bridge -> bionic vkb_server.

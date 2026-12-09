@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# T023: build bionic vkb_server + guest ICD, install lodos_icd.json in proot guest, run vulkaninfo --summary.
+# Usage: scripts/guest-vkicd-test.sh (no args; env LODOS_VK_SOCK, NOBUILD=1 skips apt check)
+# Needs: phone (adb) + gpu + net
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T023: Guest glibc Vulkan ICD v0 (libvulkan_lodos.so) -> vk-bridge -> bionic vkb_server.

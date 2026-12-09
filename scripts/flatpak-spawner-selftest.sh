@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # T403: out-of-guest PC bwrap request forwarded to a sibling proot.
+# Usage: scripts/flatpak-spawner-selftest.sh (no args; needs scripts/pc-guest.sh setup + scripts/build-proot-pc.sh)
+# Needs: pc
+# T403: out-of-guest PC bwrap request forwarded to a sibling proot.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"

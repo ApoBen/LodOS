@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Verify patches/<project>/*.patch docs against UPSTREAM.md (README presence, patch metadata).
+# Usage: scripts/check-patches.sh [repo-root] (default: repo root)
+# Needs: pc
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 set -u

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build static libxkbcommon for Android arm64 (needed by smithay wl_seat -> xkbcommon crate).
+# Usage: scripts/build-xkbcommon.sh (no args; env XKB_CONFIG_ROOT, default /usr/share/X11/xkb)
+# Needs: pc (meson, ninja, NDK toolchain via scripts/cross/android-arm64.ini)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build static libxkbcommon for Android arm64 (needed by smithay wl_seat -> xkbcommon crate).

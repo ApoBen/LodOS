@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Collect privacy-filtered Android device hardware/driver info over adb for tools/device-report.py.
+# Usage: scripts/collect-device-info.sh [out-file] (default device-info.txt); honors $ANDROID_SERIAL
+# Needs: phone (adb, org.lodos not required)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Collect privacy-filtered Android device hardware/driver info over adb for tools/device-report.py.

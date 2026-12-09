@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Host-only Rust health check: cargo test + clippy -D warnings for every native/<crate> with a Cargo.toml.
+# Usage: scripts/native-health.sh (no args)
+# Needs: pc (cargo)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Host-only Rust health check: cargo test + clippy -D warnings for every

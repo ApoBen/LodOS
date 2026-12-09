@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# T321: PC core app matrix + cold/warm startup measurement inside nested phoc + phosh (proot guest).
+# Usage: scripts/pc-app-matrix.sh (no args; env APP_UID, PC_DESKTOP_W/H, PC_APP_MATRIX_RUNS/TIMEOUT, PC_APP_MATRIX_ROOTFS, PC_APP_MATRIX_RUNNER)
+# Needs: pc
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T321: PC core app matrix + cold/warm startup measurement inside nested phoc + phosh (proot guest).

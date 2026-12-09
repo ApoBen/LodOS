@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Fetch Debian's arm64 glibc Box64 package and verify it against Debian metadata.
+# Usage: scripts/fetch-box64-glibc.sh (no args; output under build/gamenative/box64-glibc)
+# Needs: net
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Fetch Debian's arm64 glibc Box64 package and verify it against Debian metadata.
 set -euo pipefail

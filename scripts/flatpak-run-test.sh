@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # T406: exercise a real Flatpak command through the sibling-proot spawner.
+# Usage: scripts/flatpak-run-test.sh (no args; needs scripts/pc-guest.sh setup + scripts/build-proot-pc.sh)
+# Needs: pc
+# T406: exercise a real Flatpak command through the sibling-proot spawner.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"

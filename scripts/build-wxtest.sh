@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build native/wxtest/wxtest.c for arm64 Android (API 29) -> build/wxtest/arm64/wxtest
+# Usage: scripts/build-wxtest.sh (no args)
+# Needs: pc (NDK clang)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build native/wxtest/wxtest.c for arm64 Android (API 29) -> build/wxtest/arm64/wxtest
