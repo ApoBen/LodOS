@@ -469,6 +469,7 @@ P5 generalize + github + CI
 [ ] T528-T537 unittest: check-patch-docs, check-strings, make-driver-index, ppm2png, embed_spv, bwrap-spawner, gamecenter schema/store/covers/bridge | [ ] T538 lodos-wl clippy -D warnings (all PC, free, local:yes; keeps qwen busy till phone ~19:00)
 [ ] T539-T544 native crate +tests (audio, rootfs, wine-launcher, audio-relay, init x2) | [ ] T545-T552 native crate README.md x8 | [ ] T553-T561 scripts/*.sh header comment (purpose/Usage/Needs) 9 batches; all PC free local:yes, no gradle
 [ ] T563-T564 lodos-init/lodos-ime +tests | [ ] T565 rpcgen.py unittest | [ ] T566-T570 .sh header comments (5 batches); PC free local:yes (user late, keep qwen busy)
+[ ] T571 lodos-wl: replace T538 allow(dead_code) x16 with cfg(test)/removal (free, local)
 [ ] T525 tools/wlctl.py unittest w/ fake socket (PC, free) | [ ] T526 check-arch-paths.py + fix docs/ARCHITECTURE.md stale paths (PC, free) | [ ] T527 check-patches.sh fixture tests (PC, free)
 
 [ ] T562 PHONE T389 diagnosis: per-stage frame ms during app scroll (phone, agy) -> T389 deps; no fix yet
