@@ -496,7 +496,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
-- 12-09 08:45 coord: user away till ~19:00, PC CPU 100% by user's own work -> LodOS throttled (runtime: lodos.service CPUWeight=10 IOWeight=10 CPUQuota=200% MemoryHigh=6G; llama-qwen4 CPUWeight=10 CPUQuota=400%). Queued T539-T561 (PC-only, free). REVIEWER: until 19:00 refill only PC-only free local:yes tasks, NO gradle/heavy builds; keep runner busy.
+- 12-09 08:45 coord: user away till ~19:00, PC CPU 100% by user's own work -> LodOS throttled (runtime: lodos.service CPUWeight=10 IOWeight=10 CPUQuota=200% MemoryHigh=4G MemoryMax=6G; llama-qwen4 CPUWeight=10 CPUQuota=400% MemoryHigh=10G MemoryMax=12G). Queued T539-T561 (PC-only, free). REVIEWER: until 19:00 refill only PC-only free local:yes tasks, NO gradle/heavy builds; keep runner busy.
 - 12-09 07:45 coord: phone away till ~19:00 -> queued T528-T538 PC-only (qwen). T520 done (accept bare PASS fixed). NO_SHUTDOWN until 19:00 (user reverted; systemd-run timer lodos-noshutdown-off removes it).
 - 12-09 15:xx review: done ok T521-T524 (accept PASS; T524 no-op clippy already clean). T520 blocked by accept typo (`PASS` line5) -> reopened max5 w/ REVIEW recipe. Queued PC-only free T525 wlctl test, T526 check-arch-paths+doc fix, T527 check-patches fixture test (0 todo non-phone before; 28 todo all phone-gated). Clippy for all cargo crates now covered except lodos-wl (R100, deliberate). Not committed.
 - 12-09 review: T511,T515-T519 done (spot-checked; T516 a2 accept fix = pipefail/SIGPIPE only, ok). Blocked T368/T369/T389/T409 already parked (no blind retry). Queued PC-only T520-T524 (local, free) since 0 needs_phone:no todo existed. Runnable phone: T483,T500,T506-T509; rest wait on T469 (user)/T464 (user).
