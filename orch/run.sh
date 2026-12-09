@@ -117,6 +117,7 @@ try:
 except Exception: sys.exit(1)' > "$S/claude_util.tmp" && mv "$S/claude_util.tmp" "$S/claude_util"; rm -f "$S/claude_util.tmp"; }
 haiku_hit(){ grep '"rate_limit_event"' "$1" | tail -1 | grep -q '"status":"rejected"' \
   || grep '"type":"result"' "$1" | tail -1 | grep -qiE '"is_error":true.*(usage limit|limit reached|out of (extra )?usage)'; }
+h7cap(){ cat "$S/haiku_7d_cap" 2>/dev/null || echo "${HAIKU_7D_CAP:-0.60}"; }   # coord 12-09: weekly cap overridable via state file (user budget)
 haiku_ok(){ [ -n "${HAIKU_SKIP:-}" ] && return 1; [ -f "$O/HAIKU_OFF" ] && [ "${id:-}" != "${ot:-$(cat "$S/opus_task" 2>/dev/null)}" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
   [ -f "$S/haiku_limited_until" ] && [ "$now" -lt "$(cat "$S/haiku_limited_until")" ] && return 1
   [ -s "$S/claude_util" ] && read -r u5 r5 u7 r7 < "$S/claude_util"
@@ -129,7 +130,7 @@ haiku_ok(){ [ -n "${HAIKU_SKIP:-}" ] && return 1; [ -f "$O/HAIKU_OFF" ] && [ "${
   # state/haiku_pace_until = epoch: pacing off for ALL tasks until then (user boost window)
   [ -n "${ot:-}" ] && [ "${id:-}" = "$ot" ] && po=1   # opus lead/escalation: flat weekly cap HAIKU_7D_CAP (user 12-03: 0.60)
   pt=$(cat "$S/haiku_pace_until" 2>/dev/null) && [ -n "$pt" ] && [ "$now" -lt "$pt" ] && po=1
-  awk -v a="$u5" -v b="$u7" -v c="$( [ "${id:-}" = "${ot:-$(cat "$S/opus_task" 2>/dev/null)}" ] && echo "${OPUS_5H_SOFT:-0.90}" || echo "${HAIKU_5H_CAP:-0.85}")" -v d="${HAIKU_7D_CAP:-0.60}" -v e="$el" -v po="$po" \
+  awk -v a="$u5" -v b="$u7" -v c="$( [ "${id:-}" = "${ot:-$(cat "$S/opus_task" 2>/dev/null)}" ] && echo "${OPUS_5H_SOFT:-0.90}" || echo "${HAIKU_5H_CAP:-0.85}")" -v d="$(h7cap)" -v e="$el" -v po="$po" \
     'BEGIN{p=0.05+d*e/604800; if(p>d||e<=0||po==1||ENVIRON["HAIKU_PACE"]=="0")p=d; exit !(a<c && b<p)}'; }
 
 # Gemini CLI (official, AI Pro OAuth; login via orch/gemini-login.sh); touch orch/GEMINI_OFF to disable
@@ -201,10 +202,10 @@ $prev"
       lead="LEAD MODE: you are the Opus lead. Do NOT write code, edit files or run long builds yourself. Read the task, make a short plan, then delegate each concrete step to a subagent via the Agent tool with model \"sonnet\" (hard steps: GPU/EGL/Vulkan debugging, patches, design) or model \"haiku\" (mechanical steps: scripts, builds, running commands, collecting logs). Give each subagent exact file paths, commands, the GEMINI.md rules and the expected output. Review their reports, verify key results cheaply yourself (read logs, run the accept script), then iterate until accept PASS or you hit a real blocker (write it to the task NOTES). "; fi
     # user 12-02: opus lead soft cap = 5h utilization 0.90; watcher flags it, lead may exceed only to finish
     local wpid=""; if [ -n "$lead" ]; then rm -f "$S/opus_soft_stop"
-      lead="${lead}BUDGET: before every new subagent delegation run \`test -f $S/opus_soft_stop\`. If it exists the user's Claude budget passed (5h ${OPUS_5H_SOFT:-0.90} or weekly ${HAIKU_7D_CAP:-0.60}): continue ONLY if the task is about to finish (accept likely PASS within one more short step); otherwise write progress + exact next step to the task NOTES and end now. "
+      lead="${lead}BUDGET: before every new subagent delegation run \`test -f $S/opus_soft_stop\`. If it exists the user's Claude budget passed (5h ${OPUS_5H_SOFT:-0.90} or weekly $(h7cap)): continue ONLY if the task is about to finish (accept likely PASS within one more short step); otherwise write progress + exact next step to the task NOTES and end now. "
       ( while sleep 30; do u=$(grep -o '"five_hour":{"utilization":[0-9.]*' "$out" 2>/dev/null | tail -1 | cut -d: -f3)
           w=$(grep -o '"seven_day":{"utilization":[0-9.]*' "$out" 2>/dev/null | tail -1 | cut -d: -f3)
-          [ -n "$u" ] && awk -v u="$u" -v w="${w:-0}" -v c="${OPUS_5H_SOFT:-0.90}" -v d="${HAIKU_7D_CAP:-0.60}" 'BEGIN{exit !(u>=c || w>=d)}' && { touch "$S/opus_soft_stop"; log "OPUS $id util 5h=$u 7d=$w >= soft cap -> opus_soft_stop"; exit; }
+          [ -n "$u" ] && awk -v u="$u" -v w="${w:-0}" -v c="${OPUS_5H_SOFT:-0.90}" -v d="$(h7cap)" 'BEGIN{exit !(u>=c || w>=d)}' && { touch "$S/opus_soft_stop"; log "OPUS $id util 5h=$u 7d=$w >= soft cap -> opus_soft_stop"; exit; }
         done ) & wpid=$!; fi
     log "RUN $id a$att implementer=haiku model=$hm ($(cat "$S/claude_util" 2>/dev/null))"
     ( cd "$R" && timeout 3h "$CLAUDE" -p "IMPLEMENTER MODE (runner): ${lead:-you implement this task yourself. }$prompt" --model "$hm" \
