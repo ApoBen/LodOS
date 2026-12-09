@@ -325,8 +325,8 @@ The observed failure (libportal closed D-Bus critical) strongly suggests Epiphan
 
 ## Sources
 
-- [app-startup-pc.md T368: tawcroot epiphany NO_WINDOW](../app-startup-pc.md#t368-tawcroot-epiphany)
-- [patches/tawc/README.md: 0004 removed](../patches/tawc/README.md)
+- [app-startup-pc.md T368: tawcroot epiphany NO_WINDOW](./app-startup-pc.md#t368-tawcroot-epiphany)
+- [patches/tawc/README.md: 0004 removed](../../patches/tawc/README.md)
 - [deskflow/deskflow #10399: libportal D-Bus connection mismatch](https://github.com/deskflow/deskflow/issues/10399)
 - [AOSC-Dev/aosc-os-abbs PR #18586: libportal + epiphany update](https://github.com/AOSC-Dev/aosc-os-abbs/pull/18586)
 - [tuna-os/tunaos: webkitgtk-6.0 in gnome packages](https://github.com/tuna-os/tunaos)
