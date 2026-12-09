@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Cross build glibc PanVK (libvulkan_panfrost.so, kbase backend) for the Debian guest on a PC.
+# Usage: scripts/build-panvk-kbase-glibc.sh (no args); LODOS_KBASE_SRC=zenithblue|none.
+# Needs: pc (proot rootfs, net, cross gcc)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Cross build glibc PanVK (libvulkan_panfrost.so) for the Debian guest on a PC.

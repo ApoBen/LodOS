@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build termux/proot + static talloc for the PC host (x86_64, glibc), static.
+# Usage: scripts/build-proot-pc.sh (no args); CC env optional; -> build/proot/x86_64/proot.
+# Needs: pc (cc, net for clone/tarball)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build termux/proot (same commit as T006) + static talloc for the PC host (x86_64, glibc), host cc, static.

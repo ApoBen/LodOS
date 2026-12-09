@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# End-to-end Rust ahb-mock-server <-> C ahb_wsi_client test over AF_UNIX SOCK_SEQPACKET.
+# Usage: scripts/ahb-e2e-test.sh [--lodos-wl]; no args = mock server, --lodos-wl = real headless lodos-wl.
+# Needs: pc (cc, cargo)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # End-to-end Rust ahb-mock-server <-> C ahb_wsi_client test over AF_UNIX SOCK_SEQPACKET.

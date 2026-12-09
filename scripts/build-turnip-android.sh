@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build Mesa Turnip for Android arm64 with the KGSL kernel interface.
+# Usage: scripts/build-turnip-android.sh (no args); ANDROID_NDK_HOME optional; -> build/turnip/libvulkan_freedreno.so.
+# Needs: pc (Android NDK r30, meson, ninja, net for clone)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build Mesa Turnip for Android arm64 with the KGSL kernel interface.

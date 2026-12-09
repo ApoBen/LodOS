@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build static (musl) systemd-user-shim. ARCH env selects aarch64 (default) or x86_64.
+# Usage: ARCH=x86_64 scripts/build-systemd-shim.sh; -> build/systemd-user-shim-<arch>.
+# Needs: pc (rustup, musl targets, net for rustup)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build static (musl) systemd-user-shim. Default aarch64 (phone guest) -> build/systemd-user-shim-aarch64;

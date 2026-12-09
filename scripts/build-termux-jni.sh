@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Rebuild Termux terminal-emulator's PTY JNI library with 16 KB ELF segments.
+# Usage: scripts/build-termux-jni.sh (no args); -> android/app/src/main/jniLibs/arm64-v8a/libtermux.so.
+# Needs: pc (Android NDK, net for clone)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Rebuild Termux terminal-emulator's PTY JNI library with 16 KB ELF segments.

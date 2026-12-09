@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Cross build glibc Turnip for the Debian guest; KGSL opened by the guest process.
+# Usage: scripts/build-turnip-glibc.sh (no args); LODOS_NATIVE=1 forces native build.
+# Needs: pc (proot rootfs, net, cross gcc)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Cross build glibc Turnip for the Debian guest; KGSL is opened by the guest

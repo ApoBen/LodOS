@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build native/lodos-wl/test/shm_fill.c for arm64 Android (API 29) -> build/lodos-wl/arm64/shm_fill.
+# Usage: scripts/build-shm-fill.sh (no args).
+# Needs: pc (NDK clang in PATH via orch/env.sh)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build native/lodos-wl/test/shm_fill.c for arm64 Android (API 29) -> build/lodos-wl/arm64/shm_fill

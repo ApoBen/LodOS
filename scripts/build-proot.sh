@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build termux/proot + static talloc for arm64 Android (API 29) with the NDK.
+# Usage: scripts/build-proot.sh (no args); PROOT_NO_PATCH=1 skips patches; -> build/proot/arm64.
+# Needs: pc (Android NDK, net for clone)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build termux/proot + static talloc for arm64 Android (API 29) with the NDK.

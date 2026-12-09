@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build a private x86_64 Mesa EGL + Zink stack for the no-render-node proof.
+# Usage: scripts/build-mesa-pc.sh (no args); -> build/mesa-pc/install.
+# Needs: pc (meson, ninja, net for mesa clone)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build a private x86_64 Mesa EGL + Zink stack for the no-render-node proof.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Cross build glibc PanVK (libvulkan_panfrost.so) for the Debian guest from JimVulkan/mali-panvk.
+# Usage: scripts/build-panvk-jim-glibc.sh (no args); LODOS_NATIVE=1 forces native arm64 build.
+# Needs: pc (proot rootfs, net, cross gcc)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Cross build glibc PanVK (libvulkan_panfrost.so) for the Debian guest on a PC, from the

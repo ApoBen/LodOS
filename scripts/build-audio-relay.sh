@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build static guest FIFO to Unix socket relay for x86_64 and aarch64 musl.
+# Usage: scripts/build-audio-relay.sh (no args); -> build/audio-relay/<arch>/lodos-audio-relay.
+# Needs: pc (rustup, musl targets)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build static guest FIFO to Unix socket relay for x86_64 and aarch64 musl.

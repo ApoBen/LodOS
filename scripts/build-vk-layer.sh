@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build leegao/bionic-vulkan-wrapper (Mesa "wrapper" vk driver) for Android arm64.
+# Usage: scripts/build-vk-layer.sh (no args); -> build/vk-layer/arm64/libvulkan_lodos_mali.so.
+# Needs: pc (NDK r30, meson, ninja, net)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build leegao/bionic-vulkan-wrapper (Mesa "wrapper" vk driver) for Android arm64 (NDK r30, API 29).
