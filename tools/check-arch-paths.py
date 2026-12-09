@@ -26,9 +26,20 @@ if __name__ == "__main__":
                 if token.startswith("http"):
                     continue
                 path = token.rstrip("/")
+                # Check both with and without trailing slash
+                # For directories, check if any file in that path exists
                 full_path = os.path.join(root, path)
                 if full_path not in git_files:
-                    missing.append((line_num, path, line.strip()))
+                    # Try without trailing slash
+                    path_without_slash = path.rstrip("/")
+                    full_path_without_slash = os.path.join(root, path_without_slash)
+                    if full_path_without_slash not in git_files:
+                        # Check if directory exists (has files)
+                        if path and os.path.exists(full_path):
+                            has_files = any(os.path.isfile(os.path.join(full_path, f)) for f in os.listdir(full_path))
+                            if has_files:
+                                continue
+                        missing.append((line_num, path, line.strip()))
 
     if missing:
         for line_num, path, line in missing:
