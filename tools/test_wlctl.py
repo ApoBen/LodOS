@@ -88,12 +88,12 @@ class WlctlTests(unittest.TestCase):
     def test_cmd_server_close_raises(self):
         """A server that closes without reply makes cmd raise SystemExit."""
         with tempfile.TemporaryDirectory() as tmpdir:
-            sock_path = Path(tmpdir) / "wlctl.sock"
+            sock_path = str(Path(tmpdir) / "wlctl.sock")
 
             def close_immediately():
                 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 try:
-                    s.bind(sock_path)
+                    s.bind(sock_path.encode())
                     s.listen(1)
                     conn, _ = s.accept()
                     conn.close()
@@ -104,7 +104,7 @@ class WlctlTests(unittest.TestCase):
             thread.start()
             thread.join(timeout=0.1)
 
-            c = WLCTL.Ctl(str(sock_path))
+            c = WLCTL.Ctl(sock_path)
             try:
                 with self.assertRaises(SystemExit) as cm:
                     c.cmd("ping")
