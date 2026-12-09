@@ -1,50 +1,61 @@
-#!/usr/bin/env python3
-# check-arch-paths.py: find stale paths in docs/ARCHITECTURE.md
+#!/usr/bin/env python3 -I
+"""Check that all backticked repo-relative paths in docs/ARCHITECTURE.md exist."""
 
-import sys
-import os
-import re
 import subprocess
+import sys
+from pathlib import Path
 
-if __name__ == "__main__":
-    root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..")
-    if not os.path.isabs(root):
-        root = os.path.abspath(root)
+ROOT_RE = r"`([a-zA-Z0-9_/-]+)`"
+HTTP_PREFIX = ("http://", "https://")
+ENTRY = Path(__file__).parent.parent.parent
 
-    arch_path = os.path.join(root, "docs", "ARCHITECTURE.md")
-    if not os.path.isfile(arch_path):
-        print(f"ERROR: {arch_path} not found", file=sys.stderr)
-        sys.exit(1)
+def collect_backticks(text: str) -> list[str]:
+    """Extract backtick-quoted tokens containing '/' from markdown text."""
+    tokens = []
+    for m in ROOT_RE.finditer(text):
+        token = m.group(1).strip("/")
+        if "/" not in token:
+            continue
+        if token.startswith(HTTP_PREFIX):
+            continue
+        tokens.append(token)
+    return tokens
+
+def path_exists(root: Path, token: str) -> bool:
+    """Check if a token, interpreted as a repo-relative path, exists."""
+    if token.startswith(("/")):
+        return (root / token).exists()
+    return (root / token).exists()
+
+def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    root = Path(argv[0]) if argv else ENTRY.parent.parent
+    if not root.is_dir():
+        print(f"error: directory not found: {root}", file=sys.stderr)
+        return 2
+
+    arch_path = root / "docs" / "ARCHITECTURE.md"
+    if not arch_path.exists():
+        print(f"error: ARCHITECTURE.md not found: {arch_path}", file=sys.stderr)
+        return 2
+
+    text = arch_path.read_text(encoding="utf-8")
+    tokens = collect_backticks(text)
 
     missing = []
-    with open(arch_path, "r", encoding="utf-8") as f:
-        for line_num, line in enumerate(f, 1):
-            # Backticked tokens with '/' and not starting with http, only clear paths
-            matches = re.findall(r"`((?:android|native|scripts|data|tools|tests|docs|patches)/[^`/]+(?:/[^`]*)?)`", line)
-            for token in matches:
-                if token.startswith("http"):
-                    continue
-                # Skip tokens that contain spaces (command invocations)
-                if " " in token:
-                    continue
-                path = token.rstrip("/")
-                # Check if path exists in git (as file or directory)
-                for test_path in [path, f"{path}/*"]:
-                    result = subprocess.run(
-                        ["git", "-C", root, "ls-files", "--error-unmatch", "--", test_path],
-                        capture_output=True,
-                        text=True
-                    )
-                    if result.returncode == 0:
-                        break
-                else:
-                    missing.append((line_num, path, line.strip()))
+    for token in tokens:
+        if not path_exists(root, token):
+            missing.append(token)
 
     if missing:
-        for line_num, path, line in missing:
-            print(f"MISSING {line_num}: {path}")
-            print(f"  {line}")
-        sys.exit(1)
-    else:
-        print(f"OK {len(missing)} paths")
-        sys.exit(0)
+        for t in sorted(set(missing)):
+            print(f"MISSING {t}")
+        print(f"FAIL: {len(missing)} missing paths out of {len(tokens)}")
+        return 1
+
+    print(f"OK {len(tokens)} paths")
+    return 0
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

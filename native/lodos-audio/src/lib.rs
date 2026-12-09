@@ -278,3 +278,97 @@ impl Server {
         be.close()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_dir(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("lodos-audio-unit-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn wav_header_mono_zero_bytes() {
+        let h = wav_header(44100, 1, 0);
+        assert_eq!(&h[0..4], b"RIFF");
+        assert_eq!(u32::from_le_bytes(h[4..8].try_into().unwrap()), 36);
+        assert_eq!(u16::from_le_bytes([h[20], h[21]]), 1);
+        assert_eq!(u16::from_le_bytes([h[22], h[23]]), 1);
+        assert_eq!(u32::from_le_bytes(h[24..28].try_into().unwrap()), 44100);
+        assert_eq!(u32::from_le_bytes(h[28..32].try_into().unwrap()), 88200);
+        assert_eq!(u16::from_le_bytes([h[32], h[33]]), 2);
+        assert_eq!(u16::from_le_bytes([h[34], h[35]]), 16);
+        assert_eq!(u32::from_le_bytes(h[40..44].try_into().unwrap()), 0);
+    }
+
+    #[test]
+    fn wav_backend_errors_and_idempotent_open() {
+        let d = test_dir("wav-err");
+        let missing = d.join("no-such-dir").join("a.wav");
+        assert!(WavBackend::new(&missing).open(48000, 2).is_err());
+
+        let p = d.join("ok.wav");
+        let mut w = WavBackend::new(&p);
+        assert!(w.write(&[1, 2]).is_err());
+
+        w.open(44100, 1).unwrap();
+        w.write(&[100, -100]).unwrap();
+        // second open must not truncate or overwrite format
+        w.open(48000, 2).unwrap();
+        assert_eq!(w.data_bytes(), 4);
+        w.close().unwrap();
+        assert!(w.write(&[1]).is_err());
+
+        let bytes = std::fs::read(&p).unwrap();
+        assert_eq!(bytes.len(), 48);
+        assert_eq!(u32::from_le_bytes(bytes[24..28].try_into().unwrap()), 44100);
+        assert_eq!(u16::from_le_bytes([bytes[22], bytes[23]]), 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn frame_assembler_signed_extremes_and_empty() {
+        let mut a = FrameAssembler::new(1);
+        assert!(a.push(&[]).is_empty());
+        assert_eq!(a.pending_bytes(), 0);
+        assert!(a.push(&[0x00]).is_empty());
+        assert_eq!(a.pending_bytes(), 1);
+        assert_eq!(a.push(&[0x80, 0xff, 0x7f]), vec![i16::MIN, i16::MAX]);
+        assert_eq!(a.pending_bytes(), 0);
+    }
+
+    #[test]
+    fn server_bind_preserves_regular_file_and_propagates_write_error() {
+        struct FailWrite;
+        impl Backend for FailWrite {
+            fn open(&mut self, _rate: u32, _channels: u16) -> io::Result<()> {
+                Ok(())
+            }
+            fn write(&mut self, _samples: &[i16]) -> io::Result<()> {
+                Err(io::Error::other("disk full"))
+            }
+            fn close(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let d = test_dir("srv-err");
+        let reg = d.join("keep.txt");
+        std::fs::write(&reg, b"keep").unwrap();
+        assert!(Server::bind(&reg, 48000, 2).is_err());
+        assert_eq!(std::fs::read(&reg).unwrap(), b"keep");
+
+        let sock = d.join("s.sock");
+        let srv = Server::bind(&sock, 48000, 2).unwrap();
+        let (mut cli, srv_stream) = UnixStream::pair().unwrap();
+        cli.write_all(&[1, 0, 2, 0]).unwrap();
+        drop(cli);
+        let err = srv.serve_client(srv_stream, &mut FailWrite).unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("client bytes=4") && msg.contains("disk full"), "got: {msg}");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
