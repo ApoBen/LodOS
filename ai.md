@@ -509,6 +509,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 21:35 coord: USER: orch/HAIKU_OFF set (Haiku implementer paused, running ones finish); restart ONLY when user says. Night mix config (haiku_7d_cap etc.) kept for then. FH4 download: user does it at school.
 - 12-09 21:15 coord: USER NIGHT MIX: Haiku = phone tasks (T483,T500,T506-T509,T562 impl->haiku; serial via phone res), qwen/free = PC tasks in parallel. Budget: user gives 30% weekly -> state/haiku_7d_cap=0.56 (usage was 26%; run.sh h7cap() reads it), haiku_pace_until=12-10 09:00, 5h cap 0.85 unchanged, NO Opus. USER DELEGATED NIGHT APPROVAL to coord/reviewer: phone task may be marked done on accept PASS + screenshot/log evidence; tag NOTES "night-approved, user re-verify". Context: scripts/logcat-errors.sh + GEMINI.md CONTEXT BUDGET rule. T469 NOT included (user does it with coord).
 - 12-09 20:55 coord: full cheap audit of T520-T561 done tasks: 38/38 accept re-run PASS; heuristic scan of 33 new test files: no trivial tests (asserts/test >=1.5) except known T538 allow(dead_code) and pre-existing empty damage_copy anchor test; all paths cited in native/*/README.md exist; 4 random headers truthful.
 - 12-09 20:40 coord: hard-task check: T543/T544 (qwen, lodos-init tests) good. T538 (zai a3) PASS but weak: ~10x #[allow(dead_code)] "used in tests" instead of cfg(test)/removal + generic Safety docs; behaviour unchanged, acceptable, revisit later. T539 (lodos-audio tests): qwen a1 ctx-overflow, a2 fail; a3 router restarting on gemini quota since 18:38.
