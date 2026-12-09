@@ -34,6 +34,12 @@ android {
         targetSdk = 28
         versionCode = 1
         versionName = "0.1.0"
+        // Bug reports need the exact build; "unknown" keeps non-git builds working.
+        val gitCommit = runCatching {
+            providers.exec { commandLine("git", "rev-parse", "--short", "HEAD") }
+                .standardOutput.asText.get().trim()
+        }.getOrDefault("unknown")
+        buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
 
         ndk {
             abiFilters += listOf("arm64-v8a")

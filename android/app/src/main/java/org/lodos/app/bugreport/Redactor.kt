@@ -12,11 +12,13 @@ object Redactor {
     private val ipv4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
     /** 64-bit SteamIDs are 17 digits starting with 76561 (T502). */
     private val steamId = Regex("""76561\d{12}(?![0-9])""")
-    /** Home directories on host, guest (proot) and wine prefixes (T502). */
-    private val homePath = Regex("""(?i)(/home/|/Users/|(/data/data/[^\s:'"]*?)/rootfs/home/)[^/\s:'"]+""")
+    /** Home directories on host and guest (proot/wine rootfs) (T502). */
+    private val homePath = Regex("""(?i)(/home/|/Users/|/data/data/[^\s:'"]*?/rootfs/home/)[^/\s:'"]+""")
     /** Wine profile directories redact the profile name (T502): .../wineprefixes/<name>/drive_c/... */
-    private val wineProfilePath = Regex("""(?i)(wineprefixes/)[^\s:'"]+(?=(/drive_c(?![^\s:'"]*))|$)""")
-    private val windowsUserProfile = Regex("""(?i)\b([A-Z]:\\(?:users|windows\\profiles)\\)[^\\\s:'"]+""")
+    private val wineProfilePath = Regex("""(?i)(wineprefixes/)[^\s:'"/]+(?=/drive_c|$)""")
+    /** C:\Users\<name> keeps the rest of the path; C:\windows\profiles\<name> is all profile data. */
+    private val windowsUserProfile = Regex(
+        """(?i)\b([A-Z]:\\users\\)[^\\\s:'"]+|([A-Z]:\\windows\\profiles\\)[^\s:'"]*""")
     /** Steam persona/account names: "persona_name=<name>", persona: <name>, steamuser=<name>, "account_name": "<name>". */
     private val steamAccount = Regex(
         """(?i)\b(persona(?:_name|\s+name)?|steam(?:user(?:name)?|_account)|account(?:_name)?)\b(\s*[=:]\s*|"\s*:\s*)("[^"]*"|'[^']*'|[^\s,;)]+)""")
@@ -26,11 +28,10 @@ object Redactor {
         val withoutPaths = storagePath.replace(withoutEmail) { match ->
             "<sdcard>/..."
         }
-        val withoutHome = homePath.replace(withoutPaths) { m ->
-            if (m.groupValues[2].isNotEmpty()) "${m.groupValues[2]}/home/<user>"
-            else m.groupValues[1] + "<user>"
+        val withoutHome = homePath.replace(withoutPaths) { "${it.groupValues[1]}<user>" }
+        val withoutWindows = windowsUserProfile.replace(withoutHome) { m ->
+            if (m.groupValues[1].isNotEmpty()) "${m.groupValues[1]}<user>" else "${m.groupValues[2]}<user>"
         }
-        val withoutWindows = windowsUserProfile.replace(withoutHome) { "${it.groupValues[1]}<user>" }
         // Keep wine prefix paths usable for diagnosis: redact only the profile name before /drive_c.
         val withoutWine = wineProfilePath.replace(withoutWindows) { "${it.groupValues[1]}<user>" }
         // Keep the quote style of the original value when replacing a steam account name.

@@ -43,6 +43,11 @@ object BugReportCollector {
             m["ram"] = "${mi.totalMem / (1024 * 1024)} MiB total, ${mi.availMem / (1024 * 1024)} MiB avail"
         }
         runCatching { m["page size"] = Os.sysconf(OsConstants._SC_PAGESIZE).toString() }
+        runCatching {
+            val vfs = Os.statvfs(ctx.filesDir.path)
+            m["free space"] = "${vfs.f_bavail * vfs.f_frsize / (1024 * 1024)} MiB"
+        }
+        m["commit"] = org.lodos.app.BuildConfig.GIT_COMMIT
         runCatching { gpuRenderer()?.let { m["gpu"] = it } }
         runCatching {
             val profile = DeviceClass.classify(AndroidDeviceFacts.read(ctx, glRenderer = null))
