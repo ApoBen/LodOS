@@ -476,6 +476,8 @@ P5 generalize + github + CI
 [ ] T389 requeued (status todo, max 8) after T562 VERDICT; REUSE line added
 [P] T409 T368 T369 T166 T091 T093 T116 parked/superseded (status hold, REVIEW 12-09)
 [~] haiku->codex for 17 todo Android/Kotlin tasks (user: Claude last)
+[ ] T573-T575 queued (PC-only free, local): cargo fmt --check fixes lodos-init/rootfs/wine-launcher, ime/audio-relay, lodos-wl (T575 deps T571)
+[~] T572 (user bug, Steam login) impl haiku->codex: HAIKU_OFF active
 
 ## OPEN (need user)
 - 2026-12-09 USER REPORT: current build: NO Steam game runs, only Hades works. User installing Forza Horizon 4 (Steam, DX12-only) to test this evening. Evening: phone T469 Steam-launch debug first; FH4 needs DX12 (vkd3d-proton on PanVK not proven yet).
@@ -509,6 +511,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 01:10 review(headless): done ok T555,T563-T568 (accept PASS; T555 header-comment diff only). T089 blocked kept (superseded T096/T097). Queued T573-T575 cargo fmt (PC free, local) -> no-phone todo=6. T572 impl haiku->codex (HAIKU_OFF; user bug first). Accept T573-75 fail pre-fix (expected).
 - 12-09 21:35 coord: USER: orch/HAIKU_OFF set (Haiku implementer paused, running ones finish); restart ONLY when user says. Night mix config (haiku_7d_cap etc.) kept for then. FH4 download: user does it at school.
 - 12-09 21:15 coord: USER NIGHT MIX: Haiku = phone tasks (T483,T500,T506-T509,T562 impl->haiku; serial via phone res), qwen/free = PC tasks in parallel. Budget: user gives 30% weekly -> state/haiku_7d_cap=0.56 (usage was 26%; run.sh h7cap() reads it), haiku_pace_until=12-10 09:00, 5h cap 0.85 unchanged, NO Opus. USER DELEGATED NIGHT APPROVAL to coord/reviewer: phone task may be marked done on accept PASS + screenshot/log evidence; tag NOTES "night-approved, user re-verify". Context: scripts/logcat-errors.sh + GEMINI.md CONTEXT BUDGET rule. T469 NOT included (user does it with coord).
 - 12-09 20:55 coord: full cheap audit of T520-T561 done tasks: 38/38 accept re-run PASS; heuristic scan of 33 new test files: no trivial tests (asserts/test >=1.5) except known T538 allow(dead_code) and pre-existing empty damage_copy anchor test; all paths cited in native/*/README.md exist; 4 random headers truthful.
