@@ -495,7 +495,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
-- 12-09 07:45 coord: phone away till ~19:00 -> queued T528-T538 PC-only (qwen). T520 done (accept bare PASS fixed). NO_SHUTDOWN until 19:00 (systemd-run timer removes it).
+- 12-09 07:45 coord: phone away till ~19:00 -> queued T528-T538 PC-only (qwen). T520 done (accept bare PASS fixed). user: if queue empties before return -> shut down (NO_SHUTDOWN removed).
 - 12-09 15:xx review: done ok T521-T524 (accept PASS; T524 no-op clippy already clean). T520 blocked by accept typo (`PASS` line5) -> reopened max5 w/ REVIEW recipe. Queued PC-only free T525 wlctl test, T526 check-arch-paths+doc fix, T527 check-patches fixture test (0 todo non-phone before; 28 todo all phone-gated). Clippy for all cargo crates now covered except lodos-wl (R100, deliberate). Not committed.
 - 12-09 review: T511,T515-T519 done (spot-checked; T516 a2 accept fix = pipefail/SIGPIPE only, ok). Blocked T368/T369/T389/T409 already parked (no blind retry). Queued PC-only T520-T524 (local, free) since 0 needs_phone:no todo existed. Runnable phone: T483,T500,T506-T509; rest wait on T469 (user)/T464 (user).
 - 12-09 coord checkpoint: done ok T493,T494,T497,T502,T503,T514 (accepts PASS, spot-checked). Blocked kept: T409 (RETIRED per note, superseded T439/T440), T389 (user accepted ~50fps, stays blocked), T368 (wait for T514 recipe; tawcroot opt-in parked), T089/091/093/116 GPU/ph=no old. All 28 todo are phone-gated -> queued 5 PC-only free tasks T515-T519 (qwen). Note: tools/check-doc-links found 2 broken links from T514 (fixed by T515).
