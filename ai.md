@@ -499,6 +499,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 16:05 review(headless): done ok T526,T541,T543-T546 (accept PASS, spot-checked). T469 REVIEW: accept fails on COLORS_OK=0 (no known-colour test) -> recipe added, no blind retry; phone-gated (user evening). Queue: 14 PC-only free todo (T548-T561) + 4 doing (T538,T539,T542,T547) = Qwen/free busy; no new tasks needed. Blocked kept: T089/T091/T093/T116 (GPU, carbon 5-7x), T166 (phone), T368/T369 (REVIEW), T389 (user accepted ~50fps), T409 (retired).
 - 12-09 14:45 coord: qwen slow on Rust tasks (T539 a1: 68 tool calls, 10 full cargo outputs -> ctx 65k full, gen 15->4 tok/s, "Prompt is too long"). Added rule 8 to orch/qwen-prompt.md (cut cargo output, batch fixes, max 4 runs).
 - 12-09 12:20 coord: GTA setup finished (209G, unins000.dat) -> LodOS throttle removed (qwen/lodos back to defaults), watcher stopped.
 - 12-09 09:50 review(headless): done ok T525,T527,T529-T536 (accept PASS, commits touch only tools/test files+task md). doing T526,T535,T537. blocked kept: T368 (D42 parked; T514 VERDICT=hypothesis only, opt-in backend -> no requeue), T166 (phone, needs strong implementer), T389/T417/T464 (user). Todo PC-only 24 (T538-T561, free) + phone T449-T509 wait for phone (away till ~19:00). No new tasks needed.
