@@ -469,6 +469,7 @@ P5 generalize + github + CI
 [ ] T525 tools/wlctl.py unittest w/ fake socket (PC, free) | [ ] T526 check-arch-paths.py + fix docs/ARCHITECTURE.md stale paths (PC, free) | [ ] T527 check-patches.sh fixture tests (PC, free)
 
 ## OPEN (need user)
+- 2026-12-09 USER REPORT: current build: NO Steam game runs, only Hades works. User installing Forza Horizon 4 (Steam, DX12-only) to test this evening. Evening: phone T469 Steam-launch debug first; FH4 needs DX12 (vkd3d-proton on PanVK not proven yet).
 - 2026-12-08 USER FAR-FUTURE GOAL (parked, do NOT queue yet): Elden Ring (DX12, user-owned) with performance mods + FSR (OptiScaler-style upscaler/FG) as a showcase. Prereqs in order: Alien: Isolation (DX11) solid on phone -> one DX12 game via vkd3d-proton on PanVK proves DX12 -> lodos-fg/FSR work -> then Elden Ring offline (launch eldenring.exe directly, no EAC).
 - 2026-12-07 USER: T460 Steam login on phone (LodOS > Steam > QR or user/pass tab), then Game Center > Steam > Kur Blasphemous; then tell coord -> T460 todo. ALL queued tasks (T449,455-458,461-465) depend on T460/T464 => runner idle until then.
 - 2026-12-06 01:40 NOW: PAUSE+AGY_OFF removed (agy quota renewed); codex acct2 still out till 2027-01-02. Phone must be plugged (all todo needs_phone). Next: T410 Hades 1280x720 >=60fps via vendored Winlator (T440 done: winecfg on phone), then T436 virtual gamepad (GameNative inputcontrols), T438 Krita reopen. D52 = vendor GameNative code, never reimplement.
