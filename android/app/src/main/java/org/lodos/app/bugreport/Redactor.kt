@@ -10,12 +10,12 @@ object Redactor {
     /** Bare Android serial-looking token (T204 port): 10-24 uppercase alphanumerics, letters and digits. */
     private val serialToken = Regex("""\b(?=[A-Z0-9]*[0-9])(?=[A-Z0-9]*[A-Z])[A-Z0-9]{10,24}\b""")
     private val ipv4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
-    /** 64-bit SteamIDs (17 digits starting with 76561...) identify the account (T502). */
-    private val steamId = Regex("""(?<![0-9])76561\d{14}(?![0-9])""")
+    /** 64-bit SteamIDs are 17 digits starting with 76561 (T502). */
+    private val steamId = Regex("""76561\d{12}(?![0-9])""")
     /** Home directories on host, guest (proot) and wine prefixes (T502). */
-    private val homePath = Regex("""(?i)(/home/|/Users/|(/data/data/[^\s:'"]+?)/rootfs/home/)[^/\s:'"]+""")
-    /** Wine profile directories keep the profile name (T502): .../wineprefixes/<name>/drive_c. */
-    private val wineProfilePath = Regex("""(?i)(wineprefixes/)[^\s:'"]+/drive_c""")
+    private val homePath = Regex("""(?i)(/home/|/Users/|(/data/data/[^\s:'"]*?)/rootfs/home/)[^/\s:'"]+""")
+    /** Wine profile directories redact the profile name (T502): .../wineprefixes/<name>/drive_c/... */
+    private val wineProfilePath = Regex("""(?i)(wineprefixes/)[^\s:'"]+(?=(/drive_c(?![^\s:'"]*))|$)""")
     private val windowsUserProfile = Regex("""(?i)\b([A-Z]:\\(?:users|windows\\profiles)\\)[^\\\s:'"]+""")
     /** Steam persona/account names: "persona_name=<name>", persona: <name>, steamuser=<name>, "account_name": "<name>". */
     private val steamAccount = Regex(
@@ -32,7 +32,7 @@ object Redactor {
         }
         val withoutWindows = windowsUserProfile.replace(withoutHome) { "${it.groupValues[1]}<user>" }
         // Keep wine prefix paths usable for diagnosis: redact only the profile name before /drive_c.
-        val withoutWine = wineProfilePath.replace(withoutWindows) { "${it.groupValues[1]}<user>/drive_c" }
+        val withoutWine = wineProfilePath.replace(withoutWindows) { "${it.groupValues[1]}<user>" }
         // Keep the quote style of the original value when replacing a steam account name.
         val withoutSteam = steamAccount.replace(withoutWine) { m ->
             val value = m.groupValues[3]
