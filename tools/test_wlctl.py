@@ -90,17 +90,23 @@ class WlctlTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             sock_path = str(Path(tmpdir) / "wlctl.sock")
 
-            def close_immediately():
+            def close_after_recv():
                 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 try:
                     s.bind(sock_path.encode())
                     s.listen(1)
                     conn, _ = s.accept()
+                    conn.settimeout(5.0)
+                    # Read the command line (ignore it), then close without replying
+                    try:
+                        data = conn.recv(1024)
+                    except (BlockingIOError, TimeoutError):
+                        pass
                     conn.close()
                 finally:
                     s.close()
 
-            thread = threading.Thread(target=close_immediately, daemon=True)
+            thread = threading.Thread(target=close_after_recv, daemon=True)
             thread.start()
             thread.join(timeout=0.1)
 
