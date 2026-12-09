@@ -749,4 +749,137 @@ WantedBy=multi-user.target
         assert_eq!(u.service.restart_sec_ms, Some(250));
         assert_eq!(u.install.wanted_by, vec!["multi-user.target"]);
     }
+
+    #[test]
+    fn normalize_and_enums() {
+        assert_eq!(normalize_unit_name("demo"), "demo.service");
+        assert_eq!(normalize_unit_name("  demo.service  "), "demo.service");
+        assert_eq!(normalize_unit_name("x.timer"), "x.timer");
+        assert_eq!(ServiceType::parse(" exec ").unwrap(), ServiceType::Simple);
+        assert_eq!(ServiceType::parse("notify-reload").unwrap(), ServiceType::Notify);
+        assert!(ServiceType::parse("bogus").is_err());
+        assert_eq!(RestartPolicy::parse("").unwrap(), RestartPolicy::No);
+        assert_eq!(RestartPolicy::parse("on-abort").unwrap(), RestartPolicy::OnFailure);
+        assert_eq!(RestartPolicy::parse("always").unwrap(), RestartPolicy::Always);
+        assert!(RestartPolicy::parse("maybe").is_err());
+    }
+
+    #[test]
+    fn empty_unit_defaults_to_oneshot() {
+        let u = parse_unit_str("empty", Path::new("/x/empty"), "[Service]\n").expect("parse");
+        assert_eq!(u.name, "empty.service");
+        assert_eq!(u.service.service_type, ServiceType::Oneshot);
+        // With BusName and no explicit Type, service becomes Dbus.
+        let u = parse_unit_str("b", Path::new("/x/b"), "[Service]\nBusName=org.demo.B\n").expect("parse");
+        assert_eq!(u.service.service_type, ServiceType::Dbus);
+        assert_eq!(u.service.bus_name.as_deref(), Some("org.demo.B"));
+        // Explicit Type wins over inference.
+        let u = parse_unit_str(
+            "c",
+            Path::new("/x/c"),
+            "[Service]\nType=simple\nBusName=org.demo.C\n",
+        )
+        .expect("parse");
+        assert_eq!(u.service.service_type, ServiceType::Simple);
+    }
+
+    #[test]
+    fn invalid_type_and_restart_are_errors() {
+        let err = parse_unit_str("x", Path::new("/x/x"), "[Service]\nType=bogus\n").unwrap_err();
+        assert!(err.contains("unsupported Service Type"), "got: {err}");
+        let err = parse_unit_str("x", Path::new("/x/x"), "[Service]\nRestart=bogus\n").unwrap_err();
+        assert!(err.contains("unsupported Restart policy"), "got: {err}");
+    }
+
+    #[test]
+    fn empty_values_reset_previous_lists() {
+        let content = "[Service]\nExecStart=/bin/a\nExecStart=\nExecStartPre=/bin/b\nExecStartPre=\n";
+        let u = parse_unit_str("r", Path::new("/x/r"), content).expect("parse");
+        assert!(u.service.exec_start.is_empty());
+        assert!(u.service.exec_start_pre.is_empty());
+        // No ExecStart left -> oneshot again.
+        assert_eq!(u.service.service_type, ServiceType::Oneshot);
+    }
+
+    #[test]
+    fn exec_command_prefixes_and_quoting() {
+        let c = parse_exec_command("-@+/usr/bin/tool --flag 'two words'").expect("parse");
+        assert_eq!(c.program, "/usr/bin/tool");
+        assert!(c.ignore_failure);
+        assert_eq!(c.args, vec!["--flag", "two words"]);
+        // Escaped space outside quotes stays one word.
+        let c = parse_exec_command(r"/bin/x foo\ bar").expect("parse");
+        assert_eq!(c.args, vec!["foo bar"]);
+        // Unterminated quote is an error; prefix-only line is an error.
+        assert!(parse_exec_command("/bin/x 'unterminated").is_err());
+        assert!(parse_exec_command("-").is_err());
+    }
+
+    #[test]
+    fn duration_and_bool_parsing() {
+        assert_eq!(parse_duration_ms("250ms"), Some(250));
+        assert_eq!(parse_duration_ms("2s"), Some(2000));
+        assert_eq!(parse_duration_ms("1.5min"), Some(90_000));
+        // Bare number is seconds.
+        assert_eq!(parse_duration_ms("3"), Some(3000));
+        // Negative clamps to 0; garbage is None.
+        assert_eq!(parse_duration_ms("-1s"), Some(0));
+        assert_eq!(parse_duration_ms("soon"), None);
+        assert!(parse_bool("ON"));
+        assert!(parse_bool(" yes "));
+        assert!(!parse_bool("off"));
+    }
+
+    #[test]
+    fn env_file_parsing() {
+        let dir = std::env::temp_dir().join(format!("lodos-init-envfile-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("mkdir");
+        let path = dir.join("demo.env");
+        fs::write(
+            &path,
+            "# comment\n; another\nexport FOO=bar\nQUX='quoted value'\nEMPTY=\nno_equals_line\n=orphan\nCONT=a\\\nb\n",
+        )
+        .expect("write");
+        let pairs = parse_env_file(&path).expect("read");
+        assert_eq!(
+            pairs,
+            vec![
+                ("FOO".to_string(), "bar".to_string()),
+                ("QUX".to_string(), "quoted value".to_string()),
+                ("EMPTY".to_string(), String::new()),
+                ("CONT".to_string(), "a b".to_string()),
+            ]
+        );
+        fs::remove_dir_all(&dir).ok();
+        // Missing file is an io error.
+        assert!(parse_env_file(&dir.join("missing.env")).is_err());
+    }
+
+    #[test]
+    fn discover_and_enable_disable_units() {
+        let dir = std::env::temp_dir().join(format!("lodos-init-discover-{}", std::process::id()));
+        fs::create_dir_all(dir.join("etc/systemd/system")).expect("mkdir");
+        let unit_path = dir.join("etc/systemd/system/demo.service");
+        fs::write(
+            &unit_path,
+            "[Service]\nExecStart=/bin/true\n\n[Install]\nWantedBy=multi-user.target\n",
+        )
+        .expect("write unit");
+        // A masked unit (symlink to /dev/null) must be skipped.
+        let _ = symlink("/dev/null", dir.join("etc/systemd/system/masked.service"));
+
+        let units = discover_units(&dir);
+        assert!(units.contains_key("demo.service"));
+        assert!(!units.contains_key("masked.service"));
+
+        let unit = units.get("demo.service").expect("demo unit");
+        let created = enable_unit(&dir, unit).expect("enable");
+        assert_eq!(created.len(), 1);
+        assert!(is_unit_enabled(&dir, "demo"));
+
+        let removed = disable_unit(&dir, "demo.service").expect("disable");
+        assert_eq!(removed.len(), 1);
+        assert!(!is_unit_enabled(&dir, "demo"));
+        fs::remove_dir_all(&dir).ok();
+    }
 }
