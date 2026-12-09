@@ -4,11 +4,6 @@
 # Run GLES probe in tablet guest via Mesa zink over glibc Turnip Vulkan ICD
 # Usage: ./tablet-guest-zink.sh (runs glesprobe, optionally --bench 600, updates $DOC)
 # Needs: tablet, adb, TABLET_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
-# Run GLES probe in tablet guest via Mesa zink over glibc Turnip Vulkan ICD
-# Usage: ./tablet-guest-zink.sh (runs glesprobe, optionally --bench 600, updates $DOC)
-# Needs: tablet, adb, TABLET_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian
 
 # Only install what is missing (T144 already provides gcc/libc6-dev/libvulkan1).
 guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in gcc libc6-dev libvulkan1 libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; }'

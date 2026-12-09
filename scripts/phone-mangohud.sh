@@ -4,11 +4,6 @@
 # MangoHud overlay on phone PanVK GPU desktop with promo screenshot
 # Usage: ./phone-mangohud.sh (builds guest MangoHud, runs glmark2, captures PNG)
 # Needs: phone, gpu (PanVK+zink), adb, ADB_SERIAL environment
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
-# MangoHud overlay on phone PanVK GPU desktop with promo screenshot
-# Usage: ./phone-mangohud.sh (builds guest MangoHud, runs glmark2, captures PNG)
-# Needs: phone, gpu (PanVK+zink), adb, ADB_SERIAL environment
 
 source "$(dirname "$0")/phone-guest-lib.sh"
 

@@ -4,11 +4,6 @@
 # Benchmark proot before/after Android handled-ioctl filter on phone
 # Usage: ./phone-proot-ioctl-bench.sh (compares libproot-old.so vs libproot.so via proot-bench)
 # Needs: phone, adb, ADB_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian, ANDROID_NDK
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
-# Benchmark proot before/after Android handled-ioctl filter on phone
-# Usage: ./phone-proot-ioctl-bench.sh (compares libproot-old.so vs libproot.so via proot-bench)
-# Needs: phone, adb, ADB_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian, ANDROID_NDK
 
 # Build both variants from the same pinned source. The old build omits only patches/proot/*.patch.
 PROOT_NO_PATCH=1 bash scripts/build-proot.sh >/dev/null

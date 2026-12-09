@@ -4,11 +4,6 @@
 # Benchmark tawcroot vs proot on PC guest rootfs
 # Usage: ./tawcroot-bench.sh (compares exec performance via compat() and time_case() checks)
 # Needs: PC, proot and tawcroot binaries in build/, PC rootfs in build/pc-rootfs/
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
-# Benchmark tawcroot vs proot on PC guest rootfs
-# Usage: ./tawcroot-bench.sh (compares exec performance via compat() and time_case() checks)
-# Needs: PC, proot and tawcroot binaries in build/, PC rootfs in build/pc-rootfs/
 
 for f in "$PROOT" "$TAWC" "$SOURCE/bin/sh"; do
   [ -e "$f" ] || { echo "missing required input: $f" >&2; exit 1; }

@@ -4,11 +4,6 @@
 # 20 close/reopen cycles of DisplayActivity, measure reopen time
 # Usage: ./phone-reopen-test.sh (back/home/force-stop/rotate cycles, prints REOPEN_* metrics)
 # Needs: phone, adb, ADB_SERIAL environment, org.lodos.app installed
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
-# 20 close/reopen cycles of DisplayActivity, measure reopen time
-# Usage: ./phone-reopen-test.sh (back/home/force-stop/rotate cycles, prints REOPEN_* metrics)
-# Needs: phone, adb, ADB_SERIAL environment, org.lodos.app installed
 
 start_desktop() { "${ADB[@]}" shell am start -n "$PKG/.DisplayActivity" --es client session >/dev/null 2>&1 || true; }
 

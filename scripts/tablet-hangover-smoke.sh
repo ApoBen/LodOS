@@ -4,11 +4,6 @@
 # TABLET S4 Hangover ARM64EC wine smoke: install debs, run x86_64 hello.exe via FEX in tablet guest
 # Usage: ./tablet-hangover-smoke.sh (installs wine/hangover, runs wine hello.exe, prints PASS)
 # Needs: tablet, adb, TABLET_SERIAL environment, hello.exe in build/win/, debs in build/hangover/extract/
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
-# TABLET S4 Hangover ARM64EC wine smoke: install debs, run x86_64 hello.exe via FEX in tablet guest
-# Usage: ./tablet-hangover-smoke.sh (installs wine/hangover, runs wine hello.exe, prints PASS)
-# Needs: tablet, adb, TABLET_SERIAL environment, hello.exe in build/win/, debs in build/hangover/extract/
 
 source scripts/tablet-guest-lib.sh
 

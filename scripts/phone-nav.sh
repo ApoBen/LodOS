@@ -4,11 +4,6 @@
 # Build+install LodOS on phone, test Android back/edge-band gestures
 # Usage: ./phone-nav.sh (builds APK, launches app, taps UI, captures screenshots, prints KEY=VALUE)
 # Needs: phone, adb, ADB_SERIAL environment, gradle available
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
-# Build+install LodOS on phone, test Android back/edge-band gestures
-# Usage: ./phone-nav.sh (builds APK, launches app, taps UI, captures screenshots, prints KEY=VALUE)
-# Needs: phone, adb, ADB_SERIAL environment, gradle available
 
 (cd android && ./gradlew -q :app:assembleDebug) || { echo "BUILD_FAILED"; exit 1; }
 adb install -r "$APK" >/dev/null || { echo "INSTALL_FAILED"; exit 1; }

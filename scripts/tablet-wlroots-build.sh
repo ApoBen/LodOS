@@ -4,11 +4,6 @@
 # Build patched wlroots 0.18.2 (LODOS no-DRM patch) for aarch64 in tablet guest
 # Usage: ./tablet-wlroots-build.sh (builds libwlroots-0.18.so, prints WLR_LIB and WLR_EXPORTS)
 # Needs: tablet, adb, TABLET_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian, wlroots source
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
-# Build patched wlroots 0.18.2 (LODOS no-DRM patch) for aarch64 in tablet guest
-# Usage: ./tablet-wlroots-build.sh (builds libwlroots-0.18.so, prints WLR_LIB and WLR_EXPORTS)
-# Needs: tablet, adb, TABLET_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian, wlroots source
 
 WLR_REPO=$ROOT/build/wlroots-src            # pinned upstream 0.18.2 checkout (T090/T096)
 WLR_REF=cda69b696d65a53d5d5e75dfed059a3803e0d700
