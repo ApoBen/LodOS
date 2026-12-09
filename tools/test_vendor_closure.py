@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-"""Unit tests for tools/vendor-closure.py against deterministic fixtures."""
+"""Unit tests for tools/vendor-closure.py against temp fixture trees.
+
+The tool COPIES files into android/winlator, so tests never import or exec it
+against the real tree: each test builds a fixture repo (build/research +
+android/winlator) in a temp dir and runs the tool there via subprocess.
+"""
 
 from __future__ import annotations
 
-import importlib.util
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,176 +21,82 @@ ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "tools" / "vendor-closure.py"
 
 
-def load_module():
-    spec = importlib.util.spec_from_file_location("vendor_closure", TOOL)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-VC = load_module()
+def write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
 
 
 class VendorClosureTests(unittest.TestCase):
-    def test_cut_filters_stubs(self) -> None:
-        """Stubs should be excluded from closure."""
-        self.assertTrue(VC.cut("app.gamenative.MainActivity"))
-        self.assertTrue(VC.cut("app.gamenative.PluviaApp"))
-        self.assertTrue(VC.cut("app.gamenative.service.SteamService"))
-
-    def test_cut_filters_cut_prefixes(self) -> None:
-        """Cut prefixes should be excluded from closure."""
-        self.assertTrue(VC.cut("app.gamenative.utils.SteamUtils"))
-        self.assertTrue(VC.cut("app.gamenative.service.download.DownloadInfo"))
-        self.assertTrue(VC.cut("app.gamenative.service.amazon.NativeAmazonDownloadListener"))
-
-    def test_cut_allows_ui_non_excluded(self) -> None:
-        """Non-excluded UI classes should not be cut."""
-        self.assertFalse(VC.cut("app.gamenative.ui.screen.auth.EpicOAuthActivity"))
-
-    def test_closure_is_order_preserving(self) -> None:
-        """Closure should be sorted alphabetically for deterministic output."""
-        closure = sorted(VC.closure)
-        self.assertEqual(closure, list(VC.closure))
-
-    def test_stubs_is_deterministic_set(self) -> None:
-        """Stubs should be a deterministic set."""
-        self.assertEqual(
-            VC.stubs,
-            {
-                "app.gamenative.MainActivity",
-                "app.gamenative.PluviaApp",
-                "app.gamenative.PrefManager",
-                "app.gamenative.CrashHandler",
-                "app.gamenative.service.SteamService",
-                "app.gamenative.ui.screen.auth.EpicOAuthActivity",
-            },
-        )
-
-    def test_cut_prefixes_is_deterministic_tuple(self) -> None:
-        """Cut prefixes should be a deterministic tuple."""
-        self.assertEqual(VC.CUT_PREFIXES, VC.CUT_PREFIXES)
-
-
-class WithTemporaryPaths(unittest.TestCase):
-    """Tests with monkeypatched paths to temporary directories."""
-
     def setUp(self) -> None:
-        # Create temporary directories for monkeypatching
-        self.temp_root = Path(tempfile.mkdtemp(prefix="lodos-vendor-closure-test-"))
-        self.temp_upstream = self.temp_root / "build/research/gamenative-src/app/src/main/java"
-        self.temp_dest = self.temp_root / "android/winlator/src/main/java"
-        self.temp_winlator = self.temp_dest / "com/winlator"
-
-        self.temp_upstream.mkdir(parents=True)
-        self.temp_dest.mkdir(parents=True)
-        self.temp_winlator.mkdir(parents=True)
-
-        # Monkeypatch
-        self.original_root = VC.ROOT
-        self.original_upstream = VC.UPSTREAM
-        self.original_dest = VC.DEST
-        self.original_winlator = VC.WINLATOR
-
-        VC.ROOT = self.temp_root
-        VC.UPSTREAM = self.temp_upstream
-        VC.DEST = self.temp_dest
-        VC.WINLATOR = self.temp_winlator
+        self.tmp = Path(tempfile.mkdtemp(prefix="vc-test-"))
+        # Fixture layout mirrors ROOT: tools/, build/research/, android/winlator/
+        self.tmp.joinpath("tools").mkdir()
+        shutil.copyfile(TOOL, self.tmp / "tools" / "vendor-closure.py")
+        self.up = self.tmp / "build/research/gamenative-src/app/src/main/java/app/gamenative"
+        self.dest = self.tmp / "android/winlator/src/main/java"
+        (self.dest / "com/winlator").mkdir(parents=True)
 
     def tearDown(self) -> None:
-        # Restore original values
-        VC.ROOT = self.original_root
-        VC.UPSTREAM = self.original_upstream
-        VC.DEST = self.original_dest
-        VC.WINLATOR = self.original_winlator
+        shutil.rmtree(self.tmp, ignore_errors=True)
 
-        # Clean up temp directories
-        import shutil
+    def run_tool(self) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, "-I", str(self.tmp / "tools" / "vendor-closure.py")],
+            capture_output=True, text=True, check=True, cwd=self.tmp)
 
-        shutil.rmtree(self.temp_root.parent, ignore_errors=True)
+    def copied(self) -> set[str]:
+        return {p.relative_to(self.dest).as_posix()
+                for p in self.dest.rglob("*") if p.is_file()}
 
-    def test_upstream_is_monkeypatched(self) -> None:
-        """UPSTREAM should be monkeypatched."""
-        self.assertIs(VC.UPSTREAM, self.temp_upstream)
+    def test_closure_follows_imports_and_cuts_prefixes(self) -> None:
+        write(self.up / "Plain.kt", "package app.gamenative\nclass Plain\n")
+        write(self.up / "utils/Helper.kt",
+              "package app.gamenative.utils\nimport app.gamenative.Plain\n"
+              "class Helper { val p = Plain() }\n")
+        write(self.up / "utils/SteamUtils.kt", "package app.gamenative.utils\nclass SteamUtils\n")
+        write(self.up / "service/download/Downloader.kt",
+              "package app.gamenative.service.download\nclass Downloader\n")
+        write(self.up / "api/Backend.kt", "package app.gamenative.api\nclass Backend\n")
+        write(self.dest / "com/winlator/Main.java",
+              "package com.winlator;\nimport app.gamenative.utils.Helper;\n"
+              "import app.gamenative.utils.SteamUtils;\n"
+              "import app.gamenative.service.download.Downloader;\n"
+              "import app.gamenative.api.Backend;\npublic class Main { }\n")
+        out = self.run_tool().stdout
+        self.assertIn("CLOSURE_FILES=2", out)  # Helper + transitively imported Plain
+        copied = self.copied()
+        self.assertIn("app/gamenative/Plain.kt", copied)
+        self.assertIn("app/gamenative/utils/Helper.kt", copied)
+        self.assertNotIn("app/gamenative/utils/SteamUtils.kt", copied)
+        self.assertNotIn("app/gamenative/service/download/Downloader.kt", copied)
+        self.assertNotIn("app/gamenative/api/Backend.kt", copied)
 
-    def test_dest_is_monkeypatched(self) -> None:
-        """DEST should be monkeypatched."""
-        self.assertIs(VC.DEST, self.temp_dest)
+    def test_dragonbra_import_and_stub_roots_excluded(self) -> None:
+        write(self.up / "Native.kt",
+              "package app.gamenative\nimport `in`.dragonbra.jinxsomething.Foo\nclass Native\n")
+        write(self.up / "MainActivity.kt", "package app.gamenative\nclass MainActivity\n")
+        write(self.dest / "com/winlator/Main.java",
+              "package com.winlator;\nimport app.gamenative.Native;\n"
+              "import app.gamenative.MainActivity;\npublic class Main { }\n")
+        out = self.run_tool().stdout
+        self.assertIn("CLOSURE_FILES=0", out)
+        self.assertIn("ROOT app.gamenative.MainActivity", out)  # listed, but stubbed
+        copied = self.copied()
+        self.assertNotIn("app/gamenative/Native.kt", copied)
+        self.assertNotIn("app/gamenative/MainActivity.kt", copied)
 
-    def test_winlator_is_monkeypatched(self) -> None:
-        """WINLATOR should be monkeypatched."""
-        self.assertIs(VC.WINLATOR, self.temp_winlator)
-
-    def test_empty_upstream_yields_empty_closure(self) -> None:
-        """Empty upstream should yield empty closure."""
-        # No source files exist, so closure should be empty
-        self.assertEqual(len(VC.closure), 0)
-
-    def test_single_file_in_upstream(self) -> None:
-        """Single file in upstream should be in closure."""
-        test_file = self.temp_upstream / "test/TestClass.java"
-        test_file.parent.mkdir(parents=True)
-        test_file.write_text("package test;\nclass TestClass {}")
-
-        self.assertEqual(len(VC.closure), 1)
-        self.assertIn("test.TestClass", VC.closure)
-
-    def test_import_resolution(self) -> None:
-        """Imports should be resolved in closure."""
-        pkg_dir = self.temp_upstream / "packageA"
-        pkg_dir.mkdir(parents=True)
-        pkg_dir / "ClassA.java".write_text("package packageA;\nclass ClassA {}")
-        pkg_dir / "ClassB.java".write_text(
-            "package packageA;\nclass ClassB { ClassA a; }"
-        )
-
-        self.assertEqual(len(VC.closure), 2)
-        self.assertIn("packageA.ClassA", VC.closure)
-        self.assertIn("packageA.ClassB", VC.closure)
-
-    def test_stub_excluded_from_upstream(self) -> None:
-        """Stubs in upstream should be excluded from closure."""
-        stub_dir = self.temp_upstream / "stubs"
-        stub_dir.mkdir(parents=True)
-        stub_dir / "MainActivity.java".write_text("package stubs;\nclass MainActivity {}")
-
-        self.assertEqual(len(VC.closure), 0)
-        self.assertNotIn("stubs.MainActivity", VC.closure)
-
-
-class ImportPatternTests(unittest.TestCase):
-    """Tests for import pattern extraction."""
-
-    def test_simple_import(self) -> None:
-        """Simple import should be extracted."""
-        text = "import app.gamenative.utils.SteamUtils;"
-        imports = VC.re.findall(r"\bimport\s+(?:static\s+)?(app\.gamenative\.[\w.]+)", text)
-        self.assertEqual(imports, ["app.gamenative.utils.SteamUtils"])
-
-    def test_wildcard_import(self) -> None:
-        """Wildcard import should be extracted."""
-        text = "import app.gamenative.service.download.*;"
-        imports = VC.re.findall(r"\bimport\s+(?:static\s+)?(app\.gamenative\.[\w.]+)", text)
-        self.assertEqual(imports, ["app.gamenative.service.download"])
-
-    def test_multiple_imports(self) -> None:
-        """Multiple imports should all be extracted."""
-        text = (
-            "import app.gamenative.utils.SteamUtils;\n"
-            "import app.gamenative.service.download.*;\n"
-            "import app.gamenative.CrashHandler;"
-        )
-        imports = VC.re.findall(r"\bimport\s+(?:static\s+)?(app\.gamenative\.[\w.]+)", text)
-        self.assertEqual(set(imports), {
-            "app.gamenative.utils.SteamUtils",
-            "app.gamenative.service.download",
-            "app.gamenative.CrashHandler",
-        })
+    def test_stale_dest_files_cleaned_and_host_files_kept(self) -> None:
+        write(self.dest / "app/gamenative/Stale.kt", "package app.gamenative\nclass Stale\n")
+        write(self.dest / "app/gamenative/BuildConfig.kt", "package app.gamenative\n// host\n")
+        write(self.up / "Plain.kt", "package app.gamenative\nclass Plain\n")
+        write(self.dest / "com/winlator/Main.java",
+              "package com.winlator;\nimport app.gamenative.Plain;\npublic class Main { }\n")
+        self.run_tool()
+        remaining = self.copied()
+        self.assertNotIn("app/gamenative/Stale.kt", remaining)
+        self.assertIn("app/gamenative/BuildConfig.kt", remaining)  # HOST_FILES kept
+        self.assertIn("app/gamenative/Plain.kt", remaining)
 
 
 if __name__ == "__main__":
-    # Add parent directory to path for direct execution
-    import sys
-    sys.path.insert(0, str(ROOT))
     unittest.main(verbosity=2)
