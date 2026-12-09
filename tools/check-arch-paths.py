@@ -4,6 +4,7 @@
 import sys
 import os
 import re
+import subprocess
 
 if __name__ == "__main__":
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..")
@@ -15,8 +16,6 @@ if __name__ == "__main__":
         print(f"ERROR: {arch_path} not found", file=sys.stderr)
         sys.exit(1)
 
-    git_files = set(os.path.join(root, f) for f in os.popen(f"git -C {root} ls-files").read().splitlines())
-
     missing = []
     with open(arch_path, "r", encoding="utf-8") as f:
         for line_num, line in enumerate(f, 1):
@@ -26,20 +25,17 @@ if __name__ == "__main__":
                 if token.startswith("http"):
                     continue
                 path = token.rstrip("/")
-                # Check both with and without trailing slash
-                # For directories, check if any file in that path exists
-                full_path = os.path.join(root, path)
-                if full_path not in git_files:
-                    # Try without trailing slash
-                    path_without_slash = path.rstrip("/")
-                    full_path_without_slash = os.path.join(root, path_without_slash)
-                    if full_path_without_slash not in git_files:
-                        # Check if directory exists (has files)
-                        if path and os.path.exists(full_path):
-                            has_files = any(os.path.isfile(os.path.join(full_path, f)) for f in os.listdir(full_path))
-                            if has_files:
-                                continue
-                        missing.append((line_num, path, line.strip()))
+                # Check if path exists in git (as file or directory)
+                for test_path in [path, f"{path}/*"]:
+                    result = subprocess.run(
+                        ["git", "-C", root, "ls-files", "--error-unmatch", "--", test_path],
+                        capture_output=True,
+                        text=True
+                    )
+                    if result.returncode == 0:
+                        break
+                else:
+                    missing.append((line_num, path, line.strip()))
 
     if missing:
         for line_num, path, line in missing:
