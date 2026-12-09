@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# T503: signed release APK + SHA256SUMS published as a draft GitHub Release.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (X.Y.Z[-alpha.N]); empty = repo VERSION file"
+        required: false
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Signed release APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Tag on HEAD selects versionName/versionCode in build.gradle.kts.
+          fetch-depth: 0
+
+      - name: Resolve release version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            ver="${INPUT_VERSION#v}"
+            printf '%s\n' "$ver" > VERSION
+          else
+            ver="$(cat VERSION)"
+          fi
+          echo "RELEASE_VER=$ver" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v$ver" >> "$GITHUB_ENV"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK, CMake and build tools
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          sdkmanager --install "ndk;30.0.16248370" "cmake;4.1.2" "build-tools;35.0.0" "platforms;android-36"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$sdk/ndk/30.0.16248370" >> "$GITHUB_ENV"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,aarch64-unknown-linux-musl,x86_64-unknown-linux-musl
+
+      - name: Install host build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential clang lld
+          cargo install cargo-ndk --locked
+
+      # gradle's stageGameNativeEvshim task copies this prebuilt (upstream-tracked) library.
+      - name: Fetch pinned GameNative libevshim
+        run: |
+          mkdir -p build/research/gamenative-src
+          git -C build/research/gamenative-src init -q
+          git -C build/research/gamenative-src remote add origin https://github.com/GameNative/GameNative.git
+          git -C build/research/gamenative-src fetch -q --depth 1 origin f674209e7dc2130f4f1495d51a1d7cb7da7550b1
+          git -C build/research/gamenative-src archive FETCH_HEAD app/src/main/jniLibs/arm64-v8a/libevshim.so \
+            | tar -x -C build/research/gamenative-src
+
+      # Same staging as docs/BUILDING.md "Quick start".
+      - name: Stage native libraries
+        run: |
+          bash scripts/build-proot.sh
+          bash scripts/build-rs.sh native/lodos-wl
+          bash scripts/build-shm-fill.sh
+          bash scripts/stage-jnilibs.sh
+
+      - name: Restore release keystore
+        env:
+          LODOS_KEYSTORE_BASE64: ${{ secrets.LODOS_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$LODOS_KEYSTORE_BASE64" || { echo "LODOS_KEYSTORE_BASE64 secret is not set" >&2; exit 1; }
+          printf '%s' "$LODOS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/lodos-release.jks"
+          echo "LODOS_KEYSTORE=$RUNNER_TEMP/lodos-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          LODOS_KEYSTORE_PASSWORD: ${{ secrets.LODOS_KEYSTORE_PASSWORD }}
+          LODOS_KEY_ALIAS: ${{ secrets.LODOS_KEY_ALIAS }}
+          LODOS_KEY_PASSWORD: ${{ secrets.LODOS_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
+
+      - name: Verify signature, rename and checksum
+        run: |
+          apk="LodOS-$RELEASE_VER-arm64.apk"
+          cp "$(ls android/app/build/outputs/apk/release/*.apk | head -n1)" "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+          sha256sum "$apk" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "LodOS-$RELEASE_VER-arm64.apk" SHA256SUMS --clobber
+          else
+            gh release create "$RELEASE_TAG" --draft --title "LodOS $RELEASE_VER" \
+              --notes-file CHANGELOG.md "LodOS-$RELEASE_VER-arm64.apk" SHA256SUMS
+          fi

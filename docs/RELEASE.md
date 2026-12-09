@@ -7,7 +7,7 @@ This document defines the repeatable release procedure for LodOS alpha builds (`
 ## 1. Version Naming & Changelog Prep
 
 - Pick a sequential semantic pre-release tag: `0.1.0-alpha.N` (git tag `v0.1.0-alpha.N`).
-- Update `versionCode` (monotonically increasing integer) and `versionName` (`"0.1.0-alpha.N"`) in `android/app/build.gradle.kts`.
+- The app version is not edited by hand: `android/app/build.gradle.kts` reads `versionName` from a `vX.Y.Z[-alpha.N]` tag on `HEAD`, else from the repo-root `VERSION` file (`bash scripts/bump-version.sh 0.1.0-alpha.N`), and derives `versionCode` as `major*1000000 + minor*10000 + patch*100 + alpha.N`.
 - Move items from `## [Unreleased]` in `CHANGELOG.md` into `## [0.1.0-alpha.N] - YYYY-MM-DD`, then create a fresh empty `## [Unreleased]` header above it.
 
 ---
@@ -67,11 +67,33 @@ Follow the full build instructions in `docs/BUILDING.md` (specifically sections 
 
 1. Stage native Android components (`scripts/build-proot.sh`, `scripts/build-rs.sh`, `scripts/build-shm-fill.sh`, `scripts/stage-jnilibs.sh`).
 2. **Signing key security rules (NEVER commit keys)**:
-   - Store the release keystore (`.jks` / `.keystore`), keystore password, key alias, and `keystore.properties` **strictly outside the git repository** (or in encrypted GitHub Actions secrets for CI releases).
-   - Verify `.gitignore` and `git status` before every commit so no `.jks`, `.keystore`, `.p12`, or `.pem` file can ever enter git history.
+   - Store the release keystore (`.jks` / `.keystore`), keystore password, key alias, and key password **strictly outside the git repository** or in encrypted GitHub Actions secrets. `.gitignore` excludes `*.jks` and `*.keystore`.
 3. Build and sign the release APK (`cd android && ./gradlew assembleRelease`), then verify:
    - Signature validity (`apksigner verify --verbose app-release.apk`).
    - 16 KB page alignment (`zipalign -c -P 16 4 app-release.apk` and ELF `LOAD` segment alignment `0x4000` on every `.so` inside `lib/arm64-v8a/`).
+
+### Release keystore (you generate it)
+
+1. Create the keystore once, outside the repository, and back it up:
+   ```bash
+   keytool -genkeypair -v -keystore "$HOME/lodos-release.jks" -alias lodos \
+     -keyalg RSA -keysize 4096 -validity 10000 -storetype PKCS12
+   ```
+2. Local release build — set the four values in `android/local.properties` (gitignored) or the environment:
+   ```properties
+   LODOS_KEYSTORE=/absolute/path/to/lodos-release.jks
+   LODOS_KEYSTORE_PASSWORD=...
+   LODOS_KEY_ALIAS=lodos
+   LODOS_KEY_PASSWORD=...
+   ```
+   Without all four values the build prints a `T503` warning and signs with the debug key (local testing only, never publishable).
+3. CI — add the same values as GitHub repository secrets:
+   - `LODOS_KEYSTORE_BASE64` — `base64 -w0 "$HOME/lodos-release.jks"`
+   - `LODOS_KEYSTORE_PASSWORD`
+   - `LODOS_KEY_ALIAS`
+   - `LODOS_KEY_PASSWORD`
+
+   `.github/workflows/release.yml` (manual dispatch or `v*` tag push) decodes the keystore to `$RUNNER_TEMP`, builds `./gradlew assembleRelease`, verifies the signature with `apksigner`, writes `SHA256SUMS`, and uploads the APK plus checksums to a draft GitHub Release for that tag. Passwords reach Gradle only through secret environment variables and are never echoed.
 
 ---
 
@@ -106,8 +128,8 @@ Run on physical `arm64` hardware (`ANDROID_SERIAL` set in local environment only
    ```bash
    git tag -a v0.1.0-alpha.N -m "LodOS 0.1.0-alpha.N"
    ```
-2. Verify tag builds cleanly, push tag, and draft the GitHub Release on `https://github.com/ApoBen/LodOS/releases`:
-   - Attach signed APK (`LodOS-0.1.0-alpha.N-arm64.apk`), rootfs tarballs, optional GPU driver tarballs, and `SHA256SUMS.txt`.
+2. Verify tag builds cleanly, push tag, and let `.github/workflows/release.yml` draft the signed APK release (tag push or manual dispatch; it uploads `LodOS-<version>-arm64.apk` and `SHA256SUMS`). Then add the remaining assets and notes:
+   - Attach rootfs tarballs and optional GPU driver tarballs.
    - Paste release notes from `CHANGELOG.md`, known hardware limits from `docs/DEVICES.md`, and onboarding notes (phantom process killer + HyperOS battery permissions).
    - Mark as **Pre-release** while in alpha.
 

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LodOS contributors
 import java.io.File
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -20,6 +21,41 @@ val envNdkVersion = System.getenv("ANDROID_NDK")
     ?.let { File(it).name }
     ?: "30.0.16248370"
 
+// T503: the version comes from a vX.Y.Z tag on HEAD, else the repo-root VERSION file.
+val taggedVersion: String? = runCatching {
+    providers.exec { commandLine("git", "tag", "--points-at", "HEAD") }
+        .standardOutput.asText.get()
+        .lineSequence().map { it.trim() }
+        .firstOrNull { Regex("""^v\d+\.\d+\.\d+""").containsMatchIn(it) }
+        ?.removePrefix("v")
+}.getOrNull()
+val lodosVersionName: String = taggedVersion
+    ?: rootProject.projectDir.parentFile.resolve("VERSION")
+        .takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.isNotEmpty() }
+    ?: "0.0.0"
+val versionNumbers = Regex("""(\d+)\.(\d+)\.(\d+)""").find(lodosVersionName)?.groupValues?.drop(1)
+    ?.map(String::toInt) ?: listOf(0, 0, 0)
+// alpha.N releases reuse X.Y.Z, so the prerelease ordinal keeps versionCode increasing.
+val prereleaseOrdinal = Regex("""-alpha\.(\d+)""").find(lodosVersionName)?.groupValues?.get(1)?.toInt() ?: 0
+val lodosVersionCode = versionNumbers[0] * 1_000_000 + versionNumbers[1] * 10_000 +
+    versionNumbers[2] * 100 + prereleaseOrdinal
+
+// T503: release signing is opt-in via env or android/local.properties; the keystore never enters git.
+val signingProperties = Properties().apply {
+    val localProperties = rootProject.projectDir.resolve("local.properties")
+    if (localProperties.isFile) localProperties.inputStream().use { load(it) }
+}
+fun signingValue(name: String): String? =
+    System.getenv(name)?.takeIf { it.isNotBlank() }
+        ?: signingProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+
+val signingNames = listOf("LODOS_KEYSTORE", "LODOS_KEYSTORE_PASSWORD", "LODOS_KEY_ALIAS", "LODOS_KEY_PASSWORD")
+val signingValues = signingNames.associateWith { signingValue(it) }
+val hasReleaseSigning = signingValues.values.all { it != null }
+check(hasReleaseSigning || signingValues.values.all { it == null }) {
+    "T503: set all of ${signingNames.joinToString()} or none of them (none = debug key)"
+}
+
 android {
     namespace = "org.lodos.app"
     compileSdk = 36
@@ -28,12 +64,24 @@ android {
         ndkVersion = envNdkVersion
     }
 
+    // T503: only defined when the four LODOS_* signing values are present.
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.projectDir.resolve(signingValues.getValue("LODOS_KEYSTORE")!!)
+                storePassword = signingValues.getValue("LODOS_KEYSTORE_PASSWORD")
+                keyAlias = signingValues.getValue("LODOS_KEY_ALIAS")
+                keyPassword = signingValues.getValue("LODOS_KEY_PASSWORD")
+            }
+        }
+    }
+
     defaultConfig {
         applicationId = "org.lodos.app"
         minSdk = 29
         targetSdk = 28
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = lodosVersionCode
+        versionName = lodosVersionName
         // Bug reports need the exact build; "unknown" keeps non-git builds working.
         val gitCommit = runCatching {
             providers.exec { commandLine("git", "rev-parse", "--short", "HEAD") }
@@ -58,8 +106,8 @@ android {
         }
     }
 
-    // Keep the stock ~/.android/debug.keystore for debug AND release: a key change forces an
-    // uninstall on devices and wipes the app rootfs (2026-12-01 incident). Do not add custom keys.
+    // A key change forces an uninstall on devices and wipes the app rootfs (2026-12-01 incident),
+    // so local builds keep the stock ~/.android/debug.keystore unless LODOS_* signing is set.
     buildTypes {
         debug {
             isDebuggable = true
@@ -67,7 +115,12 @@ android {
         release {
             isMinifyEnabled = false
             // non-debuggable: run-as scripts fail; manual verification only
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("T503: LODOS_KEYSTORE not set; release APK signed with the debug key (local only)")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -79,6 +132,8 @@ android {
     // T294: pre-existing MissingTranslation errors (en locale lacks default strings); new errors still fail lint.
     lint {
         baseline = file("lint-baseline.xml")
+        // T503: targetSdk 28 is deliberate (W^X on the games launcher, sideload only); Play's minimum doesn't apply.
+        disable += "ExpiredTargetSdkVersion"
     }
 
     compileOptions {
@@ -370,6 +425,11 @@ val stageSudoAssets by tasks.registering(Sync::class) {
 android.sourceSets.getByName("main").assets.srcDir(sudoAssetsOut)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
     dependsOn(stageSudoAssets)
+}
+
+// T503: release lint tasks read these generated asset dirs; AGP 8.9 doesn't wire the producer.
+tasks.matching { it.name.contains("lint", ignoreCase = true) }.configureEach {
+    dependsOn(stagePanvkAssets, stageSystemdUserShim, stageGameCenterAssets, stageSudoAssets)
 }
 
 dependencies {
