@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: smoke-test the in-app terminal (launch TerminalActivity, run 'cat /etc/debian_version', screenshot).
+# Usage: bash scripts/phone-terminal-smoke.sh   (needs debug APK; installs it and app rootfs if missing)
+# Needs: phone
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: smoke-test the static aarch64 systemd-user-shim inside the phone proot guest.
+# Usage: bash scripts/phone-systemd-shim-smoke.sh   (expects build/systemd-user-shim-aarch64; env: ANDROID_SERIAL)
+# Needs: phone
 # T306: Phone proot guest smoke test for static aarch64 systemd-user-shim.
 # Pushes build/systemd-user-shim-aarch64 under /data/local/tmp/lodos/systemd-shim,
 # runs inside the Debian guest via scripts/phone-run.sh on a private dbus-run-session

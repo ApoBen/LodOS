@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test the in-game Steam Shift+Tab overlay (Steam button, friends count, achievements, close).
+# Usage: bash scripts/phone-steam-overlay-test.sh   (env: ANDROID_SERIAL; builds/installs debug APK if needed)
+# Needs: phone
 # T468: In-game Steam Shift+Tab overlay test (Steam button, friends count, achievements, close).
 set -euo pipefail
 export LC_ALL=C

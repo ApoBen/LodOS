@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: launch-pipeline check for every (or one) installed Steam game: exe/overlay/first-frame/clean-exit lines + SUMMARY.
+# Usage: bash scripts/phone-steam-load-test.sh [--all]   (env: STEAM_TEST_APPID=<id>, STEAM_TEST_WAIT, ANDROID_SERIAL)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T469: general Steam launch pipeline check. For every installed Steam game (--all, default) or one game

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: launch one Steam game via GameNative/Game Center and verify the first frame appears.
+# Usage: bash scripts/phone-steam-test.sh   (env: STEAM_BUILD=1, STEAM_INSTALL_APPID=<id>, STEAM_TEST_APPID=<id>, ANDROID_SERIAL)
+# Needs: phone
 # T460: Steam (GameNative path) -> Game Center lists installed Steam games -> launch one -> first frame.
 # Exit codes: 0 ok, 2 NEEDS_USER (Steam login), 3 NEEDS_USER (install a game). Never prints credentials.
 # Env: STEAM_BUILD=1 build+install APK first; STEAM_INSTALL_APPID=<id> install that game (polls every 30s);

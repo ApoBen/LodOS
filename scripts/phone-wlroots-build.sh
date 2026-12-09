@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: build patched wlroots 0.18.2 natively inside the phone Debian proot guest, install to /opt/wlr-lodos.
+# Usage: bash scripts/phone-wlroots-build.sh   (env: ANDROID_SERIAL; idempotent via /opt/wlr-lodos/PATCH_SHA)
+# Needs: phone
 # T202: patched wlroots 0.18.2 (LODOS no-DRM GLES/SHM readback patch 0001 + layer-shell revert 0002 + T289 AHB zero-copy present 0003)
 # built natively for aarch64 inside the PHONE guest (Debian trixie arm64 proot). Same upstream commit,
 # meson options and patches as scripts/tablet-wlroots-build.sh (T165/T192). Installs to /opt/wlr-lodos

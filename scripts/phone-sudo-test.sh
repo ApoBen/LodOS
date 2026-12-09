@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: smoke-test the desktop session rootless sudo bridge (apt-get install + Ctrl-C + hostname=lodos).
+# Usage: bash scripts/phone-sudo-test.sh   (env: ANDROID_SERIAL)
+# Needs: phone, net
 # T459: Desktop session rootless sudo bridge (apt-get install + Ctrl-C + hostname=lodos).
 set -euo pipefail
 export LC_ALL=C

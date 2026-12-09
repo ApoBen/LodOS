@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Purpose: stage the GameNative/Proton Winlator-style runtime (imagefs + wine) on the phone and launch GameActivity.
+# Usage: bash scripts/phone-winlator.sh   (needs build/research/imagefs/imagefs_bionic.txz + proton .wcp; env: ANDROID_SERIAL)
+# Needs: phone
 set -euo pipefail
 export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

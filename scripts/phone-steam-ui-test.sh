@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: check the Game Center Steam-mobile library UI (full owned list + covers) and Compose login state.
+# Usage: bash scripts/phone-steam-ui-test.sh   (env: ANDROID_SERIAL; needs a Steam login on the device)
+# Needs: phone
 # T467: Game Center Steam-mobile library UI (full owned list + covers) + GameNative Compose login to front.
 set -euo pipefail
 export LC_ALL=C

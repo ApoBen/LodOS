@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: capture the phosh/LodOS session startup and first output presentation timeline.
+# Usage: bash scripts/phone-startup-timeline.sh   (env: ANDROID_SERIAL; writes build/phone-startup-timeline/)
+# Needs: phone
 # T433: capture the phosh startup and first output presentation timeline.
 set -euo pipefail
 export LC_ALL=C

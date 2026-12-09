@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: cross-build the pinned virglrenderer Venus/vtest and record phone-side blockers.
+# Usage: bash scripts/phone-venus-spike.sh   (env: ANDROID_SERIAL/SERIAL; logs to build/T055-venus.log)
+# Needs: pc, phone
 # T055: cross-build pinned virglrenderer Venus/vtest and record phone blockers.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1

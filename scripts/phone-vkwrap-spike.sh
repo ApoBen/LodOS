@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test whether the pinned Android bionic Vulkan wrapper ICD loads in the glibc guest.
+# Usage: bash scripts/phone-vkwrap-spike.sh   (env: ANDROID_SERIAL/SERIAL; logs to build/T056-vkwrap.log)
+# Needs: pc, phone
 # T056: test whether the pinned Android bionic wrapper ICD can load in the glibc guest.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1

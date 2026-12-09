@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: extract the Debian rootfs tarball into the proot rootfs dir on the phone.
+# Usage: bash scripts/phone-rootfs.sh   (env: FORCE=1 re-extracts, ANDROID_SERIAL/SERIAL)
+# Needs: phone, net
 # Push proot + Debian rootfs tarball to phone, extract under proot (link2symlink) into
 # /data/local/tmp/lodos/rootfs/debian. Idempotent: skips if extracted sha matches. FORCE=1 re-extracts.
 set -euo pipefail
