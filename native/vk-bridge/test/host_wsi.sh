@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: PC-host guest-side WSI (wayland) via libvulkan_lodos.so -> vk-bridge -> host Intel ICD
+# Usage: HOST_ICD env selects host ICD (default: /usr/share/vulkan/icd.d/intel_icd.json); SOCKET env; WSI_FRAMES env; WSI_AHB env
+# Needs: PC (x86_64), host Vulkan ICD (Intel default), wayland compositor, vkcube, vulkan headers
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T047: PC-host guest-side WSI. vkcube --wsi wayland -> libvulkan_lodos.so (VK_KHR_wayland_surface + swapchain

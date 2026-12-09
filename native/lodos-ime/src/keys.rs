@@ -110,4 +110,27 @@ mod tests {
         assert!(map.starts_with("xkb_keymap {"));
         assert!(map.ends_with("};\n"));
     }
+
+    #[test]
+    fn keys_keymap_has_balanced_braces() {
+        let map = keymap_text();
+        let open = map.matches('{').count();
+        let close = map.matches('}').count();
+        assert_eq!(open, close, "unbalanced braces in keymap");
+        // nested sections: keymap > keycodes/types/compatibility/symbols
+        assert!(open >= 6);
+    }
+
+    #[test]
+    fn keys_keymap_sections_present_exactly_once() {
+        let map = keymap_text();
+        for section in ["xkb_keycodes", "xkb_types", "xkb_compatibility", "xkb_symbols"] {
+            assert_eq!(map.matches(section).count(), 1, "section {section} not exactly once");
+        }
+        // every key entry appears once in keycodes and once in symbols
+        for k in ALL_KEYS {
+            let name = format!("<{}>", xkb_name(k));
+            assert_eq!(map.matches(&name).count(), 2, "{name} should appear twice");
+        }
+    }
 }

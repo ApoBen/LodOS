@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: E2E test server/client build+run on Android (or host if HOST=1)
+# Usage: HOST=1 to also build+run host binaries; SOCKET env overrides socket name; SERIAL env selects device
+# Needs: Android device (SERIAL/ANDROID_SERIAL), NDK, Vulkan headers (third_party/src/Vulkan-Headers)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T018: vk-bridge e2e v0. gen.py (rpc) -> NDK r30 aarch64 build (server: dynamic PIE, dlopens system

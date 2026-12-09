@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: PC-host offscreen triangle through libvulkan_lodos.so -> vk-bridge -> host Intel ICD (batched/unbatched modes)
+# Usage: HOST_ICD env selects host ICD (default: /usr/share/vulkan/icd.d/intel_icd.json); SOCKET env; WSI_FRAMES env
+# Needs: PC (x86_64), host Vulkan ICD (Intel default), vulkan tools (glslangValidator), vulkan headers
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T032: PC-host e2e offscreen triangle through libvulkan_lodos.so -> vk-bridge -> host Intel ICD.

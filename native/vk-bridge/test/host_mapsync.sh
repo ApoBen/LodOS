@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: PC-host mapped host-visible memory readback across Vulkan wait modes
+# Usage: HOST_ICD env selects host ICD (default: /usr/share/vulkan/icd.d/intel_icd.json); SOCKET env
+# Needs: PC (x86_64), host Vulkan ICD (Intel default), vulkan headers
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T119: mapped host-visible memory readback across Vulkan wait modes.

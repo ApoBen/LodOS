@@ -58,4 +58,29 @@ mod tests {
     fn span_ascii() {
         assert_eq!(span_to_bytes("hello", 3, 2, 1), (2, 1));
     }
+
+    #[test]
+    fn byte_to_cp_mid_char_counts_all_earlier_chars() {
+        // an offset inside a character counts every char starting before it
+        let t = "a😀b"; // 'a' 0..1, '😀' 1..5, 'b' 5..6
+        assert_eq!(byte_to_cp(t, 0), 0);
+        assert_eq!(byte_to_cp(t, 2), 2); // inside '😀'
+        assert_eq!(byte_to_cp(t, 3), 2);
+        assert_eq!(byte_to_cp(t, 5), 2);
+        assert_eq!(byte_to_cp(t, 6), 3);
+    }
+
+    #[test]
+    fn cp_to_byte_roundtrip_and_empty() {
+        let t = "ğşıİ";
+        for cp in 0..=4 {
+            assert_eq!(byte_to_cp(t, cp_to_byte(t, cp)), cp);
+        }
+        // empty text: everything clamps to 0
+        assert_eq!(cp_to_byte("", 0), 0);
+        assert_eq!(byte_to_cp("", 0), 0);
+        assert_eq!(span_to_bytes("", 0, 3, 2), (0, 0));
+        // cursor past end clamps to len: start is 1 byte back, nothing after
+        assert_eq!(span_to_bytes("ab", 99, 1, 1), (1, 0));
+    }
 }

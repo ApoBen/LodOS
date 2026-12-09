@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: PC-host external semaphore/fence fd round-trip through libvulkan_lodos.so -> vk-bridge -> host Intel ICD
+# Usage: HOST_ICD env selects host ICD (default: /usr/share/vulkan/icd.d/intel_icd.json); SOCKET env; VKB_SYNCFD_OPAQUE env
+# Needs: PC (x86_64), host Vulkan ICD (Intel default), vulkan headers
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T041: PC-host external semaphore/fence fd round-trip through libvulkan_lodos.so -> vk-bridge -> host Intel ICD.

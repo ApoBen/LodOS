@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: Build+run transport layer test (ring/sock) on host and Android
+# Usage: no args; builds both host (gcc) and Android (NDK) binaries and runs them; SERIAL env selects device
+# Needs: gcc, NDK, Android device (SERIAL/ANDROID_SERIAL), Vulkan headers
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T015: build vk-bridge transport test for host (gcc) + android arm64 (NDK clang), run both.

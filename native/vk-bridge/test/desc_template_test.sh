@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: Unit test for vk-bridge descriptor template codegen
+# Usage: no args; compiles desc_template_test.c with stubs for undefined vkbc_* entry points
+# Needs: gcc, Vulkan headers
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 set -euo pipefail

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: PC-host Mesa Zink (surfaceless EGL + GLES2) over libvulkan_lodos.so -> vk-bridge -> host Intel ICD
+# Usage: HOST_ICD env selects host ICD (default: /usr/share/vulkan/icd.d/intel_icd.json); SOCKET env; MESA_LOADER_DRIVER_OVERRIDE=zink
+# Needs: PC (x86_64), host Vulkan ICD (Intel default), Zink driver, EGL/GLES2, vulkan headers
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T035: PC-host Mesa Zink (surfaceless EGL + GLES2) over libvulkan_lodos.so -> vkb_server -> host Intel ICD.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: Host-only codegen verification (gen.py -> build/vk-bridge/gen, gcc, roundtrip)
+# Usage: no args; builds and runs roundtrip.c with gen.py output; requires vulkan headers
+# Needs: gcc, Vulkan headers (third_party/src/Vulkan-Headers)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # host-only build+test of vk-bridge codegen: gen.py -> build/vk-bridge/gen, gcc, run roundtrip.
