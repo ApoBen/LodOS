@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Build+stage liblodos_wl.so/libshmfill.so, install APK, launch DisplayActivity, verify solid-green frame.
+# Usage: scripts/phone-display-test.sh  (env: SERIAL/ANDROID_SERIAL)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T022: build & stage liblodos_wl.so + libshmfill.so, installDebug APK, launch DisplayActivity,

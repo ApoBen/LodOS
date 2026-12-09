@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Shared phone guest helpers (proot Debian rootfs); source this, provides ROOT/ADB/L/RFS/guest().
+# Usage: source scripts/phone-guest-lib.sh  (requires ANDROID_SERIAL; optional EXTRA_BINDS)
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Shared phone guest helpers (T202), mirror of scripts/tablet-guest-lib.sh. Source this file; the caller

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# MainActivity "Masaüstü" -> DisplayActivity non-black frame + phoc RSS/stability check.
+# Usage: scripts/phone-desktop-check.sh  (env: ANDROID_SERIAL)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T446: MainActivity "Masaüstü" -> DisplayActivity non-black frame + phoc RSS <= 600MB & growth < 50MB/min.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Files app usable on phone: Turkish home dirs, /sdcard links, touch scroll, long-press menu.
+# Usage: scripts/phone-files.sh  (env: SCROLL_FILES; ANDROID_HOME/JAVA_HOME optional)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T254: Files usable on the phone: Turkish home dirs linked to /sdcard, touch scroll, long-press menu.

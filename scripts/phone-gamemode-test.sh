@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# MainActivity menu -> Oyun Modu -> GameLauncherActivity -> Hades -> GameActivity.
+# Usage: scripts/phone-gamemode-test.sh  (env: HADES_EXE required; ANDROID_SERIAL)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T445: MainActivity menu -> Oyun Modu -> GameLauncherActivity -> Hades -> GameActivity.

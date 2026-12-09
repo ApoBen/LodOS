@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Verify GPU workload never stalls SurfaceFlinger/Android UI; compositor auto-restarts if phoc dies.
+# Usage: scripts/phone-gpu-safety.sh  (env: GPU_LOAD_TARGET_S/SKIP_BUILD/SKIP_COMPOSITOR_RESTART/SAFETY_*)
+# Needs: phone gpu
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T453: Verify LodOS GPU workload never stalls SurfaceFlinger or freezes Android UI,

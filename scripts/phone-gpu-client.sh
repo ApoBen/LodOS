@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# GPU (zink/PanVK) Wayland client vs NODRM phoc, zero-copy AHB; glmark2 gpu+sw runs.
+# Usage: scripts/phone-gpu-client.sh  (env: ANDROID_SERIAL; GPU_CLIENT_ENV/GLMARK_BENCH/LODOS_WLR_AHB)
+# Needs: phone gpu
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T316: GPU (zink/PanVK) Wayland client against NODRM phoc (patch 0004 linux-dmabuf v3), zero-copy AHB on.

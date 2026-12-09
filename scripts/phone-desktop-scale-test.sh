@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# phosh desktop scale (520dpi), 1:1 mode==surface and touch accuracy verification.
+# Usage: scripts/phone-desktop-scale-test.sh  (env: ANDROID_SERIAL)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T448: Verify phosh desktop scale (520dpi), 1:1 mode==surface without top black band, and touch accuracy.

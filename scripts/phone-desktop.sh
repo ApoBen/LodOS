@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# phosh nested on Android lodos-wl headless, rendered by pixman.
+# Usage: scripts/phone-desktop.sh  (env: SERIAL/ANDROID_SERIAL, PHONE_DESKTOP_W/H/WAIT)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T043: phosh nested on Android lodos-wl headless, rendered by pixman.

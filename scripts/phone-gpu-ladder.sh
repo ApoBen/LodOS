@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Phone GPU crash ladder (vulkaninfo->vkcube->eglinfo->glmark2) + gdb backtrace of first crash.
+# Usage: scripts/phone-gpu-ladder.sh  (env: ANDROID_SERIAL; LODOS_WLR_AHB/LODOS_AHB_DMAHEAP/PANVK_BUILD)
+# Needs: phone gpu
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T340: Phone GPU crash ladder (vulkaninfo -> vkcube -> vkcube sw-WSI -> eglinfo zink -> glmark2)

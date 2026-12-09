@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Desktop boot -> Game Center (GTK4/libadwaita) -> bridge -> Hades in GameActivity.
+# Usage: scripts/phone-gamecenter-test.sh  (env: HADES_EXE required; ANDROID_SERIAL)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T447: Direct desktop boot -> Game Center (GTK4/libadwaita) in phosh -> bridge -> Hades in GameActivity.

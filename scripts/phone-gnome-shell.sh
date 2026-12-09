@@ -1,4 +1,7 @@
 #!/bin/bash
+# Real GNOME Shell session on the phone (rootful Xwayland on phoc + gnome-shell --nested).
+# Usage: scripts/phone-gnome-shell.sh  (no args; prints CRASH/ALIVE/JS_ERRORS)
+# Needs: phone
 # T248: real GNOME Shell session on the phone (rootful Xwayland on phoc + gnome-shell --nested).
 # Prints CRASH=0|1, GNOME_SHELL_ALIVE=1|0, OVERVIEW_JS_ERRORS=<n>; saves docs/screens/T248-phone-gnome-shell.png.
 set -u; export LC_ALL=C

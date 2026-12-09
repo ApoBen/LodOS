@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Run Debian's wl_shm demo in the app-uid proot guest and capture the SurfaceView.
+# Usage: scripts/phone-guest-display-test.sh  (env: SERIAL/ANDROID_SERIAL)
+# Needs: phone
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T028: run Debian's wl_shm demo through the app-uid proot guest and capture the SurfaceView.
