@@ -496,6 +496,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 09:50 review(headless): done ok T525,T527,T529-T536 (accept PASS, commits touch only tools/test files+task md). doing T526,T535,T537. blocked kept: T368 (D42 parked; T514 VERDICT=hypothesis only, opt-in backend -> no requeue), T166 (phone, needs strong implementer), T389/T417/T464 (user). Todo PC-only 24 (T538-T561, free) + phone T449-T509 wait for phone (away till ~19:00). No new tasks needed.
 - 12-09 09:45 coord: USER: keep router/gemini on. Throttle on qwen/lodos auto-removed when GTA setup (pid 3292359) exits (unit lodos-unthrottle-after-setup deletes /run user.control drop-ins + daemon-reload). EVENING phone tasks: verify/review with Haiku or Sonnet (user).
 - 12-09 08:45 coord: user away till ~19:00, PC CPU 100% by user's own work -> LodOS throttled (runtime: lodos.service CPUWeight=10 IOWeight=10 CPUQuota=200% MemoryHigh=4G (no Max); llama-qwen4 CPUWeight=10 CPUQuota=400% MemoryHigh=10G (no Max). USER: no OOM kill anywhere (no oomd, no MemoryMax) - throttle only). Queued T539-T561 (PC-only, free). REVIEWER: until 19:00 refill only PC-only free local:yes tasks, NO gradle/heavy builds; keep runner busy.
 - 12-09 07:45 coord: phone away till ~19:00 -> queued T528-T538 PC-only (qwen). T520 done (accept bare PASS fixed). NO_SHUTDOWN until 19:00 (user reverted; systemd-run timer lodos-noshutdown-off removes it).
