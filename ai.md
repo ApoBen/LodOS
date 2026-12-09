@@ -465,6 +465,7 @@ P5 generalize + github + CI
 [ ] T515 tawc doc 2 kırık link (free, PC) | [ ] T516 lodos-init+unix2abstract clippy -D warnings (free, PC) | [ ] T517 license-audit.py unittest | [ ] T518 pe-chpe.py unittest | [ ] T519 vk-gap.py unittest (all free PC, local:yes; keeps qwen busy)
 [ ] T520 steam-closure.py unittest (PC, free; reopened max5: accept line5 `PASS`->`echo PASS`) | [x] T521 vendor-closure unittest | [x] T522 strace-gaps unittest | [x] T523 lodos-audio+relay clippy | [x] T524 lodos-rootfs+wine-launcher clippy (no-op, already clean)
 [ ] T528-T537 unittest: check-patch-docs, check-strings, make-driver-index, ppm2png, embed_spv, bwrap-spawner, gamecenter schema/store/covers/bridge | [ ] T538 lodos-wl clippy -D warnings (all PC, free, local:yes; keeps qwen busy till phone ~19:00)
+[ ] T539-T544 native crate +tests (audio, rootfs, wine-launcher, audio-relay, init x2) | [ ] T545-T552 native crate README.md x8 | [ ] T553-T561 scripts/*.sh header comment (purpose/Usage/Needs) 9 batches; all PC free local:yes, no gradle
 [ ] T525 tools/wlctl.py unittest w/ fake socket (PC, free) | [ ] T526 check-arch-paths.py + fix docs/ARCHITECTURE.md stale paths (PC, free) | [ ] T527 check-patches.sh fixture tests (PC, free)
 
 ## OPEN (need user)
@@ -495,6 +496,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 08:45 coord: user away till ~19:00, PC CPU 100% by user's own work -> LodOS throttled (runtime: lodos.service CPUWeight=10 IOWeight=10 CPUQuota=200% MemoryHigh=6G; llama-qwen4 CPUWeight=10 CPUQuota=400%). Queued T539-T561 (PC-only, free). REVIEWER: until 19:00 refill only PC-only free local:yes tasks, NO gradle/heavy builds; keep runner busy.
 - 12-09 07:45 coord: phone away till ~19:00 -> queued T528-T538 PC-only (qwen). T520 done (accept bare PASS fixed). NO_SHUTDOWN until 19:00 (user reverted; systemd-run timer lodos-noshutdown-off removes it).
 - 12-09 15:xx review: done ok T521-T524 (accept PASS; T524 no-op clippy already clean). T520 blocked by accept typo (`PASS` line5) -> reopened max5 w/ REVIEW recipe. Queued PC-only free T525 wlctl test, T526 check-arch-paths+doc fix, T527 check-patches fixture test (0 todo non-phone before; 28 todo all phone-gated). Clippy for all cargo crates now covered except lodos-wl (R100, deliberate). Not committed.
 - 12-09 review: T511,T515-T519 done (spot-checked; T516 a2 accept fix = pipefail/SIGPIPE only, ok). Blocked T368/T369/T389/T409 already parked (no blind retry). Queued PC-only T520-T524 (local, free) since 0 needs_phone:no todo existed. Runnable phone: T483,T500,T506-T509; rest wait on T469 (user)/T464 (user).
