@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Smoke test launching apps from phosh grid (T050)
+# Usage: [ctl W H outdir run] (called by pc-desktop.sh apps)
+# Needs: pc (guest phosh)
 # T050 app smoke driver, called by `pc-desktop.sh apps` once phosh (init-phosh boot) is up. args: ctl W H outdir run
 # Input via lodos-wl ctl (tools/wlctl.py). App window state via guest `wlrctl toplevel` (wlr-foreign-toplevel on
 # phoc's wayland-0): lodos-wl only sees phoc's single nested-output toplevel (ctl `toplevels` == 1), not app windows.

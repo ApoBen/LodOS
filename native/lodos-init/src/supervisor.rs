@@ -1509,6 +1509,242 @@ mod restart_tests {
         }
     }
 
+    fn unit_with_exec(name: &str) -> UnitFile {
+        let mut u = make_unit(name, &[], &[]);
+        u.service.exec_start.push(ExecCommand {
+            program: "/bin/true".to_string(),
+            args: vec![],
+            ignore_failure: false,
+        });
+        u
+    }
+
+    #[test]
+    fn decode_wait_status_exit_and_signal() {
+        // normal exit with code
+        assert_eq!(decode_wait_status(3 << 8), (Some(3), None));
+        // terminated by SIGKILL (9)
+        assert_eq!(decode_wait_status(9), (None, Some(9)));
+        // terminated by SIGSEGV (11)
+        assert_eq!(decode_wait_status(11), (None, Some(11)));
+        // stopped (not exited, not signaled) -> neither
+        assert_eq!(decode_wait_status(0x7f), (None, None));
+    }
+
+    #[test]
+    fn pid_alive_self_true_missing_false() {
+        assert!(pid_alive(std::process::id()));
+        // a freshly spawned child exists
+        let child = Command::new("/bin/true").spawn().unwrap();
+        let pid = child.id();
+        assert!(pid_alive(pid));
+        // after reaping, the pid is gone (ESRCH -> false)
+        let mut child = child;
+        let _ = child.wait();
+        assert!(!pid_alive(pid));
+    }
+
+    #[test]
+    fn default_for_root_paths() {
+        let root = Path::new("/");
+        let cfg = SupervisorConfig::default_for_root(root);
+        assert_eq!(cfg.socket_path, PathBuf::from(DEFAULT_SOCKET_PATH));
+        assert_eq!(cfg.log_path, PathBuf::from("/var/log/lodos-init.log"));
+
+        let cfg2 = SupervisorConfig::default_for_root("/tmp/lodos-root");
+        assert_eq!(cfg2.socket_path, PathBuf::from("/tmp/lodos-root/run/lodos-init.sock"));
+        assert_eq!(cfg2.log_path, PathBuf::from("/tmp/lodos-root/var/log/lodos-init.log"));
+    }
+
+    #[test]
+    fn resolve_root_path_prefers_existing_under_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("run")).unwrap();
+        let unit = unit_with_exec("a.service");
+        let sup = Supervisor {
+            config: SupervisorConfig {
+                root: root.to_path_buf(),
+                ..SupervisorConfig::default_for_root("/")
+            },
+            units: BTreeMap::new(),
+            states: BTreeMap::new(),
+            started_history: Vec::new(),
+            logger: Logger::noop(),
+            shutting_down: false,
+            reaped_orphans: 0,
+        };
+        // existing file under root is resolved to the root-joined path
+        assert_eq!(
+            sup.resolve_root_path("/run/lodos-init.sock"),
+            root.join("run/lodos-init.sock")
+        );
+        // non-existent absolute path falls back to root-joined path
+        assert_eq!(
+            sup.resolve_root_path("/etc/missing-unit"),
+            root.join("etc/missing-unit")
+        );
+        // real host path that exists stays as-is
+        assert_eq!(sup.resolve_root_path("/etc/hostname"), PathBuf::from("/etc/hostname"));
+        let _ = unit;
+    }
+
+    #[test]
+    fn resolve_workdir_missing_required_or_optional() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let sup = Supervisor {
+            config: SupervisorConfig {
+                root: root.to_path_buf(),
+                ..SupervisorConfig::default_for_root("/")
+            },
+            units: BTreeMap::new(),
+            states: BTreeMap::new(),
+            started_history: Vec::new(),
+            logger: Logger::noop(),
+            shutting_down: false,
+            reaped_orphans: 0,
+        };
+        let mut unit = unit_with_exec("a.service");
+        unit.service.working_directory = None;
+        assert_eq!(sup.resolve_workdir(&unit).unwrap(), None);
+
+        unit.service.working_directory = Some(crate::unit::WorkDirSpec {
+            path: root.join("no-such-dir").to_string_lossy().into_owned(),
+            optional: false,
+        });
+        assert!(sup.resolve_workdir(&unit).is_err());
+
+        unit.service.working_directory = Some(crate::unit::WorkDirSpec {
+            path: root.join("no-such-dir").to_string_lossy().into_owned(),
+            optional: true,
+        });
+        assert_eq!(sup.resolve_workdir(&unit).unwrap(), None);
+
+        std::fs::create_dir_all(root.join("wd")).unwrap();
+        unit.service.working_directory = Some(crate::unit::WorkDirSpec {
+            path: root.join("wd").to_string_lossy().into_owned(),
+            optional: false,
+        });
+        assert_eq!(
+            sup.resolve_workdir(&unit).unwrap(),
+            Some(root.join("wd"))
+        );
+    }
+
+    #[test]
+    fn read_pid_file_parses_trimmed_number() {
+        let dir = tempfile::tempdir().unwrap();
+        let pid_path = dir.path().join("pid");
+        std::fs::write(&pid_path, " 4242 \n").unwrap();
+        let sup = Supervisor {
+            config: SupervisorConfig {
+                root: dir.path().to_path_buf(),
+                ..SupervisorConfig::default_for_root("/")
+            },
+            units: BTreeMap::new(),
+            states: BTreeMap::new(),
+            started_history: Vec::new(),
+            logger: Logger::noop(),
+            shutting_down: false,
+            reaped_orphans: 0,
+        };
+        assert_eq!(sup.read_pid_file(&pid_path.to_string_lossy()), Some(4242));
+        assert_eq!(sup.read_pid_file("/nonexistent/pid/file"), None);
+        std::fs::write(&pid_path, "not-a-pid\n").unwrap();
+        assert_eq!(sup.read_pid_file(&pid_path.to_string_lossy()), None);
+    }
+
+    #[test]
+    fn build_env_file_and_inline_overrides() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::write(root.join("env1"), "FOO=bar\nexport BAZ=qux\n").unwrap();
+        let sup = Supervisor {
+            config: SupervisorConfig {
+                root: root.to_path_buf(),
+                ..SupervisorConfig::default_for_root("/")
+            },
+            units: BTreeMap::new(),
+            states: BTreeMap::new(),
+            started_history: Vec::new(),
+            logger: Logger::noop(),
+            shutting_down: false,
+            reaped_orphans: 0,
+        };
+        let mut unit = unit_with_exec("a.service");
+        unit.service.environment_files.push(crate::unit::EnvFileSpec {
+            path: "/env1".to_string(),
+            optional: false,
+        });
+        unit.service.environment.push(("BAZ".to_string(), "overridden".to_string()));
+        let env = sup.build_env(&unit).unwrap();
+        let map: std::collections::HashMap<String, String> = env.into_iter().collect();
+        assert_eq!(map.get("FOO").map(|s| s.as_str()), Some("bar"));
+        assert_eq!(map.get("BAZ").map(|s| s.as_str()), Some("overridden"));
+
+        // missing non-optional env file is an error; optional is tolerated
+        let mut unit2 = unit_with_exec("b.service");
+        unit2.service.environment_files.push(crate::unit::EnvFileSpec {
+            path: "/missing-env".to_string(),
+            optional: false,
+        });
+        assert!(sup.build_env(&unit2).is_err());
+        unit2.service.environment_files.clear();
+        unit2.service.environment_files.push(crate::unit::EnvFileSpec {
+            path: "/missing-env".to_string(),
+            optional: true,
+        });
+        assert!(sup.build_env(&unit2).is_ok());
+    }
+
+    #[test]
+    fn reload_units_discovers_and_prunes_state() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let svc_dir = root.join("etc/systemd/system");
+        std::fs::create_dir_all(&svc_dir).unwrap();
+        std::fs::write(
+            svc_dir.join("alpha.service"),
+            "[Service]\nExecStart=/bin/true\n",
+        )
+        .unwrap();
+        let mut sup = Supervisor {
+            config: SupervisorConfig {
+                root: root.to_path_buf(),
+                bootstrap: BootstrapMode::None,
+                ..SupervisorConfig::default_for_root("/")
+            },
+            units: BTreeMap::new(),
+            states: BTreeMap::new(),
+            started_history: Vec::new(),
+            logger: Logger::noop(),
+            shutting_down: false,
+            reaped_orphans: 0,
+        };
+        sup.reload_units();
+        assert!(sup.units.contains_key("alpha.service"));
+        assert!(sup.states.contains_key("alpha.service"));
+
+        // remove the unit file; inactive state must be pruned on reload
+        std::fs::remove_file(svc_dir.join("alpha.service")).unwrap();
+        sup.reload_units();
+        assert!(!sup.units.contains_key("alpha.service"));
+        assert!(!sup.states.contains_key("alpha.service"));
+    }
+
+    #[test]
+    fn unit_dependencies_ready_unknown_required_is_ok() {
+        let units: BTreeMap<String, UnitFile> = BTreeMap::new();
+        let states: BTreeMap<String, UnitRuntime> = BTreeMap::new();
+        let u = make_unit("x.service", &["missing.service"], &[]);
+        let mut units2 = BTreeMap::new();
+        units2.insert("x.service".into(), u);
+        assert!(unit_dependencies_ready(&units2, &states, "x.service"));
+        // unknown unit itself is considered ready
+        assert!(unit_dependencies_ready(&units, &states, "unknown.service"));
+    }
+
     #[test]
     fn dependent_restart_waits_for_required_compositor() {
         let mut units = BTreeMap::new();

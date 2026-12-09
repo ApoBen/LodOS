@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Test phoc GLES2/Zink rendering with patched wlroots (T091)
+# Usage: bash scripts/pc-phoc-gles.sh [PHOC_RENDERER=gles2|zink|pixman]
+# Needs: pc (guest phosh), gpu (host Vulkan ICD for Zink)
 # T091: phoc GLES2/Zink rendering through patched wlroots and SHM readback.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"

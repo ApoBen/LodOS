@@ -71,3 +71,81 @@ impl Logger {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_creates_dirs_and_appends_level_prefixed_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("nested/dir/init.log");
+        let mut logger = Logger::open(&log, false).unwrap();
+        logger.info("hello");
+        logger.warn("careful");
+        logger.error("boom");
+        drop(logger);
+        let content = fs::read_to_string(&log).unwrap();
+        let lines: Vec<&str> = content.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].ends_with("] [INFO] hello"));
+        assert!(lines[1].ends_with("] [WARN] careful"));
+        assert!(lines[2].ends_with("] [ERROR] boom"));
+        // timestamp prefix: [secs.millis]
+        for l in &lines {
+            let rest = l.trim_start_matches('[');
+            let end = rest.find(']').unwrap();
+            let stamp = &rest[..end];
+            let (secs, millis) = stamp.split_once('.').unwrap();
+            assert!(secs.parse::<u64>().unwrap() > 1_600_000_000);
+            assert!(millis.len() == 3 && millis.chars().all(|c| c.is_ascii_digit()));
+        }
+    }
+
+    #[test]
+    fn open_is_append_across_instances() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("init.log");
+        {
+            let mut logger = Logger::open(&log, false).unwrap();
+            logger.info("first");
+        }
+        {
+            let mut logger = Logger::open(&log, false).unwrap();
+            logger.info("second");
+        }
+        let content = fs::read_to_string(&log).unwrap();
+        assert!(content.contains("first"));
+        assert!(content.contains("second"));
+        assert_eq!(content.lines().count(), 2);
+    }
+
+    #[test]
+    fn noop_logger_writes_nowhere_and_path_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("init.log");
+        let mut logger = Logger::noop();
+        assert!(logger.path().as_os_str().is_empty());
+        logger.info("dropped");
+        logger.warn("dropped");
+        logger.error("dropped");
+        assert!(!log.exists());
+    }
+
+    #[test]
+    fn path_returns_configured_path() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("sub/init.log");
+        let logger = Logger::open(&log, false).unwrap();
+        assert_eq!(logger.path(), log);
+    }
+
+    #[test]
+    fn open_missing_parent_creates_all_levels() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("a/b/c/d/init.log");
+        let logger = Logger::open(&log, false).unwrap();
+        assert_eq!(logger.path(), log);
+        assert!(log.parent().unwrap().is_dir());
+    }
+}

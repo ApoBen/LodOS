@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Test squeekboard on phosh (T147)
+# Usage: [ctl W H outdir run] (called by pc-desktop.sh)
+# Needs: pc (guest phosh)
 # T147 PC squeekboard smoke driver. Args: ctl W H outdir run
 set -euo pipefail
 CTL=$1; W=$2; H=$3; OUT=$4; RUN=$5

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Build patched Mesa inside PC guest (requires repo bind-mount)
+# Usage: Invoked inside pc-guest.sh run with $ROOT bind-mounted
+# Needs: pc (guest build tools)
 # Invoked inside build/pc-rootfs with the repository bind-mounted at its host path.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)

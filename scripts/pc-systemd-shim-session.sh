@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Test phosh session with systemd1 shim installed (T308)
+# Usage: bash scripts/pc-systemd-shim-session.sh
+# Needs: pc (guest phosh), net (optional for dbus activation)
 # T308: phosh session on the PC guest with the systemd1 shim installed the way SystemdUserShim.kt installs it
 # (static x86_64 musl build, dbus-activated org.freedesktop.systemd1 service). Runs the existing
 # scripts/pc-desktop.sh shim-phosh mode (lodos-wl headless + nested phoc + phosh), with shim DEBUG logging

@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Test phosh capture plus GPU Zink probe through bridge (T073)
+# Usage: bash scripts/pc-phosh-gpu.sh [HOST_ICD=/path/to/intel_icd.json]
+# Needs: pc (guest phosh), gpu (host Vulkan ICD)
 # T073: phosh capture plus a Wayland Zink -> LodOS ICD GPU probe.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"

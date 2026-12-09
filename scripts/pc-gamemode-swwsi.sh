@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Test Mesa software WSI on no-MIT-SHM X with retained GPU rendering (T423)
+# Usage: DISPLAY=:77 MESA_VK_WSI_DEBUG=sw vkcube --wsi xcb --c 300
+# Needs: pc (guest X), gpu (host Vulkan)
 # T423: prove host Mesa software WSI presents on no-MIT-SHM X while retaining GPU rendering.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

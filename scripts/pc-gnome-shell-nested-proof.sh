@@ -1,5 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Run gnome-shell --nested for T247 coord proof (requires system dbus, elogind, Xwayland)
+# Usage: Run inside pc-guest.sh run sh /tmp/gs-nested-test.sh
+# Needs: pc (guest dbus, elogind, Xwayland), gnome-shell
 # T247 coord proof (runs INSIDE pc guest: scripts/pc-guest.sh run sh /tmp/gs-nested-test.sh): system dbus + elogind + rootful Xwayland + gnome-shell --nested
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/host-xdg}
 L=/tmp/gsn; mkdir -p $L /run/dbus /var/lib/dbus; rm -f /run/dbus/pid /run/dbus/system_bus_socket

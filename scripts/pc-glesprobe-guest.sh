@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Probe GLES upload via guest Zink and host ICD through bridge (T139)
+# Usage: Run as part of T139 probe script, prints test results
+# Needs: pc (guest Zink), gpu (host ICD)
 # T139: run the GLES upload probe through guest Zink and the LodOS Vulkan bridge.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); cd "$ROOT"

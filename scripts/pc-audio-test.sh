@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Test guest pulseaudio -> host lodos-audio relay (T049)
+# Usage: bash scripts/pc-audio-test.sh [RELAY_MODE=native|socat]
+# Needs: pc (guest pulseaudio)
 # T049 S5 audio spike (PC): guest pulseaudio module-pipe-sink (FIFO) -> static relay -> host unix socket
 # -> native/lodos-audio (WavBackend) -> build/T049.wav. Prints `AUDIO ok bytes=N`.
 set -euo pipefail
