@@ -4,6 +4,10 @@ from pathlib import Path
 import re
 import shutil
 
+if __name__ != "__main__":
+    # Only run main logic when script is executed, not when imported
+    raise SystemExit
+
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ROOT / "build/research/gamenative-src/app/src/main/java"
 DEST = ROOT / "android/winlator/src/main/java"
