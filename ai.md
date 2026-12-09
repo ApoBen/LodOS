@@ -496,6 +496,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 09:45 coord: USER: keep router/gemini on. Throttle on qwen/lodos auto-removed when GTA setup (pid 3292359) exits (unit lodos-unthrottle-after-setup deletes /run user.control drop-ins + daemon-reload). EVENING phone tasks: verify/review with Haiku or Sonnet (user).
 - 12-09 08:45 coord: user away till ~19:00, PC CPU 100% by user's own work -> LodOS throttled (runtime: lodos.service CPUWeight=10 IOWeight=10 CPUQuota=200% MemoryHigh=4G (no Max); llama-qwen4 CPUWeight=10 CPUQuota=400% MemoryHigh=10G (no Max). USER: no OOM kill anywhere (no oomd, no MemoryMax) - throttle only). Queued T539-T561 (PC-only, free). REVIEWER: until 19:00 refill only PC-only free local:yes tasks, NO gradle/heavy builds; keep runner busy.
 - 12-09 07:45 coord: phone away till ~19:00 -> queued T528-T538 PC-only (qwen). T520 done (accept bare PASS fixed). NO_SHUTDOWN until 19:00 (user reverted; systemd-run timer lodos-noshutdown-off removes it).
 - 12-09 15:xx review: done ok T521-T524 (accept PASS; T524 no-op clippy already clean). T520 blocked by accept typo (`PASS` line5) -> reopened max5 w/ REVIEW recipe. Queued PC-only free T525 wlctl test, T526 check-arch-paths+doc fix, T527 check-patches fixture test (0 todo non-phone before; 28 todo all phone-gated). Clippy for all cargo crates now covered except lodos-wl (R100, deliberate). Not committed.
