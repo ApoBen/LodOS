@@ -468,6 +468,7 @@ P5 generalize + github + CI
 [ ] T520 steam-closure.py unittest (PC, free; reopened max5: accept line5 `PASS`->`echo PASS`) | [x] T521 vendor-closure unittest | [x] T522 strace-gaps unittest | [x] T523 lodos-audio+relay clippy | [x] T524 lodos-rootfs+wine-launcher clippy (no-op, already clean)
 [ ] T528-T537 unittest: check-patch-docs, check-strings, make-driver-index, ppm2png, embed_spv, bwrap-spawner, gamecenter schema/store/covers/bridge | [ ] T538 lodos-wl clippy -D warnings (all PC, free, local:yes; keeps qwen busy till phone ~19:00)
 [ ] T539-T544 native crate +tests (audio, rootfs, wine-launcher, audio-relay, init x2) | [ ] T545-T552 native crate README.md x8 | [ ] T553-T561 scripts/*.sh header comment (purpose/Usage/Needs) 9 batches; all PC free local:yes, no gradle
+[ ] T563-T564 lodos-init/lodos-ime +tests | [ ] T565 rpcgen.py unittest | [ ] T566-T570 .sh header comments (5 batches); PC free local:yes (user late, keep qwen busy)
 [ ] T525 tools/wlctl.py unittest w/ fake socket (PC, free) | [ ] T526 check-arch-paths.py + fix docs/ARCHITECTURE.md stale paths (PC, free) | [ ] T527 check-patches.sh fixture tests (PC, free)
 
 [ ] T562 PHONE T389 diagnosis: per-stage frame ms during app scroll (phone, agy) -> T389 deps; no fix yet
@@ -506,6 +507,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 20:25 coord: user late -> NO_SHUTDOWN back (no timer; remove when user returns). Spot-check qwen work T533/T540/T546/T557: good quality (real traversal/NUL tests, accurate README, truthful headers); nit: runner commits swept other lanes' WIP files (T526 check-arch-paths.py in T533/T540 commits). Queued T563-T570. pcdisplay false-positive: task_res greps phosh/wayland in task text -> header tasks serialized (left as is).
 - 12-09 review(headless): blocked->hold T409(superseded T439/440) T368 T369 T166 T091 T093 T116; T389 split->T562 diag (phone) then requeue; 17 todo haiku->codex; queue ok (5 PC free + phone T469/T500/T501/T506/T507/T509). opencode free quota off 4h (runner). No done tasks needed reopen (T538-T556 accept-pass).
 - 12-09 16:05 review(headless): done ok T526,T541,T543-T546 (accept PASS, spot-checked). T469 REVIEW: accept fails on COLORS_OK=0 (no known-colour test) -> recipe added, no blind retry; phone-gated (user evening). Queue: 14 PC-only free todo (T548-T561) + 4 doing (T538,T539,T542,T547) = Qwen/free busy; no new tasks needed. Blocked kept: T089/T091/T093/T116 (GPU, carbon 5-7x), T166 (phone), T368/T369 (REVIEW), T389 (user accepted ~50fps), T409 (retired).
 - 12-09 14:45 coord: qwen slow on Rust tasks (T539 a1: 68 tool calls, 10 full cargo outputs -> ctx 65k full, gen 15->4 tok/s, "Prompt is too long"). Added rule 8 to orch/qwen-prompt.md (cut cargo output, batch fixes, max 4 runs).
