@@ -371,4 +371,69 @@ mod tests {
         assert!(msg.contains("client bytes=4") && msg.contains("disk full"), "got: {msg}");
         let _ = std::fs::remove_dir_all(&d);
     }
+
+    #[test]
+    fn wav_header_stereo_fields() {
+        let h = wav_header(48000, 2, 4);
+        assert_eq!(&h[8..12], b"WAVE");
+        assert_eq!(&h[12..16], b"fmt ");
+        assert_eq!(&h[16..20], 16u32.to_le_bytes());
+        assert_eq!(u16::from_le_bytes([h[22], h[23]]), 2);
+        assert_eq!(u32::from_le_bytes(h[28..32].try_into().unwrap()), 48000 * 4); // byte rate
+        assert_eq!(u16::from_le_bytes([h[32], h[33]]), 4); // block align
+        assert_eq!(&h[36..40], b"data");
+        assert_eq!(u32::from_le_bytes(h[4..8].try_into().unwrap()), 36 + 4); // RIFF size
+        assert_eq!(u32::from_le_bytes(h[40..44].try_into().unwrap()), 4);
+    }
+
+    #[test]
+    fn wav_backend_trims_leading_silence_on_frame_boundary() {
+        let d = test_dir("wav-trim");
+        let p = d.join("trim.wav");
+        let mut w = WavBackend::new(&p).trim_leading_silence(true);
+        w.open(48000, 2).unwrap();
+        // 3 silent frames, then first non-silent frame starting mid-chunk
+        w.write(&[0, 0, 0, 0, 0, 0]).unwrap();
+        assert_eq!(w.data_bytes(), 0);
+        // chunk with silence + sound: trim aligns to frame boundary (i/ch*ch)
+        w.write(&[0, 0, 0, 0, 0, 0, 7, 0]).unwrap();
+        assert_eq!(w.data_bytes(), 4);
+        w.close().unwrap();
+        let bytes = std::fs::read(&p).unwrap();
+        assert_eq!(bytes.len(), 44 + 4);
+        // after start, silence is no longer trimmed
+        w.close().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn frame_assembler_multichannel_carries_partial_frames() {
+        let mut a = FrameAssembler::new(2); // 4-byte frames
+        assert_eq!(a.push(&[1, 0, 2, 0]), vec![1, 2]); // whole frame
+        assert_eq!(a.pending_bytes(), 0);
+        assert!(a.push(&[3u8]).is_empty()); // odd byte held, no frame yet
+        assert_eq!(a.pending_bytes(), 1);
+        assert_eq!(a.push(&[0u8]), vec![3i16]); // completes the carried frame
+        assert_eq!(a.pending_bytes(), 0);
+        a.reset();
+        assert_eq!(a.pending_bytes(), 0);
+    }
+
+    #[test]
+    fn wav_backend_header_patched_on_disk_and_started_survives() {
+        let d = test_dir("wav-patch");
+        let p = d.join("p.wav");
+        let mut w = WavBackend::new(&p).trim_leading_silence(true);
+        w.open(48000, 2).unwrap();
+        w.write(&[0, 0, 0, 0]).unwrap(); // all silent, started stays false
+        w.write(&[0, 0, 5, 0]).unwrap(); // trims all leading silent frames
+        w.write(&[0, 0, 0, 0]).unwrap(); // started: no trim
+        w.close().unwrap();
+        assert_eq!(w.data_bytes(), 8);
+        let bytes = std::fs::read(&p).unwrap();
+        assert_eq!(bytes.len(), 44 + 8);
+        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 8);
+        assert_eq!(&bytes[44..], &[5, 0, 0, 0, 0, 0, 0, 0]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
