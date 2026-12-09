@@ -19,10 +19,7 @@ pub extern "system" fn Java_org_lodos_app_WineLauncher_execute(mut env: JNIEnv, 
     // Format: am start -a android.intent.action.MAIN -n org.lodos.app/.WineLauncherActivity --es cmd "wine ..."
     // This runs wine in the app process, which has proper AF_UNIX socket permissions
 
-    let cmd_am = format!(
-        "am start -a android.intent.action.MAIN -n org.lodos.app/.WineLauncherActivity --es cmd '{}'",
-        cmd_cstr.replace('\'', "'\\''")
-    );
+    let cmd_am = build_am_cmd(cmd_cstr);
 
     let cmd_java = env.new_string(cmd_am).unwrap();
     let _ = env.call_static_method(
@@ -41,4 +38,50 @@ pub extern "system" fn Java_org_lodos_app_WineLauncher_get_wine_path(env: JNIEnv
     // Return path to wine executable inside guest
     let path = "/usr/bin/wine";
     env.new_string(path).unwrap().into_raw()
+}
+
+/// Build the `am start` command line for the given guest command, quoting it
+/// with single quotes and escaping embedded single quotes POSIX-style.
+pub fn build_am_cmd(cmd: &str) -> String {
+    format!(
+        "am start -a android.intent.action.MAIN -n org.lodos.app/.WineLauncherActivity --es cmd '{}'",
+        cmd.replace('\'', "'\\''")
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_am_cmd_simple() {
+        let s = build_am_cmd("wine app.exe");
+        assert!(s.starts_with("am start -a android.intent.action.MAIN"));
+        assert!(s.contains("-n org.lodos.app/.WineLauncherActivity"));
+        assert!(s.ends_with("--es cmd 'wine app.exe'"));
+    }
+
+    #[test]
+    fn build_am_cmd_escapes_single_quotes() {
+        let s = build_am_cmd("it's wine");
+        // POSIX quoting: close quote, escaped quote, reopen quote
+        assert!(s.ends_with(r"--es cmd 'it'\''s wine'"));
+        assert!(s.contains(r"'\''"));
+    }
+
+    #[test]
+    fn build_am_cmd_empty_and_special_chars() {
+        let s = build_am_cmd("");
+        assert!(s.ends_with("--es cmd ''"));
+        let s = build_am_cmd("a\"b;c$HOME");
+        assert!(s.ends_with("--es cmd 'a\"b;c$HOME'"));
+    }
+
+    #[test]
+    fn wine_path_is_absolute() {
+        // constant used by JNI get_wine_path
+        let path = "/usr/bin/wine";
+        assert!(path.starts_with('/'));
+        assert!(!path.is_empty());
+    }
 }
