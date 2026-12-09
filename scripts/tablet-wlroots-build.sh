@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T165: build patched wlroots 0.18.2 (LODOS no-DRM GLES/SHM readback patch) natively for aarch64
-# inside the tablet guest (Debian trixie arm64 proot). Same upstream commit, meson options and
-# full ABI (drm, libinput, xwayland, gles2+vulkan) as the PC build (scripts/pc-build-wlroots-nodrm-guest.sh,
-# T090/T096). Installs to /opt/wlr-lodos inside the guest rootfs. Idempotent via /opt/wlr-lodos/PATCH_SHA.
-# Prints WLR_LIB=... and WLR_EXPORTS=... on success. Uses TABLET_SERIAL only (never the phone serial).
-set -euo pipefail
-source "$(dirname "$0")/tablet-guest-lib.sh"
+# Build patched wlroots 0.18.2 (LODOS no-DRM patch) for aarch64 in tablet guest
+# Usage: ./tablet-wlroots-build.sh (builds libwlroots-0.18.so, prints WLR_LIB and WLR_EXPORTS)
+# Needs: tablet, adb, TABLET_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian, wlroots source
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Build patched wlroots 0.18.2 (LODOS no-DRM patch) for aarch64 in tablet guest
+# Usage: ./tablet-wlroots-build.sh (builds libwlroots-0.18.so, prints WLR_LIB and WLR_EXPORTS)
+# Needs: tablet, adb, TABLET_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian, wlroots source
 
 WLR_REPO=$ROOT/build/wlroots-src            # pinned upstream 0.18.2 checkout (T090/T096)
 WLR_REF=cda69b696d65a53d5d5e75dfed059a3803e0d700

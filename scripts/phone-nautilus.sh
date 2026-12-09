@@ -1,19 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T395: launch Nautilus by command inside the real app session and capture
-# renderer/driver/compositor evidence for the T382 a4 black display.
-set -euo pipefail
-export LC_ALL=C
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
-source orch/env.sh
-ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=( -s "$ANDROID_SERIAL" )
-PKG=org.lodos.app
-OUT="$ROOT/build/t395"
-PNG=docs/screens/T395-nautilus.png
-mkdir -p "$OUT" docs/screens
-find "$OUT" -mindepth 1 -maxdepth 1 ! -name panvk -exec rm -rf {} +
+# Launch Nautilus in real app session, test ngl/cairo renderers, capture screenshots
+# Usage: ./phone-nautilus.sh (runs Nautilus, measures RENDERER, produces PNG and logs)
+# Needs: phone, adb, ADB_SERIAL environment, real app session with phosh running
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Launch Nautilus in real app session, test ngl/cairo renderers, capture screenshots
+# Usage: ./phone-nautilus.sh (runs Nautilus, measures RENDERER, produces PNG and logs)
+# Needs: phone, adb, ADB_SERIAL environment, real app session with phosh running
 
 cleanup() {
   set +e

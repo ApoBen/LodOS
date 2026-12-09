@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# Run the glesprobe GLES test in Debian arm64 proot on the tablet via Mesa zink
-# over the glibc Turnip Vulkan ICD (direct KGSL, no vk-bridge).
-set -euo pipefail
-source "$(dirname "$0")/tablet-guest-lib.sh"
-lodos_guest_prepare
-"${ADB[@]}" push tools/glesprobe/glesprobe.c "$RFS/tmp/glesprobe.c" >/dev/null
+# Run GLES probe in tablet guest via Mesa zink over glibc Turnip Vulkan ICD
+# Usage: ./tablet-guest-zink.sh (runs glesprobe, optionally --bench 600, updates $DOC)
+# Needs: tablet, adb, TABLET_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Run GLES probe in tablet guest via Mesa zink over glibc Turnip Vulkan ICD
+# Usage: ./tablet-guest-zink.sh (runs glesprobe, optionally --bench 600, updates $DOC)
+# Needs: tablet, adb, TABLET_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian
 
 # Only install what is missing (T144 already provides gcc/libc6-dev/libvulkan1).
 guest 'export DEBIAN_FRONTEND=noninteractive; need=""; for p in gcc libc6-dev libvulkan1 libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri; do dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"; done; [ -z "$need" ] || { apt-get update -q && apt-get install -y -q --no-install-recommends $need; }'

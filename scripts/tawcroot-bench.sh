@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# T332: Compare tawcroot and proot on a throwaway copy of the PC guest rootfs.
-set -uo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROOT="$ROOT/build/proot/x86_64/proot"
-TAWC="$ROOT/build/tawcroot/x86_64/tawcroot"
-SOURCE="$ROOT/build/pc-rootfs"
-RFS="$ROOT/build/spike-rootfs-T332"
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Benchmark tawcroot vs proot on PC guest rootfs
+# Usage: ./tawcroot-bench.sh (compares exec performance via compat() and time_case() checks)
+# Needs: PC, proot and tawcroot binaries in build/, PC rootfs in build/pc-rootfs/
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Benchmark tawcroot vs proot on PC guest rootfs
+# Usage: ./tawcroot-bench.sh (compares exec performance via compat() and time_case() checks)
+# Needs: PC, proot and tawcroot binaries in build/, PC rootfs in build/pc-rootfs/
 
 for f in "$PROOT" "$TAWC" "$SOURCE/bin/sh"; do
   [ -e "$f" ] || { echo "missing required input: $f" >&2; exit 1; }

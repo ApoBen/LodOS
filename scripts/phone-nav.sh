@@ -1,15 +1,14 @@
-#!/bin/bash
-# T251: build+install LodOS on the phone, drive Android back / edge-band gestures, print KEY=VALUE checks.
-# Touches only org.lodos.app. Screenshots -> docs/screens, scratch -> build/phone-nav.
-set -u; export LC_ALL=C
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT" || exit 1
-[ -f orch/env.sh ] && source orch/env.sh
-export ANDROID_HOME="${ANDROID_HOME:-$HOME/development/android}"
-export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/default}"
-PKG=org.lodos.app
-WORK="$ROOT/build/phone-nav"; mkdir -p "$WORK" docs/screens
-APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Build+install LodOS on phone, test Android back/edge-band gestures
+# Usage: ./phone-nav.sh (builds APK, launches app, taps UI, captures screenshots, prints KEY=VALUE)
+# Needs: phone, adb, ADB_SERIAL environment, gradle available
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Build+install LodOS on phone, test Android back/edge-band gestures
+# Usage: ./phone-nav.sh (builds APK, launches app, taps UI, captures screenshots, prints KEY=VALUE)
+# Needs: phone, adb, ADB_SERIAL environment, gradle available
 
 (cd android && ./gradlew -q :app:assembleDebug) || { echo "BUILD_FAILED"; exit 1; }
 adb install -r "$APK" >/dev/null || { echo "INSTALL_FAILED"; exit 1; }

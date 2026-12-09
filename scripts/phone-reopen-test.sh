@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T463: 20 close/reopen cycles of the desktop DisplayActivity. Prints REOPEN_CYCLES, REOPEN_BLACK (no non-black frame within 15 s), REOPEN_MAX_MS.
-set -euo pipefail
-export LC_ALL=C
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
-PKG=org.lodos.app
-ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=(-s "$ANDROID_SERIAL")
-OUT=$(mktemp -d)
-trap 'rm -rf "$OUT"' EXIT
-LIMIT_MS=15000
+# 20 close/reopen cycles of DisplayActivity, measure reopen time
+# Usage: ./phone-reopen-test.sh (back/home/force-stop/rotate cycles, prints REOPEN_* metrics)
+# Needs: phone, adb, ADB_SERIAL environment, org.lodos.app installed
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# 20 close/reopen cycles of DisplayActivity, measure reopen time
+# Usage: ./phone-reopen-test.sh (back/home/force-stop/rotate cycles, prints REOPEN_* metrics)
+# Needs: phone, adb, ADB_SERIAL environment, org.lodos.app installed
 
 start_desktop() { "${ADB[@]}" shell am start -n "$PKG/.DisplayActivity" --es client session >/dev/null 2>&1 || true; }
 
