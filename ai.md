@@ -463,7 +463,8 @@ P5 generalize + github + CI
 
 [ ] T510 vk-bridge gen.py test_gen.py self-check (PC, free) | [ ] T511 docs/patches broken md links fixed (PC, free) | [ ] T514 RESEARCH tawc Epiphany NO_WINDOW reuse scan (agy, net) -> then requeue T368 | T368/T369 blocked w/ REVIEW (no blind retry)
 [ ] T515 tawc doc 2 kırık link (free, PC) | [ ] T516 lodos-init+unix2abstract clippy -D warnings (free, PC) | [ ] T517 license-audit.py unittest | [ ] T518 pe-chpe.py unittest | [ ] T519 vk-gap.py unittest (all free PC, local:yes; keeps qwen busy)
-[ ] T520 steam-closure.py unittest (PC, free) | [ ] T521 vendor-closure.py unittest, no repo writes (PC, free) | [ ] T522 strace-gaps.py unittest (PC, free) | [ ] T523 lodos-audio+relay clippy -D warnings (PC, free) | [ ] T524 lodos-rootfs+wine-launcher clippy -D warnings (PC, free)
+[ ] T520 steam-closure.py unittest (PC, free; reopened max5: accept line5 `PASS`->`echo PASS`) | [x] T521 vendor-closure unittest | [x] T522 strace-gaps unittest | [x] T523 lodos-audio+relay clippy | [x] T524 lodos-rootfs+wine-launcher clippy (no-op, already clean)
+[ ] T525 tools/wlctl.py unittest w/ fake socket (PC, free) | [ ] T526 check-arch-paths.py + fix docs/ARCHITECTURE.md stale paths (PC, free) | [ ] T527 check-patches.sh fixture tests (PC, free)
 
 ## OPEN (need user)
 - 2026-12-08 USER FAR-FUTURE GOAL (parked, do NOT queue yet): Elden Ring (DX12, user-owned) with performance mods + FSR (OptiScaler-style upscaler/FG) as a showcase. Prereqs in order: Alien: Isolation (DX11) solid on phone -> one DX12 game via vkd3d-proton on PanVK proves DX12 -> lodos-fg/FSR work -> then Elden Ring offline (launch eldenring.exe directly, no EAC).
@@ -493,6 +494,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-09 15:xx review: done ok T521-T524 (accept PASS; T524 no-op clippy already clean). T520 blocked by accept typo (`PASS` line5) -> reopened max5 w/ REVIEW recipe. Queued PC-only free T525 wlctl test, T526 check-arch-paths+doc fix, T527 check-patches fixture test (0 todo non-phone before; 28 todo all phone-gated). Clippy for all cargo crates now covered except lodos-wl (R100, deliberate). Not committed.
 - 12-09 review: T511,T515-T519 done (spot-checked; T516 a2 accept fix = pipefail/SIGPIPE only, ok). Blocked T368/T369/T389/T409 already parked (no blind retry). Queued PC-only T520-T524 (local, free) since 0 needs_phone:no todo existed. Runnable phone: T483,T500,T506-T509; rest wait on T469 (user)/T464 (user).
 - 12-09 coord checkpoint: done ok T493,T494,T497,T502,T503,T514 (accepts PASS, spot-checked). Blocked kept: T409 (RETIRED per note, superseded T439/T440), T389 (user accepted ~50fps, stays blocked), T368 (wait for T514 recipe; tawcroot opt-in parked), T089/091/093/116 GPU/ph=no old. All 28 todo are phone-gated -> queued 5 PC-only free tasks T515-T519 (qwen). Note: tools/check-doc-links found 2 broken links from T514 (fixed by T515).
 - 12-09 coord review: done ok T476,T477,T495-T498 (accepts PASS). Blocked: T089/T091/T093/T116 superseded/GPU-blocked, T368 -> T514 research, T369 parked. +T510,T511 PC free tasks; dropped no-op T512/T513 (already pass). PC-only todo now 6 (+T514 agy). Not committed (runner commits).
