@@ -437,3 +437,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 }
+
+#[cfg(test)]
+mod debug_probe {
+    #[test]
+    fn probe_push() {
+        let mut a = super::FrameAssembler::new(2);
+        let r1 = a.push(&[1, 0, 2, 0]);
+        eprintln!("PROBE r1={r1:?} pending={}", a.pending_bytes());
+        let r2 = a.push(&[3u8]);
+        eprintln!("PROBE r2={r2:?} pending={}", a.pending_bytes());
+        let r3 = a.push(&[0u8]);
+        eprintln!("PROBE r3={r3:?} pending={}", a.pending_bytes());
+        let b = super::FrameAssembler::new(2);
+        eprintln!("PROBE new(2) frame_bytes check: push empty pending={}", b.pending_bytes());
+        eprintln!("PROBE direct field frame_bytes={}", b.frame_bytes);
+        eprintln!("PROBE struct addr={:p} size={}", &b as *const _ as *const u8, std::mem::size_of_val(&b));
+        let bytes = unsafe { std::slice::from_raw_parts(&b as *const _ as *const u8, 32) };
+        eprintln!("PROBE raw bytes={bytes:?}");
+        let fb_at_0: usize = unsafe { std::mem::transmute_copy(&b) }; // first 8 bytes reinterpreted
+        eprintln!("PROBE first 8 bytes as usize={fb_at_0}");
+        let mut c = super::FrameAssembler::new(2);
+        let r = c.push(&[1u8, 2u8]);
+        eprintln!("PROBE push 2 bytes into fresh: r={r:?} pending={}", c.pending_bytes());
+    }
+}
