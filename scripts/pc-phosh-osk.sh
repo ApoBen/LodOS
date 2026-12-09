@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test squeekboard on phosh (T147)
 # Test squeekboard on phosh (T147)
 # Usage: [ctl W H outdir run] (called by pc-desktop.sh)
 # Needs: pc (guest phosh)

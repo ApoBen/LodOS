@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test phosh session with systemd1 shim installed (T308)
 # Test phosh session with systemd1 shim installed (T308)
 # Usage: bash scripts/pc-systemd-shim-session.sh
 # Needs: pc (guest phosh), net (optional for dbus activation)

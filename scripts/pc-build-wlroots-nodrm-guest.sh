@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test patched wlroots inside PC guest for phoc GLES2/Zink (T090)
 # Build patched wlroots inside PC guest for phoc GLES2/Zink (T090)
 # Usage: Invoked inside pc-guest.sh run with $ROOT bind-mounted
 # Needs: pc (guest build tools), gpu (host Vulkan for Zink)

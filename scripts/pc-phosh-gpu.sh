@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test phosh capture plus GPU Zink probe through bridge (T073)
 # Test phosh capture plus GPU Zink probe through bridge (T073)
 # Usage: bash scripts/pc-phosh-gpu.sh [HOST_ICD=/path/to/intel_icd.json]
 # Needs: pc (guest phosh), gpu (host Vulkan ICD)

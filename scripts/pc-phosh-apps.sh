@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test launching apps from phosh grid (T050)
 # Smoke test launching apps from phosh grid (T050)
 # Usage: [ctl W H outdir run] (called by pc-desktop.sh apps)
 # Needs: pc (guest phosh)

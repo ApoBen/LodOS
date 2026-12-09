@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test gnome-shell --nested for T247 coord proof (requires system dbus, elogind, Xwayland)
 # Run gnome-shell --nested for T247 coord proof (requires system dbus, elogind, Xwayland)
 # Usage: Run inside pc-guest.sh run sh /tmp/gs-nested-test.sh
 # Needs: pc (guest dbus, elogind, Xwayland), gnome-shell

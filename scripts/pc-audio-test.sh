@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test guest pulseaudio -> host lodos-audio relay (T049)
 # Test guest pulseaudio -> host lodos-audio relay (T049)
 # Usage: bash scripts/pc-audio-test.sh [RELAY_MODE=native|socat]
 # Needs: pc (guest pulseaudio)

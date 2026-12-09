@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test Mesa software WSI on no-MIT-SHM X with retained GPU rendering (T423)
 # Test Mesa software WSI on no-MIT-SHM X with retained GPU rendering (T423)
 # Usage: DISPLAY=:77 MESA_VK_WSI_DEBUG=sw vkcube --wsi xcb --c 300
 # Needs: pc (guest X), gpu (host Vulkan)

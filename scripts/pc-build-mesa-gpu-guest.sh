@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test patched Mesa inside PC guest (requires repo bind-mount)
 # Build patched Mesa inside PC guest (requires repo bind-mount)
 # Usage: Invoked inside pc-guest.sh run with $ROOT bind-mounted
 # Needs: pc (guest build tools)

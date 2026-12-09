@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: test phosh lockscreen and gesture auth (T042)
 # Test phosh lockscreen and gesture auth (T042)
 # Usage: [ctl W H outdir] (called by pc-desktop.sh phosh-home)
 # Needs: pc (guest phosh)
