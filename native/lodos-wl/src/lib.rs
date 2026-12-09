@@ -99,6 +99,7 @@ pub(crate) fn note_guest_gpu_activity() {
     LAST_GUEST_GPU_MS.store(monotonic_ms(), Ordering::Relaxed);
 }
 
+#[allow(dead_code)] // used in tests
 pub(crate) fn note_frame_posted() {
     FRAMES_POSTED.fetch_add(1, Ordering::Relaxed);
     note_guest_gpu_activity();
@@ -259,15 +260,18 @@ fn stats_line(st: &ServerStats) -> String {
 /// A bounded pending slot: the active item is owned by the worker and a newly
 /// submitted item replaces any item that has not started yet.
 #[derive(Debug)]
+#[allow(dead_code)] // used in tests
 struct LatestSlot<T> {
     pending: Option<T>,
 }
 
 impl<T> LatestSlot<T> {
+    #[allow(dead_code)] // used in tests
     fn submit(&mut self, item: T) -> Option<T> {
         self.pending.replace(item)
     }
 
+    #[allow(dead_code)] // used in tests
     fn take(&mut self) -> Option<T> {
         self.pending.take()
     }
@@ -275,6 +279,7 @@ impl<T> LatestSlot<T> {
 
 /// A copy job owns the pixels read from the SHM pool inside
 /// `with_buffer_contents`; the mapping pointer is invalid after the closure.
+#[allow(dead_code)] // used in tests
 struct ShmCopyJob {
     rows: ShmRows,
     cached: Option<FrameCache>,
@@ -283,14 +288,17 @@ struct ShmCopyJob {
     hidden: bool,
     presenter: Option<Arc<Mutex<WinPresenter>>>,
 }
+#[allow(dead_code)] // used in tests
 struct ShmCopyCompletion {
     buffer: wl_buffer::WlBuffer,
     layer_surface: Option<WlSurface>,
     result: Result<FrameCache, String>,
     elapsed_us: u64,
 }
+#[allow(dead_code)] // used in tests
 struct ShmCopyWorker<J: Send + 'static> { slot: Arc<(Mutex<LatestSlot<J>>, std::sync::Condvar)> }
 impl<J: Send + 'static> ShmCopyWorker<J> {
+    #[allow(dead_code)] // used in tests
     fn new(run: impl Fn(J) + Send + 'static) -> Self {
         let slot = Arc::new((Mutex::new(LatestSlot { pending: None }), std::sync::Condvar::new()));
         let worker_slot = Arc::clone(&slot);
@@ -302,6 +310,7 @@ impl<J: Send + 'static> ShmCopyWorker<J> {
         }).expect("start SHM copy worker");
         Self { slot }
     }
+    #[allow(dead_code)] // used in tests
     fn submit(&self, job: J) -> Option<J> {
         let (lock, cv) = &*self.slot;
         let replaced = lock.lock().unwrap().submit(job);
@@ -759,6 +768,7 @@ struct App {
     _relative_pointer_state: RelativePointerManagerState,
     _pointer_constraints_state: PointerConstraintsState,
     _presentation_state: PresentationState,
+    #[allow(dead_code)] // not used yet; reserved for future tablet support
     tablet_state: TabletManagerState,
     tablet: TabletHandle,
     pen_tool: TabletToolHandle,
@@ -1492,7 +1502,7 @@ impl CompositorHandler for App {
         &client.get_data::<ClientState>().unwrap().compositor_state
     }
     fn commit(&mut self, surface: &WlSurface) {
-        let commit_at = Instant::now();
+        let _commit_at = Instant::now();
         let (buf_assign, damage_rows, partial_allowed, frame_cbs, pres_fbs) =
             compositor::with_states(surface, |states| {
                 let mut cached = states.cached_state.get::<SurfaceAttributes>();
@@ -2934,6 +2944,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_presentedFrames
 }
 
 /// JNI entry: records an Android Choreographer frame tick for DisplayActivity.
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_choreographerTick(
     _env: *mut JNIEnv,
@@ -2943,6 +2955,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_choreographerTi
 }
 
 /// JNI entry: clears Choreographer watchdog baseline when DisplayActivity pauses.
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_resetGpuWatchdog(
     _env: *mut JNIEnv,
@@ -2952,6 +2966,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_resetGpuWatchdo
 }
 
 /// JNI entry: returns non-zero (true) and logs GPU_WATCHDOG_TRIP when Choreographer stalls >2s while guest GPU is busy.
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_pollGpuWatchdog(
     _env: *mut JNIEnv,
@@ -3033,6 +3049,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_touch(
 }
 
 /// JNI entry for Android stylus samples. Coordinates use SurfaceView pixels; pressure is [0,1], tilt is degrees.
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_stylus(
     _env: *mut JNIEnv, _thiz: jobject, eraser: i32, action: i32, x: f32, y: f32,
