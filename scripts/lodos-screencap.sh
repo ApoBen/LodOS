@@ -10,12 +10,12 @@ ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=(-s "$ANDROID_SERIAL")
 # Allow system UI (com.android.systemui) and LodOS windows
 check_windows() {
   local has_forbidden=0
-  # Heads-up notification window (type 2040)
+  # Heads-up notification window (type 2040) - NotificationShade
   if "${ADB[@]}" shell dumpsys window windows 2>/dev/null | grep -q 'ty=2040'; then
     has_forbidden=1
   fi
   # Visible windows from non-system, non-LodOS packages
-  # Skip system packages (com.android.systemui, android, etc.)
+  # Skip system packages (com.android.systemui, android, etc.) and LodOS
   local forbidden_packages
   forbidden_packages=$("${ADB[@]}" shell dumpsys window windows 2>/dev/null | \
     awk '/isOnScreen=true/{getline; getline; if(/package=/) {getline; if(/package=com.android.systemui/ || /package=android/ || /package=com.google.android/ || /package=org.lodos/) next; else {has_forbidden=1; print}}}' || true)
@@ -25,16 +25,16 @@ check_windows() {
 
 # Retry check up to 3 times with 3 s waits
 for i in $(seq 1 3); do
-  check_windows && break
+  if check_windows; then
+    :
+  else
+    rm -f "$out.tmp"
+    echo "lodos-screencap: REFUSED, heads-up notification or non-LodOS overlay visible" >&2; exit 3
+  fi
   if [[ $i -lt 3 ]]; then
     sleep 3
   fi
 done
-
-if [[ $? -ne 0 ]]; then
-  rm -f "$out.tmp"
-  echo "lodos-screencap: REFUSED, heads-up notification or non-LodOS overlay visible" >&2; exit 3
-fi
 
 top=$("${ADB[@]}" shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)
 focus=$("${ADB[@]}" shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' || true)

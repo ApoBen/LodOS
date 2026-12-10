@@ -423,6 +423,19 @@ val stageSudoAssets by tasks.registering(Sync::class) {
 }
 
 android.sourceSets.getByName("main").assets.srcDir(sudoAssetsOut)
+
+// T462: bundle native/flatpak-bwrap/droiddeck-bwrap as assets/flatpak/droiddeck-bwrap (guest lodos-bwrap).
+val bwrapAssetsOut = layout.buildDirectory.dir("generated/lodosBwrap")
+val stageBwrapAssets by tasks.registering(Sync::class) {
+    into(bwrapAssetsOut.map { it.dir("flatpak") })
+    from(rootProject.projectDir.parentFile.resolve("native/flatpak-bwrap")) {
+        include("droiddeck-bwrap")
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(bwrapAssetsOut)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(stageBwrapAssets)
+}
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
     dependsOn(stageSudoAssets)
 }

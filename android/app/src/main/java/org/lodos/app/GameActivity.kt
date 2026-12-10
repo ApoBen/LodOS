@@ -84,6 +84,7 @@ import com.winlator.xserver.WindowManager
 import com.winlator.xserver.XServer
 import org.lodos.app.hud.PerformanceHudView
 import org.lodos.app.hud.SystemMetrics
+import org.lodos.app.launcher.CommandLineQuoter
 import org.lodos.app.launcher.GameLaunchContract
 import org.lodos.app.launcher.GameSettingsActivity
 import org.lodos.app.steam.GameSteamOverlayHost
@@ -442,8 +443,8 @@ class GameActivity : ComponentActivity() {
             // GameNative default for Steam games (useLegacyDRM=false): ColdClientLoader + gbe_fork steamclient.
             val escapedExe = if (intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0) > 0)
                 "C:\\Program\\ Files\\ (x86)\\Steam\\steamclient_loader_x64.exe"
-            else "Z:${game.absolutePath.replace(" ", "\\ ")}"
-            val escapedArgs = extraArgs.joinToString(" ") { it.replace(" ", "\\ ") }
+            else "Z:" + CommandLineQuoter.quote(game.absolutePath)
+            val escapedArgs = CommandLineQuoter.join(extraArgs)
             if (escapedArgs.isNotEmpty()) "wine explorer /desktop=shell,$screen $escapedExe $escapedArgs"
             else "wine explorer /desktop=shell,$screen $escapedExe"
         } else {

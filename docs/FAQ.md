@@ -44,7 +44,7 @@ Check the verified hardware table and GPU family outlook in `docs/DEVICES.md`. S
 
 ### What Android version and CPU architecture are required?
 
-- **Android 10 or newer** (`minSdk = 29`, `targetSdk = 35` in `android/app/build.gradle.kts`).
+- **Android 10 or newer** (`minSdk = 29`, `targetSdk = 28` in `android/app/build.gradle.kts`).
 - **64-bit ARM (`arm64-v8a`) only.** 32-bit ARM phones (`armeabi-v7a`) and Android x86/x86_64 devices are not supported.
 - Native Android binaries are built with 16 KB ELF page alignment flags, but only 4 KB page-size Android devices have been tested on hardware so far.
 
@@ -67,6 +67,12 @@ On **Android 12+ (API 31+)**, Android's **phantom process killer** aggressively 
 ## Graphics, Gaming & Apps
 
 ### Can LodOS run PC and Windows games (Steam, Wine, Box64, DXVK)?
+
+**Partly: Windows games run, and compatibility varies by game.** Current state:
+- **Windows games:** run via Wine + FEX / Box64 + DXVK through the vendored GameNative/Winlator path (`android/winlator/`), launched from the LodOS Game Center with a virtual gamepad.
+- **Steam:** sign-in, library and game download work. Per-game results are in `docs/compat.md`.
+- **Linux x86_64 binaries via Box64:** Verified on POCO X7 Pro (`docs/research/S4-box64.md`, Debian `box64` 0.3.4 with ARM64 dynarec). Running full x86_64 Linux games like Stardew Valley under `proot` + Box64 + Zink is researched (`docs/research/stardew-box64.md`) but not yet end-to-end verified.
+- **DXVK & vkd3d-proton on the PanVK (Mali-G720) driver:** `docs/research/panvk-dxvk-gap.md` shows PanVK on Mali-G720 is still missing 6 required features for DXVK 2.7.1 (including `robustBufferAccess2`, `robustImageAccess2`, `nullDescriptor`, `geometryShader`, `shaderClipDistance`, and `depthBiasClamp`), plus BC1–BC7 texture support on the vendor ICD (`docs/research/mali-g720-vk.md`). Adreno/Turnip has broader Vulkan feature coverage, though gaming on Tab S9 Ultra is not yet verified.
 
 **Not reliably yet — gaming is still in development.** Here is what works and what is still blocked based on repo measurements:
 - **Linux x86_64 binaries via Box64:** Verified on POCO X7 Pro (`docs/research/S4-box64.md`, Debian `box64` 0.3.4 with ARM64 dynarec). Running full x86_64 Linux games like Stardew Valley under `proot` + Box64 + Zink is researched (`docs/research/stardew-box64.md`) but not yet end-to-end verified.

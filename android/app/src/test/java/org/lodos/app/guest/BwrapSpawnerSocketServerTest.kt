@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 LodOS contributors
+package org.lodos.app.guest
+
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+
+class BwrapSpawnerSocketServerTest {
+    private lateinit var root: File
+    private lateinit var paths: GuestPaths
+
+    @Before fun setUp() {
+        root = Files.createTempDirectory("bwrap-spawner-test").toFile()
+        paths = GuestPaths(
+            nativeLibDir = "/nlib",
+            filesDir = File(root, "files").path,
+            rootfsDir = File(root, "rootfs").apply { mkdirs() }.path,
+            runDir = File(root, "files/run").apply { mkdirs() }.path,
+            tmpDir = File(root, "cache").path,
+        )
+    }
+
+    private fun req(vararg ops: String, argv: String = """["/usr/bin/true"]""", env: String = """{"TERM":"xterm"}""", cwd: String = "/app") =
+        BwrapSpawnerSocketServer.buildBwrapSpec(
+            paths,
+            BwrapRequest.parse("""{"argv":$argv,"env":$env,"cwd":"$cwd","ops":[${ops.joinToString(",")}]}"""),
+        )
+
+    @Test fun bindFromRunDirMapsToHostRunDir() {
+        val spec = req("""{"t":"bind","src":"/run/lodos/x","dest":"/app/x","try":false}""")
+        assertTrue(spec.extraBinds.contains(File(paths.runDir, "x").path to "/app/x"))
+    }
+
+    @Test fun bindFromRootfsMapsToRootfsSource() {
+        File(paths.rootfsDir, "usr/share/foo").mkdirs()
+        val spec = req("""{"t":"bind","src":"/usr/share/foo","dest":"/app/foo","try":false}""")
+        assertTrue(spec.extraBinds.contains(File(paths.rootfsDir, "usr/share/foo").path to "/app/foo"))
+        // proot mount point is created inside the rootfs, not under the host bind table
+        assertTrue(File(paths.rootfsDir, "app/foo").isDirectory)
+    }
+
+    @Test fun dotDotEscapeIsRejected() {
+        for (bad in listOf("/../etc/passwd", "/app/../../etc")) {
+            try {
+                req("""{"t":"dir","dest":"$bad"}""")
+                fail("expected rejection of $bad")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        try {
+            req("""{"t":"bind","src":"/../../x","dest":"/app/x","try":false}""")
+            fail("expected rejection of src escape")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
+    @Test fun tryBindWithMissingSourceIsSkipped() {
+        val spec = req("""{"t":"bind","src":"/usr/nope","dest":"/app/nope","try":true}""")
+        assertFalse(spec.extraBinds.any { it.second == "/app/nope" })
+    }
+
+    @Test fun rootAndSelfBindsAreSkipped() {
+        val spec = req("""{"t":"bind","src":"/","dest":"/","try":false}""", """{"t":"dev","dest":"/dev"}""", """{"t":"proc","dest":"/proc"}""")
+        assertTrue(spec.extraBinds.none { it.second == "/" })
+    }
+
+    @Test fun dirSymlinkFileAreMaterializedInRootfs() {
+        req(
+            """{"t":"dir","dest":"/app/d","perms":493}""",
+            """{"t":"symlink","target":"/usr/bin/x","dest":"/usr/lnk"}""",
+            """{"t":"file","dest":"/etc/f","data":"aGk=","perms":384}""",
+        )
+        assertTrue(File(paths.rootfsDir, "app/d").isDirectory)
+        val lnk = File(paths.rootfsDir, "usr/lnk").toPath()
+        assertTrue(Files.isSymbolicLink(lnk))
+        assertEquals("/usr/bin/x", Files.readSymbolicLink(lnk).toString())
+        assertEquals("hi", File(paths.rootfsDir, "etc/f").readText())
+    }
+
+    @Test fun dirUnderRunLodosMaterializesInHostRunDir() {
+        req("""{"t":"dir","dest":"/run/lodos/sub"}""")
+        assertTrue(File(paths.runDir, "sub").isDirectory)
+    }
+
+    @Test fun argvEnvCwdPassThroughAsUserNotRoot() {
+        val spec = req(argv = """["/bin/sh","-c","id"]""", env = """{"A":"1","B=x":"no"}""", cwd = "/work")
+        assertEquals(listOf("/bin/sh", "-c", "id"), spec.cmd)
+        assertEquals("/work", spec.workDir)
+        assertEquals("1", spec.extraEnv["A"])
+        assertFalse(spec.extraEnv.containsKey("B=x"))
+        assertEquals(1000, spec.identity.uid)
+        assertFalse(spec.identity.isRoot)
+        assertEquals(GuestRunner.PROOT, spec.runner)
+        assertTrue(spec.prootFastFstat)
+    }
+
+    @Test fun invalidRequestsAreRejected() {
+        for (bad in listOf(
+            """{"argv":[],"cwd":"/"}""",
+            """{"argv":["a",1],"cwd":"/"}""",
+            """{"argv":["a"],"cwd":"rel"}""",
+            """{"argv":["a"],"cwd":"/","env":[]}""",
+            """{"argv":["a"],"cwd":"/","ops":["x"]}""",
+        )) {
+            try {
+                BwrapRequest.parse(bad)
+                fail("expected rejection of $bad")
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+    }
+
+    @Test fun unsupportedOpIsRejected() {
+        try {
+            req("""{"t":"tmpfs-magic","dest":"/x"}""")
+            fail("expected unsupported op rejection")
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+}

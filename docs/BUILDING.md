@@ -2,7 +2,7 @@
 
 This guide documents how to build the LodOS Android APK, native C/Rust components, Debian guest rootfs, and GPU drivers directly from the scripts in this repository.
 
-The `play` flavor targets API 35. The `games` flavor targets API 28 for the Wine W^X execution path, uses the `LodOS Games` label, and is for sideloading only; do not distribute it through Google Play. Build it with `:app:assembleGamesDebug`.
+The app targets API 28 (`targetSdk = 28`) for the Wine W^X execution path. It is for sideloading only; do not distribute it through Google Play.
 
 ---
 
@@ -13,7 +13,7 @@ All host builds target **Linux x86_64** and produce **arm64 (`aarch64`)** Androi
 ### Toolchains & SDKs
 - **Java**: JDK 17 (`java -version`).
 - **Android SDK & NDK** (configured via `android/app/build.gradle.kts` and `orch/env.sh`):
-  - Android SDK platforms 33–36 (`compileSdk = 36`, `targetSdk = 35`, `minSdk = 29`).
+  - Android SDK platforms 33–36 (`compileSdk = 36`, `targetSdk = 28`, `minSdk = 29`).
   - Android SDK `build-tools` `35.0.0`.
   - **Android NDK r30** (`30.0.16248370`, override with `ANDROID_NDK` or `ANDROID_NDK_HOME`).
   - CMake `4.1.2` (required by `android/app/build.gradle.kts` `externalNativeBuild`).

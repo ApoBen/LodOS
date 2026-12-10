@@ -206,6 +206,7 @@ object GuestLaunch {
             "DBUS_SESSION_BUS_ADDRESS" to GUEST_SESSION_BUS_ADDRESS,
             "WAYLAND_DISPLAY" to spec.waylandDisplay,
             "PULSE_SERVER" to "unix:$GUEST_PULSE_SOCKET",
+            "FLATPAK_BWRAP" to "/usr/local/bin/lodos-bwrap", // T462: DroidDeck shim -> host spawner
         )
         spec.lite?.let { e.putAll(LiteMode.toGuestEnv(it)) }
         if (spec.lite != null) e["LODOS_GSETTINGS_OVERRIDE"] = "$GUEST_SCHEMA_DIR/99-lodos.gschema.override"

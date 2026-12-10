@@ -380,31 +380,41 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }
         return null
     }
+    private val guestPathsProvider: () -> org.lodos.app.guest.GuestPaths = {
+        val sdcard = StorageAccess.sdcardPathOrNull(
+            if (hasExternalStorageAccess()) StorageAccess.State.GRANTED else StorageAccess.State.NONE,
+            Environment.getExternalStorageDirectory().absolutePath,
+        )
+        org.lodos.app.guest.GuestPaths(
+            nativeLibDir = applicationInfo.nativeLibraryDir,
+            filesDir = filesDir.absolutePath,
+            rootfsDir = File(filesDir, "rootfs").absolutePath,
+            runDir = File(filesDir, "run").apply { mkdirs() }.absolutePath,
+            tmpDir = File(cacheDir, "proot-tmp").apply { mkdirs() }.absolutePath,
+            sdcard = sdcard,
+            shmDir = File(filesDir, "shm").apply { mkdirs() }.absolutePath,
+        )
+    }
+    private val guestExtraBindsProvider: () -> List<Pair<String, String>> = {
+        listOfNotNull(
+            File(filesDir, DesktopLaunchPlan.DISPLAY_DIR_NAME)
+                .takeIf { it.isDirectory }
+                ?.let { it.absolutePath to DesktopLaunchPlan.GUEST_DISPLAY_DIR },
+        )
+    }
     private val rootExecServer by lazy {
         org.lodos.app.guest.RootExecSocketServer(
             socketFile = File(filesDir, "run/${org.lodos.app.guest.RootExecProtocol.SOCKET_NAME}"),
-            pathsProvider = {
-                val sdcard = StorageAccess.sdcardPathOrNull(
-                    if (hasExternalStorageAccess()) StorageAccess.State.GRANTED else StorageAccess.State.NONE,
-                    Environment.getExternalStorageDirectory().absolutePath,
-                )
-                org.lodos.app.guest.GuestPaths(
-                    nativeLibDir = applicationInfo.nativeLibraryDir,
-                    filesDir = filesDir.absolutePath,
-                    rootfsDir = File(filesDir, "rootfs").absolutePath,
-                    runDir = File(filesDir, "run").apply { mkdirs() }.absolutePath,
-                    tmpDir = File(cacheDir, "proot-tmp").apply { mkdirs() }.absolutePath,
-                    sdcard = sdcard,
-                    shmDir = File(filesDir, "shm").apply { mkdirs() }.absolutePath,
-                )
-            },
-            extraBindsProvider = {
-                listOfNotNull(
-                    File(filesDir, DesktopLaunchPlan.DISPLAY_DIR_NAME)
-                        .takeIf { it.isDirectory }
-                        ?.let { it.absolutePath to DesktopLaunchPlan.GUEST_DISPLAY_DIR },
-                )
-            },
+            pathsProvider = guestPathsProvider,
+            extraBindsProvider = guestExtraBindsProvider,
+        )
+    }
+    // T462: Flatpak bwrap requests from the guest shim (lodos-bwrap) run in a host-side sibling proot.
+    private val bwrapSpawnerServer by lazy {
+        org.lodos.app.guest.BwrapSpawnerSocketServer(
+            socketFile = File(filesDir, "run/${org.lodos.app.guest.BwrapSpawnerSocketServer.SOCKET_NAME}"),
+            pathsProvider = guestPathsProvider,
+            extraBindsProvider = guestExtraBindsProvider,
         )
     }
     lateinit var controller: SessionController
@@ -436,6 +446,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 fpsAutoController?.stop()
                 fpsAutoController = null
                 rootExecServer.close()
+                bwrapSpawnerServer.close()
                 gameLaunchServer.close()
                 audioBridge.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
@@ -489,7 +500,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     override fun onDestroy() {
         controller.removeListener(listener)
-        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); fpsAutoController?.stop(); rootExecServer.close(); gameLaunchServer.close(); audioBridge.stop() }
+        worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); fpsAutoController?.stop(); rootExecServer.close(); bwrapSpawnerServer.close(); gameLaunchServer.close(); audioBridge.stop() }
         worker.shutdown()
         super.onDestroy()
     }
@@ -608,6 +619,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     if (!DesktopLaunchPlan.awaitSocket(step.socket, step.timeoutMs)) {
                         controller.fail("display socket timeout: ${step.socket.name}")
                         rootExecServer.close()
+                        bwrapSpawnerServer.close()
                         gameLaunchServer.close()
                         audioBridge.stop()
                         return
@@ -617,6 +629,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                         .onFailure { Log.w(TAG, "game launch bridge start failed: ${it.message}") }
                     runCatching { rootExecServer.start() }
                         .onFailure { Log.w(TAG, "root-exec bridge start failed: ${it.message}") }
+                    runCatching { bwrapSpawnerServer.start() }
+                        .onFailure { Log.w(TAG, "bwrap spawner start failed: ${it.message}") }
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
@@ -772,6 +786,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             .onFailure { Log.w(TAG, "hostname setup failed", it) }
         runCatching { installSudoShimIntoRootfs(rootfs) }
             .onFailure { Log.w(TAG, "sudo shim install failed", it) }
+        runCatching { installBwrapShimIntoRootfs(rootfs) }
+            .onFailure { Log.w(TAG, "bwrap shim install failed", it) }
         // T254/T347: Turkish XDG dirs in /home/lodos, linked to /sdcard when bound; Files sidebar gets "Telefon"
         runCatching { HomeLinks.apply(File(rootfs, "home/lodos"), storage) }
             .onFailure { Log.w(TAG, "home dirs setup failed", it) }
@@ -857,6 +873,15 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         copyAssetToRootfs("sudo/sudo", File(rootfs, "usr/local/bin/pkexec"), executable = true)
         File(rootfs, "usr/bin/sudo").takeIf { it.exists() }?.delete()
         File(rootfs, "usr/bin/pkexec").takeIf { it.exists() }?.delete()
+    }
+
+    /** T462: guest lodos-bwrap (DroidDeck client) + socket path read by it; FLATPAK_BWRAP env in GuestLaunch. */
+    private fun installBwrapShimIntoRootfs(rootfs: File) {
+        copyAssetToRootfs("flatpak/droiddeck-bwrap", File(rootfs, "usr/local/bin/lodos-bwrap"), executable = true)
+        File(rootfs, "etc/lodos/bwrap-spawner.sock").apply {
+            parentFile?.mkdirs()
+            writeText("${org.lodos.app.guest.GuestLaunch.GUEST_RUN}/${org.lodos.app.guest.BwrapSpawnerSocketServer.SOCKET_NAME}\n")
+        }
     }
 
     /** Sync bundled guest/gamecenter files from APK assets into the guest rootfs. */

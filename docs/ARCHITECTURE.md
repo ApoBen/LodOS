@@ -6,7 +6,7 @@ This document maps how LodOS works based on the code, build scripts, and researc
 
 ## Overview
 
-LodOS is a rootless Linux desktop environment packaged as a single Android APK (`org.lodos.app`, `arm64-v8a`, `minSdk = 29`, `targetSdk = 35`). It runs an unprivileged Debian 13 (`trixie`, `arm64`) userland inside `proot` without Termux, Termux:X11, VNC, or kernel modifications, and renders a nested Wayland desktop (`phoc` + `phosh` or GNOME) onto an Android `SurfaceView` via a custom Rust/Smithay Wayland host (`lodos-wl`).
+LodOS is a rootless Linux desktop environment packaged as a single Android APK (`org.lodos.app`, `arm64-v8a`, `minSdk = 29`, `targetSdk = 28`). It runs an unprivileged Debian 13 (`trixie`, `arm64`) userland inside `proot` without Termux, Termux:X11, VNC, or kernel modifications, and renders a nested Wayland desktop (`phoc` + `phosh` or GNOME) onto an Android `SurfaceView` via a custom Rust/Smithay Wayland host (`lodos-wl`).
 
 High-level runtime stack:
 
@@ -274,7 +274,7 @@ LodOS selects the guest Vulkan/OpenGL path in `android/app/src/main/java/org/lod
 All native Android components target `aarch64-linux-android` API 29 with 16 KB ELF page-size flags where applicable (`-Wl,-z,max-page-size=16384`, `-Wl,-z,common-page-size=16384`), configured in `android/app/build.gradle.kts` and `scripts/`.
 
 - **Gradle (`android/app/build.gradle.kts`)**:
-  - Compiles Kotlin (`jvmTarget = 17`, `compileSdk = 36`, `targetSdk = 35`) and JNI C (`android/app/src/main/cpp/CMakeLists.txt`).
+  - Compiles Kotlin (`jvmTarget = 17`, `compileSdk = 36`, `targetSdk = 28`) and JNI C (`android/app/src/main/cpp/CMakeLists.txt`).
   - `preBuild` automatically invokes:
     - `stageAudioDaemon`: `scripts/build-audio-relay.sh` + `scripts/build-rs.sh native/lodos-audio` -> `liblodos_audio.so`, `liblodos_audio_relay.so`.
     - `stageImeClient`: `scripts/build-lodos-ime.sh aarch64` -> `liblodos_ime.so`.

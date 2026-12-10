@@ -44,7 +44,7 @@ Doğrulanmış donanım tablosu ve GPU ailesi durumu için `docs/DEVICES.md` dos
 
 ### Hangi Android sürümü ve işlemci mimarisi gerekiyor?
 
-- **Android 10 ve üzeri** (`android/app/build.gradle.kts` içinde `minSdk = 29`, `targetSdk = 35`).
+- **Android 10 ve üzeri** (`android/app/build.gradle.kts` içinde `minSdk = 29`, `targetSdk = 28`).
 - **Yalnızca 64-bit ARM (`arm64-v8a`).** 32-bit ARM (`armeabi-v7a`) telefonlar ve Android x86/x86_64 cihazlar desteklenmez.
 - Yerel Android ikili dosyaları 16 KB ELF sayfa hizalama bayraklarıyla derlenir; ancak şu ana kadar test edilen Android cihazların ikisi de 4 KB sayfa boyutlu çekirdek kullanmaktadır ve 16 KB cihazlar henüz donanımda doğrulanmamıştır.
 
@@ -67,6 +67,12 @@ Bir Linux masaüstü ve GPU kompozitörü çalıştırmak normal Android uygulam
 ## Grafik, Oyun ve Uygulamalar
 
 ### LodOS ile PC ve Windows oyunları (Steam, Wine, Box64, DXVK) oynanabilir mi?
+
+**Kısmen: Windows oyunları çalışır, uyumluluk oyuna göre değişir.** Güncel durum:
+- **Windows oyunları:** Vendor edilmiş GameNative/Winlator yolu (`android/winlator/`) üzerinden Wine + FEX / Box64 + DXVK ile çalışır; LodOS Game Center'dan sanal gamepad ile başlatılır.
+- **Steam:** Giriş, kütüphane ve oyun indirme çalışır. Oyun bazlı sonuçlar için `docs/compat.md`.
+- **Box64 ile Linux x86_64 ikili dosyaları:** POCO X7 Pro üzerinde doğrulandı (`docs/research/S4-box64.md`, ARM64 dynarec'li Debian `box64` 0.3.4). Stardew Valley gibi tam Linux x86_64 oyunlarının `proot` + Box64 + Zink altında çalıştırılması araştırıldı (`docs/research/stardew-box64.md`) ancak uçtan uca henüz doğrulanmadı.
+- **PanVK (Mali-G720) sürücüsü üzerinde DXVK ve vkd3d-proton:** `docs/research/panvk-dxvk-gap.md` analizi, Mali-G720'deki PanVK sürücüsünün DXVK 2.7.1 için gereken 6 zorunlu özellikten (`robustBufferAccess2`, `robustImageAccess2`, `nullDescriptor`, `geometryShader`, `shaderClipDistance` ve `depthBiasClamp`) hâlâ yoksun olduğunu; ayrıca satıcı ICD'sinde BC1–BC7 doku desteğinin bulunmadığını (`docs/research/mali-g720-vk.md`) gösterir. Adreno/Turnip daha geniş Vulkan özellik kapsamına sahiptir ancak Tab S9 Ultra üzerinde oyun testi henüz yapılmamıştır.
 
 **Henüz güvenilir biçimde değil — oyun desteği geliştirme aşamasındadır.** Depodaki ölçümlere göre güncel durum şöyledir:
 - **Box64 ile Linux x86_64 ikili dosyaları:** POCO X7 Pro üzerinde doğrulandı (`docs/research/S4-box64.md`, ARM64 dynarec'li Debian `box64` 0.3.4). Stardew Valley gibi tam Linux x86_64 oyunlarının `proot` + Box64 + Zink altında çalıştırılması araştırıldı (`docs/research/stardew-box64.md`) ancak uçtan uca henüz doğrulanmadı.
