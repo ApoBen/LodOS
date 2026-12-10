@@ -903,3 +903,4 @@ P5 generalize + github + CI
 - 12-10 T591 a1: turnipprobe README.md (What/Why/Build/Test/Used by) using only source + tablet-guest-turnip.sh; PASS
 
 - 12-10 T601 a1: guest/sudo/test_sudo.py (9 unittest cases: parse_args sudo/pkexec, filter_env, build_request_payload; SourceFileLoader); accept PASS.
+- 12-10 12:44 coord: emulator windowed mode (-gpu auto/swiftshader with window) hangs 'QEMU2 main loop'; use -no-window only. opus_task/haiku_pace_off cleared. Steam login screen ready on emulator.
