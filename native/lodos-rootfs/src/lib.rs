@@ -38,6 +38,7 @@ pub struct ExtractSummary {
     pub symlinks: u64,
     pub hardlinks: u64,
     pub skipped_dev: u64,
+    pub skipped_other: u64,
     pub ms: u64,
 }
 
@@ -45,8 +46,8 @@ impl fmt::Display for ExtractSummary {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "files={} dirs={} symlinks={} hardlinks={} skipped_dev={} ms={}",
-            self.files, self.dirs, self.symlinks, self.hardlinks, self.skipped_dev, self.ms
+            "files={} dirs={} symlinks={} hardlinks={} skipped_dev={} skipped_other={} ms={}",
+            self.files, self.dirs, self.symlinks, self.hardlinks, self.skipped_dev, self.skipped_other, self.ms
         )
     }
 }
@@ -620,8 +621,14 @@ fn extract_archive_stream<R: Read>(reader: R, dst: &Path) -> Result<ExtractSumma
                 }
                 summary.hardlinks += 1;
             }
+            EntryType::GNUSparse => {
+                return Err(ExtractError::InvalidEntry(format!(
+                    "GNU sparse entry {} not supported: rootfs must be complete",
+                    rel_path.display()
+                )));
+            }
             _ => {
-                // Ignore any other non-filesystem metadata entries.
+                summary.skipped_other += 1;
             }
         }
     }
@@ -878,11 +885,12 @@ mod tests {
             symlinks: 1,
             hardlinks: 0,
             skipped_dev: 4,
+            skipped_other: 0,
             ms: 56,
         };
         assert_eq!(
             s.to_string(),
-            "files=3 dirs=2 symlinks=1 hardlinks=0 skipped_dev=4 ms=56"
+            "files=3 dirs=2 symlinks=1 hardlinks=0 skipped_dev=4 skipped_other=0 ms=56"
         );
         assert_eq!(ExtractSummary::default(), ExtractSummary {
             files: 0,
@@ -890,6 +898,7 @@ mod tests {
             symlinks: 0,
             hardlinks: 0,
             skipped_dev: 0,
+            skipped_other: 0,
             ms: 0,
         });
     }
