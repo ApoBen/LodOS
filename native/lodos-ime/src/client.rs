@@ -172,7 +172,7 @@ mod tests {
         let _ = client.send(&GuestMsg::Hide);
         drop(rx); // close channel so server thread exits
 
-        let _ = server.join().unwrap();
+        server.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -239,11 +239,11 @@ mod tests {
             conn.write_all(b"hello 1\n").unwrap();
         });
 
-        let (client, rx) = Client::connect(&sock).unwrap();
+        let (_client, rx) = Client::connect(&sock).unwrap();
         let _ = rx.recv_timeout(Duration::from_secs(1)).unwrap(); // drain the Hello
         drop(rx);
 
-        let _ = server.join().unwrap();
+        server.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

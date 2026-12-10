@@ -258,6 +258,16 @@ pub fn read_request<R: Read>(r: R) -> io::Result<Result<Request, String>> {
     Ok(decode_request(&line))
 }
 
+pub fn send_request(socket_path: &Path, req: &Request) -> io::Result<Response> {
+    let mut stream = UnixStream::connect(socket_path)?;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
+    let encoded = encode_request(req);
+    stream.write_all(encoded.as_bytes())?;
+    stream.flush()?;
+    read_response(stream)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -409,14 +419,4 @@ mod tests {
         assert_eq!(resp.exit_code, 0);
         assert_eq!(resp.stdout, "active");
     }
-}
-
-pub fn send_request(socket_path: &Path, req: &Request) -> io::Result<Response> {
-    let mut stream = UnixStream::connect(socket_path)?;
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
-    let encoded = encode_request(req);
-    stream.write_all(encoded.as_bytes())?;
-    stream.flush()?;
-    read_response(stream)
 }

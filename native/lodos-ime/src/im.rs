@@ -350,9 +350,7 @@ mod tests {
 
     #[test]
     fn activate_done_shows_normal_and_emits_surrounding() {
-        let mut st = State::default();
-        st.pend_active = Some(true);
-        st.pend_surrounding = Some(("ab".into(), 1, 0));
+        let mut st = State { pend_active: Some(true), pend_surrounding: Some(("ab".into(), 1, 0)), ..Default::default() };
         st.on_done();
         assert!(st.active);
         assert_eq!(st.out, vec![
@@ -363,8 +361,7 @@ mod tests {
 
     #[test]
     fn deactivate_done_hides_only_once() {
-        let mut st = State::default();
-        st.pend_active = Some(true);
+        let mut st = State { pend_active: Some(true), ..Default::default() };
         st.on_done();
         st.pend_active = Some(false);
         st.on_done();
@@ -375,9 +372,7 @@ mod tests {
 
     #[test]
     fn purpose_change_while_active_re_shows() {
-        let mut st = State::default();
-        st.pend_active = Some(true);
-        st.pend_purpose = Some(Purpose::Email);
+        let mut st = State { pend_active: Some(true), pend_purpose: Some(Purpose::Email), ..Default::default() };
         st.on_done();
         st.pend_purpose = Some(Purpose::Url);
         st.on_done();
@@ -389,8 +384,7 @@ mod tests {
 
     #[test]
     fn deactivate_without_prior_show_emits_nothing() {
-        let mut st = State::default();
-        st.pend_active = Some(false);
+        let mut st = State { pend_active: Some(false), ..Default::default() };
         st.on_done();
         assert!(st.out.is_empty());
     }
@@ -425,10 +419,8 @@ mod tests {
 
     #[test]
     fn done_surrounding_bytes_to_codepoints() {
-        let mut st = State::default();
-        st.pend_active = Some(true);
+        let mut st = State { pend_active: Some(true), pend_surrounding: Some(("ğx".into(), 3, 0)), ..Default::default() };
         // 'ğ' is 2 bytes: cursor 3 = cp 2, anchor 0 = cp 0
-        st.pend_surrounding = Some(("ğx".into(), 3, 0));
         st.on_done();
         assert_eq!(
             st.out,
@@ -438,10 +430,7 @@ mod tests {
 
     #[test]
     fn pending_state_cleared_after_done() {
-        let mut st = State::default();
-        st.pend_active = Some(true);
-        st.pend_purpose = Some(Purpose::Digits);
-        st.pend_surrounding = Some(("t".into(), 1, 1));
+        let mut st = State { pend_active: Some(true), pend_purpose: Some(Purpose::Digits), pend_surrounding: Some(("t".into(), 1, 1)), ..Default::default() };
         st.on_done();
         assert_eq!(st.pend_active, None);
         assert_eq!(st.pend_purpose, None);
