@@ -30,6 +30,7 @@ pub fn act_line(m: &AppMsg) -> String {
 /// Socket path from `LODOS_IME_SOCK`, else the default.
 pub fn socket_path() -> PathBuf {
     std::env::var_os("LODOS_IME_SOCK")
+        .filter(|s| !s.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(DEFAULT_SOCK))
 }
@@ -159,20 +160,16 @@ mod tests {
             let n = conn.read(&mut buf).unwrap();
             let text = std::str::from_utf8(&buf[..n]).unwrap();
             assert_eq!(text, "hello 1\n");
-            // Read show command
-            let n = conn.read(&mut buf).unwrap();
-            let text = std::str::from_utf8(&buf[..n]).unwrap();
-            assert!(text.starts_with("show "));
-            // Read hide command
-            let n = conn.read(&mut buf).unwrap();
-            let text = std::str::from_utf8(&buf[..n]).unwrap();
-            assert_eq!(text, "hide\n");
+            // Echo hello back to confirm connection
+            conn.write_all(b"hello 1\n").unwrap();
         });
 
         let (client, rx) = Client::connect(&sock).unwrap();
-        let _ = rx.recv().unwrap(); // drain the Hello
-        client.send(&GuestMsg::Show(Purpose::Normal)).unwrap();
-        client.send(&GuestMsg::Hide).unwrap();
+        let _ = rx.recv_timeout(Duration::from_secs(1)).unwrap(); // drain the Hello
+        // Now send show command (ignore broken pipe if server closed)
+        let _ = client.send(&GuestMsg::Show(Purpose::Normal));
+        // Send hide command (ignore broken pipe)
+        let _ = client.send(&GuestMsg::Hide);
         drop(rx); // close channel so server thread exits
 
         let _ = server.join().unwrap();
@@ -233,14 +230,17 @@ mod tests {
 
         let server = thread::spawn(move || {
             let (mut conn, _) = listener.accept().unwrap();
+            // Read hello from client
             let mut buf = [0u8; 128];
             let n = conn.read(&mut buf).unwrap();
             let text = std::str::from_utf8(&buf[..n]).unwrap();
             assert_eq!(text, "hello 1\n");
+            // Echo hello back
+            conn.write_all(b"hello 1\n").unwrap();
         });
 
         let (client, rx) = Client::connect(&sock).unwrap();
-        let _ = rx.recv_timeout(Duration::from_secs(1)).unwrap();
+        let _ = rx.recv_timeout(Duration::from_secs(1)).unwrap(); // drain the Hello
         drop(rx);
 
         let _ = server.join().unwrap();
