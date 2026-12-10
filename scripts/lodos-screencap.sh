@@ -12,7 +12,8 @@ check_windows() {
   local has_forbidden=0
   # Check for NotificationShade window with actual visible notifications
   # A NotificationShade without notifications should not block screencap
-  if "${ADB[@]}" shell dumpsys notification 2>/dev/null | grep -q 'importance=3'; then
+  # heads-up popups need IMPORTANCE_HIGH(4)+; importance 3 never peeks over the screen
+  if "${ADB[@]}" shell dumpsys notification 2>/dev/null | grep -qE 'importance=[45]'; then
     has_forbidden=1
   fi
   # Visible windows from non-system, non-LodOS packages
