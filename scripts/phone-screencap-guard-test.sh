@@ -11,11 +11,9 @@ cleanup() {
 trap cleanup EXIT
 
 clear_notification() {
-  source orch/env.sh && adb shell "cmd notification cancel LodOS lodos-test" 2>/dev/null || true
-  sleep 0.5
   source orch/env.sh && adb shell "am force-stop com.android.shell" 2>/dev/null || true
   sleep 0.5
-  source orch/env.sh && adb shell "am start -n com.android.shell/com.android.shell.RootShell" 2>/dev/null || true
+  source orch/env.sh && adb shell "am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n com.android.shell/com.android.shell" 2>/dev/null || true
   sleep 0.5
 }
 
