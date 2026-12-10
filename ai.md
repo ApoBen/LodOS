@@ -511,6 +511,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 04:20 coord: USER: phone tasks till 07:20, PRIORITY Steam (install, Steam path, games launching). T469 unparked: deps T460, impl haiku (no Opus). T572 impl haiku. Other phone tasks temporarily gated behind T469,T572 (orig deps: T483:T463, T500/T507/T508/T509/T562:none) -> REVERT in morning. T506 was already running.
 - 12-10 04:05 coord: T469 a8 auto-started via router/gemini on phone (blocks Haiku phone lane) although user wants T469 only with coord -> status user + deps T460,T464 (gate) so it is not re-picked after this run; kill of the running a8 was denied by safety check, it runs to its timeout.
 - 12-10 03:25 coord: runner had been stopped 01:06 (external systemctl stop); cleared stale running/ lane files, HAIKU_OFF removed (user: Haiku phone tasks till morning), lodos started. Night mix active (cap 0.56, pace off till 09:00).
 - 12-10 01:10 review(headless): done ok T555,T563-T568 (accept PASS; T555 header-comment diff only). T089 blocked kept (superseded T096/T097). Queued T573-T575 cargo fmt (PC free, local) -> no-phone todo=6. T572 impl haiku->codex (HAIKU_OFF; user bug first). Accept T573-75 fail pre-fix (expected).
