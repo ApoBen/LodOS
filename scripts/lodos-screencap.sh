@@ -15,7 +15,7 @@ check_windows() {
   # Only check notifications from non-system, non-LodOS packages
   local has_heads_up=0
   local notif=$("${ADB[@]}" shell dumpsys notification 2>/dev/null | \
-    awk '/importance=3/{getline; if(/package=/) {getline; if(/package=com.android.shell/ || /package=org.lodos/) next; else {has_heads_up=1; print}}}' || true)
+    awk '/importance=3/ {if(/package=com.android.shell/ || /package=org.lodos/) next; else {print}}' | head -1)
   [[ -n "$notif" ]] && has_heads_up=1
   has_forbidden=$((has_forbidden + has_heads_up))
   # Visible windows from non-system, non-LodOS packages
