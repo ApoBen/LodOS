@@ -13,6 +13,9 @@ cd "$R" || exit 1
 log(){ echo "$(date '+%F %T') $*" | tee -a "$L/runner.log"; }
 field(){ sed -n "s/^$2: *//p" "$1" | head -1; }
 setf(){ sed -i "0,/^$2:.*/s//$2: $3/" "$1"; }
+# local Android emulator (AVD "lodos", x86_64 + ARM translation): app UI/Steam tests only (proot ptrace hangs under translation)
+emu_start(){ pgrep -f -- '-avd lodos' >/dev/null || setsid nohup "$ANDROID_HOME/emulator/emulator" -avd lodos -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -port 5554 >"$L/emulator.log" 2>&1 </dev/null & }
+emu_ok(){ [ ! -f "$O/EMU_OFF" ] || return 1; [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return 0; emu_start; return 1; }
 phone_ok(){ [ ! -f "$O/PHONE_OFF" ] && adb get-state 2>/dev/null | grep -q device; }
 tablet_ok(){ [ -n "${TABLET_SERIAL:-}" ] && adb -s "$TABLET_SERIAL" get-state 2>/dev/null | grep -q device; }
 checklist(){ bash "$O/checklist.sh" >/dev/null 2>&1; }
@@ -27,6 +30,7 @@ RUN_D=$S/running
 # resources a task needs exclusively (from needs_phone + its accept script)
 task_res(){ local f=$1 a; a=$(field "$f" accept)
   [ "$(field "$f" needs_phone)" = yes ] && echo phone
+  [ "$(field "$f" needs_emulator)" = yes ] && echo emulator
   { [ "$(field "$f" needs_tablet)" = yes ] || grep -qs 'TABLET_SERIAL' "$R/$a"; } && { echo tablet; true; } || { grep -qs 'adb' "$R/$a" && echo phone; }
   grep -qs 'gradlew' "$R/$a" && echo gradle
   if ! haiku_ok && ! gemini_ok && ! oc_pick >/dev/null && router_limited && local_ok && local_eligible "$f"; then echo pcdisplay; fi   # local LLM uses the Arc GPU (only when haiku+router unavailable)
@@ -44,6 +48,7 @@ next_task(){
       deps_done "$f" || continue
       if [ "${id#T}" -ge 441 ] 2>/dev/null && ! grep -qE '^REUSE=.{10,}' "$f"; then log "SKIP $id: no REUSE= line (user rule: vendor existing code, don't reimplement)"; continue; fi
       if [ "$(field "$f" needs_phone)" = yes ] && ! phone_ok; then continue; fi
+      if [ "$(field "$f" needs_emulator)" = yes ] && ! emu_ok; then continue; fi
       if [ "$(field "$f" needs_tablet)" = yes ] && ! tablet_ok; then continue; fi
       res_busy "$f" && continue
       echo "$f"; return 0
@@ -93,6 +98,7 @@ LOCAL_MODEL=${LOCAL_MODEL:-qwen4-lodos}   # user 12-08: Qwen4-35B-A3B via llama-
 local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && [ ! -s "$S/qwen_busy" ] && [ -f "$HOME/models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" ] && [ -x "$HOME/development/llama.cpp/build/bin/llama-server" ]; }
 local_up(){ systemctl --user start llama-qwen4; local i; for i in $(seq 90); do curl -s -m 2 127.0.0.1:8089/health | grep -q ok && return 0; sleep 2; done; return 1; }
 local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
+  [ "$(field "$f" needs_emulator)" = yes ] && { [ "$(field "$f" local)" != no ]; return; }   # user 12-10: emulator is not the real phone -> any model ok
   [ "$(field "$f" needs_phone)" = yes ] || [ "$(field "$f" needs_tablet)" = yes ] && return 1
   grep -qsE 'adb|TABLET_SERIAL|lodos-wl|phoc|phosh|pc-desktop|pc-guest|wayland|vulkan|zink|ICD|/dev/dri' "$R/$a" && return 1
   [ "$(field "$f" local)" != no ]; }   # user 12-08: Qwen4 takes any non-device, non-GPU task (opt out with local: no)
@@ -365,7 +371,7 @@ declare -A PIDS=()
 lane(){ # run one task in background; resource claim file removed on exit
   local f=$1 id; id=$(basename "$f" .md)
   task_res "$f" | sort -u > "$RUN_D/$id"
-  ( run_task "$f"; rm -f "$RUN_D/$id" ) &
+  ( [ "$(field "$f" needs_emulator)" = yes ] && export LODOS_EMU=1; run_task "$f"; rm -f "$RUN_D/$id" ) &
   PIDS[$id]=$!; log "LANE start $id pid=$! res=$(tr '\n' ',' < "$RUN_D/$id")"
 }
 reap(){ local id; for id in "${!PIDS[@]}"; do
