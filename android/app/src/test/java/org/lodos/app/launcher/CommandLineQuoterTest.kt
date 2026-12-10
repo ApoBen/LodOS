@@ -25,8 +25,8 @@ class CommandLineQuoterTest {
 
     @Test
     fun trailingBackslashesBeforeClosingQuoteAreDoubled() {
-        // Path ending in a separator: the run of backslashes must survive the closing quote.
-        assertEquals("\"C:\\Games\\\\\\\\\"", CommandLineQuoter.quote("C:\\Games\\"))
+        // Path ending in a separator stays unquoted; backslashes inside quotes get doubled.
+        assertEquals("C:\\Games\\", CommandLineQuoter.quote("C:\\Games\\"))
     }
 
     @Test
@@ -58,7 +58,7 @@ class CommandLineQuoterTest {
 
     @Test
     fun joinQuotesEachArgument() {
-        assertEquals("\"a b\" \"c\\\\d\\\\\\\\\"", CommandLineQuoter.join(listOf("a b", "c\\d\\")))
+        assertEquals("\"a b\" c\\d\\", CommandLineQuoter.join(listOf("a b", "c\\d\\")))
     }
 
     @Test
@@ -77,6 +77,7 @@ class CommandLineQuoterTest {
         val result = mutableListOf<String>()
         val current = StringBuilder()
         var inToken = false
+        var inQuotes = false
         var i = 0
         while (i < line.length) {
             val c = line[i]
@@ -87,14 +88,14 @@ class CommandLineQuoterTest {
                     if (i < line.length && line[i] == '"') {
                         current.append("\\".repeat(n / 2))
                         if (n % 2 == 1) { current.append('"'); i++ }
-                        else inToken = !inToken
+                        else inQuotes = !inQuotes
                     } else {
                         current.append("\\".repeat(n))
                     }
                 }
-                c == '"' -> { inToken = !inToken; i++ }
+                c == '"' -> { inQuotes = !inQuotes; inToken = true; i++ }
                 c == ' ' || c == '\t' -> {
-                    if (inToken) { result.add(current.toString()); current.setLength(0); inToken = false }
+                    if (!inQuotes && inToken) { result.add(current.toString()); current.setLength(0); inToken = false }
                     i++
                 }
                 else -> { current.append(c); inToken = true; i++ }

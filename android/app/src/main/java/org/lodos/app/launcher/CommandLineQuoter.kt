@@ -26,7 +26,7 @@ object CommandLineQuoter {
             when {
                 c == '\\' -> backslashes++
                 c == '"' -> {
-                    sb.append('\\'.toString().repeat(backslashes + 1))
+                    sb.append('\\'.toString().repeat(backslashes * 2 + 1))
                     backslashes = 0
                     sb.append('"')
                 }
@@ -37,7 +37,7 @@ object CommandLineQuoter {
                 }
             }
         }
-        sb.append('\\'.toString().repeat(backslashes))
+        sb.append('\\'.toString().repeat(backslashes * 2))
         sb.append('"')
         return sb.toString()
     }

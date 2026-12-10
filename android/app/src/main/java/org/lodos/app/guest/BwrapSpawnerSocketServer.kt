@@ -76,6 +76,9 @@ class BwrapSpawnerSocketServer(
                         // tawcroot hardlink-store object (flatpak resolved a guest /etc file through /proc/self/fd):
                         // the sandbox shares the guest rootfs, so the file is already there; also saves -b slots.
                         if (src.startsWith("${paths.filesDir}/tawcroot/")) continue
+                        // flatpak's per-app /tmp (run/.flatpak/<app>/tmp) as a bind: tawcroot sends hardlinks under a bind to
+                        // the v1 symlink fallback (gpg dotlock fails). shortcut: sandbox shares the guest /tmp, no per-app /tmp.
+                        if (dest == "/tmp") continue
                         val hostSrc = map.host(src)
                         if (op.optBoolean("try") && !File(hostSrc).exists()) continue
                         // tawcroot binds directories only; a socket (wayland/dbus proxy) becomes a symlink to its guest path

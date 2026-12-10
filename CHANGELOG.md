@@ -10,7 +10,9 @@ First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha
 
 ### Works
 - Rootless Debian 13 desktop (Phosh touch UI) inside the single LodOS APK, no root and no Termux/VNC.
-- Steam sign-in, library, install and launch; Hades runs end to end.
+- Steam via GameNative: QR/password login, Steam-mobile style library, downloads, in-game Steam overlay with friends/achievements.
+- Website with Vanilla OS-style sections, generic requirements, Steam overview, and bilingual (TR/EN) content.
+- Security hardening: screencap privacy guard prevents unauthorized captures.
 
 ### In progress
 - Flatpak/Bazaar app store (T462): install and update Flathub apps, not sandboxed yet.
@@ -113,3 +115,4 @@ First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha
 - Fix duplicate `BugReportFileProvider` and collector classes by consolidating `bugreport/` package (T207).
 - Fix `tawcroot` `getcwd()` failure when guest working directory is `/` (`patches/tawc/`) and eliminate `BOX64_LOG` wide-stdout breakage (T024, T179).
 - Fix locale-sensitive regex and shell test failures by enforcing `LC_ALL=C` and removing `bc` / `SIGPIPE` pipeline assumptions (T012, T100, T160).
+- Fix PC self-test suite: `sudo-shim-tests` now pass on CI by waiting for SIGINT handler to change on background jobs (T628).

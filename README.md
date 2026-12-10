@@ -25,7 +25,7 @@
 >
 > **Pre-alpha warning:** expect crashes and rough edges, Flatpak apps are not sandboxed, VAC/anti-cheat games are not supported. Back up your data first.
 
-Website: [apoben.github.io/LodOS](https://apoben.github.io/LodOS/) · Docs: [Getting Started](docs/GETTING_STARTED.md) · [Devices](docs/DEVICES.md) · [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Build guide](docs/BUILDING.md)
+Website: [apoben.github.io/LodOS](https://apoben.github.io/LodOS/) · Docs: [Getting Started](docs/GETTING_STARTED.md) · [Devices](docs/DEVICES.md) · [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Build guide](docs/BUILDING.md) |
 
 ---
 
@@ -42,7 +42,8 @@ Most Android PC-gaming projects focus on Adreno. LodOS also targets Mali with op
 | Phosh | Phone desktop on the POCO X7 Pro; the compositor restarts itself if it crashes. |
 | Mali GPU | Mesa PanVK on kbase (`/dev/mali0`, Mali-G720) with Zink for OpenGL. LodOS gives the desktop GPU priority over apps, so Android's own UI stays responsive under heavy load. |
 | Windows games | Wine + FEX + DXVK (GameNative/Winlator components) run on the phone, launched from the LodOS Game Center with a virtual gamepad. |
-| Steam | In progress: sign in with your own account, download owned games, play from the Game Center. |
+| Steam | Working: sign in with your own account, download owned games, play from the Game Center with in-game Steam overlay. |
+| Website | Updated: new landing page with Vanilla OS-style sections, generic requirements, Steam overview, TR/EN bilingual content. |
 | Linux apps | Debian arm64 packages install with `sudo apt` (no password; Android's app sandbox is the real boundary). |
 | Adreno GPU | Turnip is the target for Adreno tablets. |
 | `lodos-fg` | Early FSR 1 upscaling and frame-generation work. |
