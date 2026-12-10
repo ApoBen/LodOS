@@ -39,7 +39,7 @@ fi
 WL=$ROOT/native/lodos-wl/target/release/lodos-wl
 CTL=$RUN/ctl
 rm -f "$RUN/$SOCK" "$RUN/$SOCK.lock" "$OUT/fb.ppm" "$RUN/guest-tmp/.X1-lock" "$RUN/guest-tmp/.X11-unix/X1"
-WL_PID= X_PID= APP_PID=
+WL_PID='' X_PID='' APP_PID=''
 stop_group() {
   local pid=$1
   [[ -n $pid ]] || return 0

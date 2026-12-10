@@ -50,7 +50,7 @@ EOF
 chmod 755 "$RFS/tmp/lodos-t273-foot.sh"
 # Guest Mesa on the host render node (D22: no software renderer); same env for on/off except LODOS_WLR_AHB.
 GENV=(WAYLAND_DISPLAY="$SOCK" G_MESSAGES_DEBUG=all WLR_BACKENDS=wayland WLR_RENDERER=gles2 WLR_RENDERER_ALLOW_SOFTWARE=1 WLR_NO_HARDWARE_CURSORS=1
-  LODOS_WLR_NODRM=1 LODOS_WLR_AHB=$AHB LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
+  LODOS_WLR_NODRM=1 "LODOS_WLR_AHB=$AHB" LODOS_AHB_WSI_SOCK=/run/host-xdg/ahb.sock
   LD_LIBRARY_PATH=/opt/lodos-wlr/lib)
 setsid bash scripts/pc-guest.sh run /usr/bin/env "${GENV[@]}" \
   phoc -C /tmp/lodos-t273-phoc.ini -E 'foot /tmp/lodos-t273-foot.sh' >"$GLOG" 2>&1 & G_PID=$!

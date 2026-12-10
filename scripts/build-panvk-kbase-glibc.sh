@@ -24,7 +24,6 @@ PROOT="$ROOT/build/proot/x86_64/proot"
 STATE="$ROOT/build/pc-panvk-kbase-glibc"
 REPO=https://gitlab.freedesktop.org/mesa/mesa.git
 COMMIT=5a07217f034b3e50d8c7c7794f97a2df1742613b
-CROSS="$ROOT/scripts/cross/aarch64-linux-gnu.ini"
 PATCH_DIR="$ROOT/patches/panvk-kbase"
 
 KBASE_SRC=${LODOS_KBASE_SRC:-zenithblue}
@@ -47,6 +46,7 @@ case "$KBASE_SRC" in
         ZB_SERIES="common kbase-common app-loader csf"
         ZB_EXTRA="csf-v11/038-crc-init-kmod-munmap.patch"
         ZB_KMOD_EXTRA="csf-v11/075-export-kbase-sync-file-fences-through-a-kcpu-queue.patch"
+        # shellcheck disable=SC2054  # comma is part of the meson option value, not an element separator
         MESON_KMDS=(-Dpanfrost-kmds=panfrost,panthor,kbase)
         ;;
     none) ;;

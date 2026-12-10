@@ -68,6 +68,7 @@ grep -Eq '^SUITE=(trixie|trixie-backports|sid)$' "$META"
 grep -Eq '^VERSION=[0-9][A-Za-z0-9.+:~-]*$' "$META"
 grep -Eq '^URL=https://deb\.debian\.org/debian/pool/main/.+\.deb$' "$META"
 grep -Eq '^SHA256=[0-9a-f]{64}$' "$META"
+# shellcheck source=/dev/null  # generated metadata, guarded by the greps above
 source "$META"
 
 DEB="$DL/box64_${VERSION}_arm64.deb"
@@ -84,7 +85,7 @@ STAGE="$(mktemp -d "$OUT/.extract.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 dpkg-deb -x "$DEB" "$STAGE"
 [[ -s "$STAGE/usr/bin/box64" ]] || { echo "Debian package has no usr/bin/box64" >&2; exit 1; }
-rm -rf "$OUT/usr" "$OUT/etc" "$OUT/box64"
+rm -rf "${OUT:?}/usr" "${OUT:?}/etc" "${OUT:?}/box64"
 mkdir -p "$OUT/usr/bin"
 install -m 0755 "$STAGE/usr/bin/box64" "$OUT/box64"
 if [[ -f "$STAGE/etc/box64.box64rc" ]]; then
