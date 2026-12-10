@@ -50,14 +50,43 @@ class BwrapSpawnerSocketServer(
         ): GuestSpec {
             val map = GuestHostMap(paths, baseBinds)
             val binds = mutableListOf<Pair<String, String>>() // host -> guest
+            // the install leaves the /run/lodos mount point mode 000: tawcroot's symlink walk (flatpak socket symlinks
+            // /run/flatpak/{wayland-0,bus} -> /run/lodos/...) then fails EACCES before the bind route applies
+            File(paths.rootfsDir, "run/lodos").takeIf { it.isDirectory }?.let { chmod(it.path, 0x1c0) } // 0700
+            val ldDirs = linkedSetOf<String>() // flatpak's ld.so.conf lines (its /etc/ld.so.cache bind is skipped below)
+            var wayland: String? = null // flatpak's wayland socket; the guest default WAYLAND_DISPLAY=wayland-0 would miss it
+            var cacheSrc: String? = null // host path of the app's generated ld.so.cache (bind to /etc/ld.so.cache)
             for (op in req.ops) {
+                // The sandbox shares the guest rootfs (no private root), so ops that would rewrite the guest's own
+                // /etc (passwd, hosts, resolv.conf, ld.so.conf as symlinks/files/copies) are skipped: flatpak runs
+                // with the guest /etc. shortcut: no per-app /etc and no /.flatpak-info, upgrade = private sandbox root.
+                val dst = op.optString("dest")
+                if (op.optString("t") == "bind" && dst == "/run/flatpak/wayland-0") wayland = dst
+                if (op.optString("t") == "bind" && dst == "/etc/ld.so.cache") cacheSrc = map.host(op.optString("src"))
+                if (op.optString("t") == "file" && (dst == "/etc/ld.so.conf" || dst.startsWith("/run/flatpak/ld.so.conf.d/"))) {
+                    String(Base64.getDecoder().decode(op.optString("data"))).lineSequence().map { it.trim() }
+                        .filter { it.startsWith("/") }.forEach { ldDirs += it }
+                }
+                if (dst == "/etc" || dst.startsWith("/etc/") || dst == "/.flatpak-info" || dst.startsWith("/run/host")) continue
                 when (val t = op.optString("t")) {
                     "bind" -> {
                         val src = op.optString("src")
                         val dest = op.optString("dest")
                         if (src == "/" && dest == "/") continue
+                        // tawcroot hardlink-store object (flatpak resolved a guest /etc file through /proc/self/fd):
+                        // the sandbox shares the guest rootfs, so the file is already there; also saves -b slots.
+                        if (src.startsWith("${paths.filesDir}/tawcroot/")) continue
                         val hostSrc = map.host(src)
                         if (op.optBoolean("try") && !File(hostSrc).exists()) continue
+                        // tawcroot binds directories only; a socket (wayland/dbus proxy) becomes a symlink to its guest path
+                        val hf = File(hostSrc)
+                        if (hf.exists() && !hf.isDirectory && !hf.isFile) {
+                            val link = Paths.get(map.rootfsPath(dest))
+                            link.parent?.let { Files.createDirectories(it) }
+                            Files.deleteIfExists(link)
+                            Files.createSymbolicLink(link, Paths.get(src))
+                            continue
+                        }
                         if (File(hostSrc).canonicalPath == File(map.host(dest)).canonicalPath) continue
                         // proot needs the bind mount point to exist inside the rootfs
                         val mount = File(map.rootfsPath(dest))
@@ -90,6 +119,16 @@ class BwrapSpawnerSocketServer(
                     else -> throw IllegalArgumentException("unsupported operation: $t")
                 }
             }
+            // shortcut: ld.so.conf dirs are remembered next to the generated cache (<checksum>.dirs) by the ldconfig
+            // request and replayed as LD_LIBRARY_PATH on app runs; upgrade = private /etc per sandbox.
+            val ldc = req.argv.indexOf("-C").takeIf { req.argv[0] == "ldconfig" && it >= 0 }?.let { req.argv.getOrNull(it + 1) }
+            val ldHost = binds.firstOrNull { it.second == "/run/ld-so-cache-dir" }?.first
+            if (ldc != null && ldHost != null && ldDirs.isNotEmpty()) {
+                File(ldHost, ldc.substringAfterLast('/').substringBefore('.') + ".dirs").writeText(ldDirs.joinToString("\n"))
+            }
+            cacheSrc?.let { c ->
+                if (ldDirs.isEmpty()) ldDirs += File("$c.dirs").takeIf { it.isFile }?.readLines() ?: listOf("/app/lib")
+            }
             // Desktop/app identity (uid 1000, fast fstat ON), same as Flatpak-launched apps.
             // tawcroot (not proot): ostree deploys hold hardlinks emulated as token symlinks proot cannot follow.
             // tawcroot has no -w, so a non-root cwd goes through `env -C`.
@@ -97,7 +136,10 @@ class BwrapSpawnerSocketServer(
             return GuestLaunch.appSpec(
                 paths = paths,
                 cmd = cmd,
-                extraEnv = req.env,
+                // no private /etc/ld.so.cache (guest /etc is shared): LD_LIBRARY_PATH carries /app/lib + extension dirs
+                extraEnv = req.env +
+                    (if (ldDirs.isEmpty() || !req.env["LD_LIBRARY_PATH"].isNullOrEmpty()) emptyMap() else mapOf("LD_LIBRARY_PATH" to ldDirs.joinToString(":"))) +
+                    (wayland?.let { mapOf("WAYLAND_DISPLAY" to it) } ?: emptyMap()),
                 extraBinds = baseBinds + binds,
                 workDir = req.cwd,
             ).copy(runner = GuestRunner.TAWCROOT)
@@ -167,7 +209,6 @@ class BwrapSpawnerSocketServer(
             val argv = GuestLaunch.buildArgv(spec).toTypedArray()
             val envp = GuestLaunch.buildEnv(spec).map { "${it.key}=${it.value}" }.toTypedArray()
             Log.i(TAG, "spawn argc=${argv.size} ops=${req.ops.size}")
-            Log.i(TAG, "DBG argv=${argv.joinToString(" ")}")
 
             val pid = spawnOwningFds(argv, envp, got)
             fds = null // closed inside spawnOwningFds

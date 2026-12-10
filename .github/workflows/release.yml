@@ -106,7 +106,8 @@ jobs:
           apk="LodOS-$RELEASE_VER-arm64.apk"
           cp "$(ls android/app/build/outputs/apk/release/*.apk | head -n1)" "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
-          sha256sum "$apk" > SHA256SUMS
+          cp "$apk" LodOS.apk
+          sha256sum "$apk" LodOS.apk > SHA256SUMS
           cat SHA256SUMS
 
       - name: Publish draft release
@@ -114,8 +115,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "LodOS-$RELEASE_VER-arm64.apk" SHA256SUMS --clobber
+            gh release upload "$RELEASE_TAG" "LodOS-$RELEASE_VER-arm64.apk" LodOS.apk SHA256SUMS --clobber
           else
-            gh release create "$RELEASE_TAG" --draft --title "LodOS $RELEASE_VER" \
-              --notes-file CHANGELOG.md "LodOS-$RELEASE_VER-arm64.apk" SHA256SUMS
+            gh release create "$RELEASE_TAG" --draft --title "LodOS $RELEASE_VER" "LodOS-$RELEASE_VER-arm64.apk" LodOS.apk SHA256SUMS \
+              --notes-file CHANGELOG.md
           fi

@@ -44,3 +44,10 @@ Running a Flatpak app (`flatpak run`, ldconfig step) and Bazaar do NOT work yet.
 ## Run times
 - Desktop boot until bwrap-spawner.sock exists: under 60 s (boot check, observed).
 - Full script run: not timed (gradle build + boot + guest steps).
+
+## Spawner now runs the sandbox under tawcroot (T462 a2)
+
+- Root cause of `proot error: '/usr/bin/env' not found`: the flatpak runtime/app deploy holds ostree hardlinks, which tawcroot emulates as token symlinks (`tawcroot:link:N`, resolved via the link store). The sibling proot cannot follow them. tawcroot itself skipped its resolver for bind-routed paths, so a runtime bound as `/usr` failed too (loader exit 60 = cannot open the binary).
+- Fix: tawcroot patch 0010 (token resolution inside `:ro` binds; bind caps 48, exec ferry used to drop binds beyond 16) and the spawner (`BwrapSpawnerSocketServer.kt`) uses `GuestRunner.TAWCROOT`; `/usr` and `/app` binds are passed as `:ro`.
+- Spawner adaptations: the sandbox shares the guest rootfs, so ops targeting `/etc`, `/.flatpak-info`, `/run/host` are skipped (they used to overwrite the guest passwd, hosts, resolv.conf, ld.so.conf); store-object binds are skipped; socket binds (wayland, dbus proxy) become symlinks to their `/run/lodos` path; `LD_LIBRARY_PATH` is derived from flatpak's ld.so.conf (cached as `<checksum>.dirs` next to the generated cache) because `/etc/ld.so.cache` is not replaced; `WAYLAND_DISPLAY=/run/flatpak/wayland-0`; `/run/lodos` mount point chmod 700 (mode 000 broke the symlink walk).
+- Limits: still no isolation (shared rootfs and home); no per-app /etc, no /.flatpak-info; GPU not measured (software path assumed); the Calculator GUI step in the test did not stay alive (only Bazaar is verified running); screenshot shows the LodOS app grid with the Flatpak Calculator icon, not a Bazaar window.

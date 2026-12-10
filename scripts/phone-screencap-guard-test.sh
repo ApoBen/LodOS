@@ -39,12 +39,12 @@ fi
 echo "Test 2: clear notification, expect capture..."
 # Cancel the notification using pm clear to reset notification manager
 "${A[@]}" shell pm clear com.android.shell >/dev/null 2>&1
-sleep 0.5
+sleep 1
 "${A[@]}" shell am force-stop com.android.shell >/dev/null 2>&1
-sleep 0.5
+sleep 1
 # Launch LodOS in front
 "${A[@]}" shell am start -n org.lodos.app/org.lodos.app.LauncherActivity >/dev/null 2>&1
-sleep 2
+sleep 3
 
 if source orch/env.sh && ./scripts/lodos-screencap.sh "$OUT" >/dev/null; then
   if [[ -f "$OUT" ]] && [[ $(stat -c%s "$OUT") -gt 0 ]]; then

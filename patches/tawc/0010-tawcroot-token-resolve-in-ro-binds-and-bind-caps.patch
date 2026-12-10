@@ -1,0 +1,162 @@
+From a49a4075228f4801dadc1eee584aed33fe8ea4ce Mon Sep 17 00:00:00 2001
+From: LodOS contributors <noreply@lodos.invalid>
+Date: Fri, 11 Dec 2026 00:00:00 +0000
+Subject: [PATCH] tawcroot: resolve hardlink tokens inside read-only binds; raise bind caps
+
+---
+diff --git a/tawcroot/include/exec_state.h b/tawcroot/include/exec_state.h
+index 2f25f889..5fe8cfc8 100644
+--- a/tawcroot/include/exec_state.h
++++ b/tawcroot/include/exec_state.h
+@@ -79,10 +79,10 @@ extern "C" {
+  * Version 8: argv/envp become regions (no per-string offset arrays, no
+  * argc/envc caps), and the proctitle string is replaced by
+  * cmdline_bytes; commit() builds the title itself. */
+-#define TAWCROOT_EXEC_STATE_VERSION 8
++#define TAWCROOT_EXEC_STATE_VERSION 9
+ /* Internal, not guest-facing: bind and /dev/shm tables keep small
+  * fixed caps. */
+-#define TAWCROOT_EXEC_STATE_MAX_BINDS 16
++#define TAWCROOT_EXEC_STATE_MAX_BINDS 48  /* LodOS: = TAWCROOT_MAX_BINDS; 16 silently dropped later binds on exec */
+ #define TAWCROOT_EXEC_STATE_MAX_SHM   64
+ 
+ typedef struct {
+diff --git a/tawcroot/include/fdtab.h b/tawcroot/include/fdtab.h
+index 0f9de180..81c8b800 100644
+--- a/tawcroot/include/fdtab.h
++++ b/tawcroot/include/fdtab.h
+@@ -46,7 +46,7 @@
+ /* Cap on simultaneously reserved fds: rootfs (1) + binds (TAWCROOT_MAX_BINDS).
+  * Sized generously above the 8 we ship today. Only matters as the BPF
+  * filter generator's array bound; runtime growth is the bind table's. */
+-#define TAWCROOT_MAX_RESERVED_FDS 64
++#define TAWCROOT_MAX_RESERVED_FDS 96
+ 
+ /* Tombstone: a slot whose fd has been given up (tawcroot_fd_forget_
+  * reserved). Any value below TAWCROOT_RESERVED_FD_BASE means "not a
+diff --git a/tawcroot/include/path.h b/tawcroot/include/path.h
+index cf205e5e..6e0c4b08 100644
+--- a/tawcroot/include/path.h
++++ b/tawcroot/include/path.h
+@@ -146,7 +146,7 @@ extern size_t tawcroot_rootfs_host_path_len;
+  * comfortably fits the proot-style mount set (/system /vendor /apex
+  * /system_ext /dev /proc /sys + a couple of app-data
+  * passthroughs). Bumps go through this header. */
+-#define TAWCROOT_MAX_BINDS 32
++#define TAWCROOT_MAX_BINDS 48
+ 
+ struct tawcroot_bind {
+ 	int    src_fd;               /* O_PATH | O_DIRECTORY of the host src */
+diff --git a/tawcroot/include/path_oracle.h b/tawcroot/include/path_oracle.h
+index 45ad1246..fdc51029 100644
+--- a/tawcroot/include/path_oracle.h
++++ b/tawcroot/include/path_oracle.h
+@@ -45,4 +45,7 @@ struct tawcroot_path_oracle {
+ 	void                            *ctx;
+ 	tawcroot_path_readlink_fn        readlink;
+ 	tawcroot_path_readlink_store_fn  readlink_store;  /* may be NULL */
++	/* LodOS: readlink for walks rooted at a bind src instead of the
++	 * rootfs; ctx carries the base fd ((intptr_t)fd). May be NULL. */
++	tawcroot_path_readlink_fn        readlink_bind;
+ };
+diff --git a/tawcroot/src/path.c b/tawcroot/src/path.c
+index bab3c6da..359d9116 100644
+--- a/tawcroot/src/path.c
++++ b/tawcroot/src/path.c
+@@ -430,6 +430,16 @@ static long prod_readlink(void *ctx, const char *suffix,
+ 	return n;
+ }
+ 
++/* Same, rooted at a bind src fd carried in ctx (LodOS: token symlinks
++ * inside read-only binds, e.g. flatpak runtime hardlinks). */
++static long prod_readlink_bind(void *ctx, const char *suffix,
++			       char *out, size_t out_cap)
++{
++	if (!suffix || suffix[0] == 0) return TAWC_EINVAL;
++	return TAWC_RAW(TAWC_SYS_readlinkat, (long)(intptr_t)ctx,
++			(long)suffix, (long)out, (long)out_cap, 0, 0);
++}
++
+ /* Hardlink emulation: readlink a link object by token (only consulted
+  * on token hits — a hardlinked SYMLINK's target must continue the
+  * guest-side walk instead of terminating in the store). A missing
+@@ -451,6 +461,7 @@ static const struct tawcroot_path_oracle prod_oracle = {
+ 	.ctx            = 0,
+ 	.readlink       = prod_readlink,
+ 	.readlink_store = prod_readlink_store,
++	.readlink_bind  = prod_readlink_bind,
+ };
+ 
+ /* Kernel-cwd-to-guest-absolute resolver: read the kernel cwd via raw
+diff --git a/tawcroot/src/path_orchestrate.c b/tawcroot/src/path_orchestrate.c
+index 85efd45c..745a1eef 100644
+--- a/tawcroot/src/path_orchestrate.c
++++ b/tawcroot/src/path_orchestrate.c
+@@ -129,6 +129,39 @@ static const struct tawcroot_bind *route_through_binds(
+ 	return best;
+ }
+ 
++/* LodOS: a read-only bind src may hold hardlink-emulation token symlinks
++ * (ostree/flatpak runtimes). Walk the bind-relative suffix with the
++ * resolver rooted at the bind fd; only a token hit changes the result
++ * (rebased onto the link store). Any other outcome keeps the plain
++ * bind route. Returns 1 when rebased onto the store. */
++static int bind_token_rebase(tawcroot_path_result *r, char *suf, size_t cap,
++			     tawcroot_path_mode mode,
++			     const struct tawcroot_path_translate_ctx *ctx,
++			     const struct tawcroot_bind *b, char *tmp)
++{
++	if (!b || !b->read_only || !ctx->oracle ||
++	    !ctx->oracle->readlink_bind || suf[0] == 0)
++		return 0;
++	struct tawcroot_path_oracle o = *ctx->oracle;
++	o.ctx      = (void *)(intptr_t)b->src_fd;
++	o.readlink = o.readlink_bind;
++	if (tawc_strlen(suf) >= TAWCROOT_PATH_SCRATCH_SIZE) return 0;
++	size_t n = tawc_strlen(suf) + 1;
++	for (size_t i = 0; i < n; i++) tmp[i] = suf[i];
++	int token_hit = 0;
++	long er = tawcroot_path_resolve_symlinks_tok(tmp, TAWCROOT_PATH_SCRATCH_SIZE, mode, &o,
++						     &token_hit);
++	if (er < 0 || !token_hit) return 0;
++	int sfd = ctx->store_link_fd;
++	if (sfd <= 0 && ctx->store_upgrade) sfd = ctx->store_upgrade();
++	if (sfd <= 0) return 0;
++	if (tawc_strlen(tmp) >= cap) return 0;
++	n = tawc_strlen(tmp) + 1;
++	for (size_t i = 0; i < n; i++) suf[i] = tmp[i];
++	r->base_fd = sfd;
++	return 1;
++}
++
+ /* Kernel trailing-slash semantics (fs/namei.c lookup_last /
+  * open_last_lookups): bytes after the final component — trailing '/'
+  * runs and '/.' components — force LOOKUP_FOLLOW | LOOKUP_DIRECTORY
+@@ -352,7 +385,12 @@ tawcroot_path_result tawcroot_path_translate_with_ctx(
+ 	/* Bind first. If matched, the bind src takes over — skip memo
+ 	 * and resolver, both of which are rootfs-view-only. */
+ 	matched = route_through_binds(&r, out_suffix, ctx->binds, ctx->n_binds);
+-	if (r.base_fd != ctx->rootfs_base_fd) goto done;
++	if (r.base_fd != ctx->rootfs_base_fd) {
++		if (bind_token_rebase(&r, out_suffix, out_cap, walk_mode, ctx,
++				      matched, scratch->buf[3]))
++			matched = 0;
++		goto done;
++	}
+ 
+ 	/* Well-known-symlink rewrite. If the rewrite kicks in, the suffix
+ 	 * may now contain `..`/`.` from the target, so re-fold. Bound
+@@ -384,7 +422,12 @@ tawcroot_path_result tawcroot_path_translate_with_ctx(
+ 	 * file where the bind has a dir) drives resolution against the
+ 	 * wrong tree. */
+ 	matched = route_through_binds(&r, out_suffix, ctx->binds, ctx->n_binds);
+-	if (r.base_fd != ctx->rootfs_base_fd) goto done;
++	if (r.base_fd != ctx->rootfs_base_fd) {
++		if (bind_token_rebase(&r, out_suffix, out_cap, walk_mode, ctx,
++				      matched, scratch->buf[3]))
++			matched = 0;
++		goto done;
++	}
+ 
+ 	/* Manual symlink resolver. See path_resolve.h banner. Token
+ 	 * detection is enabled only when a store is open — without one,

@@ -233,7 +233,7 @@ details p{margin:0 0 22px;color:var(--mute)}
     <h2 data-i="f0">Sık sorulanlar</h2>
     <div class="faq">
       <details><summary data-i="f1">LodOS ne demek?</summary><p data-i="f2">Linux on Droid. Android cihazında, root gerektirmeden çalışan tam bir Linux masaüstü.</p></details>
-      <details><summary data-i="f3">Şimdi indirip kurabilir miyim?</summary><p data-i="f4">Henüz değil. LodOS ön-alfa aşamasında; ilk sürüm GitHub'da yayımlanacak. Geliştiriciler kaynak koddan derleyebilir.</p></details>
+      <details><summary data-i="f3">Şimdi indirip kurabilir miyim?</summary><p data-i="f4">Evet: ön-alfa APK GitHub Releases'te (bkz. İndir bölümü), sorunları bize bildirin.</p></details>
       <details><summary data-i="f5">Telefonum destekleniyor mu?</summary><p data-i="f6">64-bit ARM işlemcili, Android 10 ve üzeri, Vulkan destekli GPU'su olan cihazlar hedefleniyor. İlk sürümle test edilen cihazların listesi yayımlanacak.</p></details>
       <details><summary data-i="f7">Hangi oyunlar çalışır?</summary><p data-i="f8">Windows oyunları Wine ile çalışır; Steam'den kendi oyunlarını indirebilirsin. Uyumluluk oyuna ve cihaza göre değişir ve sürekli genişliyor.</p></details>
       <details><summary data-i="f9">Steam hesabım güvende mi?</summary><p data-i="f10">Girişi kendin yaparsın; şifren yalnızca Steam'e gider, LodOS onu görmez ya da saklamaz. Yalnızca sahip olduğun oyunlar indirilir.</p></details>
@@ -281,7 +281,7 @@ const REL=[
  {s:"ok",tr:["Linux masaüstü","Kurulum, dokunmatik masaüstü, ses, terminal, GPU hızlandırma."],en:["Linux desktop","Setup, touch desktop, sound, terminal, GPU acceleration."]},
  {s:"ok",tr:["Oyunlar ve Steam","Game Center, Windows oyunları, Steam girişi, kütüphane, oyun içi katman."],en:["Games and Steam","Game Center, Windows games, Steam sign-in, library, in-game overlay."]},
  {s:"wip",tr:["Ayarlar ve mağaza","LodOS Ayarlar, Flatpak mağazası, oyun başına ayarlar."],en:["Settings and store","LodOS Settings, Flatpak store, per-game settings."]},
- {s:"pl",tr:["İlk herkese açık sürüm","İndirilebilir APK ve test edilmiş cihaz listesi."],en:["First public release","Downloadable APK and a list of tested devices."]}
+ {s:"ok",tr:["İlk herkese açık sürüm","İndirilebilir APK ve test edilmiş cihaz listesi."],en:["First public release","Downloadable APK and a list of tested devices."]}
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const drawRel=l=>{document.getElementById('rel').innerHTML=REL.map(r=>`<div class="st"><b>${esc(r[l][0])}</b><em class="${r.s}">${esc(ST[l][r.s])}</em><span>${esc(r[l][1])}</span></div>`).join('')};
@@ -299,7 +299,7 @@ r4:"Android 10+ · arm64",r5:"GPU with Vulkan",r6:"8 GB RAM recommended",r7:"4 G
 q1:"Android app",qa:"One APK",q2:"Handles setup, display, touch and sound.",q3:"Linux system",q4:"Runs inside the app, without root.",q5:"Apps and games",q6:"Linux apps run directly, Windows games through Wine.",q7:"GPU driver",q8:"Open-source drivers use your phone's GPU.",
 y1:"Open",y2:"free software, built in the open.",y3:"LodOS is GPL-3.0 licensed. All the code is on GitHub, and no step counts as done until it is tested on a real device.",y4:"Architecture and build guide →",
 f0:"FAQ",f1:"What does LodOS mean?",f2:"Linux on Droid: a full Linux desktop on your Android device, without root.",
-f3:"Can I download it now?",f4:"Not yet. LodOS is pre-alpha; the first release will be published on GitHub. Developers can build it from source.",
+f3:"Can I download it now?",f4:"Yes: the pre-alpha APK is on GitHub Releases (see the Download section); report any problems to us.",
 f5:"Is my phone supported?",f6:"The target is 64-bit ARM devices with Android 10 or newer and a Vulkan-capable GPU. A list of tested devices will ship with the first release.",
 f7:"Which games run?",f8:"Windows games run through Wine, and you can download your own games from Steam. Compatibility depends on the game and device and keeps growing.",
 f9:"Is my Steam account safe?",f10:"You sign in yourself; your password goes only to Steam, and LodOS never sees or stores it. Only games you own are downloaded.",

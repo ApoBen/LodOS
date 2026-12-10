@@ -75,13 +75,15 @@ class BwrapSpawnerSocketServerTest {
         req(
             """{"t":"dir","dest":"/app/d","perms":493}""",
             """{"t":"symlink","target":"/usr/bin/x","dest":"/usr/lnk"}""",
-            """{"t":"file","dest":"/etc/f","data":"aGk=","perms":384}""",
+            """{"t":"file","dest":"/app/f","data":"aGk=","perms":384}""",
+            """{"t":"file","dest":"/etc/skipped","data":"aGk=","perms":384}""",
         )
         assertTrue(File(paths.rootfsDir, "app/d").isDirectory)
         val lnk = File(paths.rootfsDir, "usr/lnk").toPath()
         assertTrue(Files.isSymbolicLink(lnk))
         assertEquals("/usr/bin/x", Files.readSymbolicLink(lnk).toString())
-        assertEquals("hi", File(paths.rootfsDir, "etc/f").readText())
+        assertEquals("hi", File(paths.rootfsDir, "app/f").readText())
+        assertFalse(File(paths.rootfsDir, "etc/skipped").exists()) // guest /etc is never rewritten
     }
 
     @Test fun dirUnderRunLodosMaterializesInHostRunDir() {
