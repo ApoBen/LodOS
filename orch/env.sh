@@ -2,6 +2,8 @@
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/development/android}"
 # machine-specific values (ANDROID_SERIAL ...), not committed
 _lodos_local="$(dirname "${BASH_SOURCE[0]}")/local/env"; [ -f "$_lodos_local" ] && source "$_lodos_local"
+# needs_emulator tasks: runner sets LODOS_EMU=1 -> adb targets the local emulator instead of the phone
+[ -n "${LODOS_EMU:-}" ] && export ANDROID_SERIAL=emulator-5554
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export ANDROID_NDK="$ANDROID_HOME/ndk/30.0.16248370"
 export ANDROID_NDK_HOME="$ANDROID_NDK"
