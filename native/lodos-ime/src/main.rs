@@ -10,7 +10,10 @@ use std::io::Write;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 fn print_version_if_asked() {
-    if std::env::args().skip(1).any(|a| a == "--version" || a == "-V") {
+    if std::env::args()
+        .skip(1)
+        .any(|a| a == "--version" || a == "-V")
+    {
         println!("lodos-ime {VERSION}");
         std::process::exit(0);
     }

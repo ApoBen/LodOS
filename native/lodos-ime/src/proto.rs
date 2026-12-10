@@ -88,7 +88,10 @@ fn expect_len(cmd: &'static str, parts: &[&str], n: usize) -> Result<()> {
     if parts.len() == n {
         Ok(())
     } else {
-        Err(ProtoError::FieldCount { cmd, got: parts.len() - 1 })
+        Err(ProtoError::FieldCount {
+            cmd,
+            got: parts.len() - 1,
+        })
     }
 }
 
@@ -97,7 +100,8 @@ fn parse_count(s: &str) -> Result<u32> {
     if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
         return Err(ProtoError::BadNumber(s.to_owned()));
     }
-    s.parse::<u32>().map_err(|_| ProtoError::BadNumber(s.to_owned()))
+    s.parse::<u32>()
+        .map_err(|_| ProtoError::BadNumber(s.to_owned()))
 }
 
 fn parse_text(s: &str) -> Result<String> {
@@ -305,29 +309,56 @@ mod tests {
 
     #[test]
     fn rejects_bad_numbers() {
-        assert!(matches!(decode_app("delete +1 0"), Err(ProtoError::BadNumber(_))));
-        assert!(matches!(decode_app("delete 4294967296 0"), Err(ProtoError::BadNumber(_))));
-        assert!(matches!(decode_app("hello -1"), Err(ProtoError::BadNumber(_))));
+        assert!(matches!(
+            decode_app("delete +1 0"),
+            Err(ProtoError::BadNumber(_))
+        ));
+        assert!(matches!(
+            decode_app("delete 4294967296 0"),
+            Err(ProtoError::BadNumber(_))
+        ));
+        assert!(matches!(
+            decode_app("hello -1"),
+            Err(ProtoError::BadNumber(_))
+        ));
     }
 
     #[test]
     fn rejects_field_count() {
         assert_eq!(
             decode_app("delete 1"),
-            Err(ProtoError::FieldCount { cmd: "delete", got: 1 })
+            Err(ProtoError::FieldCount {
+                cmd: "delete",
+                got: 1
+            })
         );
-        assert_eq!(decode_guest("hide now"), Err(ProtoError::FieldCount { cmd: "hide", got: 1 }));
+        assert_eq!(
+            decode_guest("hide now"),
+            Err(ProtoError::FieldCount {
+                cmd: "hide",
+                got: 1
+            })
+        );
     }
 
     #[test]
     fn rejects_empty_and_unknown() {
         assert_eq!(decode_app(""), Err(ProtoError::Empty));
-        assert!(matches!(decode_guest("commit AA=="), Err(ProtoError::UnknownCommand(_))));
+        assert!(matches!(
+            decode_guest("commit AA=="),
+            Err(ProtoError::UnknownCommand(_))
+        ));
     }
 
     #[test]
     fn rejects_bad_purpose_and_key() {
-        assert!(matches!(decode_guest("show Normal"), Err(ProtoError::UnknownPurpose(_))));
-        assert!(matches!(decode_app("key space"), Err(ProtoError::UnknownKey(_))));
+        assert!(matches!(
+            decode_guest("show Normal"),
+            Err(ProtoError::UnknownPurpose(_))
+        ));
+        assert!(matches!(
+            decode_app("key space"),
+            Err(ProtoError::UnknownKey(_))
+        ));
     }
 }

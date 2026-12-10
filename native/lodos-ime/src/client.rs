@@ -82,7 +82,10 @@ mod tests {
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     fn unique_dir() -> PathBuf {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let dir = std::env::temp_dir().join(format!("lodos-ime-{}-{nanos}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -123,8 +126,14 @@ mod tests {
     #[test]
     fn act_line_formats_each_variant() {
         assert_eq!(act_line(&AppMsg::Hello(1)), "ACT hello 1");
-        assert_eq!(act_line(&AppMsg::Commit("ğşıİ".to_owned())), "ACT commit ğşıİ");
-        assert_eq!(act_line(&AppMsg::Preedit("ı".to_owned(), 0)), "ACT preedit ı 0");
+        assert_eq!(
+            act_line(&AppMsg::Commit("ğşıİ".to_owned())),
+            "ACT commit ğşıİ"
+        );
+        assert_eq!(
+            act_line(&AppMsg::Preedit("ı".to_owned(), 0)),
+            "ACT preedit ı 0"
+        );
         assert_eq!(act_line(&AppMsg::Delete(1, 0)), "ACT delete 1 0");
         assert_eq!(act_line(&AppMsg::Key(KeyName::Enter)), "ACT key Enter");
     }

@@ -871,3 +871,4 @@ P5 generalize + github + CI
 - 12-08 T469 follow-up: logcat shows system LMK kills (normal_mem_pressure) of other apps at 15:59; Blasphemous exit unattributed. Retry pending memory headroom.
 - 12-08 T469 a5: accept FAIL. Alien (214490): STEAM_EMU launch logged but no wine/.exe process spawned; GameActivity idle ~1 fps. COLORS_OK still unmeasured (R/B swap unfixed). Notes T469.md a5.
 - 12-09 T559 a1: header comments (Purpose/Usage/Needs) added to 13 scripts/phone-*.sh; accept PASS. Notes T559.md.
+- 12-10 T574 a1: cargo fmt lodos-ime + lodos-audio-relay (7 .rs files); accept PASS. Notes T574.md.

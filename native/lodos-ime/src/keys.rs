@@ -65,12 +65,18 @@ pub fn keymap_text() -> String {
     }
     s.push_str("  };\n");
     s.push_str("  xkb_types \"lodos\" {\n");
-    s.push_str("    type \"ONE_LEVEL\" {\n      modifiers = none;\n      map[none] = Level1;\n    };\n");
+    s.push_str(
+        "    type \"ONE_LEVEL\" {\n      modifiers = none;\n      map[none] = Level1;\n    };\n",
+    );
     s.push_str("  };\n");
     s.push_str("  xkb_compatibility \"lodos\" {\n  };\n");
     s.push_str("  xkb_symbols \"lodos\" {\n");
     for k in ALL_KEYS {
-        s.push_str(&format!("    key <{}> {{ [ {} ] }};\n", xkb_name(k), keysym(k)));
+        s.push_str(&format!(
+            "    key <{}> {{ [ {} ] }};\n",
+            xkb_name(k),
+            keysym(k)
+        ));
     }
     s.push_str("  };\n");
     s.push_str("};\n");
@@ -124,8 +130,17 @@ mod tests {
     #[test]
     fn keys_keymap_sections_present_exactly_once() {
         let map = keymap_text();
-        for section in ["xkb_keycodes", "xkb_types", "xkb_compatibility", "xkb_symbols"] {
-            assert_eq!(map.matches(section).count(), 1, "section {section} not exactly once");
+        for section in [
+            "xkb_keycodes",
+            "xkb_types",
+            "xkb_compatibility",
+            "xkb_symbols",
+        ] {
+            assert_eq!(
+                map.matches(section).count(),
+                1,
+                "section {section} not exactly once"
+            );
         }
         // every key entry appears once in keycodes and once in symbols
         for k in ALL_KEYS {

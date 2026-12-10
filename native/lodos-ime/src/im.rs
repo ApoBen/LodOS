@@ -10,18 +10,22 @@
 use crate::client::Client;
 use crate::keys;
 use crate::proto::{AppMsg, GuestMsg, Purpose};
-use crate::text::{cp_to_byte, span_to_bytes, byte_to_cp};
+use crate::text::{byte_to_cp, cp_to_byte, span_to_bytes};
+use std::env;
 use std::error::Error;
 use std::fs::File;
 use std::io::Write;
 use std::os::fd::{AsFd, FromRawFd, OwnedFd};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
-use std::env;
 
 use wayland_client::{
     globals::{registry_queue_init, GlobalListContents},
-    protocol::{wl_keyboard::{KeyState, KeymapFormat}, wl_registry, wl_seat::WlSeat},
+    protocol::{
+        wl_keyboard::{KeyState, KeymapFormat},
+        wl_registry,
+        wl_seat::WlSeat,
+    },
     Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum,
 };
 use wayland_protocols::wp::text_input::zv3::client::zwp_text_input_v3::ContentPurpose;
@@ -122,7 +126,15 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
 }
 
 impl Dispatch<WlSeat, ()> for State {
-    fn event(_: &mut Self, _: &WlSeat, _: <WlSeat as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(
+        _: &mut Self,
+        _: &WlSeat,
+        _: <WlSeat as Proxy>::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
 }
 
 impl Dispatch<ZwpInputMethodManagerV2, ()> for State {
@@ -181,9 +193,11 @@ impl Dispatch<ZwpInputMethodV2, ()> for State {
                 log_to_file("deactivate");
             }
             Event::ContentType { purpose, .. } => state.pend_purpose = Some(purpose_of(purpose)),
-            Event::SurroundingText { text, cursor, anchor } => {
-                state.pend_surrounding = Some((text, cursor, anchor))
-            }
+            Event::SurroundingText {
+                text,
+                cursor,
+                anchor,
+            } => state.pend_surrounding = Some((text, cursor, anchor)),
             Event::Done => state.on_done(),
             Event::Unavailable => {
                 eprintln!("lodos-ime: input method unavailable (another IME is active?)");
@@ -201,7 +215,10 @@ fn upload_keymap(vk: &ZwpVirtualKeyboardV1) -> Result<(), Box<dyn Error>> {
     // SAFETY: the name is a valid NUL-terminated string; the call has no other
     // preconditions.
     let raw = unsafe {
-        libc::memfd_create(c"lodos-keymap".as_ptr() as *const libc::c_char, libc::MFD_CLOEXEC)
+        libc::memfd_create(
+            c"lodos-keymap".as_ptr() as *const libc::c_char,
+            libc::MFD_CLOEXEC,
+        )
     };
     if raw < 0 {
         return Err(std::io::Error::last_os_error().into());
@@ -281,7 +298,11 @@ pub fn run(client: &Client, rx: Receiver<AppMsg>) -> Result<(), Box<dyn Error>> 
         conn.flush()?;
 
         if let Some(guard) = queue.prepare_read() {
-            let mut pfd = libc::pollfd { fd, events: libc::POLLIN, revents: 0 };
+            let mut pfd = libc::pollfd {
+                fd,
+                events: libc::POLLIN,
+                revents: 0,
+            };
             // SAFETY: pfd is a valid pollfd for the duration of the call.
             let n = unsafe { libc::poll(&mut pfd, 1, POLL_MS) };
             if n > 0 && pfd.revents & libc::POLLIN != 0 {
