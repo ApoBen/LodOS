@@ -42,7 +42,7 @@ next_task(){
   local f st id
   [ -f "$O/PAUSE" ] && return 1   # user pause: start nothing new (rm orch/PAUSE to resume)
   for st in doing todo; do
-    for f in $(ls "$T"/T*.md 2>/dev/null | sort); do
+    for f in $(for g in "$T"/T*.md; do echo "$(grep -m1 -oP '^prio: *\K[0-9]+' "$g" 2>/dev/null || echo 50) $g"; done | sort -n -k1,1 -k2,2 | cut -d" " -f2); do   # user 12-10: prio: N (lower first), then id
       [ "$(field "$f" status)" = "$st" ] || continue
       id=$(basename "$f" .md); [ -e "$RUN_D/$id" ] && continue
       deps_done "$f" || continue

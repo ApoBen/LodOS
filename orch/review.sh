@@ -7,10 +7,10 @@ if [ -f "$S/claude_limited_until" ] && [ "$now" -lt "$(cat "$S/claude_limited_un
   echo "$(date '+%F %T') REVIEW skipped (claude cooldown)" >> "$L/runner.log"; exit 2; fi
 out="$L/review-$(date +%Y%m%d-%H%M%S).json"
 echo "$(date '+%F %T') REVIEW start" >> "$L/runner.log"
-# user 12-08: reviewer = agy Hydrogen; while orch/AGY_OFF exists -> Claude Haiku (only writes/queues task files, never implements)
+# user 12-10: reviewer (task planner) = Claude Opus while orch/AGY_OFF exists (was Haiku) (only writes/queues task files, never implements)
 if [ -f "$O/AGY_OFF" ]; then
   timeout 45m claude -p "$(cat "$O/review_prompt.md")
-REVIEWER ONLY: do not implement or edit code; only update task files (orch/tasks), ai.md and queue new small, objective tasks (PC-only tasks get 'local: yes'). Never run git commands that move HEAD or stash." --model haiku --output-format json --dangerously-skip-permissions </dev/null >"$out" 2>&1
+REVIEWER ONLY: do not implement or edit code; only update task files (orch/tasks), ai.md and queue new small, objective tasks (PC-only tasks get 'local: yes'). Never run git commands that move HEAD or stash." --model ${REVIEW_CLAUDE_MODEL:-opus} --output-format json --dangerously-skip-permissions </dev/null >"$out" 2>&1
 else
   timeout 45m "$HOME/.gemini/bin/agy" -p "$(cat "$O/review_prompt.md")" --model ${REVIEW_MODEL:-gemini-4-hydrogen-high} --output-format json \
     --dangerously-skip-permissions --add-dir "$R" </dev/null >"$out" 2>&1
