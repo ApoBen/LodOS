@@ -94,12 +94,12 @@ pub fn evaluate_gpu_watchdog(
     }
 }
 
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg(any(target_os = "android", test))]
 pub(crate) fn note_guest_gpu_activity() {
     LAST_GUEST_GPU_MS.store(monotonic_ms(), Ordering::Relaxed);
 }
 
-#[allow(dead_code)] // used in tests
+#[cfg(any(target_os = "android", test))]
 pub(crate) fn note_frame_posted() {
     FRAMES_POSTED.fetch_add(1, Ordering::Relaxed);
     note_guest_gpu_activity();
@@ -259,19 +259,18 @@ fn stats_line(st: &ServerStats) -> String {
 
 /// A bounded pending slot: the active item is owned by the worker and a newly
 /// submitted item replaces any item that has not started yet.
+#[cfg(any(target_os = "android", test))]
 #[derive(Debug)]
-#[allow(dead_code)] // used in tests
 struct LatestSlot<T> {
     pending: Option<T>,
 }
 
+#[cfg(any(target_os = "android", test))]
 impl<T> LatestSlot<T> {
-    #[allow(dead_code)] // used in tests
     fn submit(&mut self, item: T) -> Option<T> {
         self.pending.replace(item)
     }
 
-    #[allow(dead_code)] // used in tests
     fn take(&mut self) -> Option<T> {
         self.pending.take()
     }
@@ -279,7 +278,7 @@ impl<T> LatestSlot<T> {
 
 /// A copy job owns the pixels read from the SHM pool inside
 /// `with_buffer_contents`; the mapping pointer is invalid after the closure.
-#[allow(dead_code)] // used in tests
+#[cfg(target_os = "android")]
 struct ShmCopyJob {
     rows: ShmRows,
     cached: Option<FrameCache>,
@@ -288,17 +287,17 @@ struct ShmCopyJob {
     hidden: bool,
     presenter: Option<Arc<Mutex<WinPresenter>>>,
 }
-#[allow(dead_code)] // used in tests
+#[cfg(target_os = "android")]
 struct ShmCopyCompletion {
     buffer: wl_buffer::WlBuffer,
     layer_surface: Option<WlSurface>,
     result: Result<FrameCache, String>,
     elapsed_us: u64,
 }
-#[allow(dead_code)] // used in tests
+#[cfg(any(target_os = "android", test))]
 struct ShmCopyWorker<J: Send + 'static> { slot: Arc<(Mutex<LatestSlot<J>>, std::sync::Condvar)> }
+#[cfg(any(target_os = "android", test))]
 impl<J: Send + 'static> ShmCopyWorker<J> {
-    #[allow(dead_code)] // used in tests
     fn new(run: impl Fn(J) + Send + 'static) -> Self {
         let slot = Arc::new((Mutex::new(LatestSlot { pending: None }), std::sync::Condvar::new()));
         let worker_slot = Arc::clone(&slot);
@@ -310,7 +309,6 @@ impl<J: Send + 'static> ShmCopyWorker<J> {
         }).expect("start SHM copy worker");
         Self { slot }
     }
-    #[allow(dead_code)] // used in tests
     fn submit(&self, job: J) -> Option<J> {
         let (lock, cv) = &*self.slot;
         let replaced = lock.lock().unwrap().submit(job);
@@ -542,12 +540,11 @@ pub fn resolve_default_socket_path() -> PathBuf {
 struct FrameCache {
     width: i32,
     height: i32,
-    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    #[cfg(target_os = "android")]
     win_fmt: i32,
-    #[cfg_attr(not(feature = "headless"), allow(dead_code))]
+    #[cfg(feature = "headless")]
     opaque: bool,
     shm_format: wl_shm::Format,
-    #[cfg_attr(not(feature = "headless"), allow(dead_code))]
     rgba: Vec<u32>,
 }
 
@@ -565,7 +562,7 @@ impl FrameCache {
 struct WinPresenter {
     #[cfg(target_os = "android")]
     win: Option<NonNull<ANativeWindow>>,
-    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    #[cfg(target_os = "android")]
     geom: (i32, i32, i32),
     last_frame: Option<FrameCache>,
     frames_posted: u64,
@@ -584,6 +581,7 @@ impl WinPresenter {
         Self {
             #[cfg(target_os = "android")]
             win,
+            #[cfg(target_os = "android")]
             geom: (0, 0, 0),
             last_frame: None,
             frames_posted: 0,
@@ -634,7 +632,7 @@ impl WinPresenter {
         }
     }
 
-    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    #[cfg(target_os = "android")]
     fn flush_idle_stats(&mut self) {
         if let Some(line) = self.rate.flush_idle() {
             log_msg(&line);
@@ -1447,6 +1445,8 @@ fn finish_shm_copy(rows: ShmRows, cached: Option<FrameCache>) -> Result<FrameCac
         wl_shm::Format::Xbgr8888 => (WINDOW_FORMAT_RGBX_8888, false, true),
         other => return Err(format!("unsupported wl_shm format {other:?}")),
     };
+    #[cfg(not(target_os = "android"))]
+    let _ = win_fmt; // only the ANativeWindow presenter needs the window format
 
     let full = y0 == 0 && y1 == h;
     let mut rgba = if full {
@@ -1475,7 +1475,9 @@ fn finish_shm_copy(rows: ShmRows, cached: Option<FrameCache>) -> Result<FrameCac
     Ok(FrameCache {
         width: data.width,
         height: data.height,
+        #[cfg(target_os = "android")]
         win_fmt,
+        #[cfg(feature = "headless")]
         opaque: force_opaque,
         shm_format: data.format,
         rgba,
@@ -1502,6 +1504,7 @@ impl CompositorHandler for App {
         &client.get_data::<ClientState>().unwrap().compositor_state
     }
     fn commit(&mut self, surface: &WlSurface) {
+        #[cfg(target_os = "android")]
         let commit_at = Instant::now();
         let (buf_assign, damage_rows, partial_allowed, frame_cbs, pres_fbs) =
             compositor::with_states(surface, |states| {
