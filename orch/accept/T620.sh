@@ -6,4 +6,5 @@ for s in wizard settings; do [ -s docs/screens/T620-$s.png ] || { echo "no $s sc
 grep -rqiE "sandbox|yalıtım" android/app/src/main/res/values*/strings.xml || { echo "no flatpak sandbox note"; exit 1; }
 (cd android && ./gradlew -q :app:assembleDebug :app:testDebugUnitTest >/dev/null 2>&1) || { echo "build/test fail"; exit 1; }
 bash scripts/emu-app-smoke.sh | grep -q "^EMU_SMOKE_OK=1$" || exit 1
+grep -rqiE "contribute_level|katkı|diagnostic" android/app/src/main/res/values*/strings.xml || { echo "no contribute slider strings"; exit 1; }
 echo PASS
