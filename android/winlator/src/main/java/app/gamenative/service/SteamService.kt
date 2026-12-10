@@ -302,6 +302,9 @@ class SteamService : Service(), IChallengeUrlChanged {
 
     private var retryAttempt = 0
 
+    // true only after our own steamUser.logOn() on the current connection (TryAnotherCM is ignored otherwise)
+    private var logonSent = false
+
     private val appPicsChannel = Channel<List<PICSRequest>>(
         capacity = 1_000,
         onBufferOverflow = BufferOverflow.SUSPEND,
@@ -3704,6 +3707,7 @@ class SteamService : Service(), IChallengeUrlChanged {
             val event = SteamEvent.LogonStarted(username)
             PluviaApp.events.emit(event)
 
+            instance!!.logonSent = true
             steamUser.logOn(
                 LogOnDetails(
                     username = SteamUtils.removeSpecialChars(username).trim(),
@@ -4717,7 +4721,8 @@ class SteamService : Service(), IChallengeUrlChanged {
             // this call errors out if run on the main thread
             steamClient!!.connect()
 
-            delay(5000)
+            // 5 s killed CMs still doing the websocket handshake (hkg/tyo on slow links); 15 s lets them finish
+            delay(15_000)
 
             if (!isConnected) {
                 Timber.w("Failed to connect to Steam, marking endpoint bad and force disconnecting")
@@ -4825,6 +4830,7 @@ class SteamService : Service(), IChallengeUrlChanged {
         reconnectJob?.cancel()
         retryAttempt = 0
         isConnected = true
+        logonSent = false
 
         var isAutoLoggingIn = false
 
@@ -4958,8 +4964,13 @@ class SteamService : Service(), IChallengeUrlChanged {
 
         when (callback.result) {
             EResult.TryAnotherCM -> {
-                _loginResult = LoginResult.Failed
-                reconnect()
+                // CM sent this unsolicited (we never logged on): reconnecting would kill the QR/auth session
+                if (logonSent) {
+                    _loginResult = LoginResult.Failed
+                    reconnect()
+                } else {
+                    Timber.w("Ignoring unsolicited TryAnotherCM (no logon sent on this connection)")
+                }
             }
 
             EResult.OK -> {
