@@ -167,7 +167,7 @@ class BwrapSpawnerSocketServer(
             val argv = GuestLaunch.buildArgv(spec).toTypedArray()
             val envp = GuestLaunch.buildEnv(spec).map { "${it.key}=${it.value}" }.toTypedArray()
             Log.i(TAG, "spawn argc=${argv.size} ops=${req.ops.size}")
-            Log.i(TAG, "DBG cmd=${req.argv.take(8)} cwd=${req.cwd} binds=${spec.extraBinds.filter { it.second.contains("ld-so") || it.second.startsWith("/run") }}")
+            Log.i(TAG, "DBG argv=${argv.joinToString(" ")}")
 
             val pid = spawnOwningFds(argv, envp, got)
             fds = null // closed inside spawnOwningFds

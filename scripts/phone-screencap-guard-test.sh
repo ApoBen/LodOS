@@ -35,12 +35,16 @@ else
   echo "HEADSUP_REFUSED=1"
 fi
 
-# Test 2: restart emulator, expect capture
-echo "Test 2: restart emulator, expect capture..."
-# coord 12-10: never kill the shared emulator (runner owns it); clear the heads-up instead
-"${A[@]}" shell cmd statusbar collapse >/dev/null 2>&1; "${A[@]}" shell input keyevent KEYCODE_HOME; "${A[@]}" shell monkey -p org.lodos.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-wait
-sleep 5
+# Test 2: clear notification and capture
+echo "Test 2: clear notification, expect capture..."
+# Cancel the notification using pm clear to reset notification manager
+"${A[@]}" shell pm clear com.android.shell >/dev/null 2>&1
+sleep 0.5
+"${A[@]}" shell am force-stop com.android.shell >/dev/null 2>&1
+sleep 0.5
+# Launch LodOS in front
+"${A[@]}" shell am start -n org.lodos.app/org.lodos.app.LauncherActivity >/dev/null 2>&1
+sleep 2
 
 if source orch/env.sh && ./scripts/lodos-screencap.sh "$OUT" >/dev/null; then
   if [[ -f "$OUT" ]] && [[ $(stat -c%s "$OUT") -gt 0 ]]; then

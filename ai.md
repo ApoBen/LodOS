@@ -123,6 +123,7 @@ R101 vendor-closure w/o cut prefixes drags whole app (Steam/javasteam fork jar n
 R102 half-vendored module wired into :app breaks every gradle task (T438 a5) -> vendor modules stay unlinked from :app until they compile
 
 R100 clippy: native/lodos-wl has 18 warnings incl. dead ShmCopy* (live SHM path code, T394/T395) -> do NOT auto-clean until those settle; T516 excludes it
+R103 12-10 release asset name: release.yml uploads LodOS-<ver>-arm64.apk; site/README expect LodOS.apk under releases/latest (T629)
 ## PHASES
 P0 spikes: S1 mali bridge vkcube+zink glxgears | S2 wayland host+nested phoc+zero-copy | S3 phosh/gnome48 w/ elogind+mini-init (+test systemd --user standalone) | S4 box64+wine arm64ec in proot, Hades
 P1 phone MVP apk (wizard, rootfs dl, start, audio, input, /sdcard)
@@ -489,7 +490,10 @@ P5 generalize + github + CI
 [ ] T573-T575 queued (PC-only free, local): cargo fmt --check fixes lodos-init/rootfs/wine-launcher, ime/audio-relay, lodos-wl (T575 deps T571)
 [~] T572 (user bug, Steam login) impl haiku->codex: HAIKU_OFF active
 
+[x] T621 release prep (haiku a1: VERSION 0.1.0-pre-alpha, CHANGELOG, notes, site/README download) | [ ] T629 fix download 404: release.yml +LodOS.apk asset, site FAQ/roadmap (free, local, prio 12) | T489 REVIEW flaky lodos-init test, accept shows output
+
 ## OPEN (need user)
+- 2026-12-10 RELEASE: site/README link releases/latest/download/LodOS.apk -> GitHub 'latest' skips drafts+prereleases: publish 0.1.0-pre-alpha as normal (non-prerelease) release, or link breaks. Asset copy fixed by T629.
 - 2026-12-09 USER REPORT: current build: NO Steam game runs, only Hades works. User installing Forza Horizon 4 (Steam, DX12-only) to test this evening. Evening: phone T469 Steam-launch debug first; FH4 needs DX12 (vkd3d-proton on PanVK not proven yet).
 - 2026-12-09 USER REPORT 2: Steam login/profile not shown on first open + frequent logouts (user was on Steam-blocked school net) -> T572 (haiku, phone). FH4 download failed (school blocks Steam).
 - 2026-12-09 USER GAME PLAN: (1) make Alien: Isolation, Dont Starve Together, Blasphemous run reliably (T469 first) -> (2) DX12 test = Forza Horizon 4 (vkd3d-proton; also tests in-game auto hardware detection + Xbox/MS services). Expectation ref: GTX1060 3GB PC runs FH4 lowest 1080p ~80fps; user hopes phone gets close. RULE: game names are only TEST CASES picked by user - every fix must be GENERIC (all games), never per-game hacks.
@@ -521,6 +525,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 23:55 review(headless): T621 done ok (accept PASS; commit swept other lanes' files, R67). Bug: download link LodOS.apk not produced by release.yml -> T629 (prio 12). T489 a1 fail = flaky lodos-init test (passes on rerun) -> REVIEW + accept prints test tail.
 - 12-10 19:20 impl(qwen): T472 a2 accept PASS (fixed GameContainerNamingTest syntax + `...` placeholder fallback to legacy id; D-5 per-game container id w/ legacy migrate, O-2 error dialog, O-3 configChanges done in a1).
 - 12-10 16:00 review(headless): T604 done ok (lodos-audio +56L tests, accept PASS). T599 kept done on coord emulator-PASS claim, but orch/logs/T599.accept.log only shows pre-fix failure -> verify on next emulator run (RISK). T603 doing 2h+ stuck on router quota (gemini hydrogen/3.8) -> user bug, watch. Runnable no-phone todo: T470,T474 (codex), T607,T608,T609 (free/qwen). Phone todo all gated by user (T464/T598). No new tasks queued (7 non-phone todo >=5).
 - 12-10 11:05 coord: T572 DONE by Opus a4 (watchdog job cancelled; unsolicited TryAnotherCM ignored; QR poll restarts after CM drop). Verified 3 min on emulator: 0 code-initiated disconnects; CM still drops the unauthenticated socket every ~65 s (server side, "Disconnect called: false"), app reconnects in ~2 s and restarts QR poll -> QR login must complete within ~60 s window. Next: user QR login (T598) when user asks.
