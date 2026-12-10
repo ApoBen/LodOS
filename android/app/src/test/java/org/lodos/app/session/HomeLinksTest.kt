@@ -16,8 +16,8 @@ class HomeLinksTest {
     @Test fun withoutStorageDirsArePlainAndNotLinked() {
         val home = File(tmp.root, "root")
         assertEquals(7, HomeLinks.apply(home, null))
-        assertTrue(File(home, "İndirilenler").isDirectory)
-        assertTrue(!Files.isSymbolicLink(File(home, "İndirilenler").toPath()))
+        assertTrue(File(home, "Android/İndirilenler").isDirectory)
+        assertTrue(!Files.isSymbolicLink(File(home, "Android/İndirilenler").toPath()))
     }
 
     @Test fun withStorageLinksIntoSdcardAndIsIdempotent() {
@@ -25,16 +25,18 @@ class HomeLinksTest {
         val storage = File(tmp.root, "storage")
         HomeLinks.apply(home, storage)
         HomeLinks.apply(home, storage)
-        assertEquals("/sdcard/Download", Files.readSymbolicLink(File(home, "İndirilenler").toPath()).toString())
-        assertEquals("/sdcard/DCIM", Files.readSymbolicLink(File(home, "Fotoğraflar").toPath()).toString())
+        assertEquals("/sdcard/Download", Files.readSymbolicLink(File(home, "Android/İndirilenler").toPath()).toString())
+        assertTrue(!File(home, "İndirilenler").exists())
+        assertEquals("/sdcard/DCIM", Files.readSymbolicLink(File(home, "Android/Fotoğraflar").toPath()).toString())
         assertTrue(File(storage, "Download").isDirectory)
         val bookmarks = File(home, ".config/gtk-3.0/bookmarks").readText()
         assertEquals(1, bookmarks.lines().count { it == "file:///sdcard Telefon" })
+        assertTrue(File(home, "Android/Müzik").let { Files.isSymbolicLink(it.toPath()) })
     }
 
     @Test fun nonEmptyRealDirIsNeverClobbered() {
         val home = File(tmp.root, "root")
-        val user = File(home, "Belgeler").apply { mkdirs() }
+        val user = File(home, "Android/Belgeler").apply { mkdirs() }
         File(user, "notes.txt").writeText("keep")
         HomeLinks.apply(home, File(tmp.root, "storage"))
         assertTrue(Files.isDirectory(user.toPath()) && !Files.isSymbolicLink(user.toPath()))

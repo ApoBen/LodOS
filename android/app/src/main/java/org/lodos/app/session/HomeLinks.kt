@@ -6,7 +6,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.Paths
 
-/** T254: Turkish XDG dirs in the guest $HOME (/root); linked into phone storage when /sdcard is bound. */
+/** T254/T500: Turkish XDG dirs under guest ~/Android; linked into phone storage when /sdcard is bound. */
 object HomeLinks {
     /** guest dir (Turkish name) -> /sdcard subdir. */
     private val SDCARD_DIRS = linkedMapOf(
@@ -14,6 +14,7 @@ object HomeLinks {
         "Müzik" to "Music", "Videolar" to "Movies", "Belgeler" to "Documents",
     )
     private const val PLAIN_DIR = "Masaüstü"
+    private const val ANDROID_DIR = "Android"
 
     /**
      * Idempotent; runs on every start. [storage] = host path of phone storage when the
@@ -21,8 +22,9 @@ object HomeLinks {
      */
     fun apply(home: File, storage: File?): Int {
         File(home, PLAIN_DIR).mkdirs()
+        val base = File(home, ANDROID_DIR).apply { mkdirs() }
         for ((name, sub) in SDCARD_DIRS) {
-            val dir = File(home, name)
+            val dir = File(base, name)
             if (storage == null) { if (!dir.isDirectory) dir.mkdirs(); continue }
             // shortcut: non-empty real dir is left unlinked (never clobber data), upgrade = migrate on request
             val path = dir.toPath()
@@ -35,7 +37,7 @@ object HomeLinks {
         }
         if (storage != null) writeTelefonBookmark(home)
         writeUserDirs(home)
-        return (SDCARD_DIRS.keys + PLAIN_DIR).count { File(home, it).isDirectory }
+        return SDCARD_DIRS.keys.count { File(base, it).isDirectory } + (if (File(home, PLAIN_DIR).isDirectory) 1 else 0)
     }
 
     private fun writeTelefonBookmark(home: File) {
@@ -51,11 +53,11 @@ object HomeLinks {
         File(home, ".config").mkdirs()
         File(home, ".config/user-dirs.dirs").writeText(
             """XDG_DESKTOP_DIR="${'$'}HOME/$PLAIN_DIR"
-XDG_DOWNLOAD_DIR="${'$'}HOME/İndirilenler"
-XDG_PICTURES_DIR="${'$'}HOME/Resimler"
-XDG_MUSIC_DIR="${'$'}HOME/Müzik"
-XDG_VIDEOS_DIR="${'$'}HOME/Videolar"
-XDG_DOCUMENTS_DIR="${'$'}HOME/Belgeler"
+XDG_DOWNLOAD_DIR="${'$'}HOME/Android/İndirilenler"
+XDG_PICTURES_DIR="${'$'}HOME/Android/Resimler"
+XDG_MUSIC_DIR="${'$'}HOME/Android/Müzik"
+XDG_VIDEOS_DIR="${'$'}HOME/Android/Videolar"
+XDG_DOCUMENTS_DIR="${'$'}HOME/Android/Belgeler"
 """)
     }
 }
