@@ -15,6 +15,7 @@ import signal
 import socket
 import tempfile
 import threading
+import time
 import unittest
 
 SUDO_PATH = Path(__file__).resolve().parents[2] / "guest" / "sudo" / "sudo"
@@ -86,6 +87,11 @@ class SudoShimTests(unittest.TestCase):
                     received["fds_count"] = len(fds)
                     for fd in fds:
                         os.close(fd)
+                    # Wait until run_remote installed its forwarding handler; otherwise
+                    # the default handler raises KeyboardInterrupt in the main thread (CI race).
+                    deadline = time.monotonic() + 5
+                    while signal.getsignal(signal.SIGINT) is signal.default_int_handler and time.monotonic() < deadline:
+                        time.sleep(0.01)
                     # Trigger SIGINT to our own process while sudo waits for exit.
                     os.kill(os.getpid(), signal.SIGINT)
                     sig_line = conn.recv(4096).decode("utf-8").strip()

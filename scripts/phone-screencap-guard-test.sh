@@ -37,16 +37,9 @@ fi
 
 # Test 2: clear notification and capture
 echo "Test 2: clear notification, expect capture..."
-# Swipe down to dismiss the notification shade
-"${A[@]}" shell input swipe 500 2000 500 500 300 >/dev/null 2>&1
-sleep 0.5
-# Swipe up to dismiss notification shade completely
-"${A[@]}" shell input swipe 500 500 500 2000 300 >/dev/null 2>&1
-sleep 0.5
-# Force stop and restart systemui to clear the shade
-"${A[@]}" shell am force-stop com.android.systemui >/dev/null 2>&1
-sleep 0.5
-"${A[@]}" shell monkey -p com.android.systemui -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+# Clear all notifications from the system
+"${A[@]}" shell pm clear com.android.shell >/dev/null 2>&1
+"${A[@]}" shell pm clear android >/dev/null 2>&1
 sleep 1
 # Launch LodOS in front
 "${A[@]}" shell am start -n org.lodos.app/org.lodos.app.LauncherActivity >/dev/null 2>&1

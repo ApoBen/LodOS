@@ -207,6 +207,10 @@ object GuestLaunch {
             "WAYLAND_DISPLAY" to spec.waylandDisplay,
             "PULSE_SERVER" to "unix:$GUEST_PULSE_SOCKET",
             "FLATPAK_BWRAP" to "/usr/local/bin/lodos-bwrap", // T462: DroidDeck shim -> host spawner
+            // T630: flatpak runtimes' OpenSSL/libcurl look in /etc/pki (absent) -> Flathub TLS fails without this
+            "SSL_CERT_FILE" to "/etc/ssl/certs/ca-certificates.crt",
+            // T630: flatpak exports (app grid .desktop files) must be in the launcher's XDG data dirs
+            "XDG_DATA_DIRS" to "${id.home}/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share",
         )
         spec.lite?.let { e.putAll(LiteMode.toGuestEnv(it)) }
         if (spec.lite != null) e["LODOS_GSETTINGS_OVERRIDE"] = "$GUEST_SCHEMA_DIR/99-lodos.gschema.override"

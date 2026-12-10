@@ -142,6 +142,8 @@ rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
 ( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
 if command -v lodos-gamecenter >/dev/null 2>&1; then (lodos-gamecenter --list >/tmp/lodos-gc-preseed.log 2>&1 || true) & fi
 if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
+# T630: Fedora-like default: Flathub remote on first boot (retries until the network is up)
+if command -v flatpak >/dev/null; then (for i in $(seq 12); do flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >>/tmp/lodos-flathub-remote.log 2>&1 && { echo "lodos-flathub: ok" >>/tmp/lodos-flathub-remote.log; break; }; sleep 10; done) & fi
 exec /usr/libexec/phosh --unlocked
 """
 

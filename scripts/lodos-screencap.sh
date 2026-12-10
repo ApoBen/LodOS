@@ -10,14 +10,11 @@ ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=(-s "$ANDROID_SERIAL")
 # Allow system UI (com.android.systemui) and LodOS windows
 check_windows() {
   local has_forbidden=0
-  # Heads-up notification window (type 2040) - NotificationShade
-  # Check if it's actually showing a heads-up (not just the empty shade)
-  # Only check notifications from non-system, non-LodOS packages
-  local has_heads_up=0
-  local notif=$("${ADB[@]}" shell dumpsys notification 2>/dev/null | \
-    awk '/importance=3/ {if(/package=com.android.shell/ || /package=org.lodos/) next; else {print}}' | head -1)
-  [[ -n "$notif" ]] && has_heads_up=1
-  has_forbidden=$((has_forbidden + has_heads_up))
+  # Check for NotificationShade window with actual visible notifications
+  # A NotificationShade without notifications should not block screencap
+  if "${ADB[@]}" shell dumpsys notification 2>/dev/null | grep -q 'importance=3'; then
+    has_forbidden=1
+  fi
   # Visible windows from non-system, non-LodOS packages
   # Skip system packages (com.android.systemui, android, etc.) and LodOS
   local forbidden_packages
