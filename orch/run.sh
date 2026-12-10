@@ -14,7 +14,7 @@ log(){ echo "$(date '+%F %T') $*" | tee -a "$L/runner.log"; }
 field(){ sed -n "s/^$2: *//p" "$1" | head -1; }
 setf(){ sed -i "0,/^$2:.*/s//$2: $3/" "$1"; }
 # local Android emulator (AVD "lodos", x86_64 + ARM translation): app UI/Steam tests only (proot ptrace hangs under translation)
-emu_start(){ pgrep -f -- '-avd lodos' >/dev/null || setsid nohup "$ANDROID_HOME/emulator/emulator" -avd lodos -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -port 5554 >"$L/emulator.log" 2>&1 </dev/null & }
+emu_start(){ pgrep -f -- '-avd lodos' >/dev/null || systemd-run --user --collect --unit=lodos-emulator -q -E ANDROID_HOME="$ANDROID_HOME" -E ANDROID_SDK_ROOT="$ANDROID_HOME" "$ANDROID_HOME/emulator/emulator" -avd lodos -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot-save -port 5554 >"$L/emulator.log" 2>&1 </dev/null & }
 emu_ok(){ [ ! -f "$O/EMU_OFF" ] || return 1; [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return 0; emu_start; return 1; }
 phone_ok(){ [ ! -f "$O/PHONE_OFF" ] && adb get-state 2>/dev/null | grep -q device; }
 tablet_ok(){ [ -n "${TABLET_SERIAL:-}" ] && adb -s "$TABLET_SERIAL" get-state 2>/dev/null | grep -q device; }
@@ -381,6 +381,7 @@ reap(){ local id; for id in "${!PIDS[@]}"; do
   { kill -0 "${PIDS[$id]}" 2>/dev/null && [ -e "$RUN_D/$id" ]; } || { wait "${PIDS[$id]}" 2>/dev/null; unset "PIDS[$id]"; rm -f "$RUN_D/$id"; }; done; }
 while true; do
   reap; checklist
+  grep -qsx emulator "$RUN_D"/* && emu_ok   # emulator died under a running emulator task -> start it again
   started=0
   if [ -f "$S/restart_request" ]; then
     rm -f "$S/restart_request"; for id in "${!PIDS[@]}"; do echo "$id ${PIDS[$id]}"; done > "$S/lanes.adopt"
