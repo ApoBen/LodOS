@@ -80,6 +80,14 @@ object GameLaunchContract {
     ): Outcome {
         val intent = buildIntent(context.packageName, game)
         if (intent.resolveActivity(context.packageManager) != null) {
+            // T472 O-2: validate before launch — GameActivity used to throw uncaught on a missing exe.
+            // Only reject when the exe is definitely gone (parent dir missing); a path that fails to
+            // stat may be a lazily-mounted FUSE/sdcardfs path the guest can still resolve.
+            val exe = File(game.exe)
+            if (exe.exists() == false && exe.parentFile?.exists() != true) {
+                Log.w(LOG_TAG, "Launch rejected for '${game.name}': exe missing (${game.exe})")
+                return Outcome.BackendNotReady(null, "Executable is not readable: ${game.exe}")
+            }
             context.startActivity(intent)
             return Outcome.Started
         }

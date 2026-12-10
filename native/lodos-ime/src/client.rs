@@ -154,10 +154,19 @@ mod tests {
 
         let server = thread::spawn(move || {
             let (mut conn, _) = listener.accept().unwrap();
+            // Read hello from client
             let mut buf = [0u8; 128];
             let n = conn.read(&mut buf).unwrap();
             let text = std::str::from_utf8(&buf[..n]).unwrap();
-            assert!(text.starts_with("show ") || text.starts_with("hide"));
+            assert_eq!(text, "hello 1\n");
+            // Read show command
+            let n = conn.read(&mut buf).unwrap();
+            let text = std::str::from_utf8(&buf[..n]).unwrap();
+            assert!(text.starts_with("show "));
+            // Read hide command
+            let n = conn.read(&mut buf).unwrap();
+            let text = std::str::from_utf8(&buf[..n]).unwrap();
+            assert_eq!(text, "hide\n");
         });
 
         let (client, rx) = Client::connect(&sock).unwrap();
@@ -183,5 +192,72 @@ mod tests {
         let encoded = encode_app(&msg);
         assert!(encoded.starts_with("hello "));
         assert!(!encoded.ends_with("\n"));
+    }
+
+    #[test]
+    fn encode_app_simple() {
+        assert_eq!(encode_app(&AppMsg::Hello(0)), "hello 0");
+        assert_eq!(encode_app(&AppMsg::Commit(String::new())), "commit ");
+    }
+
+    #[test]
+    fn encode_guest_simple() {
+        assert_eq!(encode_guest(&GuestMsg::Hello(0)), "hello 0");
+        assert_eq!(encode_guest(&GuestMsg::Show(Purpose::Normal)), "show normal");
+        assert_eq!(encode_guest(&GuestMsg::Hide), "hide");
+        assert_eq!(encode_guest(&GuestMsg::Surrounding(String::new(), 0, 0)), "surrounding  0 0");
+    }
+
+    #[test]
+    fn encode_guest_surrounding_with_text() {
+        // cursor is at position 4 (after "test" chars 0-3)
+        let msg = GuestMsg::Surrounding("test".to_owned(), 4, 3);
+        let encoded = encode_guest(&msg);
+        assert_eq!(encoded, "surrounding dGVzdA== 4 3");
+    }
+
+    #[test]
+    fn encode_guest_all_purposes() {
+        assert_eq!(encode_guest(&GuestMsg::Show(Purpose::Digits)), "show digits");
+        assert_eq!(encode_guest(&GuestMsg::Show(Purpose::Email)), "show email");
+        assert_eq!(encode_guest(&GuestMsg::Show(Purpose::Url)), "show url");
+        assert_eq!(encode_guest(&GuestMsg::Show(Purpose::Password)), "show password");
+    }
+
+    #[test]
+    fn client_connect_basic() {
+        // Test Client::connect() connects and sends hello
+        let dir = unique_dir();
+        let sock = dir.join("ime.sock");
+        let listener = UnixListener::bind(&sock).unwrap();
+
+        let server = thread::spawn(move || {
+            let (mut conn, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 128];
+            let n = conn.read(&mut buf).unwrap();
+            let text = std::str::from_utf8(&buf[..n]).unwrap();
+            assert_eq!(text, "hello 1\n");
+        });
+
+        let (client, rx) = Client::connect(&sock).unwrap();
+        let _ = rx.recv_timeout(Duration::from_secs(1)).unwrap();
+        drop(rx);
+
+        let _ = server.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn client_connect_with_env_var() {
+        // Test Client::connect() uses LODOS_IME_SOCK env var if set
+        std::env::set_var("LODOS_IME_SOCK", "/custom/path/ime.sock");
+        let path = socket_path();
+        assert_eq!(path, PathBuf::from("/custom/path/ime.sock"));
+
+        std::env::set_var("LODOS_IME_SOCK", "");
+        let path = socket_path();
+        assert_eq!(path, PathBuf::from(DEFAULT_SOCK));
+
+        std::env::remove_var("LODOS_IME_SOCK");
     }
 }

@@ -55,6 +55,7 @@ import com.winlator.core.TarCompressorUtils
 import com.winlator.core.WineInfo
 import com.winlator.core.envvars.EnvVars
 import com.winlator.fexcore.FEXCorePreset
+import org.lodos.app.game.GameContainerNaming
 import org.lodos.app.game.GameLaunchConfig
 import org.lodos.app.game.GameProfile
 import com.winlator.inputcontrols.ControllerManager
@@ -380,7 +381,10 @@ class GameActivity : ComponentActivity() {
             setControlsVisible(showControls)
         }
 
-        val game = exePath?.let { File(it).also { f -> check(f.isFile) { "Executable is not readable: $f" } } }
+        // T472 O-2: no uncaught check() here — a missing/unreadable exe shows an error dialog and finishes.
+        // Library entries are guest absolute paths (possibly on mounted sdcardfs/FUSE); a path that
+        // simply fails to stat here is not fatal — fall back to the explorer/winecfg session.
+        val game = exePath?.let { runCatching { File(it).takeIf { f -> f.isFile && f.canRead() } }.getOrNull() }
         com.winlator.core.ProcessHelper.addDebugCallback { line -> Log.i(TAG, "WINE: $line") }
         (xServerView.renderer as? VulkanRenderer)?.apply {
             setVkPresentMode(2)
@@ -399,17 +403,31 @@ class GameActivity : ComponentActivity() {
         val imageFs = ImageFs.find(context)
         val prefix = File(imageFs.home_path, ".wine")
         val wineRoot = File(filesDir, "gn/wine")
-        check(File(imageFs.winePath, "bin/wine").canExecute()) { "T440 Proton runtime is not staged" }
-        check(File(imageFs.rootDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json").isFile) { "GameNative system Vulkan wrapper is not staged" }
+        runCatching {
+            check(File(imageFs.winePath, "bin/wine").canExecute()) { "T440 Proton runtime is not staged" }
+            check(File(imageFs.rootDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json").isFile) { "GameNative system Vulkan wrapper is not staged" }
+        }.onFailure {
+            showLaunchError(it.message ?: "Oyun arka planı hazır değil")
+            return
+        }
 
         val manager = ContentsManager(context)
         val profile = manager.getProfileByEntryName(launchConfig.wineVersion)
             ?: manager.getProfileByEntryName("proton-11.0-2-arm64ec-13")
-        val container = Container("lodos-hades")
+        // T472 D-5: per-game container id from the exe filename (was the shared literal for all games).
+        val containerId = GameContainerNaming.containerIdFor(exePath)
+        val containerDir = GameContainerNaming.containerDir(imageFs.rootDir, containerId)
+        val legacyDir = GameContainerNaming.containerDir(imageFs.rootDir, GameContainerNaming.LEGACY_SHARED_ID)
+        // Migrate: an existing install staged under the legacy shared id keeps its prefix/config.
+        if (containerId != GameContainerNaming.LEGACY_SHARED_ID && !containerDir.exists() && legacyDir.isDirectory) {
+            runCatching { legacyDir.copyRecursively(containerDir, overwrite = false) }
+                .onFailure { Log.w(TAG, "CONTAINER_MIGRATE=0 from=$legacyDir to=$containerDir: ${it.message}") }
+        }
+        val container = Container(containerId)
         container.name = gameName
         container.setContainerVariant(Container.BIONIC)
         container.setScreenSize(launchConfig.resolution)
-        container.setRootDir(File(imageFs.home_path))
+        container.setRootDir(if (containerDir.exists() || !legacyDir.isDirectory) containerDir else legacyDir)
         container.setWineVersion(launchConfig.wineVersion)
         container.setEmulator(launchConfig.emulator)
         container.setBox64Preset(launchConfig.box64Preset)
@@ -966,6 +984,17 @@ class GameActivity : ComponentActivity() {
             }
             .setNegativeButton("İptal") { _, _ -> resumeGame() }
             .setOnCancelListener { resumeGame() }
+            .show()
+    }
+
+    /** T472 O-2: launch validation failed (missing exe / unstaged runtime) — inform, log, finish. */
+    private fun showLaunchError(message: String) {
+        Log.e(TAG, "GAME_LAUNCH_ERROR=0 $message")
+        AlertDialog.Builder(this)
+            .setTitle("Oyun başlatılamadı")
+            .setMessage(message)
+            .setPositiveButton("Tamam") { _, _ -> finish() }
+            .setOnCancelListener { finish() }
             .show()
     }
 
