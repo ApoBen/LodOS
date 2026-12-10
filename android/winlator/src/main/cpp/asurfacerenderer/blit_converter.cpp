@@ -441,7 +441,9 @@ int BlitConverter::doConvert(AHardwareBuffer* source, AHardwareBuffer* destinati
     glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &attachment);
 #endif
 
-    const bool swapRedBlue = sourceDesc.format == AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
+    // Producer (Vulkan B8G8R8A8 swapchain) always writes BGRA bytes. Sampling a B8G8R8A8 AHB
+    // does not swap on this device (phone colortest phase2 showed blue), so swap for both formats.
+    const bool swapRedBlue = true;
     glUniform1i(swapRedBlueLocation_, swapRedBlue ? 1 : 0);
     glBindTexture(GL_TEXTURE_2D, importedSource->texture);
     glDrawArrays(GL_TRIANGLES, 0, 3);

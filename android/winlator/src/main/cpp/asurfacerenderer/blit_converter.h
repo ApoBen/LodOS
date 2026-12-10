@@ -27,8 +27,7 @@
 //
 // Supported source layouts:
 //   1) format=R8G8B8A8_UNORM, producer wrote BGRA bytes: shader swaps R/B.
-//   2) format=B8G8R8A8_UNORM, genuine BGRA storage: sampler performs format
-//      interpretation, shader copies logical RGBA without swapping.
+//   2) format=B8G8R8A8_UNORM: also swapped (T469: sampler does not swap on Mali-G720).
 //
 // Destination must report R8G8B8A8_UNORM.
 // Both acquire-fence FDs are always consumed by the posted task.
