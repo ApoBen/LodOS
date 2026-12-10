@@ -13,7 +13,7 @@ fi
 P=$(cat "$R/orch/qwen-coord-prompt.md")
 if [ $# -gt 0 ]; then
   "$R/orch/claudex-run.sh" claude_qwen -p "$*" --append-system-prompt "$P" --permission-mode acceptEdits \
-    --allowedTools "Bash(bash orch/durum.sh*)" "Bash(tail *)" "Bash(grep *)" "Bash(sed -n *)" "Bash(ls *)" "Bash(cat *)" "Bash(git log *)" "Bash(git status*)" Read
+    --allowedTools "Bash(bash orch/durum.sh*)" "Bash(tail *)" "Bash(grep *)" "Bash(sed -n *)" "Bash(ls *)" "Bash(cat *)" "Bash(git log *)" "Bash(git status*)" "Bash(git add *)" "Bash(git commit *)" "Bash(chmod +x orch/accept/*)" "Bash(bash -n orch/accept/*)" "Bash(bash orch/accept/*)" Read Write Edit
 else
   "$R/orch/claudex-run.sh" claude_qwen --append-system-prompt "$P"
 fi

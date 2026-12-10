@@ -924,3 +924,4 @@ P5 generalize + github + CI
 - 12-10 20:16 qwen-coord: added T624 (keys.rs +2 unit tests, status: hold, impl free)
 - 12-10 20:31 qwen-coord: T624 accept bitti (sabit baseline 5, 2 yeni isimli test sartlari, offline cargo), commit 7b3da4bf; calistirma izin bekledi
 - 12-10 20:37 qwen-coord: T625 protocol.rs 3 birim testi gorevi (hold), accept FAIL dogrulandi
+- 12-10 coord: qwen-coord calibrated (task writing rules, accept may run accept scripts, ENABLE_TOOL_SEARCH=false in claude_qwen alias fixes jinja tool_reference 500). Test tasks T624/T625 good -> released todo.
