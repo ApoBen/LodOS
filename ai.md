@@ -953,3 +953,4 @@ P5 generalize + github + CI
 - 12-11 01:35 coord: T469 a13/a14 regression (launch failed, EXE_OK=0; before EXE_OK=1) suspect T462 tawc patches or T487 quoting -> note + max 18. Phone charging via USB 98%.
 - 12-11 01:40 coord: user: site-quality shots of games + KiCad (T627 deps T618,T630; T630 saves T630-kicad.png).
 - 12-11 01:50 coord: user approved -> posted Valve issue https://github.com/ValveSoftware/steam-runtime/issues/881 (SLR/pressure-vessel without userns). Check replies on status checks.
+- 12-11 01:55 coord: user approved -> FEX discussion posted https://github.com/FEX-Emu/FEX/discussions/6233 (Q&A, links Valve #881). Discord message not sent (no access; user posts).
