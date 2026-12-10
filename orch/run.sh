@@ -177,7 +177,7 @@ $prev"
   local impl AGY_SKIP="" CODEX_SKIP="" HAIKU_SKIP=""; impl=$(field "$f" impl)
   [ "$impl" = opus-lead ] && ot=$id
   # user 12-03: ids in state/opus_escalate -> Opus lead from attempt 3 (after 2 non-Claude fails); haiku_ok keeps weekly < HAIKU_7D_CAP
-  [ "$att" -ge 3 ] && grep -qxF "$id" "$S/opus_escalate" 2>/dev/null && ot=$id
+  [ "$att" -ge 2 ] && ot=$id   # user 12-10: attempt 1 by the assigned model; attempts 2+ always Opus lead (budget caps still apply)
   # user 12-02: minimal Claude -> Claude implementer only for impl=haiku or the opus-lead task
   [ "$impl" = haiku ] || [ "$id" = "$ot" ] || HAIKU_SKIP=1   # user 12-10 23:00: Haiku only for impl=haiku (release-critical); free tasks wait for Qwen/free models
   if [ "$att" -lt 3 ]; then case "$impl" in
