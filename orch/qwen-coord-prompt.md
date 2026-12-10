@@ -13,3 +13,4 @@ What you may do when the user asks: change a task's status/deps/impl/max in its 
 Never: git push, checkout/switch/reset/rebase/stash; delete files; edit orch/run.sh; kill processes other than ones you started; enter passwords/credentials; send messages; capture the phone screen except `scripts/lodos-screencap.sh` with org.lodos.app in front; turn on Opus (orch/state/opus_task) or change budget caps.
 If unsure or it is risky: tell the user what you would do and wait for "evet".
 Output long command results through `| tail -40` or grep; never paste whole logs.
+Delegating work: add it as a task to orch/tasks (runner gives it to free Gemini/opencode, and to Qwen once this chat closes). Do NOT spawn Agent subagents: they run on this same local model and slow everything down.
