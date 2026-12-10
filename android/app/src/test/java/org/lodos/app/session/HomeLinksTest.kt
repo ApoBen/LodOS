@@ -15,7 +15,7 @@ class HomeLinksTest {
 
     @Test fun withoutStorageDirsArePlainAndNotLinked() {
         val home = File(tmp.root, "root")
-        assertEquals(7, HomeLinks.apply(home, null))
+        assertEquals(6, HomeLinks.apply(home, null))
         assertTrue(File(home, "Android/İndirilenler").isDirectory)
         assertTrue(!Files.isSymbolicLink(File(home, "Android/İndirilenler").toPath()))
     }
@@ -27,7 +27,7 @@ class HomeLinksTest {
         HomeLinks.apply(home, storage)
         assertEquals("/sdcard/Download", Files.readSymbolicLink(File(home, "Android/İndirilenler").toPath()).toString())
         assertTrue(!File(home, "İndirilenler").exists())
-        assertEquals("/sdcard/DCIM", Files.readSymbolicLink(File(home, "Android/Fotoğraflar").toPath()).toString())
+        assertEquals("/sdcard/Pictures", Files.readSymbolicLink(File(home, "Android/Resimler").toPath()).toString())
         assertTrue(File(storage, "Download").isDirectory)
         val bookmarks = File(home, ".config/gtk-3.0/bookmarks").readText()
         assertEquals(1, bookmarks.lines().count { it == "file:///sdcard Telefon" })

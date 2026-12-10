@@ -775,6 +775,9 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         // T254/T347: Turkish XDG dirs in /home/lodos, linked to /sdcard when bound; Files sidebar gets "Telefon"
         runCatching { HomeLinks.apply(File(rootfs, "home/lodos"), storage) }
             .onFailure { Log.w(TAG, "home dirs setup failed", it) }
+        // T500: Linux<->Android text clipboard helper (wl-clipboard in guest, autostart entry)
+        runCatching { ClipboardBridge.installGuest(rootfs) }
+            .onFailure { Log.w(TAG, "clipboard bridge setup failed", it) }
         runCatching { installGameCenterIntoRootfs(rootfs) }
             .onFailure { Log.w(TAG, "gamecenter install failed", it) }
         // T246: GNOME-like home: favorites limited to apps present in the guest

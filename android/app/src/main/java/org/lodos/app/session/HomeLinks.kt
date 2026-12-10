@@ -10,8 +10,8 @@ import java.nio.file.Paths
 object HomeLinks {
     /** guest dir (Turkish name) -> /sdcard subdir. */
     private val SDCARD_DIRS = linkedMapOf(
-        "İndirilenler" to "Download", "Resimler" to "Pictures", "Fotoğraflar" to "DCIM",
-        "Müzik" to "Music", "Videolar" to "Movies", "Belgeler" to "Documents",
+        "İndirilenler" to "Download", "Resimler" to "Pictures", "Müzik" to "Music",
+        "Videolar" to "Movies", "Belgeler" to "Documents",
     )
     private const val PLAIN_DIR = "Masaüstü"
     private const val ANDROID_DIR = "Android"

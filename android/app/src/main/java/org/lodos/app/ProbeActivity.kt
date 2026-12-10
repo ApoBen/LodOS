@@ -86,7 +86,7 @@ internal fun desktopPackagesScript(): String = """
     printf '%s\n' 'APT::Sandbox::User "root";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
     export DEBIAN_FRONTEND=noninteractive
     missing=""
-    for p in phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
+    for p in phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 wl-clipboard \
              libglib2.0-bin gnome-settings-daemon-common hicolor-icon-theme shared-mime-info xkb-data \
              ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")}; do
       dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
@@ -97,7 +97,7 @@ internal fun desktopPackagesScript(): String = """
     if [ -n "${'$'}missing" ]; then
       apt-get update -q
       apt-get install -y -q --allow-remove-essential --no-install-recommends \
-        phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 \
+        phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 wl-clipboard \
         libglib2.0-bin gnome-settings-daemon-common librsvg2-common hicolor-icon-theme shared-mime-info \
         ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")} \
         systemd- systemd-sysv- dbus-user-session- libpam-systemd-
@@ -138,6 +138,18 @@ class ProbeActivity : Activity() {
             Thread({ installDesktopPackages() }, "lodos-desktop-packages").start()
         } else if (mode == "desktop-apps" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             Thread({ installDesktopApps() }, "lodos-desktop-apps").start()
+        } else if ((mode == "clip-set" || mode == "clip-get") && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            // T500 test harness: set/read the Android primary clip (text) while this activity is in front
+            Thread({
+                Thread.sleep(1500)
+                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                if (mode == "clip-set") {
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("t500", intent.getStringExtra("text").orEmpty()))
+                    log("CLIP_SET_DONE")
+                } else {
+                    log("CLIP_GET=" + cm.primaryClip?.getItemAt(0)?.text)
+                }
+            }, "lodos-clip-probe").start()
         } else if (mode == "gnome-shell-pkgs" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             Thread({ installGnomeShellPackages() }, "lodos-gnome-shell-pkgs").start()
         } else {
