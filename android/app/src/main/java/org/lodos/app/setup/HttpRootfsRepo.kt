@@ -194,7 +194,7 @@ class HttpRootfsRepo(
             if (lite && Regex("\\\"${Regex.escape("$arch-lite")}\\\"\\s*:").containsMatchIn(json)) "$arch-lite" else arch
 
         fun parseManifest(json: String, arch: String): RootfsSpec {
-            val block = Regex("\\\"${Regex.escape(arch)}\\\"\\s*:\\s*\\{([^}]*)}").find(json)?.groupValues?.get(1)
+            val block = Regex("\\\"${Regex.escape(arch)}\\\"\\s*:\\s*\\{([^}]*)\\}").find(json)?.groupValues?.get(1)
                 ?: error("Missing $arch in rootfs manifest")
             fun field(name: String) = Regex("\\\"${Regex.escape(name)}\\\"\\s*:\\s*\\\"([^\\\"]*)\\\"")
                 .find(block)?.groupValues?.get(1)

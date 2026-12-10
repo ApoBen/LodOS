@@ -1,5 +1,4 @@
 {
-  "_note": "Placeholder URLs and zero digests are deliberate until a project-hosted, immutable archive and verified checksum are published.",
-  "arm64": {"url":"https://example.invalid/lodos/debian-trixie-arm64.tar.gz","sha256":"0000000000000000000000000000000000000000000000000000000000000000","version":"debian-trixie-arm64"},
-  "x86_64": {"url":"https://example.invalid/lodos/debian-trixie-amd64.tar.gz","sha256":"0000000000000000000000000000000000000000000000000000000000000000","version":"debian-trixie-x86_64"}
+  "arm64": {"url":"https://github.com/ApoBen/LodOS/releases/download/v0.1.0-pre-alpha/debian-trixie-arm64.tar.gz","sha256":"c62b2be03f77efd8948ac67baadb96e545c0966994fae06c343d66e56a74f42f","size":138818041,"version":"debian-trixie-arm64"},
+  "x86_64": {"url":"https://github.com/ApoBen/LodOS/releases/download/v0.1.0-pre-alpha/debian-trixie-x86_64.tar.gz","sha256":"b018b72845b5e3376c52dcec6e639678fede08fa053522263d3f9ac550da03f0","size":138964817,"version":"debian-trixie-x86_64"}
 }

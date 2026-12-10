@@ -101,6 +101,7 @@ guest_logs() {
 
 # 3. Guest setup (idempotent): flatpak + python3 (client), wait for the default flathub remote, KiCad.
 GUEST_SETUP=$(run_as_lodos_in_session '
+exec 2>/tmp/lodos-setup.trace; set -x
 set -uo pipefail
 if ! command -v flatpak >/dev/null || ! command -v python3 >/dev/null; then
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y flatpak python3 >/tmp/lodos-flatpak-apt.log 2>&1 || {
@@ -123,15 +124,14 @@ fi
 # FLATHUB_DEFAULT: the phosh session adds the flathub remote at boot (no user command); wait for it here.
 fh=0
 for i in $(seq 1 120); do
-  if grep -q 'lodos-flathub: ok' /tmp/lodos-flathub-remote.log 2>/dev/null && flatpak --user remote-list 2>/dev/null | grep -qx flathub; then fh=1; break; fi
+  if grep -q "lodos-flathub: ok" /tmp/lodos-flathub-remote.log 2>/dev/null && flatpak --user remote-list 2>/dev/null | grep -qx flathub; then fh=1; break; fi
   sleep 2
 done
 echo "FLATHUB_DEFAULT=$fh"
 [ "$fh" = 1 ] || { echo "flathub remote not added at boot" >&2; tail -5 /tmp/lodos-flathub-remote.log >&2; exit 0; }
 rt_line=$(flatpak --user remote-info flathub '"$BAZAAR"' | sed -n "s/^ *Runtime: *//p" | head -1 | tr -d "\r")
 echo "BAZAAR_RUNTIME=$rt_line"
-[ -n "$rt_line" ]
-echo "FLATPAK_APP=$APP"
+echo "FLATPAK_APP='"$APP"'"
 # guest DNS from the tawcroot env is flaky on the phone (name resolution errors): retry the install
 for i in 1 2 3 4 5; do
   flatpak --user info '"$APP"' >/dev/null 2>&1 && break
@@ -142,7 +142,7 @@ echo "FLATPAK_INSTALL_OK=1"
 ' | tr -d '\r') || true
 printf '%s\n' "$GUEST_SETUP" | grep -E '^(FLATPAK_|BAZAAR_RUNTIME=|FLATHUB_DEFAULT=)' || true
 FD=0; grep -q '^FLATHUB_DEFAULT=1$' <<<"$GUEST_SETUP" && FD=1
-[[ "$FD" -eq 1 ]] || echo "FLATHUB_DEFAULT: remote missing after boot" >&2
+[[ "$FD" -eq 1 ]] || { echo "FLATHUB_DEFAULT: remote missing after boot" >&2; printf "%s\n" "$GUEST_SETUP" | cut -c1-200 >&2; run_as_lodos_in_session "tail -12 /tmp/lodos-setup.trace" | tr -d '\r' | cut -c1-200 >&2; }
 grep -q '^FLATPAK_PKG_OK=1$' <<<"$GUEST_SETUP" || { echo "guest setup failed" >&2; guest_logs; exit 1; }
 grep -q '^FLATPAK_INSTALL_OK=1$' <<<"$GUEST_SETUP" || { echo "flatpak install failed" >&2; guest_logs; exit 1; }
 
