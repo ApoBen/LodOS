@@ -164,13 +164,22 @@ int wsi_ahb_swap_write(struct wsi_ahb_swap *s, uint32_t idx,
     uint8_t *map = (uint8_t *)s->map[idx];
     if (!map) return -EINVAL;
 
+    /* Swapchain pixels are B8G8R8A8 (wsi_wayland.c accepts only that format) but the slot is
+     * DRM ABGR8888 (R first in memory), so swap B<->R per pixel or the host shows red as blue. */
     const uint8_t *src_row = (const uint8_t *)src;
     uint8_t *dst_row = map;
     for (uint32_t r = 0; r < rows; r++) {
         const uint8_t *src_data = src_row + r * src_stride;
         uint8_t *dst_data = dst_row + r * slot->stride_bytes;
         size_t copy_bytes = src_stride < slot->stride_bytes ? src_stride : slot->stride_bytes;
-        memcpy(dst_data, src_data, copy_bytes);
+        size_t px_bytes = copy_bytes & ~(size_t)3;
+        for (size_t i = 0; i < px_bytes; i += 4) {
+            dst_data[i + 0] = src_data[i + 2];
+            dst_data[i + 1] = src_data[i + 1];
+            dst_data[i + 2] = src_data[i + 0];
+            dst_data[i + 3] = src_data[i + 3];
+        }
+        memcpy(dst_data + px_bytes, src_data + px_bytes, copy_bytes - px_bytes);
     }
 
     return 0;

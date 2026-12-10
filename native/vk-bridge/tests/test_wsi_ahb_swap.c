@@ -20,6 +20,12 @@
 #include <time.h>
 #include <unistd.h>
 
+/* Expected slot byte after the B<->R swap done by wsi_ahb_swap_write (src row, byte i). */
+static uint8_t expect_swapped(const uint8_t *src_row, uint32_t i) {
+    static const uint32_t ch[4] = { 2, 1, 0, 3 };
+    return src_row[(i & ~3u) + ch[i & 3u]];
+}
+
 static int g_passed = 0;
 
 #define TEST_ASSERT(cond) do { \
@@ -374,7 +380,7 @@ static void test_write_roundtrip(void) {
 
     for (uint32_t r = 0; r < 32u; r++) {
         for (uint32_t i = 0; i < 64u * 4u; i++) {
-            TEST_ASSERT(verify[r * s.slots[1].stride_bytes + i] == buf[r * 64u * 4u + i]);
+            TEST_ASSERT(verify[r * s.slots[1].stride_bytes + i] == expect_swapped(buf + r * 64u * 4u, i));
         }
     }
     munmap(verify, slot_size);
@@ -475,7 +481,7 @@ static void test_write_padded_stride(void) {
     TEST_ASSERT(verify != MAP_FAILED);
     for (uint32_t r = 0; r < 8u; r++) {
         for (uint32_t i = 0; i < src_stride; i++) {
-            TEST_ASSERT(verify[(size_t)r * 256u + i] == buf[r * src_stride + i]);
+            TEST_ASSERT(verify[(size_t)r * 256u + i] == expect_swapped(buf + r * src_stride, i));
         }
     }
     TEST_ASSERT(munmap(verify, slot_size) == 0);
