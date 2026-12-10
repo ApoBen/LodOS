@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Purpose: Unit test for phone_work_active() in orch/phone/watch.sh using a temp state dir.
+# Usage: bash tests/orch/keeper-flag-test.sh (no args; creates fake running-task files in a mktemp dir)
+# Needs: pc
 set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 source "$ROOT/orch/phone/watch.sh"

@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Local validation for the T386 glmark2 stall-capture snippet in scripts/phone-gpu-client.sh.
+# Usage: bash scripts/test-stall-capture.sh (no args; extracts gm() into a temp dir and runs it with a fake glmark2)
+# Needs: pc
 set -euo pipefail
 export LC_ALL=C
 

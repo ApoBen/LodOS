@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
+# Verify GameNative inputcontrols (virtual/physical gamepad) + TouchpadView pointer in GameActivity/Wine.
+# Usage: ANDROID_SERIAL=<phone> bash scripts/phone-input-test.sh
+# Needs: phone, adb, ADB_SERIAL environment, GameNative runtime staged, Hades game
+
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T436: verify GameNative inputcontrols (virtual/physical gamepad) + TouchpadView pointer in GameActivity/Wine.
 set -euo pipefail
 export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

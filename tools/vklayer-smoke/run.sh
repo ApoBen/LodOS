@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Build smoke.c (NDK), push it + libvulkan_lodos_mali.so to /data/local/tmp/lodos/vk/, run on phone.
+# Usage: bash tools/vklayer-smoke/run.sh (no args; builds vk-layer first if lib missing; serial from $ANDROID_SERIAL or adb get-serialno)
+# Needs: phone
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$ROOT"

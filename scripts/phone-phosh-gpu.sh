@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Copyright (C) 2026 LodOS contributors
 # T202: phosh (session shell, lockscreen first) on phoc gles2 -> Mesa zink over the Mali PanVK ICD
 # (/dev/mali0, glibc, T171 build), nested in a headless aarch64 lodos-wl on the phone. Port of
 # scripts/tablet-phosh-gpu.sh (T192): same host/guest transport, elogind shim, session dbus and
 # frame dump; the GPU path is PanVK instead of Turnip. No software fallback (D22): a non-zink or
 # software renderer fails the run. Prints PHOC_GL_RENDERER=<string>, GNOME_ABOUT_GPU=<string>,
 # PHOSH_ALIVE=1|0 and PNG_STDDEV=<value>. Uses ANDROID_SERIAL only.
+# Usage: ANDROID_SERIAL=<phone> bash scripts/phone-phosh-gpu.sh
+# Needs: phone, adb, ADB_SERIAL environment, rootfs at /data/local/tmp/lodos/rootfs/debian, PanVK build in guest
+
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
 set -euo pipefail
 source "$(dirname "$0")/phone-guest-lib.sh"
 

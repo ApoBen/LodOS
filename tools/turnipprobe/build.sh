@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
+# Purpose: Build turnipprobe for Android aarch64 (compiles fill.comp to SPIR-V, embeds it, builds turnipprobe.c).
+# Usage: bash tools/turnipprobe/build.sh (no args; outputs tools/turnipprobe/turnipprobe and fill_spv.h)
+# Needs: pc (Android NDK clang + glslc via orch/env.sh)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source orch/env.sh

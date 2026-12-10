@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
+# Launch Nautilus in real app session, test ngl/cairo renderers, capture screenshots.
+# Usage: ANDROID_SERIAL=<phone> bash scripts/phone-nautilus.sh
+# Needs: phone, adb, ADB_SERIAL environment, real app session with phosh running
+
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# Launch Nautilus in real app session, test ngl/cairo renderers, capture screenshots
-# Usage: ./phone-nautilus.sh (runs Nautilus, measures RENDERER, produces PNG and logs)
-# Needs: phone, adb, ADB_SERIAL environment, real app session with phosh running
+# (runs Nautilus, measures RENDERER, produces PNG and logs)
 
 cleanup() {
   set +e

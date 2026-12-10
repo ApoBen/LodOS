@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
+# KEYBOARD(b10) phone IME E2E: app ImeSession commit "ğşıİ" -> ime.sock -> guest lodos-ime -> input-method-v2 commit into focused client.
+# Usage: ANDROID_SERIAL=<phone> bash scripts/phone-ime-e2e.sh
+# Needs: phone, adb, ADB_SERIAL environment, logged-in guest session, Phosh with lodos-ime
+
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T166: KEYBOARD(b10) phone IME E2E: app ImeSession commit "ğşıİ" -> ime.sock -> guest lodos-ime -> input-method-v2 commit into focused client.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"

@@ -1,5 +1,7 @@
 #!/bin/bash
 # T301: smoke test for patched systemd-user-shim (org.freedesktop.systemd1) on a PRIVATE session bus.
+# Usage: bash scripts/test-systemd-shim.sh (no args; re-execs itself under dbus-run-session, builds shim via cargo)
+# Needs: pc
 # Runs only under dbus-run-session (never the host bus). Shim is stopped by saved pid only (R78: no pkill by name).
 set -euo pipefail
 export LC_ALL=C

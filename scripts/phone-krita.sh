@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # T438: Krita phone usability test in the app-owned Phosh session.
+# Usage: ANDROID_SERIAL=<phone> bash scripts/phone-krita.sh
+# Needs: phone, adb, ADB_SERIAL environment, Krita installed in guest rootfs
 set -euo pipefail
 export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

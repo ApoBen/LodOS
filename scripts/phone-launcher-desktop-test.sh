@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
+# T110: exercise the normal launcher -> desktop session path on the phone.
+# Usage: ANDROID_SERIAL=<phone> bash scripts/phone-launcher-desktop-test.sh
+# Needs: phone, adb, ADB_SERIAL environment, org.lodos.app installed with phosh
+
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T110: exercise the normal launcher -> desktop session path on the phone.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source orch/env.sh

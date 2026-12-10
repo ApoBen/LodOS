@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
+# Run Mali PanVK (glibc aarch64 build) + Mesa zink glesprobe inside the Debian arm64 proot guest on the PHONE, via /dev/mali0. No software renderer fallback.
+# Usage: ANDROID_SERIAL=<phone> bash scripts/phone-guest-panvk.sh
+# Needs: phone, adb, ADB_SERIAL environment, /dev/mali0, PanVK build in build/panvk-*
+
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T189 (prep for T171): run Mali PanVK (glibc aarch64 build) + Mesa zink glesprobe inside the
-# Debian arm64 proot guest on the PHONE, via /dev/mali0. No software renderer fallback (D22).
 #
-#   ANDROID_SERIAL=<phone>  bash scripts/phone-guest-panvk.sh     # real run (phone)
 #   DRY_RUN=1 bash scripts/phone-guest-panvk.sh                   # PC only: print every device cmd
 #
 # Driver build: PANVK_BUILD=<dir> if set; else build/panvk-jim-glibc (T184) if it has the lib;

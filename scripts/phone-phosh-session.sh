@@ -1,7 +1,10 @@
 #!/bin/sh
+# Phone guest session payload. Host lodos-wl is exposed via /run/host-xdg.
+# Usage: sourced as guest script (set -eu required)
+# Needs: phosh, elogind shim, dbus, lodos-wl host socket, optional PanVK for GPU render
+
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# Phone guest session payload. Host lodos-wl is exposed via /run/host-xdg.
 set -eu
 R=/tmp/lodos-phone-desk
 mkdir -p "$R" /run/dbus /run/systemd/inhibit /var/lib/dbus
