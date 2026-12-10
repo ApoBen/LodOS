@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T087 app-uid guest: existing audio-start launcher -> relay -> app-owned AAudio.
+# Usage: /bin/bash /tmp/T087-audio-test.sh (APK asset started by GuestSessionService)
+# Needs: phone
 set -euo pipefail
 "/tmp/T087-audio-start.sh" >/tmp/T087-pulse.log 2>&1 &
 START_PID=$!

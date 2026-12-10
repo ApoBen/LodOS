@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T067: Zink Kopper Wayland EGL over LodOS ICD with no compositor DRM feedback.
+# Usage: bash native/vk-bridge/test/host_zink_norender.sh (builds private Mesa on first run)
+# Needs: pc, gpu
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 PREFIX="$ROOT/build/mesa-pc/install"

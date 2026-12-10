@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Usage: bash native/vk-bridge/test/host_zinkwsi.sh (env: ZW_FRAMES, ZW_DUMP_AFTER, ZW_APP)
+# Needs: pc, gpu
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # T051: PC-host zink GL on wayland. eglgears_wayland (EGL wayland, MESA_LOADER_DRIVER_OVERRIDE=zink -> kopper)

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Guest-side launcher; the app binds its host socket at /run/lodos/audio.sock.
+# Usage: sh /usr/share/lodos/audio-start.sh (inside the guest; drops root to uid 65534)
 set -eu
 if [ "$(id -u)" -eq 0 ]; then
   exec setpriv --reuid=65534 --regid=65534 --clear-groups /bin/bash "$0" "$@"
