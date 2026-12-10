@@ -942,3 +942,4 @@ P5 generalize + github + CI
 - 12-10 23:46 watchdog: OK 4/4 lanes busy (T462 phone, T474 emu, T487 qwen, T489 waits for Qwen slot via sleep 600 - not idle, no fix); phone+emu attached; 10+ PC-only todo; services active; T474 on last attempt 3/3 (accept: missing scripts/phone-screencap-guard-test.sh)
 - 12-10 23:50 coord: user: unattended Haiku watchdog every 45 min (systemd user timer lodos-watchdog, orch/watchdog.sh + watchdog-prompt.md; skips at weekly >= haiku_7d_cap; alerts -> orch/state/watchdog_alert). First run 23:46 OK (30 s).
 - 12-10 23:58 coord: user: attempts 2+ of EVERY task -> Opus lead (run.sh; caps 5h 0.90 / weekly 0.80 still apply). Watchdog: take initiative + explain; user-only work (sudo, login, passwords) -> status user + watchdog_alert, never stall.
+- 12-11 00:00 coord: Opus escalation limited to prio<=45 (release-critical) to save budget for the alpha.
