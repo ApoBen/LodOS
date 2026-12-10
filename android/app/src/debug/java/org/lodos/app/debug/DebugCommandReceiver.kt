@@ -5,9 +5,13 @@ package org.lodos.app.debug
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.PendingIntent
+import android.app.PendingIntent.FLAG_CANCEL_CURRENT
+import android.app.PendingIntent.FLAG_IMMUTABLE
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,23 +75,23 @@ class DebugCommandReceiver : BroadcastReceiver() {
             "main" -> org.lodos.app.MainActivity::class.java
             else -> return JSONObject().put("ok", false).put("error", "unknown screen: $screen")
         }
-        // Android's background-activity-launch rule (BAL_BLOCK) drops plain
-        // context.startActivity() from a background receiver. Grant the app the
-        // "start activities from background" exemption (debug builds only; user can
-        // revoke in Settings) and open the screen via an app-owned PendingIntent,
-        // which Android treats as exempt once the exemption is held.
-        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as android.app.AppOpsManager
-        val balOp = "android:background_activity_start"
-        val balMode = appOps.unsafeCheckOpNoThrow(balOp, android.os.Process.myUid(), context.packageName)
-        if (balMode != android.app.AppOpsManager.MODE_ALLOWED) {
-            runCatching { appOps.setMode(balOp, android.os.Process.myUid(), context.packageName, android.app.AppOpsManager.MODE_ALLOWED) }
+        // Android 14 BAL_BLOCK drops activity starts from a background receiver.
+        // Exemption: start GuestSessionService as a foreground service first
+        // (startForegroundService from a receiver is allowed), wait briefly for
+        // the process to reach the foreground state, then send the target via an
+        // app-owned PendingIntent (treated as foreground-origin once the FGS runs).
+        runCatching {
+            context.startForegroundService(
+                Intent(context, org.lodos.app.session.GuestSessionService::class.java)
+                    .setAction(org.lodos.app.session.GuestSessionService.ACTION_START),
+            )
         }
-        val pending = PendingIntent.getActivity(
-            context, 0,
+        val pi = PendingIntent.getActivity(
+            context, target.name.hashCode(),
             Intent(context, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_CANCEL_CURRENT,
+            FLAG_IMMUTABLE or FLAG_CANCEL_CURRENT,
         )
-        pending.send()
+        Handler(Looper.getMainLooper()).postDelayed({ runCatching { pi.send() } }, BAL_GRACE_MS)
         return JSONObject().put("ok", true)
     }
 
@@ -139,5 +143,6 @@ class DebugCommandReceiver : BroadcastReceiver() {
         const val EXTRA_SCREEN = "screen"
         const val EXTRA_APPID = "appid"
         private const val SETUP_PREFS = "lodos_setup"
+        private const val BAL_GRACE_MS = 1_200L
     }
 }
