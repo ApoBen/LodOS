@@ -954,3 +954,4 @@ P5 generalize + github + CI
 - 12-11 01:40 coord: user: site-quality shots of games + KiCad (T627 deps T618,T630; T630 saves T630-kicad.png).
 - 12-11 01:50 coord: user approved -> posted Valve issue https://github.com/ValveSoftware/steam-runtime/issues/881 (SLR/pressure-vessel without userns). Check replies on status checks.
 - 12-11 01:55 coord: user approved -> FEX discussion posted https://github.com/FEX-Emu/FEX/discussions/6233 (Q&A, links Valve #881). Discord message not sent (no access; user posts).
+- 12-11 02:02 watchdog: FIXED T628 accept hang: tests/sudo unittest blocked 35 min on unix-socket read (holds a lane; likely the bug T628 is about). Killed only that test child (not an agent) -> accept FAIL -> a2 running (Opus lead). Lanes now: T487 qwen, T489 zai, T628 a2, T630 phone a2. phone+emu-5554 attached, services active, no restart_request/alert. Note: emu task T620 (prio 15) waits for next free lane; no preemption.
