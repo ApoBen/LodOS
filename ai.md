@@ -897,3 +897,6 @@ P5 generalize + github + CI
 - 12-10 T574 a1: cargo fmt lodos-ime + lodos-audio-relay (7 .rs files); accept PASS. Notes T574.md.
 - 12-10 T483 a1: in-game back -> pause menu (Devam/Steam/Ayarlar/Oyundan çık+confirm), Winlator environment.onPause/onResume on menu+background; GameBackPolicy + unit test; scripts/phone-back-guard-test.sh. BLOCKED: winlator KSP fails at HEAD (PluviaDatabase refs SteamApp/SteamLicense/EncryptedAppTicket, deleted by 51a2a108 T520 wip). Also fixed lodos-wl lib.rs:1505 _commit_at compile err. Notes T483.md a1.
 - 12-10 T469 a9: a8 R/B fix verified to cross-compile for arm64 (no phone run). COLORS_OK still unmeasured -> accept cannot pass yet. Next: red-clear D3D11 test exe (mingw) + wire COLORS_OK. Notes T469.md a9.
+
+- 12-10 T591 a1: turnipprobe README.md (What/Why/Build/Test/Used by) using only source + tablet-guest-turnip.sh; PASS
+
