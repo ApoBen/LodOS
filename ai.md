@@ -948,3 +948,4 @@ P5 generalize + github + CI
 - 12-11 01:10 coord: T462 Flatpak DONE (install/run/update + Bazaar window; tawc patches 0009/0010, spawner). Screenshot ok (no personal data) but Bazaar empty (SSL cached) -> +T630 prio 22. T474 zai on emulator since 22:32 blocks T622/T620 (emulator) until its 3h timeout.
 - 12-11 01:15 coord: user: Opus only as coordinator when needed -> T469/T622 impl haiku (current T469 opus-lead attempt finishes). Flathub must work like stock Fedora -> T630 prio 12 (default remote, full store, apps in grid).
 - 12-11 01:20 coord: user: T478 pin Linux app to Android home, native-app look (own task/recents, no Phosh UI), prio 26 haiku, deps cleared. T630 flatpak test app -> KiCad.
+- 12-11 01:25 coord: user idea -> T631 (hold, after alpha): Light mod = WM only, each app as Android task.
