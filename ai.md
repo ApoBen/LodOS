@@ -521,6 +521,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 10:35 coord: USER: hand T572 to Opus -> state/opus_task=T572 (Opus lead, delegates to sonnet/haiku; soft caps 5h 0.90 / weekly 0.56), T572 max 3->5. Current Haiku a2 continues; next attempt = Opus. Live: TryAnotherCM loop still present 10:31:48.
 - 12-10 09:57 coord: sent timed QR (right after reconnect) - login still impossible: each cycle `Logged onto Steam: TryAnotherCM` -> app disconnects -> next CM (all Asian). Hint appended to T572 (logon sent while auth pending / cellID/server-list).
 - 12-10 09:50 coord: T572 kept routing to router/gemini (quota restarts): haiku_ok false because haiku_pace_until expired 09:00 and weekly pacing allowance (~0.20) < usage 0.31. Set state/haiku_pace_off=T572 (per-task bypass, still under 0.56 cap) so next attempt uses Haiku.
 - 12-10 review(headless): done ok T583,T584,T589,T590,T594 (accept PASS; docs/test files spot-checked). T572 doing (haiku). Queue: no-phone todo=T595,T596,T599 runnable (T597 gated on T598 user). Checks clean: patch-docs, doc-links(435), strings, clippy(all native crates), no shellcheck errors. Added T600-T602 (only real gaps found; T601-style py tests already exist for other scripts). T089 blocked kept.
