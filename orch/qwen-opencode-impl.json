@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "llamacpp": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Local Qwen (llama-server)",
+      "options": { "baseURL": "http://127.0.0.1:8089/v1" },
+      "models": { "qwen4-lodos": { "name": "Qwen4 35B local", "limit": { "context": 65536, "output": 8192 } } }
+    }
+  },
+  "model": "llamacpp/qwen4-lodos",
+  "instructions": ["orch/qwen-prompt.md"]
+}

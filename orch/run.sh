@@ -179,11 +179,11 @@ $prev"
   # user 12-03: ids in state/opus_escalate -> Opus lead from attempt 3 (after 2 non-Claude fails); haiku_ok keeps weekly < HAIKU_7D_CAP
   [ "$att" -ge 3 ] && grep -qxF "$id" "$S/opus_escalate" 2>/dev/null && ot=$id
   # user 12-02: minimal Claude -> Claude implementer only for impl=haiku or the opus-lead task
-  [ "$impl" = haiku ] || [ "$id" = "$ot" ] || HAIKU_SKIP=1
+  [ "$impl" = haiku ] || [ "$impl" = free ] || [ "$id" = "$ot" ] || HAIKU_SKIP=1   # user 12-10: free tasks go to Haiku when no free model/Qwen is available (Gemini off)
   if [ "$att" -lt 3 ]; then case "$impl" in
     codex) codex_limited || AGY_SKIP=1 ;;
     haiku) haiku_ok && { AGY_SKIP=1; CODEX_SKIP=1; } ;;
-    free)  { oc_pick >/dev/null || zai_ok || ! router_limited; } && { AGY_SKIP=1; CODEX_SKIP=1; HAIKU_SKIP=1; } ;;
+    free)  { oc_pick >/dev/null || zai_ok || ! router_limited || { local_ok && local_eligible "$f"; }; } && { AGY_SKIP=1; CODEX_SKIP=1; HAIKU_SKIP=1; } ;;
   esac; fi
   [ -n "$impl" ] && log "ROUTE $id a$att impl=$impl skip=${AGY_SKIP:+agy}${CODEX_SKIP:+,codex}${HAIKU_SKIP:+,haiku}"
   if [ "$id" = "$ot" ]; then :   # opus_task: Claude Opus lead (haiku branch) even when agy/codex are up
@@ -241,20 +241,19 @@ $prev"
     fi
     log "OPENCODE $id a$att finished rc=$orc"
   elif agy_limited && codex_limited && [ "$att" -lt "$((max))" ] && local_ok && local_eligible "$f"; then
-    # Qwen4 local (free, 24/7): Claude Code harness via claudex profile claude_qwen; one task at a time; bwrap like zai
+    # Qwen4 local (free, 24/7): OpenCode harness (user 12-10: lighter than Claude Code), config orch/qwen-opencode-impl.json; one task at a time
     echo "$id" > "$S/qwen_busy"; log "RUN $id a$att implementer=qwen ($LOCAL_MODEL)"
     local_up || log "LOCAL llama-qwen4 failed to start"
     local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
-    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex" "$HOME/.claude" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
-    ( cd "$R" && timeout 4h $BW "$O/claudex-run.sh" claude_qwen -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
-       --append-system-prompt "$(cat "$O/qwen-prompt.md")" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
+    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.local/share/opencode" "$HOME/.local/state/opencode" "$HOME/.config/opencode" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
+    ( cd "$R" && timeout 4h $BW env OPENCODE_CONFIG="$O/qwen-opencode-impl.json" opencode run "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1
     local qrc=$?; rm -f "$S/qwen_busy"; [ -f "$S/qwen_chat" ] || systemctl --user stop llama-qwen4   # user 12-08: free RAM/CPU when idle
     log "QWEN $id a$att finished rc=$qrc"
   elif agy_limited && codex_limited && zai_ok; then
     # z.ai GLM (free flash model) via claudex profile, Claude Code harness; 1 lane at a time; bwrap like opencode
     echo "$id" > "$S/zai_busy"; log "RUN $id a$att implementer=zai (${ZAI_MODEL:-glm-4.7-flash})"
     local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
-    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex" "$HOME/.claude" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
+    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.local/share/opencode" "$HOME/.local/state/opencode" "$HOME/.config/opencode" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
     ( cd "$R" && timeout 3h $BW "$O/claudex-run.sh" claude_zai -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
        --model "${ZAI_MODEL:-glm-4.7-flash}" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
     local zrc=$?; rm -f "$S/zai_busy"
@@ -267,7 +266,7 @@ $prev"
     # OpenRouter Free Models Router (~50 req/day w/o credits) via claudex profile, Claude Code harness; 1 lane at a time; bwrap like opencode
     echo "$id" > "$S/orf_busy"; log "RUN $id a$att implementer=orfree (openrouter/free)"
     local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
-    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex" "$HOME/.claude" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
+    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.local/share/opencode" "$HOME/.local/state/opencode" "$HOME/.config/opencode" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
     ( cd "$R" && timeout 3h $BW "$O/claudex-run.sh" claude_openrouter -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
        --model openrouter/free --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
     local orc2=$?; rm -f "$S/orf_busy"
