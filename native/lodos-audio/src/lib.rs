@@ -191,6 +191,158 @@ pub mod aaudio {
             Ok(())
         }
     }
+
+    /// AAudio input stream (microphone). Needs android.permission.RECORD_AUDIO in the calling app.
+    #[derive(Default)]
+    pub struct AAudioInput {
+        stream: Option<AudioStream>,
+        channels: u16,
+    }
+
+    impl super::capture::Source for AAudioInput {
+        fn open(&mut self, rate: u32, channels: u16) -> io::Result<()> {
+            let s = AudioStreamBuilder::new()
+                .map_err(e)?
+                .direction(AudioDirection::Input)
+                .sample_rate(rate as i32)
+                .channel_count(channels as i32)
+                .format(AudioFormat::PCM_I16)
+                .performance_mode(AudioPerformanceMode::LowLatency)
+                .open_stream()
+                .map_err(e)?;
+            s.request_start().map_err(e)?;
+            self.stream = Some(s);
+            self.channels = channels;
+            Ok(())
+        }
+        fn read(&mut self, out: &mut [i16]) -> io::Result<usize> {
+            let s = self.stream.as_ref().ok_or_else(|| io::Error::other("aaudio input not open"))?;
+            let frames = out.len() / self.channels.max(1) as usize;
+            // 100 ms timeout: a timeout means "no mic data yet", not an error.
+            let r = unsafe { s.read(out.as_mut_ptr().cast(), frames as i32, 100_000_000) };
+            match r {
+                Err(ndk::audio::AudioError::Timeout) => Ok(0),
+                r => frames_count(r),
+            }
+        }
+        fn close(&mut self) -> io::Result<()> {
+            if let Some(s) = self.stream.take() {
+                let _ = s.request_stop();
+            }
+            Ok(())
+        }
+    }
+
+    /// AAudio returns a positive frame count on success; ndk 0.9 reports that as an error.
+    fn frames_count(r: Result<u32, ndk::audio::AudioError>) -> io::Result<usize> {
+        match r {
+            Ok(n) => Ok(n as usize),
+            Err(err) => err
+                .to_string()
+                .strip_prefix("__Unknown(")
+                .and_then(|value| value.strip_suffix(')'))
+                .and_then(|value| value.parse::<i32>().ok())
+                .filter(|value| *value >= 0)
+                .map(|n| n as usize)
+                .ok_or_else(|| e(err)),
+        }
+    }
+}
+
+/// Microphone capture: pull frames from a Source and fan them out to connected socket clients.
+pub mod capture {
+    use std::io::{self, ErrorKind, Write};
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::time::{Duration, Instant};
+
+    pub trait Source {
+        fn open(&mut self, rate: u32, channels: u16) -> io::Result<()>;
+        /// Fill `out` with interleaved i16 frames; returns frames written (0 = nothing yet).
+        fn read(&mut self, out: &mut [i16]) -> io::Result<usize>;
+        fn close(&mut self) -> io::Result<()>;
+    }
+
+    /// Run until `max_frames` (None = forever). Clients that fail a non-blocking write are dropped.
+    /// shortcut: a slow client loses data by being dropped; upgrade to per-client queues when needed.
+    pub fn run(
+        listener: &UnixListener,
+        src: &mut dyn Source,
+        rate: u32,
+        channels: u16,
+        max_frames: Option<u64>,
+    ) -> io::Result<()> {
+        listener.set_nonblocking(true)?;
+        src.open(rate, channels)?;
+        let ch = channels.max(1) as usize;
+        let mut buf = vec![0i16; (rate as usize / 100) * ch]; // 10 ms per read
+        let mut clients: Vec<UnixStream> = Vec::new();
+        let (mut frames, mut bytes, mut peak) = (0u64, 0u64, 0u16);
+        let mut last = Instant::now();
+        while max_frames.is_none_or(|m| frames < m) {
+            loop {
+                match listener.accept() {
+                    Ok((s, _)) => {
+                        s.set_nonblocking(true)?;
+                        clients.push(s);
+                    }
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => break,
+                    Err(e) => return Err(e),
+                }
+            }
+            let n = src.read(&mut buf)?;
+            if n == 0 {
+                continue;
+            }
+            let samples = &buf[..n * ch];
+            peak = samples.iter().fold(peak, |p, s| p.max(s.unsigned_abs()));
+            let raw: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+            clients.retain_mut(|c| c.write_all(&raw).is_ok());
+            frames += n as u64;
+            bytes += raw.len() as u64;
+            if last.elapsed() >= Duration::from_secs(1) {
+                eprintln!("[lodos-mic] bytes={bytes} peak={peak} clients={}", clients.len());
+                peak = 0;
+                last = Instant::now();
+            }
+        }
+        src.close()?;
+        eprintln!("[lodos-mic] done frames={frames} bytes={bytes}");
+        Ok(())
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        struct Ramp(i16);
+        impl Source for Ramp {
+            fn open(&mut self, _rate: u32, _channels: u16) -> io::Result<()> { Ok(()) }
+            fn read(&mut self, out: &mut [i16]) -> io::Result<usize> {
+                for s in out.iter_mut() {
+                    *s = self.0;
+                    self.0 = self.0.wrapping_add(1);
+                }
+                Ok(out.len() / 2)
+            }
+            fn close(&mut self) -> io::Result<()> { Ok(()) }
+        }
+
+        #[test]
+        fn client_receives_exact_le_pcm_then_eof() {
+            let dir = std::env::temp_dir().join(format!("lodos-mic-unit-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("mic.sock");
+            let listener = UnixListener::bind(&path).unwrap();
+            let mut client = UnixStream::connect(&path).unwrap(); // queued in backlog until run() accepts
+            run(&listener, &mut Ramp(-2), 48000, 2, Some(480)).unwrap(); // 480 stereo frames
+            let mut got = Vec::new();
+            io::Read::read_to_end(&mut client, &mut got).unwrap();
+            let want: Vec<u8> = (-2i16..(-2 + 960)).flat_map(|s| s.to_le_bytes()).collect();
+            assert_eq!(got, want);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
 }
 
 /// Convert a byte stream into whole frames, carrying partial frames across reads.
