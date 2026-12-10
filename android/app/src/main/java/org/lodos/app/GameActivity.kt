@@ -500,7 +500,6 @@ class GameActivity : ComponentActivity() {
                 put("WINE_DISABLE_FULLSCREEN_HACK", "1")
                 put("DXVK_LOG_LEVEL", "none")
                 put("WINEDEBUG", extraEnv?.get("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
-                runCatching { File(filesDir, "colortest/env").readLines().forEach { l -> l.split("=", limit = 2).let { if (it.size == 2) put(it[0], it[1]) } } } // TMPDEBUG
                 applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
             })
             setTerminationCallback { status -> Log.i(TAG, "GUEST_EXIT=$status") }
