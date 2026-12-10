@@ -326,6 +326,7 @@ class SteamService : Service(), IChallengeUrlChanged {
     }
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob() + scopeExceptionHandler)
     private var reconnectJob: Job? = null
+    private var connectWatchdogJob: Job? = null
     private var offlineAchievementSyncJob: Job? = null
     private val pendingSyncAppIds: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private val pendingSyncFileLock = Any()
@@ -4731,7 +4732,9 @@ class SteamService : Service(), IChallengeUrlChanged {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun connectToSteam() {
-        CoroutineScope(Dispatchers.Default).launch {
+        // a stale watchdog from an earlier attempt must not disconnect a newer connection
+        connectWatchdogJob?.cancel()
+        connectWatchdogJob = CoroutineScope(Dispatchers.Default).launch {
             // this call errors out if run on the main thread
             steamClient!!.connect()
 
@@ -4811,6 +4814,7 @@ class SteamService : Service(), IChallengeUrlChanged {
         parentalState = ParentalState.Loading
 
         reconnectJob?.cancel()
+        connectWatchdogJob?.cancel()
         offlineAchievementSyncJob?.cancel()
         offlineAchievementSyncJob = null
         pendingSyncAppIds.clear()
@@ -4842,6 +4846,7 @@ class SteamService : Service(), IChallengeUrlChanged {
         Timber.i("Connected to Steam")
 
         reconnectJob?.cancel()
+        connectWatchdogJob?.cancel()
         retryAttempt = 0
         isConnected = true
         logonSent = false
