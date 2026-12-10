@@ -82,6 +82,7 @@ D53 2026-12-09 review: Claude implementer (haiku) removed from todo tasks -> cod
 real systemd; flatpak/snap/docker/podman (no userns); kernel anticheat; VA-API hw decode; raw sockets/<1024 ports/vpn/kmods; direct usb/bt; 16K-page devices problematic (future)
 
 ## RISKS
+- R-BUILD 12-10: commit 51a2a108 ("T520 wip a1") deleted 101 android/ files (Steam/gamenative) -> :winlator KSP MissingType, HEAD does not build; blocked T469/T483/T500/T506/T572. Fix queued T576 (restore from 51a2a108^, not stub). Watch: vendor-closure/steam-closure tasks must not prune android/ again.
 R82 phone absent from adb at 14:30 -> phone lane (T394,T390,T391) idles; PC lanes T400/T401/T402 keep runner busy
 R81 HyperOS user_refresh_rate=60 caps panel at 60Hz despite app 120Hz request (T353); not fixable rootless, user setting.
 R80 phone app driver dir is legacy unmarked (=user-owned) -> bundled PanVK never installed in app path (T357); phone tests must verify loaded lib SHA. (mitigation T383)
@@ -130,6 +131,9 @@ P4 tablet (turnip, gnome, dex)
 P5 generalize + github + CI
 
 ## TASKS (queue) [ ]=todo [~]=doing [x]=done
+[ ] T576 HEAD build fix: restore 101 files deleted by 51a2a108 (codex, gradle, deps none) -> unblocks Steam phone tasks
+[ ] T572 Steam login/profile+logout (user bug) requeued deps T576 (impl haiku, user 12-10 PRIORITY); T469 deps T460,T576 max14; T483/T500/T506 requeued deps T576
+[ ] T577 shellcheck -S warning batch A (6 pc/fetch/build scripts, free local); [ ] T578 batch B (7 scripts, free local). Remaining shellcheck warnings = phone-*.sh (13) -> later after phone tasks
 [x] T000 orchestration (claude, 2026-11-26)
 [x] T001 toolchain: ndk r30 (30.0.16248370), cmake 4.1.2, orch/env.sh
 [x] T002 app skeleton org.lodos.app (AGP8.9.3/Gradle8.11.1/Kt2.1.21); user did 1st install manually, adb updates OK
@@ -511,6 +515,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 05:05 review(headless): ROOT CAUSE for blocked T469/T483/T500/T506/T572 = 51a2a108 deleted 101 android files (HEAD build broken, not task defects). Queued T576 restore (codex, gradle), requeued the 5 phone/Steam tasks behind it (REVIEW lines added). PC queue: T571,T575,T577,T578 (+T576) = 5 runnable needs_phone:no. Spot-check: doc links 0 broken, arch paths OK. Not committed (runner commits).
 - 12-10 04:20 coord: USER: phone tasks till 07:20, PRIORITY Steam (install, Steam path, games launching). T469 unparked: deps T460, impl haiku (no Opus). T572 impl haiku. Other phone tasks temporarily gated behind T469,T572 (orig deps: T483:T463, T500/T507/T508/T509/T562:none) -> REVERT in morning. T506 was already running.
 - 12-10 04:05 coord: T469 a8 auto-started via router/gemini on phone (blocks Haiku phone lane) although user wants T469 only with coord -> status user + deps T460,T464 (gate) so it is not re-picked after this run; kill of the running a8 was denied by safety check, it runs to its timeout.
 - 12-10 03:25 coord: runner had been stopped 01:06 (external systemctl stop); cleared stale running/ lane files, HAIKU_OFF removed (user: Haiku phone tasks till morning), lodos started. Night mix active (cap 0.56, pace off till 09:00).
