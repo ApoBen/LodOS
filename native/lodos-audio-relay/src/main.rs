@@ -264,4 +264,23 @@ mod tests {
             Duration::from_millis(200)
         );
     }
+    #[test]
+    fn open_socket_handles_invalid_path() {
+        // Use a non-existent path
+        let fd = open_socket("/tmp/lodos-test-socket-nonexistent-XXXXXX");
+        // Should fail because file doesn't exist
+        assert!(fd.is_err());
+    }
+    #[test]
+    fn connected_rejects_invalid_fd() {
+        assert!(!connected(-1));
+        assert!(!connected(0));
+        assert!(!connected(9999));
+    }
+    #[test]
+    fn reconnect_at_adds_exact_delay() {
+        let now = Instant::now();
+        let later = reconnect_at(now);
+        assert_eq!(later.duration_since(now), Duration::from_millis(200));
+    }
 }
