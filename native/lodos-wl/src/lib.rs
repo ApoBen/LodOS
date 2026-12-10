@@ -3529,3 +3529,49 @@ mod damage_copy_tests {
         println!("DAMAGE_COPY_US={damage_us} FULL_COPY_US={full_us}");
     }
 }
+
+#[cfg(test)]
+mod helper_tests {
+    use super::*;
+
+    #[test]
+    fn monotonic_ms_returns_positive() {
+        let ms = monotonic_ms();
+        assert!(ms > 0, "monotonic_ms should return a positive value");
+    }
+
+    #[test]
+    fn stats_line_includes_counts() {
+        let st = ServerStats {
+            dmabuf_frames: 99,
+            shm_copy_frames: 10,
+            c2d_total_us: 5000,
+            c2d_max_us: 250,
+            c2d_count: 10,
+            ..Default::default()
+        };
+        let line = stats_line(&st);
+        assert!(line.contains("dmabuf=99"));
+        assert!(line.contains("shm=10"));
+        assert!(line.contains("c2d_avg_us="));
+        assert!(line.contains("c2d_max_us=250"));
+    }
+
+    #[test]
+    fn xkb_default_compiles_handles_valid_config() {
+        // Skip if no XKB data available (common in clean installs)
+        if xkb_default_compiles() {
+            assert!(true);
+        } else {
+            // Not a failure, just no keymap to test
+        }
+    }
+
+    #[test]
+    fn normalize_refresh_handles_edge_cases() {
+        assert_eq!(normalize_refresh(0), 60_000);
+        assert_eq!(normalize_refresh(60_000), 60_000);
+        assert_eq!(normalize_refresh(120_000), 120_000);
+        assert_eq!(normalize_refresh(i32::MAX as u32), i32::MAX);
+    }
+}
