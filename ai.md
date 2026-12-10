@@ -906,3 +906,4 @@ P5 generalize + github + CI
 - 12-10 12:44 coord: emulator windowed mode (-gpu auto/swiftshader with window) hangs 'QEMU2 main loop'; use -no-window only. opus_task/haiku_pace_off cleared. Steam login screen ready on emulator.
 - 12-10 coord: user phone report -> T603 (logout not persistent; FH4 size 1.5GB + 'download not started'), impl haiku, Opus pending user OK.
 - 12-10 coord: qwen idle since 13:14 (no PC-only todo) -> added T604-T609 unit-test tasks (local).
+- 12-10 coord: T599 done (accept fix: wake app after install). T470/T472/T474 moved to emulator (scripts/emu-app-smoke.sh regression).

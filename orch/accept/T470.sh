@@ -11,5 +11,5 @@ print("unprotected exported:",bad); sys.exit(1 if bad else 0)
 PY
 ! grep -n "RECEIVER_EXPORTED" android/app/src/main/java/org/lodos/app/DisplayActivity.kt
 (cd android && ./gradlew -q :app:testDebugUnitTest)
-bash orch/accept/T460.sh | tail -3
+bash scripts/emu-app-smoke.sh | grep -q "^EMU_SMOKE_OK=1$"
 echo PASS

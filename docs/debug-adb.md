@@ -20,3 +20,4 @@ adb shell am broadcast -a org.lodos.app.DEBUG -p org.lodos.app --es cmd launch -
 
 Watch replies live: `adb logcat -s BroadcastQueue` or check with `--es cmd state` after each step.
 Release builds do not contain the receiver (see T470).
+Note: right after `adb install` the app is in stopped state and broadcasts are dropped; open it once first (`adb shell monkey -p org.lodos.app -c android.intent.category.LAUNCHER 1`).
