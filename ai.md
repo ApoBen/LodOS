@@ -873,3 +873,4 @@ P5 generalize + github + CI
 - 12-08 T469 a5: accept FAIL. Alien (214490): STEAM_EMU launch logged but no wine/.exe process spawned; GameActivity idle ~1 fps. COLORS_OK still unmeasured (R/B swap unfixed). Notes T469.md a5.
 - 12-09 T559 a1: header comments (Purpose/Usage/Needs) added to 13 scripts/phone-*.sh; accept PASS. Notes T559.md.
 - 12-10 T574 a1: cargo fmt lodos-ime + lodos-audio-relay (7 .rs files); accept PASS. Notes T574.md.
+- 12-10 T483 a1: in-game back -> pause menu (Devam/Steam/Ayarlar/Oyundan çık+confirm), Winlator environment.onPause/onResume on menu+background; GameBackPolicy + unit test; scripts/phone-back-guard-test.sh. BLOCKED: winlator KSP fails at HEAD (PluviaDatabase refs SteamApp/SteamLicense/EncryptedAppTicket, deleted by 51a2a108 T520 wip). Also fixed lodos-wl lib.rs:1505 _commit_at compile err. Notes T483.md a1.

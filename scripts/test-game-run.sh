@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# PC unit test for scripts/guest/lodos-game-run (no compositor, no phone, no /run writes).
+# PC unit test for scripts/guest/lodos-game-run (no compositor, no phone, no /run writes)
 # Usage: bash scripts/test-game-run.sh (no args; uses mktemp workdir, cleans up on exit)
 # Needs: pc
 set -euo pipefail

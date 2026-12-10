@@ -1,12 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T186: phoc on Mesa zink over the glibc Turnip ICD (direct KGSL, no vk-bridge), nested in a
-# headless aarch64 lodos-wl on the tablet. Host lodos-wl listens on abstract @lodos-lodos-wl; the
-# guest phoc/foot reach it through libunix2abstract (LODOS_U2A_PREFIX=/run/host-xdg), as T043 did.
-# Renderer: WLR_RENDERER=gles2 with LODOS_WLR_NODRM=1 on the patched /opt/wlr-lodos wlroots.
-# No software fallback (D22): a pixman/llvmpipe renderer fails the run.
-# Prints PHOC_GL_RENDERER=<string> and PNG_STDDEV=<value>. Uses TABLET_SERIAL only.
+# Run phoc/phosh with zink in tablet guest (nested lodos-wl). Prints PHOC_GL_RENDERER and PNG_STDDEV
+# Usage: ./tablet-phoc-gpu.sh (runs with zink renderer, prints PHOC_GL_RENDERER and PNG_STDDEV)
+# Needs: tablet, adb, TABLET_SERIAL environment
 set -euo pipefail
 source "$(dirname "$0")/tablet-guest-lib.sh"
 

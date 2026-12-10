@@ -1502,7 +1502,7 @@ impl CompositorHandler for App {
         &client.get_data::<ClientState>().unwrap().compositor_state
     }
     fn commit(&mut self, surface: &WlSurface) {
-        let _commit_at = Instant::now();
+        let commit_at = Instant::now();
         let (buf_assign, damage_rows, partial_allowed, frame_cbs, pres_fbs) =
             compositor::with_states(surface, |states| {
                 let mut cached = states.cached_state.get::<SurfaceAttributes>();

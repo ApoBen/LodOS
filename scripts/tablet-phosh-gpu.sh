@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
-# T192: phosh (session shell, lockscreen first) on phoc gles2 -> Mesa zink over the glibc Turnip ICD
-# (direct KGSL, no vk-bridge), nested in a headless aarch64 lodos-wl on the tablet. Same host/guest
-# transport and renderer setup as scripts/tablet-phoc-gpu.sh (T186): patched wlroots in /opt/wlr-lodos,
-# abstract @lodos-lodos-wl through libunix2abstract (LODOS_U2A_PREFIX=/run/host-xdg).
-# Session: guest session dbus (abstract socket, custom config) + phoc -E /usr/libexec/phosh.
-# GSETTINGS_BACKEND=memory (R59). No software fallback (D22): a non-zink renderer fails the run.
-# Prints PHOC_GL_RENDERER=<string>, PHOSH_ALIVE=1|0 and PNG_STDDEV=<value>. Uses TABLET_SERIAL only.
+# Run phosh session with zink in tablet guest (nested lodos-wl). Prints PHOC_GL_RENDERER and PHOSH_ALIVE
+# Usage: ./tablet-phosh-gpu.sh (runs with zink renderer, prints PHOC_GL_RENDERER and PHOSH_ALIVE)
+# Needs: tablet, adb, TABLET_SERIAL environment
 set -euo pipefail
 source "$(dirname "$0")/tablet-guest-lib.sh"
 

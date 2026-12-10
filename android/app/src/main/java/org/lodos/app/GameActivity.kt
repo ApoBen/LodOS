@@ -3,6 +3,8 @@
 package org.lodos.app
 
 import android.content.Context
+import android.content.Intent
+import android.app.AlertDialog
 import android.content.ContextWrapper
 import android.graphics.Color
 import android.graphics.Bitmap
@@ -22,6 +24,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -81,6 +84,7 @@ import com.winlator.xserver.XServer
 import org.lodos.app.hud.PerformanceHudView
 import org.lodos.app.hud.SystemMetrics
 import org.lodos.app.launcher.GameLaunchContract
+import org.lodos.app.launcher.GameSettingsActivity
 import org.lodos.app.steam.GameSteamOverlayHost
 import org.lodos.app.steam.SteamConnectArgs
 import org.lodos.steam.SteamLib
@@ -104,6 +108,8 @@ class GameActivity : ComponentActivity() {
     private var currentExtraArgs: List<String> = emptyList()
     private var steamContainer: Container? = null
     private var steamOverlayOpen by mutableStateOf(false)
+    private var gameMenu: AlertDialog? = null
+    private var gamePaused = false
     private var steamOverlayInitialTab by mutableIntStateOf(0)
     private var hasActiveToast by mutableStateOf(false)
     private var selectKeyDown = false
@@ -167,6 +173,11 @@ class GameActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (GameBackPolicy.onBack(gameMenu?.isShowing == true) == GameBackPolicy.Action.OPEN_MENU) showGameMenu()
+            }
+        })
         // Must run before WinHandler loads libevshim.so so Java and Wine mmap the same gamepad_shm dir.
         Os.setenv("EVSHIM_BASE_PATH", applicationContext.filesDir.absolutePath, true)
         val parsedConfig = GameLaunchConfig.parse(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE))
@@ -850,7 +861,9 @@ class GameActivity : ComponentActivity() {
         if (!handled && isKeyboard) {
             handled = if (device?.isVirtual == true) keyboard.onVirtualKeyEvent(event) else keyboard.onKeyEvent(event)
         }
-        return if (handled) true else super.dispatchKeyEvent(event)
+        // Gamepad Back never opens the menu; only the Android back gesture/button does.
+        if (handled || (isGamepad && event.keyCode == KeyEvent.KEYCODE_BACK)) return true
+        return super.dispatchKeyEvent(event)
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
@@ -882,6 +895,7 @@ class GameActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (::xServerView.isInitialized) xServerView.onResume()
+        if (gameMenu?.isShowing != true) resumeGame()
         if (startNs != 0L) {
             hudHandler.removeCallbacks(hudRefresh)
             hudHandler.post(hudRefresh)
@@ -890,12 +904,70 @@ class GameActivity : ComponentActivity() {
 
     override fun onPause() {
         hudHandler.removeCallbacks(hudRefresh)
+        pauseGame()
         if (::xServerView.isInitialized) xServerView.onPause()
         super.onPause()
     }
 
+    /** Winlator's own pause (guest SIGSTOP + gamescope + audio); idempotent. */
+    private fun pauseGame() {
+        if (gamePaused || !::environment.isInitialized) return
+        gamePaused = true
+        environment.onPause()
+    }
+
+    private fun resumeGame() {
+        if (!gamePaused || !::environment.isInitialized) return
+        gamePaused = false
+        environment.onResume()
+    }
+
+    private fun showGameMenu() {
+        Log.i(TAG, "IN_GAME_MENU=1")
+        pauseGame()
+        val items = buildList {
+            add("Devam")
+            if (steamAppId > 0) add("Steam")
+            add("Ayarlar")
+            add("Oyundan çık")
+        }
+        gameMenu = AlertDialog.Builder(this)
+            .setTitle(currentGameName)
+            .setItems(items.toTypedArray()) { _, which ->
+                when (items[which]) {
+                    "Steam" -> { resumeGame(); setSteamOverlayOpen(true) }
+                    "Ayarlar" -> {
+                        resumeGame()
+                        startActivity(Intent(this, GameSettingsActivity::class.java)
+                            .putExtra(GameSettingsActivity.EXTRA_GAME_NAME, currentGameName)
+                            .putExtra(GameSettingsActivity.EXTRA_GAME_EXE, currentExePath))
+                    }
+                    "Oyundan çık" -> confirmExitGame()
+                    else -> resumeGame()
+                }
+            }
+            .setOnCancelListener { resumeGame() }
+            .show()
+    }
+
+    private fun confirmExitGame() {
+        pauseGame()
+        AlertDialog.Builder(this)
+            .setTitle("Oyundan çık")
+            .setMessage("Kaydedilmemiş ilerleme kaybolabilir")
+            .setPositiveButton("Çık") { _, _ ->
+                Log.i(TAG, "GAME_EXIT_CONFIRMED=1")
+                finish()
+            }
+            .setNegativeButton("İptal") { _, _ -> resumeGame() }
+            .setOnCancelListener { resumeGame() }
+            .show()
+    }
+
     override fun onDestroy() {
         hudHandler.removeCallbacks(selectStartHoldRunnable)
+        gameMenu?.dismiss()
+        gameMenu = null
         achievementWatcher?.stop()
         achievementWatcher = null
         PluviaApp.achievementWatcher = null
