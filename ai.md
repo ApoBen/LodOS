@@ -921,3 +921,4 @@ P5 generalize + github + CI
 - 12-10 21:15 coord: release blocker found: rootfs-manifest.json placeholder URL -> T622 (opus-lead, emu). +T620 contribute slider (default off, user-initiated send via bugreport). +T623 rebrand GameNative strings/privacy/licenses. Emu order: T603,T620,T622,T623 then T610/T611.
 - 12-10 21:30 coord: user OK budget plan: opus-lead only T469,T462,T622; T603/T618/T619/T620 -> haiku (coord escalates to opus if needed); free models T621/T623; state/haiku_7d_cap=0.80.
 - 12-10 coord: scripts/qwen-coord.sh = user talks to local Qwen as emergency coordinator (state/qwen_chat pauses qwen tasks, keeps server up); prompt orch/qwen-coord-prompt.md. Tested 'durum ne' ~2 min OK.
+- 12-10 20:16 qwen-coord: added T624 (keys.rs +2 unit tests, status: hold, impl free)
