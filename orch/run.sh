@@ -179,7 +179,7 @@ $prev"
   # user 12-03: ids in state/opus_escalate -> Opus lead from attempt 3 (after 2 non-Claude fails); haiku_ok keeps weekly < HAIKU_7D_CAP
   [ "$att" -ge 3 ] && grep -qxF "$id" "$S/opus_escalate" 2>/dev/null && ot=$id
   # user 12-02: minimal Claude -> Claude implementer only for impl=haiku or the opus-lead task
-  [ "$impl" = haiku ] || [ "$impl" = free ] || [ "$id" = "$ot" ] || HAIKU_SKIP=1   # user 12-10: free tasks go to Haiku when no free model/Qwen is available (Gemini off)
+  [ "$impl" = haiku ] || [ "$id" = "$ot" ] || HAIKU_SKIP=1   # user 12-10 23:00: Haiku only for impl=haiku (release-critical); free tasks wait for Qwen/free models
   if [ "$att" -lt 3 ]; then case "$impl" in
     codex) codex_limited || AGY_SKIP=1 ;;
     haiku) haiku_ok && { AGY_SKIP=1; CODEX_SKIP=1; } ;;
