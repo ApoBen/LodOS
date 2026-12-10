@@ -28,7 +28,7 @@ stop
 $A shell "cd $L && (nohup $L/bin/lodos-wl $RUN/wayland-0 > $RUN/lodos-wl.log 2>&1 & echo \$! > $RUN/lodos-wl.pid)"
 # shell uid (HyperOS SELinux) can't create sock_file in /data/local/tmp -> path socket may be absent;
 # server then only has abstract @lodos-wayland-0.
-for i in $(seq 1 50); do $A shell "grep -q listening $RUN/lodos-wl.log" && break; sleep 0.1; done
+for _ in $(seq 1 50); do $A shell "grep -q listening $RUN/lodos-wl.log" && break; sleep 0.1; done
 $A shell "grep -q listening $RUN/lodos-wl.log" || { echo "server not listening"; $A shell cat $RUN/lodos-wl.log; exit 1; }
 echo "== server up:"; $A shell cat $RUN/lodos-wl.log
 

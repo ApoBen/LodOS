@@ -11,8 +11,6 @@ SCREENCAP="$(pwd)/scripts/lodos-screencap.sh"
 source orch/env.sh
 
 SERIAL=${SERIAL:-${ANDROID_SERIAL:-$(adb get-serialno 2>/dev/null)}}
-L=/data/local/tmp/lodos
-RFS=$L/rootfs/debian
 WORK=build/phone-artcraft
 mkdir -p "$WORK" docs/screens
 
@@ -29,7 +27,6 @@ RUN 'test -x files/rootfs/usr/bin/phoc' || RUN 'grep DESKTOP_PACKAGES_DONE rootf
 RUN 'test -x files/rootfs/usr/bin/phoc' || { RUN 'cat rootfs.log'; echo "ROOTFS_SETUP_FAILED"; exit 1; }
 
 # Install ArtCraft deb via apt in guest
-REPO_ADDED=0
 cd "$WORK"
 curl -sL -o artcraft.deb "https://github.com/storytold/artcraft/releases/download/artcraft-v0.41.1/artcraft-0.41.1-linux-aarch64.deb" || { echo "DOWNLOAD_FAILED"; exit 1; }
 
@@ -49,7 +46,6 @@ echo "INSTALLED=$INSTALLED"
 # Launch ArtCraft in phosh and wait for window
 APP=artcraft
 APP_WINDOW=0
-CRASH=0
 
 RUN 'pkill -x phoc 2>/dev/null || true; pkill -x phosh 2>/dev/null || true; sleep 2'
 

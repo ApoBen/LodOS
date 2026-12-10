@@ -20,7 +20,7 @@ if [ -z "$(g 'test -x files/rootfs/usr/bin/gnome-shell && echo y')" ]; then
   adb logcat -c
   adb shell am start -W -n $PKG/.ProbeActivity -e probe gnome-shell-pkgs >&2
   done_=0
-  for i in $(seq 55); do
+  for _ in $(seq 55); do
     L=$(adb logcat -d -s LODOS_PROBE)
     grep -q GNOME_SHELL_PKGS_FAILED <<<"$L" && { grep GNOME_SHELL_PKGS_FAILED <<<"$L" | tail -1; echo "PKGS_FAILED"; exit 1; }
     grep -q GNOME_SHELL_PKGS_DONE <<<"$L" && { done_=1; break; }
@@ -38,7 +38,7 @@ g 'rm -f files/rootfs/tmp/lodos-gnome-shell.log'
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 
 # 3. wait for gnome-shell to start, then let the overview settle
-for i in $(seq 60); do
+for _ in $(seq 60); do
   [ -n "$(adb shell ps -A 2>/dev/null | grep -w gnome-shell)" ] && break
   sleep 3
 done

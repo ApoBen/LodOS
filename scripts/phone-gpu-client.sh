@@ -30,7 +30,6 @@ if [ "${PHONE_GPU_CLIENT_INNER:-0}" != 1 ]; then
   echo "ADB_RETRY=$retry"
   exit "$rc"
 fi
-MODE=gpu
 SW_WSI=0; case " ${GPU_CLIENT_ENV:-} " in *MESA_VK_WSI_DEBUG=sw*) SW_WSI=1 ;; esac
 if [ "$SW_WSI" = 1 ]; then
   PHOC_RENDERER=${PHONE_PHOC_RENDERER:-pixman}

@@ -74,7 +74,7 @@ $A shell am start -W -n $PKG/.ProbeActivity -e probe rootfs -e rootfs "$ROOTFS" 
 
 # Wait up to 15m (450 * 2s) for RFS_DONE
 done_flag=0
-for i in $(seq 1 450); do
+for _ in $(seq 1 450); do
   if $A logcat -d -s LODOS_PROBE | grep -q 'RFS_DONE'; then
     done_flag=1
     break

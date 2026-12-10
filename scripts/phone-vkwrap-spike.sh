@@ -21,7 +21,6 @@ PIDFILE=$PDIR/bridge.pid
 BRIDGE_FPS=0
 WRAP_OK=false
 blockers=()
-missing=()
 mkdir -p build docs/research
 : >"$LOG"
 cleanup() {

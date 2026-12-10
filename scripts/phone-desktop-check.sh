@@ -118,7 +118,7 @@ while (( $(date +%s) <= deadline )); do
     continue
   fi
   if [[ -z "$PHOC_PID" ]]; then
-    read -r p r <<<"$(phoc_pid_rss_kb || true)"
+    read -r p _ <<<"$(phoc_pid_rss_kb || true)"
     if [[ -n "${p:-}" ]]; then
       PHOC_PID=$p
       PHOC_START_TS=$(date +%s)

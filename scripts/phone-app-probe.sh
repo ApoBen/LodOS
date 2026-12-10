@@ -28,7 +28,7 @@ echo "$out" | tail -1
 $A shell am force-stop $PKG || true
 $A logcat -c
 $A shell am start -W -n $PKG/.ProbeActivity >/dev/null
-for i in $(seq 1 60); do
+for _ in $(seq 1 60); do
   $A logcat -d -s LODOS_PROBE | grep -q PROBE_DONE && break
   sleep 0.5
 done

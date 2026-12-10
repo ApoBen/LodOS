@@ -16,7 +16,6 @@ source orch/env.sh
 
 PKG=org.lodos.app
 APK=android/app/build/outputs/apk/debug/app-debug.apk
-REMOTE_DIR=/data/local/tmp/lodos/T460
 ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=( -s "$ANDROID_SERIAL" )
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT

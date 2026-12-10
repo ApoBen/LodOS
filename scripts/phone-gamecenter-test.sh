@@ -174,7 +174,6 @@ DESKTOP_DIRECT=1
 
 # 5. Launch Game Center via gtk-launch inside the guest and capture screenshot.
 run_in_guest "gtk-launch org.lodos.GameCenter </dev/null >/tmp/lodos-gc.log 2>&1" >/dev/null 2>&1 &
-GC_HOST_PID=$!
 
 gc_ok=0
 for _ in $(seq 1 30); do

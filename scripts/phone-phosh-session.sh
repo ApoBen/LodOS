@@ -18,7 +18,7 @@ cleanup() {
   kill "$PHOC_PID" "$ELOGIND_PID" "$DBUS_PID" 2>/dev/null || true
   wait 2>/dev/null || true
 }
-PHOC_PID= ELOGIND_PID=
+PHOC_PID=; ELOGIND_PID=
 trap cleanup EXIT INT TERM
 for _ in $(seq 1 100); do
   [ -S /run/dbus/system_bus_socket ] || sleep 0.1
