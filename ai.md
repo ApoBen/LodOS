@@ -922,3 +922,5 @@ P5 generalize + github + CI
 - 12-10 21:30 coord: user OK budget plan: opus-lead only T469,T462,T622; T603/T618/T619/T620 -> haiku (coord escalates to opus if needed); free models T621/T623; state/haiku_7d_cap=0.80.
 - 12-10 coord: scripts/qwen-coord.sh = user talks to local Qwen as emergency coordinator (state/qwen_chat pauses qwen tasks, keeps server up); prompt orch/qwen-coord-prompt.md. Tested 'durum ne' ~2 min OK.
 - 12-10 20:16 qwen-coord: added T624 (keys.rs +2 unit tests, status: hold, impl free)
+- 12-10 20:31 qwen-coord: T624 accept bitti (sabit baseline 5, 2 yeni isimli test sartlari, offline cargo), commit 7b3da4bf; calistirma izin bekledi
+- 12-10 20:37 qwen-coord: T625 protocol.rs 3 birim testi gorevi (hold), accept FAIL dogrulandi
