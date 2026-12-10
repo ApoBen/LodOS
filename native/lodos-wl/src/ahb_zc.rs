@@ -88,7 +88,10 @@ pub const DEFAULT_INFLIGHT: u32 = 2;
 const MAX_INFLIGHT: u32 = 4;
 
 pub fn inflight_limit_from(value: Option<&str>) -> u32 {
-    value.and_then(|v| v.parse::<u32>().ok()).filter(|n| (1..=MAX_INFLIGHT).contains(n)).unwrap_or(DEFAULT_INFLIGHT)
+    value
+        .and_then(|v| v.parse::<u32>().ok())
+        .filter(|n| (1..=MAX_INFLIGHT).contains(n))
+        .unwrap_or(DEFAULT_INFLIGHT)
 }
 
 #[cfg(target_os = "android")]
@@ -500,7 +503,9 @@ mod android {
             };
             let rc = unsafe { libc::poll(&mut pfd, 1, 50) };
             if rc == 0 {
-                crate::log_msg("ahb_zc: acquire_fence poll timed out (50ms); presenting without SF fence");
+                crate::log_msg(
+                    "ahb_zc: acquire_fence poll timed out (50ms); presenting without SF fence",
+                );
             }
             drop(acq);
         }

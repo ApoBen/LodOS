@@ -124,11 +124,15 @@ use jni_sys::{jlong, jobject, jstring, JNIEnv};
 use smithay::{
     backend::{
         allocator::{dmabuf::Dmabuf, Format, Fourcc, Modifier},
-        input::{ButtonState, KeyState, TabletToolCapabilities, TabletToolDescriptor, TabletToolType, TouchSlot},
+        input::{
+            ButtonState, KeyState, TabletToolCapabilities, TabletToolDescriptor, TabletToolType,
+            TouchSlot,
+        },
     },
     delegate_compositor, delegate_data_device, delegate_dmabuf, delegate_output,
-    delegate_pointer_constraints, delegate_presentation, delegate_relative_pointer, delegate_seat, delegate_tablet_manager,
-    delegate_shm, delegate_viewporter, delegate_xdg_decoration, delegate_xdg_shell,
+    delegate_pointer_constraints, delegate_presentation, delegate_relative_pointer, delegate_seat,
+    delegate_shm, delegate_tablet_manager, delegate_viewporter, delegate_xdg_decoration,
+    delegate_xdg_shell,
     input::{
         keyboard::{xkb, FilterResult, Keycode, XkbConfig},
         pointer::{ButtonEvent, MotionEvent as PointerMotionEvent, PointerHandle},
@@ -170,24 +174,27 @@ use smithay::{
         pointer_constraints::{
             with_pointer_constraint, PointerConstraintsHandler, PointerConstraintsState,
         },
-        tablet_manager::{TabletDescriptor, TabletHandle, TabletManagerState, TabletSeatHandler, TabletSeatTrait, TabletToolHandle},
         presentation::{
             PresentationFeedbackCachedState, PresentationFeedbackCallback, PresentationState,
             Refresh,
         },
         relative_pointer::RelativePointerManagerState,
-        shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState},
-        shell::xdg::{
-            Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface,
-            XdgShellHandler, XdgShellState,
-        },
         selection::{
             data_device::{
                 ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
             },
             SelectionHandler,
         },
+        shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState},
+        shell::xdg::{
+            Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface,
+            XdgShellHandler, XdgShellState,
+        },
         shm::{with_buffer_contents, BufferData, ShmHandler, ShmState},
+        tablet_manager::{
+            TabletDescriptor, TabletHandle, TabletManagerState, TabletSeatHandler, TabletSeatTrait,
+            TabletToolHandle,
+        },
         viewporter::ViewporterState,
     },
 };
@@ -295,18 +302,31 @@ struct ShmCopyCompletion {
     elapsed_us: u64,
 }
 #[cfg(any(target_os = "android", test))]
-struct ShmCopyWorker<J: Send + 'static> { slot: Arc<(Mutex<LatestSlot<J>>, std::sync::Condvar)> }
+struct ShmCopyWorker<J: Send + 'static> {
+    slot: Arc<(Mutex<LatestSlot<J>>, std::sync::Condvar)>,
+}
 #[cfg(any(target_os = "android", test))]
 impl<J: Send + 'static> ShmCopyWorker<J> {
     fn new(run: impl Fn(J) + Send + 'static) -> Self {
-        let slot = Arc::new((Mutex::new(LatestSlot { pending: None }), std::sync::Condvar::new()));
+        let slot = Arc::new((
+            Mutex::new(LatestSlot { pending: None }),
+            std::sync::Condvar::new(),
+        ));
         let worker_slot = Arc::clone(&slot);
-        thread::Builder::new().name("lodos-shm-copy".into()).spawn(move || loop {
-            let job = { let (lock, cv) = &*worker_slot; let mut guard = lock.lock().unwrap();
-                while guard.pending.is_none() { guard = cv.wait(guard).unwrap(); }
-                guard.take().unwrap() };
-            run(job);
-        }).expect("start SHM copy worker");
+        thread::Builder::new()
+            .name("lodos-shm-copy".into())
+            .spawn(move || loop {
+                let job = {
+                    let (lock, cv) = &*worker_slot;
+                    let mut guard = lock.lock().unwrap();
+                    while guard.pending.is_none() {
+                        guard = cv.wait(guard).unwrap();
+                    }
+                    guard.take().unwrap()
+                };
+                run(job);
+            })
+            .expect("start SHM copy worker");
         Self { slot }
     }
     fn submit(&self, job: J) -> Option<J> {
@@ -317,16 +337,35 @@ impl<J: Send + 'static> ShmCopyWorker<J> {
     }
 }
 #[cfg(target_os = "android")]
-fn run_shm_copy_worker_job(job: ShmCopyJob, completion_tx: smithay::reexports::calloop::channel::Sender<ShmCopyCompletion>) {
+fn run_shm_copy_worker_job(
+    job: ShmCopyJob,
+    completion_tx: smithay::reexports::calloop::channel::Sender<ShmCopyCompletion>,
+) {
     let start = Instant::now();
-    let ShmCopyJob { rows, cached, buffer, layer_surface, hidden, presenter } = job;
+    let ShmCopyJob {
+        rows,
+        cached,
+        buffer,
+        layer_surface,
+        hidden,
+        presenter,
+    } = job;
     let (format, stride) = (rows.data.format, rows.data.stride);
     let result = finish_shm_copy(rows, cached);
     let elapsed_us = start.elapsed().as_micros() as u64;
     if let (Ok(fc), Some(presenter)) = (&result, &presenter) {
-        if !hidden { if let Ok(mut p) = presenter.lock() { p.ingest_and_post(fc.clone(), format, stride, elapsed_us); } }
+        if !hidden {
+            if let Ok(mut p) = presenter.lock() {
+                p.ingest_and_post(fc.clone(), format, stride, elapsed_us);
+            }
+        }
     }
-    let _ = completion_tx.send(ShmCopyCompletion { buffer, layer_surface, result, elapsed_us });
+    let _ = completion_tx.send(ShmCopyCompletion {
+        buffer,
+        layer_surface,
+        result,
+        elapsed_us,
+    });
 }
 
 #[cfg(not(target_os = "android"))]
@@ -338,7 +377,14 @@ fn headless_copy_sync(
     damage_rows: Option<(usize, usize)>,
     partial_allowed: bool,
 ) -> Result<FrameCache, String> {
-    copy_shm_buffer(pool_ptr, pool_len, data, cached, damage_rows, partial_allowed)
+    copy_shm_buffer(
+        pool_ptr,
+        pool_len,
+        data,
+        cached,
+        damage_rows,
+        partial_allowed,
+    )
 }
 
 #[cfg(test)]
@@ -348,7 +394,10 @@ mod t401_async_copy_tests {
     #[test]
     fn t401_slow_copy_does_not_block_vsync_callback() {
         let (tx, rx) = std::sync::mpsc::channel();
-        let worker = ShmCopyWorker::new(move |()| { std::thread::sleep(std::time::Duration::from_millis(30)); let _ = tx.send(()); });
+        let worker = ShmCopyWorker::new(move |()| {
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            let _ = tx.send(());
+        });
         worker.submit(());
         let start = Instant::now();
         // Simulated display callback is independent of the copy worker.
@@ -360,7 +409,10 @@ mod t401_async_copy_tests {
     #[test]
     fn t401_release_after_copy_finishes() {
         let (tx, rx) = std::sync::mpsc::channel();
-        let worker = ShmCopyWorker::new(move |()| { std::thread::sleep(std::time::Duration::from_millis(10)); let _ = tx.send("done"); });
+        let worker = ShmCopyWorker::new(move |()| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            let _ = tx.send("done");
+        });
         worker.submit(());
         assert_eq!(rx.recv().unwrap(), "done");
     }
@@ -368,7 +420,10 @@ mod t401_async_copy_tests {
     #[test]
     fn t401_latest_wins_replaces_unstarted_copy() {
         let (tx, rx) = std::sync::mpsc::channel();
-        let worker = ShmCopyWorker::new(move |v: u32| { std::thread::sleep(std::time::Duration::from_millis(20)); let _ = tx.send(v); });
+        let worker = ShmCopyWorker::new(move |v: u32| {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            let _ = tx.send(v);
+        });
         worker.submit(0);
         std::thread::sleep(std::time::Duration::from_millis(1));
         worker.submit(1);
@@ -428,7 +483,16 @@ fn xkb_default_compiles() -> bool {
 /// Control messages injected into the Wayland server event loop (input, ping, PPM dump).
 #[derive(Debug, Clone)]
 pub enum ControlMsg {
-    Stylus { eraser: bool, action: i32, x: f64, y: f64, pressure: f64, tilt_x: f64, tilt_y: f64, buttons: u32 },
+    Stylus {
+        eraser: bool,
+        action: i32,
+        x: f64,
+        y: f64,
+        pressure: f64,
+        tilt_x: f64,
+        tilt_y: f64,
+        buttons: u32,
+    },
     TouchDown {
         slot: u32,
         x: f64,
@@ -622,7 +686,10 @@ impl WinPresenter {
         let n = self.rate.total();
         if n == 1 || n.is_multiple_of(120) {
             if let Some(f) = &self.last_frame {
-                let avg_us = self.total_post_us.checked_div(self.frames_posted).unwrap_or(0);
+                let avg_us = self
+                    .total_post_us
+                    .checked_div(self.frames_posted)
+                    .unwrap_or(0);
                 log_msg(&format!(
                     "lodos-wl: present #{n} {}x{} fmt={shm_fmt:?} src_stride={src_stride} conv={convert_us}us post={post_us}us avg_post={avg_us}us",
                     f.width, f.height
@@ -840,11 +907,8 @@ extern "C" fn choreographer_frame(_frame_time_nanos: i64, data: *mut c_void) {
 impl VsyncScheduler {
     fn start(ready: Arc<AtomicBool>, ping: Ping) -> Option<Self> {
         type GetInstance = unsafe extern "C" fn() -> *mut c_void;
-        type PostFrameCallback = unsafe extern "C" fn(
-            *mut c_void,
-            extern "C" fn(i64, *mut c_void),
-            *mut c_void,
-        );
+        type PostFrameCallback =
+            unsafe extern "C" fn(*mut c_void, extern "C" fn(i64, *mut c_void), *mut c_void);
         let (tx, rx) = mpsc::sync_channel::<Option<usize>>(1);
         let wanted = Arc::new(AtomicBool::new(false));
         let stop = Arc::new(AtomicBool::new(false));
@@ -941,13 +1005,24 @@ fn monotonic_now() -> Duration {
 impl App {
     #[cfg(target_os = "android")]
     fn finish_shm_copy(&mut self, done: ShmCopyCompletion) {
-        let ShmCopyCompletion { buffer, layer_surface, result, elapsed_us } = done;
+        let ShmCopyCompletion {
+            buffer,
+            layer_surface,
+            result,
+            elapsed_us,
+        } = done;
         match result {
             Ok(fc) => {
-                if let Ok(mut st) = self.stats.lock() { st.shm_copy_frames = st.shm_copy_frames.saturating_add(1); }
+                if let Ok(mut st) = self.stats.lock() {
+                    st.shm_copy_frames = st.shm_copy_frames.saturating_add(1);
+                }
                 let (w, h) = (fc.width, fc.height);
                 if let Some(surface) = &layer_surface {
-                    if let Some(layer) = self.layers.iter_mut().find(|l| l.toplevel.wl_surface() == surface) {
+                    if let Some(layer) = self
+                        .layers
+                        .iter_mut()
+                        .find(|l| l.toplevel.wl_surface() == surface)
+                    {
                         layer.size = (w, h);
                         layer.frame_cache = Some(fc.clone());
                     }
@@ -1167,8 +1242,21 @@ impl App {
         let serial = SERIAL_COUNTER.next_serial();
         let time = self.timestamp_ms();
         match msg {
-            ControlMsg::Stylus { eraser, action, x, y, pressure, tilt_x, tilt_y, buttons } => {
-                let tool = if eraser { self.eraser_tool.clone() } else { self.pen_tool.clone() };
+            ControlMsg::Stylus {
+                eraser,
+                action,
+                x,
+                y,
+                pressure,
+                tilt_x,
+                tilt_y,
+                buttons,
+            } => {
+                let tool = if eraser {
+                    self.eraser_tool.clone()
+                } else {
+                    self.pen_tool.clone()
+                };
                 let tablet = self.tablet.clone();
                 let pos: Point<f64, smithay::utils::Logical> = (x, y).into();
                 let focus = self.surface_at(pos);
@@ -1180,22 +1268,39 @@ impl App {
                     return;
                 }
                 if action == 1 {
-                    if let Some((surf, _)) = &focus { self.focus_surface(Some(surf.clone())); }
+                    if let Some((surf, _)) = &focus {
+                        self.focus_surface(Some(surf.clone()));
+                    }
                 }
                 tool.motion(pos, focus, &tablet, serial, time);
                 tool.pressure(pressure.clamp(0.0, 1.0));
                 tool.tilt((tilt_x.clamp(-90.0, 90.0), tilt_y.clamp(-90.0, 90.0)));
                 for (mask, code) in [(1, 0x14b), (2, 0x14c)] {
                     if (buttons & mask) != (self.stylus_buttons & mask) {
-                        tool.button(code, if buttons & mask != 0 { ButtonState::Pressed } else { ButtonState::Released }, serial, time);
+                        tool.button(
+                            code,
+                            if buttons & mask != 0 {
+                                ButtonState::Pressed
+                            } else {
+                                ButtonState::Released
+                            },
+                            serial,
+                            time,
+                        );
                     }
                 }
                 self.stylus_buttons = buttons;
-                if action == 1 { tool.tip_down(serial, time); }
-                if action == 2 { tool.tip_up(time); }
+                if action == 1 {
+                    tool.tip_down(serial, time);
+                }
+                if action == 2 {
+                    tool.tip_up(time);
+                }
             }
             ControlMsg::TouchDown { slot, x, y } => {
-                log_msg(&format!("lodos-wl: touch down slot={slot} x={x:.2} y={y:.2}"));
+                log_msg(&format!(
+                    "lodos-wl: touch down slot={slot} x={x:.2} y={y:.2}"
+                ));
                 let loc: Point<f64, smithay::utils::Logical> = (x, y).into();
                 let focus = self.surface_at(loc);
                 if let Some((surf, _)) = &focus {
@@ -1492,7 +1597,14 @@ fn copy_shm_buffer(
     damage_rows: Option<(usize, usize)>,
     partial_allowed: bool,
 ) -> Result<FrameCache, String> {
-    let rows = read_shm_rows(pool_ptr, pool_len, data, cached.as_ref(), damage_rows, partial_allowed)?;
+    let rows = read_shm_rows(
+        pool_ptr,
+        pool_len,
+        data,
+        cached.as_ref(),
+        damage_rows,
+        partial_allowed,
+    )?;
     finish_shm_copy(rows, cached)
 }
 
@@ -1552,21 +1664,51 @@ impl CompositorHandler for App {
 
                 #[cfg(target_os = "android")]
                 if need_copy {
-                    let layer_index = self.layers.iter().position(|l| l.toplevel.wl_surface() == surface);
-                    let cached = layer_index.and_then(|i| self.layers.get_mut(i)).and_then(|l| l.frame_cache.take());
+                    let layer_index = self
+                        .layers
+                        .iter()
+                        .position(|l| l.toplevel.wl_surface() == surface);
+                    let cached = layer_index
+                        .and_then(|i| self.layers.get_mut(i))
+                        .and_then(|l| l.frame_cache.take());
                     let layer_surface = Some(surface.clone());
                     let presenter = self.presenter.clone();
                     let hidden = hidden_kiosk;
-                    let prepared = with_buffer_contents(&buffer, |ptr, len, data| -> Result<ShmCopyJob, String> {
-                        let rows = read_shm_rows(ptr, len, data, cached.as_ref(), damage_rows, partial_allowed)?;
-                        Ok(ShmCopyJob {
-                            rows, cached, buffer: buffer.clone(), layer_surface, hidden, presenter,
-                        })
-                    });
+                    let prepared = with_buffer_contents(
+                        &buffer,
+                        |ptr, len, data| -> Result<ShmCopyJob, String> {
+                            let rows = read_shm_rows(
+                                ptr,
+                                len,
+                                data,
+                                cached.as_ref(),
+                                damage_rows,
+                                partial_allowed,
+                            )?;
+                            Ok(ShmCopyJob {
+                                rows,
+                                cached,
+                                buffer: buffer.clone(),
+                                layer_surface,
+                                hidden,
+                                presenter,
+                            })
+                        },
+                    );
                     match prepared {
-                        Ok(Ok(job)) => if let Some(old) = self.shm_worker.submit(job) { old.buffer.release(); },
-                        Ok(Err(e)) => { log_msg(&format!("lodos-wl: shm copy skip: {e}")); buffer.release(); }
-                        Err(e) => { log_msg(&format!("lodos-wl: with_buffer_contents err: {e:?}")); buffer.release(); }
+                        Ok(Ok(job)) => {
+                            if let Some(old) = self.shm_worker.submit(job) {
+                                old.buffer.release();
+                            }
+                        }
+                        Ok(Err(e)) => {
+                            log_msg(&format!("lodos-wl: shm copy skip: {e}"));
+                            buffer.release();
+                        }
+                        Err(e) => {
+                            log_msg(&format!("lodos-wl: with_buffer_contents err: {e:?}"));
+                            buffer.release();
+                        }
                     }
                 }
                 #[cfg(not(target_os = "android"))]
@@ -1661,7 +1803,8 @@ impl CompositorHandler for App {
             #[cfg(target_os = "android")]
             {
                 if self.schedule_vsync() {
-                    self.pending_frame_callbacks.extend(frame_cbs.into_iter().map(|cb| (cb, commit_at)));
+                    self.pending_frame_callbacks
+                        .extend(frame_cbs.into_iter().map(|cb| (cb, commit_at)));
                 } else {
                     let ms = self.timestamp_ms();
                     for cb in frame_cbs {
@@ -1742,7 +1885,9 @@ impl DmabufHandler for App {
     ) {
         // The AHB WSI socket below is a separate protocol and cannot import linux-dmabuf
         // wl_buffers. Reject once with an explicit reason so clients can use wl_shm fallback.
-        ahb_zc::fallback("linux-dmabuf wl_buffer import is not implemented by the Android presenter");
+        ahb_zc::fallback(
+            "linux-dmabuf wl_buffer import is not implemented by the Android presenter",
+        );
         notifier.failed();
     }
 }
@@ -1891,7 +2036,12 @@ impl SeatHandler for App {
 }
 
 impl TabletSeatHandler for App {
-    fn tablet_tool_image(&mut self, _tool: &TabletToolDescriptor, _image: smithay::input::pointer::CursorImageStatus) {}
+    fn tablet_tool_image(
+        &mut self,
+        _tool: &TabletToolDescriptor,
+        _image: smithay::input::pointer::CursorImageStatus,
+    ) {
+    }
 }
 
 impl OutputHandler for App {}
@@ -2020,7 +2170,8 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         let event_loop: EventLoop<App> =
             EventLoop::try_new().map_err(|e| format!("EventLoop: {e}"))?;
         #[cfg(target_os = "android")]
-        let (shm_done_tx, shm_done_rx) = smithay::reexports::calloop::channel::channel::<ShmCopyCompletion>();
+        let (shm_done_tx, shm_done_rx) =
+            smithay::reexports::calloop::channel::channel::<ShmCopyCompletion>();
         let display: Display<App> = Display::new().map_err(|e| format!("Display: {e}"))?;
         let dh = display.handle();
 
@@ -2083,9 +2234,14 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         seat.add_pointer();
         seat.add_touch();
         let tablet_state = TabletManagerState::new::<App>(&dh);
-        let tablet = seat.tablet_seat().add_tablet::<App>(&dh, &TabletDescriptor {
-            name: "LodOS Android Stylus".into(), usb_id: None, syspath: None,
-        });
+        let tablet = seat.tablet_seat().add_tablet::<App>(
+            &dh,
+            &TabletDescriptor {
+                name: "LodOS Android Stylus".into(),
+                usb_id: None,
+                syspath: None,
+            },
+        );
         // Missing XKB data (fresh install, wiped rootfs) must not crash: no keyboard instead.
         let xkb_source = if !xkb_default_compiles() {
             XkbSource::None
@@ -2227,9 +2383,13 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             .map_err(|e| format!("insert display: {e}"))?;
 
         #[cfg(target_os = "android")]
-        handle.insert_source(shm_done_rx, |evt, _, app| {
-            if let ChannelEvent::Msg(done) = evt { app.finish_shm_copy(done); }
-        }).map_err(|e| format!("insert SHM completion channel: {e}"))?;
+        handle
+            .insert_source(shm_done_rx, |evt, _, app| {
+                if let ChannelEvent::Msg(done) = evt {
+                    app.finish_shm_copy(done);
+                }
+            })
+            .map_err(|e| format!("insert SHM completion channel: {e}"))?;
 
         if let Some(rx) = ctrl_rx {
             handle
@@ -2267,7 +2427,8 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
         let vsync_ready = Arc::new(AtomicBool::new(false));
         #[cfg(target_os = "android")]
         let vsync_scheduler = {
-            let (vsync_ping, vsync_ping_src) = make_ping().map_err(|e| format!("vsync ping: {e}"))?;
+            let (vsync_ping, vsync_ping_src) =
+                make_ping().map_err(|e| format!("vsync ping: {e}"))?;
             handle
                 .insert_source(vsync_ping_src, |_, _, _| {})
                 .map_err(|e| format!("insert vsync ping: {e}"))?;
@@ -2309,7 +2470,9 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             #[cfg(target_os = "android")]
             pending_frame_callbacks: Vec::new(),
             #[cfg(target_os = "android")]
-            shm_worker: ShmCopyWorker::new(move |job| run_shm_copy_worker_job(job, shm_done_tx.clone())),
+            shm_worker: ShmCopyWorker::new(move |job| {
+                run_shm_copy_worker_job(job, shm_done_tx.clone())
+            }),
             #[cfg(target_os = "android")]
             pending_presentation_feedbacks: Vec::new(),
             #[cfg(target_os = "android")]
@@ -2321,8 +2484,18 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
             #[cfg(target_os = "android")]
             vsync_scheduler,
         };
-        let pen_desc = TabletToolDescriptor { tool_type: TabletToolType::Pen, hardware_serial: 1, hardware_id_wacom: 0, capabilities: TabletToolCapabilities::PRESSURE | TabletToolCapabilities::TILT };
-        let eraser_desc = TabletToolDescriptor { tool_type: TabletToolType::Eraser, hardware_serial: 2, hardware_id_wacom: 0, capabilities: TabletToolCapabilities::PRESSURE | TabletToolCapabilities::TILT };
+        let pen_desc = TabletToolDescriptor {
+            tool_type: TabletToolType::Pen,
+            hardware_serial: 1,
+            hardware_id_wacom: 0,
+            capabilities: TabletToolCapabilities::PRESSURE | TabletToolCapabilities::TILT,
+        };
+        let eraser_desc = TabletToolDescriptor {
+            tool_type: TabletToolType::Eraser,
+            hardware_serial: 2,
+            hardware_id_wacom: 0,
+            capabilities: TabletToolCapabilities::PRESSURE | TabletToolCapabilities::TILT,
+        };
         let tablet_seat = app.seat.tablet_seat();
         app.pen_tool = tablet_seat.add_tool::<App>(&mut app, &dh, &pen_desc);
         app.eraser_tool = tablet_seat.add_tool::<App>(&mut app, &dh, &eraser_desc);
@@ -2922,8 +3095,16 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
         None
     };
 
-    let w = if width > 0 { width as u32 } else { DEFAULT_WIDTH };
-    let h = if height > 0 { height as u32 } else { DEFAULT_HEIGHT };
+    let w = if width > 0 {
+        width as u32
+    } else {
+        DEFAULT_WIDTH
+    };
+    let h = if height > 0 {
+        height as u32
+    } else {
+        DEFAULT_HEIGHT
+    };
     if let Err(e) = start_with_window(
         PathBuf::from(&path),
         win_nn,
@@ -3056,10 +3237,23 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_touch(
 /// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
 #[no_mangle]
 pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_stylus(
-    _env: *mut JNIEnv, _thiz: jobject, eraser: i32, action: i32, x: f32, y: f32,
-    pressure: f32, tilt_x: f32, tilt_y: f32, buttons: i32,
+    _env: *mut JNIEnv,
+    _thiz: jobject,
+    eraser: i32,
+    action: i32,
+    x: f32,
+    y: f32,
+    pressure: f32,
+    tilt_x: f32,
+    tilt_y: f32,
+    buttons: i32,
 ) {
-    if ![x, y, pressure, tilt_x, tilt_y].iter().all(|v| v.is_finite()) { return; }
+    if ![x, y, pressure, tilt_x, tilt_y]
+        .iter()
+        .all(|v| v.is_finite())
+    {
+        return;
+    }
     if let Ok(guard) = server_slot().lock() {
         if let Some(ctrl) = guard.as_ref() {
             if let Some((x, y)) = input_map::scale_coords(
@@ -3070,7 +3264,16 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_stylus(
                 ctrl.output_size.0 as f32,
                 ctrl.output_size.1 as f32,
             ) {
-                let _ = ctrl.ctrl_tx.send(ControlMsg::Stylus { eraser: eraser != 0, action, x, y, pressure: pressure as f64, tilt_x: tilt_x as f64, tilt_y: tilt_y as f64, buttons: buttons as u32 });
+                let _ = ctrl.ctrl_tx.send(ControlMsg::Stylus {
+                    eraser: eraser != 0,
+                    action,
+                    x,
+                    y,
+                    pressure: pressure as f64,
+                    tilt_x: tilt_x as f64,
+                    tilt_y: tilt_y as f64,
+                    buttons: buttons as u32,
+                });
             }
         }
     }
@@ -3168,8 +3371,14 @@ mod presented_frame_tests {
     #[test]
     fn gpu_watchdog_trips_only_on_stall_while_busy() {
         assert_eq!(super::evaluate_gpu_watchdog(10_000, 0, 9_500, true), None);
-        assert_eq!(super::evaluate_gpu_watchdog(10_000, 8_500, 9_500, true), None);
-        assert_eq!(super::evaluate_gpu_watchdog(25_000, 20_000, 5_000, false), None);
+        assert_eq!(
+            super::evaluate_gpu_watchdog(10_000, 8_500, 9_500, true),
+            None
+        );
+        assert_eq!(
+            super::evaluate_gpu_watchdog(25_000, 20_000, 5_000, false),
+            None
+        );
         assert_eq!(
             super::evaluate_gpu_watchdog(12_500, 10_000, 12_000, false),
             Some(2_500)

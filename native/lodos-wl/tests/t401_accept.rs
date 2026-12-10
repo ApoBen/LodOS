@@ -18,8 +18,12 @@ fn t401_buffer_release_follows_worker_completion() {
         done_rx.recv().unwrap();
         release_tx.send(()).unwrap();
     });
-    assert!(release_rx.recv_timeout(std::time::Duration::from_millis(1)).is_err());
-    assert!(release_rx.recv_timeout(std::time::Duration::from_millis(100)).is_ok());
+    assert!(release_rx
+        .recv_timeout(std::time::Duration::from_millis(1))
+        .is_err());
+    assert!(release_rx
+        .recv_timeout(std::time::Duration::from_millis(100))
+        .is_ok());
 }
 
 #[test]

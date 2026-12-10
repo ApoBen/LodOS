@@ -1057,7 +1057,10 @@ fn game_globals_advertised_and_functional() {
             app.globals
         );
     }
-    assert_eq!(app.presentation_clock_id, Some(libc::CLOCK_MONOTONIC as u32));
+    assert_eq!(
+        app.presentation_clock_id,
+        Some(libc::CLOCK_MONOTONIC as u32)
+    );
 
     let compositor = app.compositor.clone().unwrap();
     let shm = app.shm.clone().unwrap();
@@ -1144,8 +1147,7 @@ fn kiosk_mode_newest_toplevel_fullscreen_focused_and_others_hidden() {
     surf1.commit();
 
     pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
-        a.configured_serial.is_some()
-            && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
+        a.configured_serial.is_some() && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
     });
     let cfg1 = app1.toplevel_configs.last().unwrap();
     assert_eq!((cfg1.width, cfg1.height), (256, 256));
@@ -1168,9 +1170,7 @@ fn kiosk_mode_newest_toplevel_fullscreen_focused_and_others_hidden() {
     surf1.attach(Some(&buf1), 0, 0);
     let _cb1 = surf1.frame(&qh1, ());
     surf1.commit();
-    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
-        a.frame_done
-    });
+    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| a.frame_done);
     assert_eq!(srv.pixel(10, 10), Some([255, 0, 0, 255]));
 
     // Client 2 creates second toplevel: must become fullscreen + focused, hiding client 1.
@@ -1193,8 +1193,7 @@ fn kiosk_mode_newest_toplevel_fullscreen_focused_and_others_hidden() {
     surf2.commit();
 
     pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| {
-        a.configured_serial.is_some()
-            && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
+        a.configured_serial.is_some() && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
     });
     let cfg2 = app2.toplevel_configs.last().unwrap();
     assert_eq!((cfg2.width, cfg2.height), (256, 256));
@@ -1216,9 +1215,15 @@ fn kiosk_mode_newest_toplevel_fullscreen_focused_and_others_hidden() {
     // Keyboard input goes only to client 2.
     srv.inject_key(30, true);
     pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| {
-        a.key_events
-            .iter()
-            .any(|e| matches!(e, KeyLog::Key { key: 30, pressed: true }))
+        a.key_events.iter().any(|e| {
+            matches!(
+                e,
+                KeyLog::Key {
+                    key: 30,
+                    pressed: true
+                }
+            )
+        })
     });
     q1.roundtrip(&mut app1).expect("c1 key check");
     assert!(!app1
@@ -1231,9 +1236,7 @@ fn kiosk_mode_newest_toplevel_fullscreen_focused_and_others_hidden() {
     surf1.attach(Some(&buf1), 0, 0);
     let _cb1b = surf1.frame(&qh1, ());
     surf1.commit();
-    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| {
-        a.frame_done
-    });
+    pump_until(&mut q1, &mut app1, Duration::from_secs(3), |a| a.frame_done);
     assert_eq!(srv.pixel(10, 10), Some([0, 0, 0, 255]));
 
     // Client 2 commits 64x64 green: only client 2 is visible; rest stays black.
@@ -1249,9 +1252,7 @@ fn kiosk_mode_newest_toplevel_fullscreen_focused_and_others_hidden() {
     surf2.attach(Some(&buf2), 0, 0);
     let _cb2 = surf2.frame(&qh2, ());
     surf2.commit();
-    pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| {
-        a.frame_done
-    });
+    pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| a.frame_done);
     assert_eq!(srv.pixel(10, 10), Some([0, 255, 0, 255]));
     assert_eq!(srv.pixel(100, 100), Some([0, 0, 0, 255]));
 
@@ -1339,8 +1340,7 @@ fn cli_kiosk_env_sets_fullscreen_and_focus_on_second_toplevel() {
     let _top2 = xdg2.get_toplevel(&qh2, ());
     surf2.commit();
     pump_until(&mut q2, &mut app2, Duration::from_secs(3), |a| {
-        a.configured_serial.is_some()
-            && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
+        a.configured_serial.is_some() && a.key_events.iter().any(|e| matches!(e, KeyLog::Enter))
     });
 
     let cfg2 = app2.toplevel_configs.last().unwrap();
