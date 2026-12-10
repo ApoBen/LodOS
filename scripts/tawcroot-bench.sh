@@ -65,8 +65,8 @@ median5() {
 time_case() {
   local label=$1; shift
   local -a p=() t=()
-  local n v
-  for n in 1 2 3 4 5; do
+  local v
+  for _ in 1 2 3 4 5; do
     v=$(elapsed_ms proot "$@") || { echo "timing failed: $label proot" >&2; return 1; }; p+=("$v")
     v=$(elapsed_ms tawc "$@") || { echo "timing failed: $label tawc" >&2; return 1; }; t+=("$v")
   done

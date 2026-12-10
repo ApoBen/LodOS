@@ -16,7 +16,6 @@ STATE="$ROOT/build/pc-turnip-glibc"
 TAG=mesa-26.2.5
 COMMIT=ddaf85e353442d9d7f192fdcf1823e652e3f2ee3
 PATCH="$ROOT/patches/mesa-turnip/0001-export-android-icd-symbols.patch"
-CROSS="$ROOT/scripts/cross/aarch64-linux-gnu.ini"
 NATIVE=0
 # Native build on an arm64 host (CI arm runner) or when forced: plain host toolchain, no rootfs/proot.
 if [ "$(uname -m)" = aarch64 ] || [ "${LODOS_NATIVE:-0}" = 1 ]; then NATIVE=1; fi

@@ -208,7 +208,7 @@ if [ -n "$sessions" ]; then
   sid=${sessions%% *}
   # Keep the synthetic /proc membership aligned with the scope elogind
   # actually created; the daemon shim reads this file on each proc cgroup open.
-  printf 'session-%s.scope\n' "$sid" > /run/systemd/lodos-session-scope
+  printf "%s\n" "session-$sid.scope" > /run/systemd/lodos-session-scope
   echo "INIT session ok $sid"
 else
   echo "INIT session fail $(tr "\n" " " < /tmp/lodos-su-session.log | head -c 120)"

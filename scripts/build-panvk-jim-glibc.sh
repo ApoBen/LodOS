@@ -24,7 +24,6 @@ PROOT="$ROOT/build/proot/x86_64/proot"
 STATE="$ROOT/build/pc-panvk-jim-glibc"
 REPO=https://github.com/JimVulkan/mali-panvk.git
 COMMIT=58f2c55854bd48b18df756edb11f187af9cd2fde
-CROSS="$ROOT/scripts/cross/aarch64-linux-gnu.ini"
 NATIVE=0
 # Native build on an arm64 host (CI arm runner) or when forced: plain host toolchain, no rootfs/proot.
 if [ "$(uname -m)" = aarch64 ] || [ "${LODOS_NATIVE:-0}" = 1 ]; then NATIVE=1; fi

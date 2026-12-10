@@ -16,6 +16,7 @@ L=/data/local/tmp/lodos-tab
 PROOT_DIR=$L/proot
 RFS=$L/rootfs/debian
 TB=build/rootfs/debian-trixie-arm64.tar.xz
+# shellcheck disable=SC2034  # used by callers after sourcing
 DOC=docs/research/turnip-tablet.md
 
 lodos_guest_prepare() {

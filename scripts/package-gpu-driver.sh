@@ -79,9 +79,7 @@ if [ -f "$UPSTREAM_LICENSE" ]; then
 fi
 if [ -d "$UPSTREAM_LICENSES_DIR" ]; then
     # Copy the MIT license text (primary license for PanVK/Mesa)
-    for f in MIT.txt; do
-        [ -f "$UPSTREAM_LICENSES_DIR/$f" ] && cp "$UPSTREAM_LICENSES_DIR/$f" "$STAGE/panvk/LICENSES/$f"
-    done
+    [ -f "$UPSTREAM_LICENSES_DIR/MIT.txt" ] && cp "$UPSTREAM_LICENSES_DIR/MIT.txt" "$STAGE/panvk/LICENSES/MIT.txt"
 fi
 # Fallback: if no license files found from upstream, write the MIT text from THIRD_PARTY.md
 if [ ! -f "$STAGE/panvk/LICENSES/LICENSE" ]; then
