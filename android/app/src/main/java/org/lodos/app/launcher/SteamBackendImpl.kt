@@ -3,7 +3,6 @@
 package org.lodos.app.launcher
 
 import android.os.StatFs
-import app.gamenative.service.SteamService
 import java.io.File
 import org.lodos.steam.SteamLib
 
@@ -23,7 +22,8 @@ class SteamBackendImpl(
             lastPlayed = it.lastPlayed,
         )
     }
-    override fun loggedIn() = SteamService.isLoggedIn
+    // shortcut: stored refresh token counts as logged in while offline (live client has no steamID until logon); clears on logout, upgrade if a stale token must show logged out
+    override fun loggedIn() = SteamLib.isLoggedIn() || SteamLib.hasStoredCredentials()
     override fun owned() = g(SteamLib.ownedGames())
     override fun installed() = g(SteamLib.installedGames())
     override fun exeOf(appId: Int) = SteamLib.exeOf(appId)
