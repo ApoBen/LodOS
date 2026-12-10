@@ -442,4 +442,81 @@ mod tests {
             vec!["b.service"]
         );
     }
+
+    #[test]
+    fn topo_sort_tie_breaks_alphabetically() {
+        // Independent units: Kahn's algorithm must pick alphabetically, so the
+        // result is deterministic across runs.
+        let mut units = BTreeMap::new();
+        for name in ["c.service", "a.service", "b.service"] {
+            units.insert(name.into(), mk(name, "[Service]\nExecStart=/bin/true\n").1);
+        }
+        let nodes: BTreeSet<String> = units.keys().cloned().collect();
+        let order = topo_sort_subset(&nodes, &units).unwrap();
+        assert_eq!(order, vec!["a.service", "b.service", "c.service"]);
+        // Also via resolve_start_order with an empty request (no roots).
+        assert_eq!(
+            resolve_start_order(&[], &units).unwrap(),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn stop_order_uses_reverse_start_order_and_keeps_unknown_running() {
+        let mut units = BTreeMap::new();
+        units.insert(
+            "a.service".into(),
+            mk(
+                "a.service",
+                "[Unit]\nRequires=b.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
+        );
+        units.insert(
+            "b.service".into(),
+            mk("b.service", "[Service]\nExecStart=/bin/true\n").1,
+        );
+        // Happy path: reverse of the start order.
+        let order = resolve_start_order(&["a.service".into()], &units).unwrap();
+        assert_eq!(order, vec!["b.service", "a.service"]);
+        assert_eq!(
+            resolve_stop_order(&order, &units, &order),
+            vec!["a.service", "b.service"]
+        );
+        // A running unit missing from started_history is appended at the end.
+        let stop = resolve_stop_order(
+            &["a.service".into(), "ghost.service".into()],
+            &units,
+            &["a.service".into()],
+        );
+        // Running order is not sorted; ghost.service is appended last.
+        assert_eq!(stop, vec!["ghost.service", "a.service"]);
+    }
+
+    #[test]
+    fn graph_error_display_messages() {
+        let err = GraphError::MissingRequired {
+            unit: "a.service".into(),
+            missing: "b.service".into(),
+        };
+        assert_eq!(
+            err.to_string(),
+            "unit a.service requires missing unit b.service"
+        );
+        let err = GraphError::Cycle(vec![
+            "a.service".into(),
+            "b.service".into(),
+            "a.service".into(),
+        ]);
+        assert_eq!(
+            err.to_string(),
+            "dependency cycle detected: a.service -> b.service -> a.service"
+        );
+        // Both variants implement std::error::Error.
+        fn assert_error<E: std::error::Error>(_: &E) {}
+        assert_error(&GraphError::MissingRequired {
+            unit: "x".into(),
+            missing: "y".into(),
+        });
+    }
 }
