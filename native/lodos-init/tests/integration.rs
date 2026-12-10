@@ -225,7 +225,11 @@ fn simple_sleep_lifecycle_and_systemctl_exit_codes() {
 
     // Start sleeper -> is-active exits 0, status exits 0 with Main PID
     let out = env.systemctl(&["start", "sleeper.service"]);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let out = env.systemctl(&["is-active", "sleeper"]);
     assert_eq!(out.status.code(), Some(0));
@@ -246,7 +250,8 @@ fn simple_sleep_lifecycle_and_systemctl_exit_codes() {
     assert!(out.status.success());
     let st2 = env.systemctl(&["status", "sleeper"]);
     assert_eq!(st2.status.code(), Some(0));
-    let pid2 = extract_main_pid(&String::from_utf8_lossy(&st2.stdout)).expect("Main PID after restart");
+    let pid2 =
+        extract_main_pid(&String::from_utf8_lossy(&st2.stdout)).expect("Main PID after restart");
     assert_ne!(pid1, pid2);
 
     // list-units contains sleeper.service
@@ -292,8 +297,15 @@ fn oneshot_with_exec_start_pre_env_envfile_and_workdir() {
     let _init = env.spawn_init(&["--no-bootstrap"]);
 
     let out = env.systemctl(&["start", "prep.service"]);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
-    assert_eq!(env.systemctl(&["is-active", "prep.service"]).status.code(), Some(0));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(
+        env.systemctl(&["is-active", "prep.service"]).status.code(),
+        Some(0)
+    );
 
     assert!(pre_marker.exists());
     let result = fs::read_to_string(&out_marker).unwrap();
@@ -305,7 +317,12 @@ fn oneshot_with_exec_start_pre_env_envfile_and_workdir() {
     // Non-RemainAfterExit oneshot (/bin/true) succeeds and transitions to inactive
     let out = env.systemctl(&["start", "trivial.service"]);
     assert!(out.status.success());
-    assert_eq!(env.systemctl(&["is-active", "trivial.service"]).status.code(), Some(3));
+    assert_eq!(
+        env.systemctl(&["is-active", "trivial.service"])
+            .status
+            .code(),
+        Some(3)
+    );
 }
 
 #[test]
@@ -345,12 +362,23 @@ fn crashing_unit_restarts_with_backoff_and_stops_cleanly() {
         .unwrap_or_default()
         .lines()
         .count();
-    assert_eq!(count_after_stop, count_later, "restarts continued after stop");
+    assert_eq!(
+        count_after_stop, count_later,
+        "restarts continued after stop"
+    );
 
     // Verify backoff growth in log (50ms -> 100ms -> 200ms)
     let log = env.read_log();
-    assert!(log.contains("scheduling restart #1 for crasher.service in 50ms"), "log:\n{}", log);
-    assert!(log.contains("scheduling restart #2 for crasher.service in 100ms"), "log:\n{}", log);
+    assert!(
+        log.contains("scheduling restart #1 for crasher.service in 50ms"),
+        "log:\n{}",
+        log
+    );
+    assert!(
+        log.contains("scheduling restart #2 for crasher.service in 100ms"),
+        "log:\n{}",
+        log
+    );
 }
 
 #[test]
@@ -374,7 +402,11 @@ fn restart_always_restarts_clean_exit_zero() {
             .map(|s| s.lines().count() >= 2)
             .unwrap_or(false)
     });
-    assert!(ok, "expected Restart=always to restart exit 0, log:\n{}", env.read_log());
+    assert!(
+        ok,
+        "expected Restart=always to restart exit 0, log:\n{}",
+        env.read_log()
+    );
     assert!(env.systemctl(&["stop", "always.service"]).status.success());
 }
 
@@ -396,7 +428,11 @@ fn dependency_cycle_rejected_via_systemctl_start() {
     let out = env.systemctl(&["start", "alpha.service"]);
     assert!(!out.status.success(), "cycle must fail start");
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(stderr.contains("cycle"), "expected cycle error, got: {}", stderr);
+    assert!(
+        stderr.contains("cycle"),
+        "expected cycle error, got: {}",
+        stderr
+    );
 }
 
 #[test]
@@ -412,7 +448,11 @@ fn enable_disable_and_daemon_reload() {
 
     // Enable creates symlink in etc/systemd/system/multi-user.target.wants/
     let out = env.systemctl(&["enable", "worker.service"]);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let link = env
         .root
         .join("etc/systemd/system/multi-user.target.wants/worker.service");
@@ -429,14 +469,22 @@ fn enable_disable_and_daemon_reload() {
         "dynamic.service",
         "[Unit]\nDescription=Dynamic\n[Service]\nExecStart=/bin/sleep 60\n",
     );
-    assert_eq!(env.systemctl(&["status", "dynamic.service"]).status.code(), Some(4));
+    assert_eq!(
+        env.systemctl(&["status", "dynamic.service"]).status.code(),
+        Some(4)
+    );
 
     let out = env.systemctl(&["daemon-reload"]);
     assert!(out.status.success());
 
     let out = env.systemctl(&["start", "dynamic.service"]);
     assert!(out.status.success());
-    assert_eq!(env.systemctl(&["is-active", "dynamic.service"]).status.code(), Some(0));
+    assert_eq!(
+        env.systemctl(&["is-active", "dynamic.service"])
+            .status
+            .code(),
+        Some(0)
+    );
 }
 
 #[test]
@@ -478,22 +526,40 @@ fn boot_order_dbus_elogind_app_and_sigterm_reverse_shutdown() {
     env.write_unit("etc/systemd/system", "app.service", &app);
 
     // Offline enable before spawning lodos-init!
-    assert!(env.systemctl(&["enable", "dbus.service", "elogind.service", "app.service"]).status.success());
+    assert!(env
+        .systemctl(&["enable", "dbus.service", "elogind.service", "app.service"])
+        .status
+        .success());
 
     let mut init = env.spawn_init(&[]);
 
     // Wait for all three to be active
     let all_active = wait_until(Duration::from_secs(4), || {
         env.systemctl(&["is-active", "dbus.service"]).status.code() == Some(0)
-            && env.systemctl(&["is-active", "elogind.service"]).status.code() == Some(0)
+            && env
+                .systemctl(&["is-active", "elogind.service"])
+                .status
+                .code()
+                == Some(0)
             && env.systemctl(&["is-active", "app.service"]).status.code() == Some(0)
     });
-    assert!(all_active, "not all booted active, log:\n{}", env.read_log());
+    assert!(
+        all_active,
+        "not all booted active, log:\n{}",
+        env.read_log()
+    );
 
     // Send SIGTERM to lodos-init -> must stop in reverse order and exit 0
     let status = init.send_sigterm_and_wait();
-    assert!(status.success(), "lodos-init did not exit 0 on SIGTERM: {:?}", status);
-    assert!(!env.socket.exists(), "socket should be cleaned up on shutdown");
+    assert!(
+        status.success(),
+        "lodos-init did not exit 0 on SIGTERM: {:?}",
+        status
+    );
+    assert!(
+        !env.socket.exists(),
+        "socket should be cleaned up on shutdown"
+    );
 
     let events: Vec<String> = fs::read_to_string(&events_file)
         .unwrap_or_default()
@@ -533,9 +599,18 @@ fn forking_service_and_zombie_reaping() {
 
     let _init = env.spawn_init(&["--no-bootstrap"]);
     let out = env.systemctl(&["start", "forker.service"]);
-    assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
-    assert_eq!(env.systemctl(&["is-active", "forker.service"]).status.code(), Some(0));
+    assert_eq!(
+        env.systemctl(&["is-active", "forker.service"])
+            .status
+            .code(),
+        Some(0)
+    );
     let st = env.systemctl(&["status", "forker.service"]);
     let daemon_pid = extract_main_pid(&String::from_utf8_lossy(&st.stdout))
         .expect("forking Main PID from PIDFile");
@@ -545,14 +620,22 @@ fn forking_service_and_zombie_reaping() {
     let reaped = wait_until(Duration::from_secs(3), || {
         env.read_log().contains("reaped zombie/orphan")
     });
-    assert!(reaped, "expected orphan zombie to be reaped, log:\n{}", env.read_log());
+    assert!(
+        reaped,
+        "expected orphan zombie to be reaped, log:\n{}",
+        env.read_log()
+    );
 
     // Stop forking service -> daemon_pid must be terminated
     assert!(env.systemctl(&["stop", "forker.service"]).status.success());
-    let dead = wait_until(Duration::from_secs(2), || {
-        unsafe { libc::kill(daemon_pid as libc::pid_t, 0) != 0 }
+    let dead = wait_until(Duration::from_secs(2), || unsafe {
+        libc::kill(daemon_pid as libc::pid_t, 0) != 0
     });
-    assert!(dead, "forking daemon pid {} still alive after stop", daemon_pid);
+    assert!(
+        dead,
+        "forking daemon pid {} still alive after stop",
+        daemon_pid
+    );
 }
 
 #[test]
@@ -562,7 +645,10 @@ fn user_directive_accepts_current_uid_and_rejects_unknown_user() {
     env.write_unit(
         "etc/systemd/system",
         "gooduser.service",
-        &format!("[Service]\nType=oneshot\nUser={}\nExecStart=/bin/true\n", uid),
+        &format!(
+            "[Service]\nType=oneshot\nUser={}\nExecStart=/bin/true\n",
+            uid
+        ),
     );
     env.write_unit(
         "etc/systemd/system",
@@ -571,6 +657,12 @@ fn user_directive_accepts_current_uid_and_rejects_unknown_user() {
     );
 
     let _init = env.spawn_init(&["--no-bootstrap"]);
-    assert!(env.systemctl(&["start", "gooduser.service"]).status.success());
-    assert!(!env.systemctl(&["start", "baduser.service"]).status.success());
+    assert!(env
+        .systemctl(&["start", "gooduser.service"])
+        .status
+        .success());
+    assert!(!env
+        .systemctl(&["start", "baduser.service"])
+        .status
+        .success());
 }

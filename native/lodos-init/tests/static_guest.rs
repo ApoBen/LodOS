@@ -10,7 +10,10 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
 }
 
 /// Build (cached by cargo) the static x86_64 binaries once per test process.
@@ -48,13 +51,18 @@ struct Guest {
 
 impl Guest {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("lodos-static-{}-{}", name, std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("lodos-static-{}-{}", name, std::process::id()));
         let _ = fs::remove_dir_all(&root);
         for d in ["etc/systemd/system", "run", "var/log"] {
             fs::create_dir_all(root.join(d)).unwrap();
         }
         let socket = root.join("run/lodos-init.sock");
-        Self { root, socket, child: None }
+        Self {
+            root,
+            socket,
+            child: None,
+        }
     }
 
     fn start_init(&mut self) {
@@ -96,7 +104,9 @@ impl Drop for Guest {
     fn drop(&mut self) {
         if let Some(mut c) = self.child.take() {
             unsafe { libc::kill(c.id() as libc::pid_t, libc::SIGTERM) };
-            if !wait_until(Duration::from_secs(3), || c.try_wait().ok().flatten().is_some()) {
+            if !wait_until(Duration::from_secs(3), || {
+                c.try_wait().ok().flatten().is_some()
+            }) {
                 let _ = c.kill();
                 let _ = c.wait();
             }
@@ -119,7 +129,12 @@ fn wait_until(timeout: Duration, mut pred: impl FnMut() -> bool) -> bool {
 fn pid_alive(pid: i32) -> bool {
     // zombie counts as dead
     match fs::read_to_string(format!("/proc/{}/stat", pid)) {
-        Ok(s) => !s.rsplit(')').next().unwrap_or("").trim_start().starts_with('Z'),
+        Ok(s) => !s
+            .rsplit(')')
+            .next()
+            .unwrap_or("")
+            .trim_start()
+            .starts_with('Z'),
         Err(_) => false,
     }
 }
@@ -128,7 +143,11 @@ fn pid_alive(pid: i32) -> bool {
 fn static_binaries_are_statically_linked() {
     let (init, sctl) = static_bins();
     for b in [init, sctl] {
-        let out = Command::new("file").arg("-L").arg(b).output().expect("file(1)");
+        let out = Command::new("file")
+            .arg("-L")
+            .arg(b)
+            .output()
+            .expect("file(1)");
         let s = String::from_utf8_lossy(&out.stdout);
         assert!(s.contains("statically linked"), "{}", s);
     }
@@ -137,7 +156,11 @@ fn static_binaries_are_statically_linked() {
         if p.exists() {
             let out = Command::new("file").arg("-L").arg(&p).output().unwrap();
             let s = String::from_utf8_lossy(&out.stdout);
-            assert!(s.contains("statically linked") && s.contains("aarch64"), "{}", s);
+            assert!(
+                s.contains("statically linked") && s.contains("aarch64"),
+                "{}",
+                s
+            );
         }
     }
 }
@@ -153,7 +176,11 @@ fn static_init_start_status_stop_dummy_service() {
     g.start_init();
 
     let out = g.systemctl(&["start", "dummy.service"]);
-    assert!(out.status.success(), "start: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "start: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let st = g.systemctl(&["status", "dummy"]);
     let text = String::from_utf8_lossy(&st.stdout).to_string();
@@ -162,13 +189,25 @@ fn static_init_start_status_stop_dummy_service() {
     assert!(text.contains("Dummy Guest Service"), "{}", text);
     let pid: i32 = text
         .lines()
-        .find_map(|l| l.trim().strip_prefix("Main PID:").map(|r| r.trim().parse().unwrap()))
+        .find_map(|l| {
+            l.trim()
+                .strip_prefix("Main PID:")
+                .map(|r| r.trim().parse().unwrap())
+        })
         .expect("Main PID");
     assert!(pid_alive(pid));
 
     let out = g.systemctl(&["stop", "dummy"]);
-    assert!(out.status.success(), "stop: {}", String::from_utf8_lossy(&out.stderr));
-    assert!(wait_until(Duration::from_secs(3), || !pid_alive(pid)), "pid {} survived stop", pid);
+    assert!(
+        out.status.success(),
+        "stop: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        wait_until(Duration::from_secs(3), || !pid_alive(pid)),
+        "pid {} survived stop",
+        pid
+    );
     let out = g.systemctl(&["is-active", "dummy"]);
     assert_eq!(out.status.code(), Some(3));
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "inactive");

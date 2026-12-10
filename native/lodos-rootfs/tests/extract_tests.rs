@@ -26,13 +26,7 @@ fn append_dir<W: Write>(builder: &mut Builder<W>, path: &str, mode: u32, mtime: 
     builder.append_data(&mut header, path, io::empty()).unwrap();
 }
 
-fn append_file<W: Write>(
-    builder: &mut Builder<W>,
-    path: &str,
-    data: &[u8],
-    mode: u32,
-    mtime: u64,
-) {
+fn append_file<W: Write>(builder: &mut Builder<W>, path: &str, data: &[u8], mode: u32, mtime: u64) {
     let mut header = Header::new_gnu();
     header.set_entry_type(EntryType::Regular);
     header.set_size(data.len() as u64);
@@ -340,13 +334,7 @@ fn reject_hardlink_traversal() {
     let dst = tmp.path().join("dest");
 
     let mut gz = GzEncoder::new(File::create(&archive_path).unwrap(), Compression::fast());
-    write_raw_tar_entry(
-        &mut gz,
-        "stolen",
-        Some("../secret"),
-        EntryType::Link,
-        b"",
-    );
+    write_raw_tar_entry(&mut gz, "stolen", Some("../secret"), EntryType::Link, b"");
     finish_raw_tar(&mut gz);
     gz.finish().unwrap();
 
@@ -377,7 +365,13 @@ fn progress_callback_reports_monotonic_bytes() {
 
     let gz = GzEncoder::new(File::create(&archive_path).unwrap(), Compression::fast());
     let mut builder = Builder::new(gz);
-    append_file(&mut builder, "blob.bin", &payload, 0o644, FIXTURE_MTIME_FILE);
+    append_file(
+        &mut builder,
+        "blob.bin",
+        &payload,
+        0o644,
+        FIXTURE_MTIME_FILE,
+    );
     builder.into_inner().unwrap().finish().unwrap();
 
     let file_len = fs::metadata(&archive_path).unwrap().len();
@@ -388,7 +382,10 @@ fn progress_callback_reports_monotonic_bytes() {
     .unwrap();
 
     assert_eq!(summary.files, 1);
-    assert!(events.len() >= 3, "expected multiple progress events, got {events:?}");
+    assert!(
+        events.len() >= 3,
+        "expected multiple progress events, got {events:?}"
+    );
     assert_eq!(events.first().copied(), Some((0, file_len)));
     assert_eq!(events.last().copied(), Some((file_len, file_len)));
     for w in events.windows(2) {
@@ -409,7 +406,11 @@ fn cli_extract_subcommand() {
 
     let bin = env!("CARGO_BIN_EXE_lodos-rootfs");
     let output = Command::new(bin)
-        .args(["extract", archive_path.to_str().unwrap(), dst.to_str().unwrap()])
+        .args([
+            "extract",
+            archive_path.to_str().unwrap(),
+            dst.to_str().unwrap(),
+        ])
         .output()
         .unwrap();
 
@@ -420,8 +421,14 @@ fn cli_extract_subcommand() {
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("files=2"), "unexpected stdout: {stdout}");
-    assert!(stdout.contains("hardlinks=1"), "unexpected stdout: {stdout}");
-    assert!(stdout.contains("skipped_dev=3"), "unexpected stdout: {stdout}");
+    assert!(
+        stdout.contains("hardlinks=1"),
+        "unexpected stdout: {stdout}"
+    );
+    assert!(
+        stdout.contains("skipped_dev=3"),
+        "unexpected stdout: {stdout}"
+    );
     verify_standard_fixture(&dst);
 }
 
@@ -458,5 +465,9 @@ fn bench_real_trixie_tarball() {
         assert!(tmp.path().join("etc/debian_version").exists());
         tested += 1;
     }
-    assert!(tested > 0, "no cached trixie tarball found in {}", rootfs_dir.display());
+    assert!(
+        tested > 0,
+        "no cached trixie tarball found in {}",
+        rootfs_dir.display()
+    );
 }

@@ -76,8 +76,8 @@ pub unsafe extern "system" fn Java_org_lodos_app_setup_NativeRootfs_extract(
     let res = catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
         let src_str = jstring_to_string(env, src).ok_or_else(|| "src path is null".to_string())?;
         let dst_str = jstring_to_string(env, dst).ok_or_else(|| "dst path is null".to_string())?;
-        let summary = extract_tarball(Path::new(&src_str), Path::new(&dst_str))
-            .map_err(|e| e.to_string())?;
+        let summary =
+            extract_tarball(Path::new(&src_str), Path::new(&dst_str)).map_err(|e| e.to_string())?;
         Ok(summary.to_string())
     }));
 

@@ -30,7 +30,9 @@ fn parse_args() -> Result<SupervisorConfig, String> {
         } else if let Some(v) = arg.strip_prefix("--socket=") {
             socket = Some(PathBuf::from(v));
         } else if arg == "--socket" {
-            socket = Some(PathBuf::from(args.next().ok_or("--socket requires a path")?));
+            socket = Some(PathBuf::from(
+                args.next().ok_or("--socket requires a path")?,
+            ));
         } else if let Some(v) = arg.strip_prefix("--log=") {
             log_path = Some(PathBuf::from(v));
         } else if arg == "--log" {

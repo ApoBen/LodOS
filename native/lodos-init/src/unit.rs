@@ -178,9 +178,7 @@ pub fn discover_units(root: &Path) -> BTreeMap<String, UnitFile> {
         let Ok(entries) = fs::read_dir(&dir) else {
             continue;
         };
-        let mut names: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .collect();
+        let mut names: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
         names.sort();
         for path in names {
             let Some(file_name) = path.file_name().and_then(|s| s.to_str()) else {
@@ -454,7 +452,9 @@ pub fn parse_unit_str(name: &str, path: &Path, content: &str) -> Result<UnitFile
                 }
                 _ => {}
             },
-            "Install" if key == "WantedBy" => extend_or_reset_words(&mut install_sec.wanted_by, val),
+            "Install" if key == "WantedBy" => {
+                extend_or_reset_words(&mut install_sec.wanted_by, val)
+            }
             _ => {}
         }
     }
@@ -554,9 +554,7 @@ fn parse_duration_ms(val: &str) -> Option<u64> {
             .ok()
             .map(|v| (v.max(0.0) * 60_000.0) as u64)
     } else {
-        s.parse::<f64>()
-            .ok()
-            .map(|v| (v.max(0.0) * 1000.0) as u64)
+        s.parse::<f64>().ok().map(|v| (v.max(0.0) * 1000.0) as u64)
     }
 }
 
@@ -571,7 +569,8 @@ pub fn parse_exec_command(raw: &str) -> Result<ExecCommand, String> {
             s = rest;
         } else if let Some(rest) = s.strip_prefix("!!") {
             s = rest;
-        } else if let Some(rest) = s.strip_prefix('@')
+        } else if let Some(rest) = s
+            .strip_prefix('@')
             .or_else(|| s.strip_prefix('+'))
             .or_else(|| s.strip_prefix('!'))
             .or_else(|| s.strip_prefix(':'))
@@ -666,8 +665,12 @@ pub fn parse_env_file(path: &Path) -> io::Result<Vec<(String, String)>> {
         };
         let key = k.trim().to_string();
         let val_trimmed = v.trim();
-        let val = if (val_trimmed.starts_with('"') && val_trimmed.ends_with('"') && val_trimmed.len() >= 2)
-            || (val_trimmed.starts_with('\'') && val_trimmed.ends_with('\'') && val_trimmed.len() >= 2)
+        let val = if (val_trimmed.starts_with('"')
+            && val_trimmed.ends_with('"')
+            && val_trimmed.len() >= 2)
+            || (val_trimmed.starts_with('\'')
+                && val_trimmed.ends_with('\'')
+                && val_trimmed.len() >= 2)
         {
             val_trimmed[1..val_trimmed.len() - 1].to_string()
         } else {
@@ -710,8 +713,12 @@ RestartSec=250ms
 [Install]
 WantedBy=multi-user.target
 "#;
-        let u = parse_unit_str("demo.service", Path::new("/etc/systemd/system/demo.service"), content)
-            .expect("parse");
+        let u = parse_unit_str(
+            "demo.service",
+            Path::new("/etc/systemd/system/demo.service"),
+            content,
+        )
+        .expect("parse");
         assert_eq!(u.name, "demo.service");
         assert_eq!(u.unit.description, "Test Daemon");
         assert_eq!(u.unit.after, vec!["dbus.service", "elogind.service"]);
@@ -756,11 +763,20 @@ WantedBy=multi-user.target
         assert_eq!(normalize_unit_name("  demo.service  "), "demo.service");
         assert_eq!(normalize_unit_name("x.timer"), "x.timer");
         assert_eq!(ServiceType::parse(" exec ").unwrap(), ServiceType::Simple);
-        assert_eq!(ServiceType::parse("notify-reload").unwrap(), ServiceType::Notify);
+        assert_eq!(
+            ServiceType::parse("notify-reload").unwrap(),
+            ServiceType::Notify
+        );
         assert!(ServiceType::parse("bogus").is_err());
         assert_eq!(RestartPolicy::parse("").unwrap(), RestartPolicy::No);
-        assert_eq!(RestartPolicy::parse("on-abort").unwrap(), RestartPolicy::OnFailure);
-        assert_eq!(RestartPolicy::parse("always").unwrap(), RestartPolicy::Always);
+        assert_eq!(
+            RestartPolicy::parse("on-abort").unwrap(),
+            RestartPolicy::OnFailure
+        );
+        assert_eq!(
+            RestartPolicy::parse("always").unwrap(),
+            RestartPolicy::Always
+        );
         assert!(RestartPolicy::parse("maybe").is_err());
     }
 
@@ -770,7 +786,8 @@ WantedBy=multi-user.target
         assert_eq!(u.name, "empty.service");
         assert_eq!(u.service.service_type, ServiceType::Oneshot);
         // With BusName and no explicit Type, service becomes Dbus.
-        let u = parse_unit_str("b", Path::new("/x/b"), "[Service]\nBusName=org.demo.B\n").expect("parse");
+        let u = parse_unit_str("b", Path::new("/x/b"), "[Service]\nBusName=org.demo.B\n")
+            .expect("parse");
         assert_eq!(u.service.service_type, ServiceType::Dbus);
         assert_eq!(u.service.bus_name.as_deref(), Some("org.demo.B"));
         // Explicit Type wins over inference.
@@ -793,7 +810,8 @@ WantedBy=multi-user.target
 
     #[test]
     fn empty_values_reset_previous_lists() {
-        let content = "[Service]\nExecStart=/bin/a\nExecStart=\nExecStartPre=/bin/b\nExecStartPre=\n";
+        let content =
+            "[Service]\nExecStart=/bin/a\nExecStart=\nExecStartPre=/bin/b\nExecStartPre=\n";
         let u = parse_unit_str("r", Path::new("/x/r"), content).expect("parse");
         assert!(u.service.exec_start.is_empty());
         assert!(u.service.exec_start_pre.is_empty());

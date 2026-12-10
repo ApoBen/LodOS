@@ -273,10 +273,22 @@ mod tests {
             Request::Restart(vec!["x.service".into()]),
             Request::Status("y.service".into()),
             Request::IsActive("z.service".into()),
-            Request::Enable { units: vec!["e.service".into()], now: false },
-            Request::Enable { units: vec!["e2.service".into()], now: true },
-            Request::Disable { units: vec!["d.service".into()], now: false },
-            Request::Disable { units: vec!["d2.service".into()], now: true },
+            Request::Enable {
+                units: vec!["e.service".into()],
+                now: false,
+            },
+            Request::Enable {
+                units: vec!["e2.service".into()],
+                now: true,
+            },
+            Request::Disable {
+                units: vec!["d.service".into()],
+                now: false,
+            },
+            Request::Disable {
+                units: vec!["d2.service".into()],
+                now: true,
+            },
             Request::ListUnits { all: false },
             Request::ListUnits { all: true },
             Request::DaemonReload,
@@ -285,7 +297,12 @@ mod tests {
         for req in &reqs {
             let line = encode_request(req);
             assert!(line.ends_with('\n'), "encoded line must end with newline");
-            assert_eq!(&decode_request(&line).unwrap(), req, "roundtrip failed for {:?}", req);
+            assert_eq!(
+                &decode_request(&line).unwrap(),
+                req,
+                "roundtrip failed for {:?}",
+                req
+            );
         }
     }
 
@@ -293,10 +310,22 @@ mod tests {
     fn decode_errors_on_empty_unknown_and_arity() {
         assert_eq!(decode_request(""), Err("empty request".to_string()));
         assert_eq!(decode_request("\n"), Err("empty request".to_string()));
-        assert_eq!(decode_request("bogus\n"), Err("unknown command: bogus".to_string()));
-        assert_eq!(decode_request("start\n"), Err("start requires at least one unit".to_string()));
-        assert_eq!(decode_request("stop\n"), Err("stop requires at least one unit".to_string()));
-        assert_eq!(decode_request("status\n"), Err("status requires a unit name".to_string()));
+        assert_eq!(
+            decode_request("bogus\n"),
+            Err("unknown command: bogus".to_string())
+        );
+        assert_eq!(
+            decode_request("start\n"),
+            Err("start requires at least one unit".to_string())
+        );
+        assert_eq!(
+            decode_request("stop\n"),
+            Err("stop requires at least one unit".to_string())
+        );
+        assert_eq!(
+            decode_request("status\n"),
+            Err("status requires a unit name".to_string())
+        );
         assert_eq!(
             decode_request("status\ta.service\tb.service\n"),
             Err("status requires a unit name".to_string())
@@ -305,8 +334,14 @@ mod tests {
             decode_request("is-active\n"),
             Err("is-active requires a unit name".to_string())
         );
-        assert_eq!(decode_request("enable-now\n"), Err("enable requires at least one unit".to_string()));
-        assert_eq!(decode_request("disable\n"), Err("disable requires at least one unit".to_string()));
+        assert_eq!(
+            decode_request("enable-now\n"),
+            Err("enable requires at least one unit".to_string())
+        );
+        assert_eq!(
+            decode_request("disable\n"),
+            Err("disable requires at least one unit".to_string())
+        );
     }
 
     #[test]
@@ -315,9 +350,15 @@ mod tests {
         let req = Request::Start(vec!["a.service\nstop\r\nb\tc".into()]);
         let line = encode_request(&req);
         assert_eq!(line.matches('\n').count(), 1, "must be exactly one line");
-        assert_eq!(decode_request(&line).unwrap(), Request::Start(vec!["a.servicestopbc".into()]));
+        assert_eq!(
+            decode_request(&line).unwrap(),
+            Request::Start(vec!["a.servicestopbc".into()])
+        );
         // Empty fields are dropped by decode.
-        assert_eq!(decode_request("start\ta.service\t\tb.service\n").unwrap(), Request::Start(vec!["a.service".into(), "b.service".into()]));
+        assert_eq!(
+            decode_request("start\ta.service\t\tb.service\n").unwrap(),
+            Request::Start(vec!["a.service".into(), "b.service".into()])
+        );
     }
 
     #[test]
@@ -342,7 +383,12 @@ mod tests {
         let err = read_response(&b"OUT 0\nERR 0\n"[..]).unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::InvalidData);
         // Garbled OUT length.
-        assert_eq!(read_response(&b"EXIT 0\nOUT x\nERR 0\n"[..]).unwrap_err().kind(), io::ErrorKind::InvalidData);
+        assert_eq!(
+            read_response(&b"EXIT 0\nOUT x\nERR 0\n"[..])
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::InvalidData
+        );
         // Truncated body: header promises 5 bytes, stream ends early.
         assert!(read_response(&b"EXIT 1\nOUT 5\nERR 0\nab"[..]).is_err());
     }

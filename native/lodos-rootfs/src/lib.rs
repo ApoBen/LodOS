@@ -405,10 +405,7 @@ fn copy_plain(src_file: &mut File, dst_file: &mut File, buf: &mut [u8]) -> io::R
 }
 
 /// Extract entries from an already-decompressed tar stream into `dst`.
-fn extract_archive_stream<R: Read>(
-    reader: R,
-    dst: &Path,
-) -> Result<ExtractSummary, ExtractError> {
+fn extract_archive_stream<R: Read>(reader: R, dst: &Path) -> Result<ExtractSummary, ExtractError> {
     fs::create_dir_all(dst)?;
 
     let mut archive = Archive::new(reader);
@@ -525,9 +522,7 @@ fn extract_archive_stream<R: Read>(
             }
             EntryType::Symlink => {
                 if rel_path.as_os_str().is_empty() {
-                    return Err(ExtractError::InvalidEntry(
-                        "symlink with empty path".into(),
-                    ));
+                    return Err(ExtractError::InvalidEntry("symlink with empty path".into()));
                 }
                 let target = entry
                     .link_name()?
@@ -871,5 +866,4 @@ mod tests {
         // Short magic that resembles gzip start but is truncated still falls through.
         assert!(detect_format(&[0x1f], Path::new("x.bin")).is_err());
     }
-
 }

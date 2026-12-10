@@ -352,7 +352,8 @@ impl Supervisor {
 
         // Ensure D3 bootstrap order: dbus -> elogind -> enabled units.
         let has_dbus = self.units.contains_key("dbus.service")
-            && (self.config.bootstrap == BootstrapMode::Auto || enabled_set.contains("dbus.service"));
+            && (self.config.bootstrap == BootstrapMode::Auto
+                || enabled_set.contains("dbus.service"));
         let has_elogind = self.units.contains_key("elogind.service")
             && (self.config.bootstrap == BootstrapMode::Auto
                 || enabled_set.contains("elogind.service"));
@@ -446,10 +447,7 @@ impl Supervisor {
                     }
                 }
                 if let Some(req) = req_failed {
-                    let msg = format!(
-                        "skipping {}: required dependency {} failed",
-                        name, req
-                    );
+                    let msg = format!("skipping {}: required dependency {} failed", name, req);
                     self.logger.error(&msg);
                     failed_units.insert(name.clone());
                     continue;
@@ -461,7 +459,8 @@ impl Supervisor {
                     started.push(name.clone());
                 }
                 Err(e) => {
-                    self.logger.error(&format!("failed to start {}: {}", name, e));
+                    self.logger
+                        .error(&format!("failed to start {}: {}", name, e));
                     failed_units.insert(name.clone());
                     if normalized.contains(name) {
                         return Err(format!("Job for {} failed: {}", name, e));
@@ -506,14 +505,17 @@ impl Supervisor {
 
         // Run ExecStartPre commands sequentially.
         for pre in &unit.service.exec_start_pre {
-            if let Err(e) = self.run_sync_command(pre, &env_pairs, workdir.as_deref(), uid, gid, None)
+            if let Err(e) =
+                self.run_sync_command(pre, &env_pairs, workdir.as_deref(), uid, gid, None)
             {
                 if !pre.ignore_failure {
                     self.mark_failed(&unit.name, Some(1), None);
                     return Err(format!("ExecStartPre failed: {}", e));
                 }
-                self.logger
-                    .warn(&format!("{}: ignoring ExecStartPre error: {}", unit.name, e));
+                self.logger.warn(&format!(
+                    "{}: ignoring ExecStartPre error: {}",
+                    unit.name, e
+                ));
             }
         }
 
@@ -559,7 +561,8 @@ impl Supervisor {
                     .ok_or_else(|| format!("{} has no ExecStart", unit.name))?;
                 let child_pid =
                     self.spawn_command(cmd, &env_pairs, workdir.as_deref(), uid, gid, None)?;
-                let (code, sig) = self.wait_for_pid_sync(child_pid, self.config.oneshot_timeout_ms)?;
+                let (code, sig) =
+                    self.wait_for_pid_sync(child_pid, self.config.oneshot_timeout_ms)?;
                 if code != Some(0) && !cmd.ignore_failure {
                     self.mark_failed(&unit.name, code, sig);
                     return Err(format!(
@@ -594,7 +597,8 @@ impl Supervisor {
                     .exec_start
                     .first()
                     .ok_or_else(|| format!("{} has no ExecStart", unit.name))?;
-                let pid = self.spawn_command(cmd, &env_pairs, workdir.as_deref(), uid, gid, None)?;
+                let pid =
+                    self.spawn_command(cmd, &env_pairs, workdir.as_deref(), uid, gid, None)?;
                 let st = self.states.entry(unit.name.clone()).or_default();
                 st.active_state = ActiveState::Active;
                 st.sub_state = SubState::Running;
@@ -691,8 +695,10 @@ impl Supervisor {
                     if let Some(st) = self.states.get_mut(&norm) {
                         st.sub_state = SubState::StopSigkill;
                     }
-                    self.logger
-                        .warn(&format!("{}: stop timeout, sending SIGKILL to {}", norm, pid));
+                    self.logger.warn(&format!(
+                        "{}: stop timeout, sending SIGKILL to {}",
+                        norm, pid
+                    ));
                     send_signal(pid, libc::SIGKILL);
                     let kill_deadline = Instant::now() + Duration::from_secs(2);
                     while Instant::now() < kill_deadline {
@@ -925,7 +931,10 @@ impl Supervisor {
             Request::Restart(units) => {
                 for u in &units {
                     if !self.units.contains_key(&normalize_unit_name(u)) {
-                        return Response::err(5, format!("Unit {} not found.\n", normalize_unit_name(u)));
+                        return Response::err(
+                            5,
+                            format!("Unit {} not found.\n", normalize_unit_name(u)),
+                        );
                     }
                 }
                 for u in &units {
@@ -993,7 +1002,10 @@ impl Supervisor {
                             }
                         }
                         Err(e) => {
-                            return Response::err(1, format!("Failed to disable {}: {}\n", norm, e));
+                            return Response::err(
+                                1,
+                                format!("Failed to disable {}: {}\n", norm, e),
+                            );
                         }
                     }
                 }
@@ -1115,7 +1127,8 @@ impl Supervisor {
         ));
 
         if let Err(e) = self.boot() {
-            self.logger.error(&format!("boot completed with error: {}", e));
+            self.logger
+                .error(&format!("boot completed with error: {}", e));
         }
 
         loop {
@@ -1247,7 +1260,10 @@ impl Supervisor {
         } else if wd.optional {
             Ok(None)
         } else {
-            Err(format!("WorkingDirectory does not exist: {}", resolved.display()))
+            Err(format!(
+                "WorkingDirectory does not exist: {}",
+                resolved.display()
+            ))
         }
     }
 
@@ -1404,7 +1420,10 @@ impl Supervisor {
             if Instant::now() >= deadline {
                 send_signal(pid, libc::SIGKILL);
                 let _ = unsafe { libc::waitpid(pid as libc::pid_t, &mut status, 0) };
-                return Err(format!("command pid={} timed out after {}ms", pid, timeout_ms));
+                return Err(format!(
+                    "command pid={} timed out after {}ms",
+                    pid, timeout_ms
+                ));
             }
             thread::sleep(Duration::from_millis(10));
         }
@@ -1552,8 +1571,14 @@ mod restart_tests {
         assert_eq!(cfg.log_path, PathBuf::from("/var/log/lodos-init.log"));
 
         let cfg2 = SupervisorConfig::default_for_root("/tmp/lodos-root");
-        assert_eq!(cfg2.socket_path, PathBuf::from("/tmp/lodos-root/run/lodos-init.sock"));
-        assert_eq!(cfg2.log_path, PathBuf::from("/tmp/lodos-root/var/log/lodos-init.log"));
+        assert_eq!(
+            cfg2.socket_path,
+            PathBuf::from("/tmp/lodos-root/run/lodos-init.sock")
+        );
+        assert_eq!(
+            cfg2.log_path,
+            PathBuf::from("/tmp/lodos-root/var/log/lodos-init.log")
+        );
     }
 
     #[test]
@@ -1585,7 +1610,10 @@ mod restart_tests {
             root.join("etc/missing-unit")
         );
         // real host path that exists stays as-is
-        assert_eq!(sup.resolve_root_path("/etc/hostname"), PathBuf::from("/etc/hostname"));
+        assert_eq!(
+            sup.resolve_root_path("/etc/hostname"),
+            PathBuf::from("/etc/hostname")
+        );
         let _ = unit;
     }
 
@@ -1626,10 +1654,7 @@ mod restart_tests {
             path: root.join("wd").to_string_lossy().into_owned(),
             optional: false,
         });
-        assert_eq!(
-            sup.resolve_workdir(&unit).unwrap(),
-            Some(root.join("wd"))
-        );
+        assert_eq!(sup.resolve_workdir(&unit).unwrap(), Some(root.join("wd")));
     }
 
     #[test]
@@ -1673,11 +1698,15 @@ mod restart_tests {
             reaped_orphans: 0,
         };
         let mut unit = unit_with_exec("a.service");
-        unit.service.environment_files.push(crate::unit::EnvFileSpec {
-            path: "/env1".to_string(),
-            optional: false,
-        });
-        unit.service.environment.push(("BAZ".to_string(), "overridden".to_string()));
+        unit.service
+            .environment_files
+            .push(crate::unit::EnvFileSpec {
+                path: "/env1".to_string(),
+                optional: false,
+            });
+        unit.service
+            .environment
+            .push(("BAZ".to_string(), "overridden".to_string()));
         let env = sup.build_env(&unit).unwrap();
         let map: std::collections::HashMap<String, String> = env.into_iter().collect();
         assert_eq!(map.get("FOO").map(|s| s.as_str()), Some("bar"));
@@ -1685,16 +1714,22 @@ mod restart_tests {
 
         // missing non-optional env file is an error; optional is tolerated
         let mut unit2 = unit_with_exec("b.service");
-        unit2.service.environment_files.push(crate::unit::EnvFileSpec {
-            path: "/missing-env".to_string(),
-            optional: false,
-        });
+        unit2
+            .service
+            .environment_files
+            .push(crate::unit::EnvFileSpec {
+                path: "/missing-env".to_string(),
+                optional: false,
+            });
         assert!(sup.build_env(&unit2).is_err());
         unit2.service.environment_files.clear();
-        unit2.service.environment_files.push(crate::unit::EnvFileSpec {
-            path: "/missing-env".to_string(),
-            optional: true,
-        });
+        unit2
+            .service
+            .environment_files
+            .push(crate::unit::EnvFileSpec {
+                path: "/missing-env".to_string(),
+                optional: true,
+            });
         assert!(sup.build_env(&unit2).is_ok());
     }
 
@@ -1748,10 +1783,17 @@ mod restart_tests {
     #[test]
     fn dependent_restart_waits_for_required_compositor() {
         let mut units = BTreeMap::new();
-        units.insert("lodos-phoc.service".into(), make_unit("lodos-phoc.service", &[], &[]));
+        units.insert(
+            "lodos-phoc.service".into(),
+            make_unit("lodos-phoc.service", &[], &[]),
+        );
         units.insert(
             "lodos-phosh.service".into(),
-            make_unit("lodos-phosh.service", &["lodos-phoc.service"], &["lodos-phoc.service"]),
+            make_unit(
+                "lodos-phosh.service",
+                &["lodos-phoc.service"],
+                &["lodos-phoc.service"],
+            ),
         );
         let mut states = BTreeMap::new();
         let phoc_st = UnitRuntime {
@@ -1765,10 +1807,22 @@ mod restart_tests {
         states.insert("lodos-phoc.service".into(), phoc_st);
         states.insert("lodos-phosh.service".into(), phosh_st);
 
-        assert!(unit_dependencies_ready(&units, &states, "lodos-phoc.service"));
-        assert!(!unit_dependencies_ready(&units, &states, "lodos-phosh.service"));
+        assert!(unit_dependencies_ready(
+            &units,
+            &states,
+            "lodos-phoc.service"
+        ));
+        assert!(!unit_dependencies_ready(
+            &units,
+            &states,
+            "lodos-phosh.service"
+        ));
 
         states.get_mut("lodos-phoc.service").unwrap().active_state = ActiveState::Active;
-        assert!(unit_dependencies_ready(&units, &states, "lodos-phosh.service"));
+        assert!(unit_dependencies_ready(
+            &units,
+            &states,
+            "lodos-phosh.service"
+        ));
     }
 }

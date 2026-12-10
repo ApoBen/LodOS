@@ -3,13 +3,17 @@
 // Wine launcher helper for Android: launches processes as app UID (u0_a123...) to bypass
 // shell UID AF_UNIX socket binding restrictions. Used by guest wine to bind wineserver socket.
 
-use jni::JNIEnv;
 use jni::objects::{JClass, JString, JValue};
 use jni::sys::jstring;
+use jni::JNIEnv;
 use log::info;
 
 #[no_mangle]
-pub extern "system" fn Java_org_lodos_app_WineLauncher_execute(mut env: JNIEnv, _: JClass, cmd: JString) -> i32 {
+pub extern "system" fn Java_org_lodos_app_WineLauncher_execute(
+    mut env: JNIEnv,
+    _: JClass,
+    cmd: JString,
+) -> i32 {
     let cmd_str = env.get_string(&cmd).unwrap();
     let cmd_cstr = cmd_str.to_str().unwrap_or("");
 
@@ -34,7 +38,10 @@ pub extern "system" fn Java_org_lodos_app_WineLauncher_execute(mut env: JNIEnv, 
 }
 
 #[no_mangle]
-pub extern "system" fn Java_org_lodos_app_WineLauncher_get_wine_path(env: JNIEnv, _: JClass) -> jstring {
+pub extern "system" fn Java_org_lodos_app_WineLauncher_get_wine_path(
+    env: JNIEnv,
+    _: JClass,
+) -> jstring {
     // Return path to wine executable inside guest
     let path = "/usr/bin/wine";
     env.new_string(path).unwrap().into_raw()

@@ -165,7 +165,14 @@ fn find_cycle(
         if visited.contains(start) {
             continue;
         }
-        if let Some(cycle) = dfs_cycle(start, remaining, edges, &mut visited, &mut on_stack, &mut stack) {
+        if let Some(cycle) = dfs_cycle(
+            start,
+            remaining,
+            edges,
+            &mut visited,
+            &mut on_stack,
+            &mut stack,
+        ) {
             return cycle;
         }
     }
@@ -251,11 +258,19 @@ mod tests {
         let mut units = BTreeMap::new();
         units.insert(
             "a.service".into(),
-            mk("a.service", "[Unit]\nAfter=b.service\nRequires=b.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "a.service",
+                "[Unit]\nAfter=b.service\nRequires=b.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         units.insert(
             "b.service".into(),
-            mk("b.service", "[Unit]\nAfter=c.service\nWants=c.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "b.service",
+                "[Unit]\nAfter=c.service\nWants=c.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         units.insert(
             "c.service".into(),
@@ -272,11 +287,19 @@ mod tests {
         let mut units = BTreeMap::new();
         units.insert(
             "a.service".into(),
-            mk("a.service", "[Unit]\nAfter=b.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "a.service",
+                "[Unit]\nAfter=b.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         units.insert(
             "b.service".into(),
-            mk("b.service", "[Unit]\nAfter=a.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "b.service",
+                "[Unit]\nAfter=a.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         let err = resolve_start_order(&["a.service".into(), "b.service".into()], &units)
             .expect_err("must detect cycle");
@@ -297,7 +320,11 @@ mod tests {
         let mut units = BTreeMap::new();
         units.insert(
             "a.service".into(),
-            mk("a.service", "[Unit]\nRequires=b.service\nAfter=b.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "a.service",
+                "[Unit]\nRequires=b.service\nAfter=b.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         units.insert(
             "b.service".into(),
@@ -315,7 +342,11 @@ mod tests {
         let mut units = BTreeMap::new();
         units.insert(
             "a.service".into(),
-            mk("a.service", "[Unit]\nAfter=a.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "a.service",
+                "[Unit]\nAfter=a.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         let err = resolve_start_order(&["a.service".into()], &units).expect_err("must cycle");
         match err {
@@ -325,7 +356,11 @@ mod tests {
         // Same via Requires.
         units.insert(
             "b.service".into(),
-            mk("b.service", "[Unit]\nRequires=b.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "b.service",
+                "[Unit]\nRequires=b.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         let err = resolve_start_order(&["b.service".into()], &units).expect_err("must cycle");
         assert!(matches!(err, GraphError::Cycle(n) if n == vec!["b.service", "b.service"]));
@@ -340,7 +375,11 @@ mod tests {
         );
         // Unknown names in `requested` are skipped, not an error.
         let order = resolve_start_order(
-            &["nope.service".into(), "a.service".into(), "missing.service".into()],
+            &[
+                "nope.service".into(),
+                "a.service".into(),
+                "missing.service".into(),
+            ],
             &units,
         )
         .unwrap();
@@ -352,11 +391,19 @@ mod tests {
         let mut units = BTreeMap::new();
         units.insert(
             "a.service".into(),
-            mk("a.service", "[Unit]\nAfter=b.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "a.service",
+                "[Unit]\nAfter=b.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         units.insert(
             "b.service".into(),
-            mk("b.service", "[Unit]\nAfter=a.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "b.service",
+                "[Unit]\nAfter=a.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         // topo_sort_subset fails -> reverse started_history for running units only.
         let stop = resolve_stop_order(
@@ -372,11 +419,19 @@ mod tests {
         let mut units = BTreeMap::new();
         units.insert(
             "a.service".into(),
-            mk("a.service", "[Unit]\nRequires=missing.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "a.service",
+                "[Unit]\nRequires=missing.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         units.insert(
             "b.service".into(),
-            mk("b.service", "[Unit]\nWants=missing.service\n[Service]\nExecStart=/bin/true\n").1,
+            mk(
+                "b.service",
+                "[Unit]\nWants=missing.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
         );
         assert!(matches!(
             resolve_start_order(&["a.service".into()], &units),
