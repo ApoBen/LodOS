@@ -6,7 +6,7 @@ AGY=$HOME/.gemini/bin/agy
 PHONE=${ANDROID_SERIAL:-}
 REVIEW_EVERY=${REVIEW_EVERY:-10}   # user 12-03: Claude weekly 50% -> fewer reviews
 mkdir -p "$S" "$L"
-exec 9>"$S/lock"; flock -n 9 || { echo "runner already running"; exit 0; }
+exec 9>"$S/lock"; flock -n 9 || [ -s "$S/lanes.adopt" ] || { echo "runner already running"; exit 0; }   # shortcut: after a hot restart, old lanes may still hold the lock; lock is free again once they end
 cd "$R" || exit 1
 [ -f "$O/env.sh" ] && source "$O/env.sh"
 
@@ -365,22 +365,26 @@ $prev"
 }
 
 log "runner start (lanes=$LANES)"
-rm -rf "$RUN_D"; mkdir -p "$RUN_D"; rm -f "$S/zai_busy" "$S/orf_busy"
 declare -A PIDS=()
+if [ -s "$S/lanes.adopt" ]; then   # hot restart: keep lanes still running from the previous runner image
+  while read -r id pid; do kill -0 "$pid" 2>/dev/null && [ -e "$RUN_D/$id" ] && PIDS[$id]=$pid; done < "$S/lanes.adopt"
+  for f in "$RUN_D"/*; do [ -e "$f" ] && [ -z "${PIDS[$(basename "$f")]:-}" ] && rm -f "$f"; done
+  rm -f "$S/lanes.adopt"; log "adopted lanes: ${!PIDS[*]}"
+else rm -rf "$RUN_D"; mkdir -p "$RUN_D"; rm -f "$S/zai_busy" "$S/orf_busy"; fi
 lane(){ # run one task in background; resource claim file removed on exit
   local f=$1 id; id=$(basename "$f" .md)
   task_res "$f" | sort -u > "$RUN_D/$id"
-  ( [ "$(field "$f" needs_emulator)" = yes ] && export LODOS_EMU=1; run_task "$f"; rm -f "$RUN_D/$id" ) &
+  ( exec 9>&-; [ "$(field "$f" needs_emulator)" = yes ] && export LODOS_EMU=1; run_task "$f"; rm -f "$RUN_D/$id" ) &
   PIDS[$id]=$!; log "LANE start $id pid=$! res=$(tr '\n' ',' < "$RUN_D/$id")"
 }
 reap(){ local id; for id in "${!PIDS[@]}"; do
-  kill -0 "${PIDS[$id]}" 2>/dev/null || { wait "${PIDS[$id]}" 2>/dev/null; unset "PIDS[$id]"; rm -f "$RUN_D/$id"; }; done; }
+  { kill -0 "${PIDS[$id]}" 2>/dev/null && [ -e "$RUN_D/$id" ]; } || { wait "${PIDS[$id]}" 2>/dev/null; unset "PIDS[$id]"; rm -f "$RUN_D/$id"; }; done; }
 while true; do
   reap; checklist
   started=0
   if [ -f "$S/restart_request" ]; then
-    [ "${#PIDS[@]}" -eq 0 ] && { rm -f "$S/restart_request"; log "graceful restart"; exec 9>&-; exec "$0"; }
-    sleep 30; continue; fi
+    rm -f "$S/restart_request"; for id in "${!PIDS[@]}"; do echo "$id ${PIDS[$id]}"; done > "$S/lanes.adopt"
+    log "hot restart (running lanes kept: ${!PIDS[*]})"; exec 9>&-; exec "$0"; fi
   while [ "${#PIDS[@]}" -lt "$LANES" ] && f=$(next_task); do lane "$f"; started=1; sleep 5; done
   if [ "$(cat "$S/since_review" 2>/dev/null || echo 0)" -ge "$REVIEW_EVERY" ] && [ "$(date +%s)" -ge "${NEXT_REVIEW_TRY:-0}" ]; then
     NEXT_REVIEW_TRY=$(( $(date +%s) + 900 ))   # failed/limited review retried at most every 15 min
