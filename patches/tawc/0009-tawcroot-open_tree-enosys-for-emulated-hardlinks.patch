@@ -1,0 +1,50 @@
+From a49a4075228f4801dadc1eee584aed33fe8ea4ce Mon Sep 17 00:00:00 2001
+From: LodOS contributors <noreply@lodos.invalid>
+Date: Thu, 10 Dec 2026 00:00:00 +0000
+Subject: [PATCH] tawcroot: open_tree returns ENOSYS (emulated hardlinks)
+
+libglnx's glnx_chaseat (flatpak, ostree consumers) opens each path
+segment with open_tree(AT_SYMLINK_NOFOLLOW). The syscall was untrapped,
+so the kernel returned an fd to the raw token symlink of an emulated
+hardlink, bypassing the O_PATH|O_NOFOLLOW redirect in handle_openat.
+The chase then saw a symlink and failed with ELOOP. Answer ENOSYS like
+openat2 so callers fall back to openat.
+
+---
+diff --git a/tawcroot/include/sysnr.h b/tawcroot/include/sysnr.h
+--- a/tawcroot/include/sysnr.h
++++ b/tawcroot/include/sysnr.h
+@@ -63,6 +63,7 @@
+ # define TAWC_SYS_truncate       45
+ # define TAWC_SYS_ftruncate      46
+ # define TAWC_SYS_openat2       437
++# define TAWC_SYS_open_tree     428
+ # define TAWC_SYS_fchmodat2     452
+ # define TAWC_SYS_inotify_init1      26
+ # define TAWC_SYS_inotify_add_watch  27
+@@ -192,6 +193,7 @@
+ # define TAWC_SYS_truncate       76
+ # define TAWC_SYS_ftruncate      77
+ # define TAWC_SYS_openat2       437
++# define TAWC_SYS_open_tree     428
+ # define TAWC_SYS_fchmodat2     452
+ # define TAWC_SYS_inotify_init1     294
+ # define TAWC_SYS_inotify_add_watch 254
+diff --git a/tawcroot/src/syscalls_fs.c b/tawcroot/src/syscalls_fs.c
+--- a/tawcroot/src/syscalls_fs.c
++++ b/tawcroot/src/syscalls_fs.c
+@@ -1442,6 +1442,12 @@
+ 	 * kernels lack the syscalls. */
+ 	tawcroot_dispatch_install(TAWC_SYS_openat2,     tawcroot_deny_enosys);
+ 	tawcroot_dispatch_install(TAWC_SYS_fchmodat2,   tawcroot_deny_enosys);
++	/* open_tree: same story. libglnx's chase (flatpak) opens each path
++	 * segment with open_tree(AT_SYMLINK_NOFOLLOW), which bypasses the
++	 * O_PATH|O_NOFOLLOW emulated-name redirect in handle_openat and
++	 * yields an fd to the raw token symlink. ENOSYS makes it fall back
++	 * to openat. */
++	tawcroot_dispatch_install(TAWC_SYS_open_tree,   tawcroot_deny_enosys);
+ 	tawcroot_dispatch_install(TAWC_SYS_inotify_add_watch,
+ 				  handle_inotify_add_watch);
+ 	/* Trap both faccessat (NR 269 aarch64 / 48 x86_64) and the
+-- 
+2.45.0

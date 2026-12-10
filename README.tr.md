@@ -21,7 +21,9 @@
   <img src="docs/readme/hero.png" alt="Mali telefonda LodOS: sanal gamepad ile bir Windows oyunu, Krita ve Game Center">
 </p>
 
-> **Uyarı:** LodOS henüz alpha sürümü değildir. Kurulabilir bir APK yayımlanmadı; depo, geliştirme sürecini açık yürütmek için paylaşılıyor.
+> **İndir:** [LodOS 0.1.0-pre-alpha APK](https://github.com/ApoBen/LodOS/releases/latest/download/LodOS.apk) · [Sürüm notları](docs/release-notes/0.1.0-pre-alpha.md)
+>
+> **Pre-alpha uyarısı:** çökmeler ve pürüzler olabilir; Flatpak uygulamaları sandbox içinde değildir; VAC/anti-cheat oyunları desteklenmez. Önce verilerinizi yedekleyin.
 
 Belgeler: [Başlarken (TR)](docs/GETTING_STARTED.tr.md) · [Desteklenen Cihazlar](docs/DEVICES.md) · [SSS (TR)](docs/FAQ.tr.md) · [FAQ (EN)](docs/FAQ.md) · [Sorun Giderme (TR)](docs/TROUBLESHOOTING.tr.md) · [Troubleshooting (EN)](docs/TROUBLESHOOTING.md) · [Değişiklik Günlüğü](CHANGELOG.md) · [Sürüm Kontrol Listesi](docs/RELEASE.md) · [Mimari](docs/ARCHITECTURE.md) · [Derleme](docs/BUILDING.md) · [Web sitesi](https://apoben.github.io/LodOS/)
 

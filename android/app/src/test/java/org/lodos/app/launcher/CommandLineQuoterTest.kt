@@ -32,8 +32,12 @@ class CommandLineQuoterTest {
     @Test
     fun embeddedQuotesAreEscaped() {
         assertEquals("\"My \\\"Best\\\" Game\"", CommandLineQuoter.quote("My \"Best\" Game"))
-        // Trailing backslashes before the closing quote are doubled.
-        assertEquals("\"C:\\\\dir\\\\\\\\\"", CommandLineQuoter.quote("C:\\dir\\"))
+    }
+
+    @Test
+    fun trailingBackslashAfterQuotedContentIsDoubled() {
+        // "a\"b\": backslash run before the closing quote is doubled so the quote survives.
+        assertEquals("\"a\\\"b\\\\\\\\\"", CommandLineQuoter.quote("a\"b\\"))
     }
 
     @Test

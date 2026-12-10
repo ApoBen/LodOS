@@ -65,7 +65,8 @@ class BwrapSpawnerSocketServer(
                             mount.parentFile?.mkdirs()
                             if (File(hostSrc).isDirectory) mount.mkdirs() else mount.createNewFile()
                         }
-                        binds += hostSrc to dest
+                        // :ro = tawcroot resolves hardlink-token symlinks inside this bind (ostree runtimes/apps)
+                        binds += hostSrc to if (dest == "/usr" || dest == "/app" || dest.startsWith("/usr/") || dest.startsWith("/app/")) "$dest:ro" else dest
                     }
                     "dev", "proc" -> Unit // the guest's own /dev and /proc (GuestLaunch binds) are enough
                     "dir" -> {
@@ -90,13 +91,16 @@ class BwrapSpawnerSocketServer(
                 }
             }
             // Desktop/app identity (uid 1000, fast fstat ON), same as Flatpak-launched apps.
+            // tawcroot (not proot): ostree deploys hold hardlinks emulated as token symlinks proot cannot follow.
+            // tawcroot has no -w, so a non-root cwd goes through `env -C`.
+            val cmd = if (req.cwd == "/") req.argv else listOf("/usr/bin/env", "-C", req.cwd) + req.argv
             return GuestLaunch.appSpec(
                 paths = paths,
-                cmd = req.argv,
+                cmd = cmd,
                 extraEnv = req.env,
                 extraBinds = baseBinds + binds,
                 workDir = req.cwd,
-            )
+            ).copy(runner = GuestRunner.TAWCROOT)
         }
 
         private fun chmod(path: String, mode: Int) {
@@ -163,6 +167,7 @@ class BwrapSpawnerSocketServer(
             val argv = GuestLaunch.buildArgv(spec).toTypedArray()
             val envp = GuestLaunch.buildEnv(spec).map { "${it.key}=${it.value}" }.toTypedArray()
             Log.i(TAG, "spawn argc=${argv.size} ops=${req.ops.size}")
+            Log.i(TAG, "DBG cmd=${req.argv.take(8)} cwd=${req.cwd} binds=${spec.extraBinds.filter { it.second.contains("ld-so") || it.second.startsWith("/run") }}")
 
             val pid = spawnOwningFds(argv, envp, got)
             fds = null // closed inside spawnOwningFds

@@ -4,6 +4,27 @@ All notable changes to LodOS are documented in this file.
 
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions prior to the first tagged APK live under `[Unreleased]`.
 
+## [0.1.0-pre-alpha]
+
+First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha.md](docs/release-notes/0.1.0-pre-alpha.md).
+
+### Works
+- Rootless Debian 13 desktop (Phosh touch UI) inside the single LodOS APK, no root and no Termux/VNC.
+- Steam sign-in, library, install and launch; Hades runs end to end.
+
+### In progress
+- Flatpak/Bazaar app store (T462): install and update Flathub apps, not sandboxed yet.
+- Steam Workshop mods (T619): planned, not working.
+
+### Known issues
+- Pre-alpha: expect crashes, data loss risk and incomplete settings.
+- VAC and anti-cheat protected games are not supported.
+- Steam game installs can be slow; some games stall at "press a key".
+- Only the devices marked as tested in [docs/DEVICES.md](docs/DEVICES.md) have been verified.
+
+### Supported devices
+- See [docs/DEVICES.md](docs/DEVICES.md). Requires arm64 and Android 10 or newer.
+
 ## [Unreleased] - alpha
 
 ### Added

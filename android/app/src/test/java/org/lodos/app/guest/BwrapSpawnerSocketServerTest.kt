@@ -34,13 +34,14 @@ class BwrapSpawnerSocketServerTest {
 
     @Test fun bindFromRunDirMapsToHostRunDir() {
         val spec = req("""{"t":"bind","src":"/run/lodos/x","dest":"/app/x","try":false}""")
-        assertTrue(spec.extraBinds.contains(File(paths.runDir, "x").path to "/app/x"))
+        assertTrue(spec.extraBinds.contains(File(paths.runDir, "x").path to "/app/x:ro"))
+        assertEquals(GuestRunner.TAWCROOT, spec.runner)
     }
 
     @Test fun bindFromRootfsMapsToRootfsSource() {
         File(paths.rootfsDir, "usr/share/foo").mkdirs()
         val spec = req("""{"t":"bind","src":"/usr/share/foo","dest":"/app/foo","try":false}""")
-        assertTrue(spec.extraBinds.contains(File(paths.rootfsDir, "usr/share/foo").path to "/app/foo"))
+        assertTrue(spec.extraBinds.contains(File(paths.rootfsDir, "usr/share/foo").path to "/app/foo:ro"))
         // proot mount point is created inside the rootfs, not under the host bind table
         assertTrue(File(paths.rootfsDir, "app/foo").isDirectory)
     }
@@ -90,13 +91,13 @@ class BwrapSpawnerSocketServerTest {
 
     @Test fun argvEnvCwdPassThroughAsUserNotRoot() {
         val spec = req(argv = """["/bin/sh","-c","id"]""", env = """{"A":"1","B=x":"no"}""", cwd = "/work")
-        assertEquals(listOf("/bin/sh", "-c", "id"), spec.cmd)
+        assertEquals(listOf("/usr/bin/env", "-C", "/work", "/bin/sh", "-c", "id"), spec.cmd)
         assertEquals("/work", spec.workDir)
         assertEquals("1", spec.extraEnv["A"])
         assertFalse(spec.extraEnv.containsKey("B=x"))
         assertEquals(1000, spec.identity.uid)
         assertFalse(spec.identity.isRoot)
-        assertEquals(GuestRunner.PROOT, spec.runner)
+        assertEquals(GuestRunner.TAWCROOT, spec.runner)
         assertTrue(spec.prootFastFstat)
     }
 

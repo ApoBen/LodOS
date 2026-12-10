@@ -21,7 +21,9 @@
   <img src="docs/readme/hero.png" alt="LodOS on a Mali phone: a Windows game with virtual gamepad, Krita, and the Game Center">
 </p>
 
-> **Development status:** No APK has been released. This repository documents active development; features and device support are still evolving.
+> **Download:** [LodOS 0.1.0-pre-alpha APK](https://github.com/ApoBen/LodOS/releases/latest/download/LodOS.apk) · [Release notes](docs/release-notes/0.1.0-pre-alpha.md)
+>
+> **Pre-alpha warning:** expect crashes and rough edges, Flatpak apps are not sandboxed, VAC/anti-cheat games are not supported. Back up your data first.
 
 Website: [apoben.github.io/LodOS](https://apoben.github.io/LodOS/) · Docs: [Getting Started](docs/GETTING_STARTED.md) · [Devices](docs/DEVICES.md) · [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Build guide](docs/BUILDING.md)
 

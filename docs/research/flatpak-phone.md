@@ -1,0 +1,46 @@
+# Flatpak on the phone (T462)
+
+Status: flatpak CLI, flathub remote, install and `flatpak update` (commit pin + update to latest) WORK.
+Running a Flatpak app (`flatpak run`, ldconfig step) and Bazaar do NOT work yet. See BLOCKER.
+
+## How it works
+- Guest: Debian `flatpak` 1.16.6 (`--user`, remote flathub, runtime org.gnome.Platform//51).
+- Flatpak calls `$FLATPAK_BWRAP` = `/usr/local/bin/lodos-bwrap` (DroidDeck bwrap client, Python).
+- The client sends the bwrap argv/ops and stdio fds over `/run/lodos/bwrap-spawner.sock`
+  (`BwrapSpawnerSocketServer`, app process, `<filesDir>/run/bwrap-spawner.sock`).
+- The host side materializes the ops in the rootfs and runs the command in a sibling
+  `libproot.so -0 -r rootfs -b ...` (app uid). Nested proot inside the guest hangs on fork, so it is host-side.
+- Parental controls: flatpak asks org.freedesktop.Accounts on the system bus. Activation needs
+  `dbus-daemon-launch-helper` (setuid root) which fails under tawcroot ("The permission of the setuid helper
+  is not correct"). Workaround in `scripts/phone-flatpak-test.sh`: a private dbus-daemon at
+  `/run/lodos/sysbus-private` as `DBUS_SYSTEM_BUS_ADDRESS` (no activation files, parental controls off).
+
+## tawcroot patches (patches/tawc/)
+- 0008 unprivileged chown to own ids is a no-op. Unprivileged guests forwarded chown(own uid/gid) to the
+  host and got EPERM (GnuPG fchown during `flatpak remote-add`).
+- 0009 open_tree() returns ENOSYS in the tracer. libglnx `chase_open_tree` used
+  open_tree(AT_SYMLINK_NOFOLLOW), which was not trapped, so the kernel opened the raw token symlink and
+  statx gave S_IFLNK -> ELOOP. ENOSYS makes libglnx fall back to openat(O_PATH|O_NOFOLLOW), which is emulated.
+
+## Limits
+- No sandbox isolation: the shim binds whatever flatpak asks for, apps run with the user's full rights.
+  No namespaces, no seccomp, no read-only enforcement.
+- Disk usage (guest `du -sh ~/.local/share/flatpak`, after runtime + Calculator + Bazaar install): 2.5G total
+  (repo 25M+, runtime + app are the bulk). Runtime tree: ~28k files.
+- GPU inside flatpak: NOT MEASURED (no app process ever started, so no GL renderer log).
+- Parental-controls / system-bus requirement: flatpak needs a reachable system bus; with none it fails with
+  "Could not connect". The private-bus workaround disables real system services for flatpak.
+
+## BLOCKER: runtime files are tawcroot hardlink tokens
+- ostree/flatpak hardlink the deploy (`files/`). tawcroot emulates link() by writing `tawcroot:link:<n>`
+  symlinks, so on the host `files/bin/env` is a symlink to a token that only tawcroot resolves.
+- Sibling proot (spawner) cannot resolve them: `proot error: '/usr/bin/env' not found`, then
+  `error: ldconfig failed, exit status 256`. Any `flatpak run` fails here (also Bazaar).
+- Tried: spawner runner = tawcroot instead of proot. The bind of the runtime dir then exits 60
+  silently (tawcroot `-b` bypasses token resolution). Reverted.
+- Real fix options: (a) tawcroot resolves tokens for bind sources; (b) tawcroot link() copies instead of
+  tokens for ostree deploys; (c) ostree copy-checkout mode in flatpak.
+
+## Run times
+- Desktop boot until bwrap-spawner.sock exists: under 60 s (boot check, observed).
+- Full script run: not timed (gradle build + boot + guest steps).

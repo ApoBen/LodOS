@@ -1,0 +1,64 @@
+From a49a4075228f4801dadc1eee584aed33fe8ea4ce Mon Sep 17 00:00:00 2001
+From: LodOS contributors <noreply@lodos.invalid>
+Date: Thu, 10 Dec 2026 00:00:00 +0000
+Subject: [PATCH] tawcroot: fake unprivileged chown to the caller's own ids
+
+An unprivileged guest (virtual euid != 0) forwarded every fchown and
+fchownat to the host. The host uid differs from the virtual uid, so a
+chown to the guest's own uid/gid returns EPERM. The kernel treats that
+as a no-op. Fake success for it (validation unchanged); other requests
+still forward.
+
+---
+--- a/tawcroot/src/syscalls_fs.c
++++ b/tawcroot/src/syscalls_fs.c
+@@ -1138,6 +1138,22 @@
+ 			args->c, flags, 0, 0);
+ }
+ 
++/* Unprivileged chown to the caller's own virtual ids (or -1 = leave
++ * unchanged) is a kernel no-op, so it is faked like the root branch.
++ * The host uid differs from the virtual one, so the real syscall
++ * would EPERM (GnuPG's fchown in flatpak remote-add). */
++static int chown_to_own_ids(unsigned long uid_arg, unsigned long gid_arg)
++{
++	tawc_identity id;
++	tawcroot_identity_get(&id);
++	uint32_t uid = (uint32_t)uid_arg, gid = (uint32_t)gid_arg;
++	if (uid != (uint32_t)-1 && uid != id.euid) return 0;
++	if (gid == (uint32_t)-1 || gid == id.egid) return 1;
++	for (uint32_t i = 0; i < id.ngroups && i < TAWC_IDENTITY_NGROUPS; i++)
++		if (gid == id.groups[i]) return 1;
++	return 0;
++}
++
+ /* fchownat: translate path, validate it exists, then fake success
+  * (Android untrusted_app uid can't chown; the on-disk file stays
+  * app-owned and the guest sees what it expected — proot `-0`). The
+@@ -1161,7 +1177,7 @@
+ 		if (empty < 0) return empty;
+ 		if (empty) {
+ 			if (tawcroot_fd_is_reserved(dirfd)) return TAWC_EBADF;
+-			if (!priv)
++			if (!priv && !chown_to_own_ids(args->c, args->d))
+ 				return TAWC_RAW(TAWC_SYS_fchownat, dirfd,
+ 						(long)"", args->c, args->d,
+ 						flags, 0);
+@@ -1200,7 +1216,7 @@
+ 			if (rv != TAWC_ENOENT) return rv;
+ 		}
+ 	}
+-	if (!priv)
++	if (!priv && !chown_to_own_ids(args->c, args->d))
+ 		return TAWC_RAW(TAWC_SYS_fchownat, t.fd, (long)p,
+ 				args->c, args->d, sflags, 0);
+ 	struct stat probe;
+@@ -1257,7 +1273,7 @@
+ 	 * gets EROFS), and the forwarding branch must not write through
+ 	 * the host-RW bind src. */
+ 	if (tawcroot_fs_fd_in_ro_bind(fd, 1)) return TAWC_EROFS;
+-	if (tawcroot_identity_euid() != 0)
++	if (tawcroot_identity_euid() != 0 && !chown_to_own_ids(args->b, args->c))
+ 		return TAWC_RAW(TAWC_SYS_fchown, fd, args->b, args->c,
+ 				0, 0, 0);
+ 	long r = tawc_fcntl(fd, F_GETFD, 0);
