@@ -474,6 +474,7 @@ P5 generalize + github + CI
 [ ] T539-T544 native crate +tests (audio, rootfs, wine-launcher, audio-relay, init x2) | [ ] T545-T552 native crate README.md x8 | [ ] T553-T561 scripts/*.sh header comment (purpose/Usage/Needs) 9 batches; all PC free local:yes, no gradle
 [ ] T563-T564 lodos-init/lodos-ime +tests | [ ] T565 rpcgen.py unittest | [ ] T566-T570 .sh header comments (5 batches); PC free local:yes (user late, keep qwen busy)
 [ ] T571 lodos-wl: replace T538 allow(dead_code) x16 with cfg(test)/removal (free, local)
+[ ] T579-T593 README x15 (native: elogind-shim, flatpak-bwrap, t385bt, vk-bridge, wlr-ahb, wxtest; tools: ahbprobe, colortest, flatpak-bwrap-shim, glesprobe, proot-bench, segv-bt, turnipprobe, vklayer-smoke, vkprobe) | [ ] T594 embed.py test | [ ] T595 gamecenter app.py test | [ ] T596 lodos-ime im.rs tests; PC free local:yes (user back 19:00)
 [ ] T525 tools/wlctl.py unittest w/ fake socket (PC, free) | [ ] T526 check-arch-paths.py + fix docs/ARCHITECTURE.md stale paths (PC, free) | [ ] T527 check-patches.sh fixture tests (PC, free)
 
 [ ] T562 PHONE T389 diagnosis: per-stage frame ms during app scroll (phone, agy) -> T389 deps; no fix yet
@@ -515,6 +516,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 08:15 coord: NIGHT RESULT: all phone tasks (T469 a11-12, T572 a1-3, T506) failed at build: 51a2a108 (T520 wip a1, 12-09 05:26) swept a parallel vendor-closure run into the commit: android/winlator 252 added + 101 deleted + 3 modified -> KSP MissingType + unresolved refs. Only later touch = T576 wip a1 (partial restore). Plan: after T576 a4 ends (max set 4) restore the 353 android paths to 51a2a108^ and verify assembleDebug. Queued T579-T596 for qwen. User back 19:00, phone in evening.
 - 12-10 05:05 review(headless): ROOT CAUSE for blocked T469/T483/T500/T506/T572 = 51a2a108 deleted 101 android files (HEAD build broken, not task defects). Queued T576 restore (codex, gradle), requeued the 5 phone/Steam tasks behind it (REVIEW lines added). PC queue: T571,T575,T577,T578 (+T576) = 5 runnable needs_phone:no. Spot-check: doc links 0 broken, arch paths OK. Not committed (runner commits).
 - 12-10 04:20 coord: USER: phone tasks till 07:20, PRIORITY Steam (install, Steam path, games launching). T469 unparked: deps T460, impl haiku (no Opus). T572 impl haiku. Other phone tasks temporarily gated behind T469,T572 (orig deps: T483:T463, T500/T507/T508/T509/T562:none) -> REVERT in morning. T506 was already running.
 - 12-10 04:05 coord: T469 a8 auto-started via router/gemini on phone (blocks Haiku phone lane) although user wants T469 only with coord -> status user + deps T460,T464 (gate) so it is not re-picked after this run; kill of the running a8 was denied by safety check, it runs to its timeout.
