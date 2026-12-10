@@ -10,4 +10,4 @@ Status values: `ok` (all pipeline checks pass), `game-bug` (fails inside the gam
 | Alien: Isolation | 214490 | open | Not yet measured with the T469 pipeline. |
 
 Pipeline-level open issues (apply to all games):
-- COLORS_OK is not measured: red/blue are swapped on the phone output; needs a known-colour test exe and a fix in the present path.
+- COLORS_OK = scripts/phone-colortest.sh (pure-red DX11 test). Baseline a9 (before wlroots rebuild): phase1 (R8G8B8A8 swapchain) 255,0,0 OK; phase2 (after ResizeBuffers to B8G8R8A8) 0,0,255 = R/B swapped. Fix a8 (wsi_ahb_swap.c) must be deployed by scripts/phone-wlroots-build.sh.

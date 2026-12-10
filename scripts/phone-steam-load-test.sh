@@ -12,7 +12,8 @@
 #   EXE_OK      the launched exe is the client (not a server/dedicated exe) and the launch bridge accepted it
 #   OVERLAY_OK  before the first game frame the screen is not bare black (loading view with text/spinner)
 #   FIRST_FRAME a non-black game frame appears (title or later); LOAD_TITLE_S = seconds to that frame
-#   COLORS_OK   NOT MEASURED YET: needs a known-colour test exe; always 0 until that exists (see docs/compat.md)
+#   COLORS_OK   scripts/phone-colortest.sh (known pure-red DX11 test through the same GameActivity/DXVK present path) passes;
+#               run once per load test, the same present path serves every game (no per-game colour check)
 #   CLEAN_EXIT  after the app is force-stopped no LodOS guest/wine process is left running
 #   INGAME_REACHED  the centre of the screen keeps animating on its own (informational, not a pipeline check)
 # shortcut: OVERLAY_OK is a brightness heuristic on one screenshot (not a view-tree check), upgrade with uiautomator.
@@ -65,7 +66,7 @@ press_a() { scripts/lodos-screencap.sh "$T/chk.png" >/dev/null || return 1
 run_game() {
   local appid=$1 name=$2 exe=$3 t0 prof
   t0=$(date +%s); prof=$(steam_profile "$appid")
-  EXE_OK=0; OVERLAY_OK=0; FIRST_FRAME=0; COLORS_OK=0; CLEAN_EXIT=0; LOAD_TITLE_S=-1; INGAME_REACHED=0
+  EXE_OK=0; OVERLAY_OK=0; FIRST_FRAME=0; COLORS_OK=$COLORS_PATH_OK; CLEAN_EXIT=0; LOAD_TITLE_S=-1; INGAME_REACHED=0
   if grep -qiE 'server|dedicated' <<<"$exe"; then EXE_OK=0; else EXE_OK=1; fi
 
   "${ADB[@]}" shell am force-stop org.lodos.app >/dev/null 2>&1 || true
@@ -121,6 +122,11 @@ if [[ -n "${STEAM_TEST_APPID:-}" ]]; then
   list=$(grep -P "^steam:${STEAM_TEST_APPID}\t" <<<"$list" || true)
 fi
 [[ -n "$list" ]] || { echo "no installed Steam game"; exit 1; }
+
+# Known-colour check of the shared present path (once; see header). Log goes to $T, only the result line is shown.
+COLORS_PATH_OK=0
+if bash scripts/phone-colortest.sh >"$T/colortest.log" 2>&1; then COLORS_PATH_OK=1; fi
+grep '^COLORTEST' "$T/colortest.log" || echo "COLORTEST COLORS_OK=$COLORS_PATH_OK"
 
 total=0; pass=0
 while IFS=$'\t' read -r idf name exe; do
