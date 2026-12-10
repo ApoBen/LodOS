@@ -950,3 +950,4 @@ P5 generalize + github + CI
 - 12-11 01:20 coord: user: T478 pin Linux app to Android home, native-app look (own task/recents, no Phosh UI), prio 26 haiku, deps cleared. T630 flatpak test app -> KiCad.
 - 12-11 01:25 coord: user idea -> T631 (hold, after alpha): Light mod = WM only, each app as Android task.
 - 12-11 01:17 watchdog: FIXED idle lane: T628 (CI red, prio 30) impl free->haiku; lane looped ROUTE->sleep 600 (free models in 4h opencode cooldown, free->haiku fallback off). Haiku 5h 0.16/7d 0.52 under caps. Others OK: T474 emu(a3), T487 Qwen (qwen_busy=T487, llama-server up), T630 phone(a1); emu-5554+phone attached; services active; no restart_request/alert.
+- 12-11 01:35 coord: T469 a13/a14 regression (launch failed, EXE_OK=0; before EXE_OK=1) suspect T462 tawc patches or T487 quoting -> note + max 18. Phone charging via USB 98%.
