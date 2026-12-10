@@ -3802,7 +3802,7 @@ class SteamService : Service(), IChallengeUrlChanged {
                         this.persistentSession = true
                     }
 
-                    val authSession = steamClient.authentication.beginAuthSessionViaQR(authDetails).await()
+                    var authSession = steamClient.authentication.beginAuthSessionViaQR(authDetails).await()
 
                     // Steam will periodically refresh the challenge url, this callback allows you to draw a new qr code.
                     authSession.challengeUrlChanged = service
@@ -3817,6 +3817,20 @@ class SteamService : Service(), IChallengeUrlChanged {
                     while (isWaitingForQRAuth && authPollResult == null) {
                         try {
                             authPollResult = authSession.pollAuthSessionStatus().await()
+                        } catch (e: CancellationException) {
+                            // CM dropped the socket: the in-flight job is cancelled, not our coroutine. Wait for reconnect, start a new QR session.
+                            if (!isActive) throw e
+                            Timber.w("QR poll interrupted by disconnect, restarting QR session after reconnect")
+                            while (isWaitingForQRAuth && !isConnected) delay(500)
+                            if (!isWaitingForQRAuth) break
+                            try {
+                                authSession = steamClient.authentication.beginAuthSessionViaQR(authDetails).await()
+                                authSession.challengeUrlChanged = service
+                                PluviaApp.events.emit(SteamEvent.QrChallengeReceived(authSession.challengeUrl))
+                            } catch (e2: CancellationException) {
+                                if (!isActive) throw e2
+                            }
+                            continue
                         } catch (e: Exception) {
                             Timber.e(e, "Poll auth session status error")
                             throw e
