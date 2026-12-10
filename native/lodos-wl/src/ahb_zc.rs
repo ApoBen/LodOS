@@ -101,7 +101,7 @@ fn inflight_limit() -> u32 {
 }
 
 /// Frames shown through the zero-copy path (reported as `dmabuf=` in `LODOS_WL_STATS`).
-static DMABUF_FRAMES: AtomicU64 = AtomicU64::new(0);
+pub(crate) static DMABUF_FRAMES: AtomicU64 = AtomicU64::new(0);
 static FALLBACK_LOGGED: AtomicBool = AtomicBool::new(false);
 
 pub fn count_frame() {
@@ -704,5 +704,31 @@ mod tests {
         fallback("test reason");
         assert!(FALLBACK_LOGGED.load(Ordering::Relaxed));
         fallback("second"); // no panic, no second log
+    }
+
+    #[test]
+    fn inflight_limit_from_parses_valid_limits() {
+        assert_eq!(inflight_limit_from(None), DEFAULT_INFLIGHT);
+        assert_eq!(inflight_limit_from(Some("1")), 1);
+        assert_eq!(inflight_limit_from(Some("2")), 2);
+        assert_eq!(inflight_limit_from(Some("4")), 4);
+    }
+
+    #[test]
+    fn inflight_limit_from_rejects_invalid_limits() {
+        assert_eq!(inflight_limit_from(Some("0")), DEFAULT_INFLIGHT); // below min
+        assert_eq!(inflight_limit_from(Some("5")), DEFAULT_INFLIGHT); // above max
+        assert_eq!(inflight_limit_from(Some("3.5")), DEFAULT_INFLIGHT); // not integer
+    }
+
+    #[test]
+    fn count_frame_and_dmabuf_frames_track_frames() {
+        DMABUF_FRAMES.store(0, Ordering::Relaxed);
+        count_frame();
+        count_frame();
+        count_frame();
+        assert_eq!(dmabuf_frames(), 3);
+        // Reset for other tests
+        DMABUF_FRAMES.store(0, Ordering::Relaxed);
     }
 }
