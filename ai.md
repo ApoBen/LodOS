@@ -521,6 +521,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 09:50 coord: T572 kept routing to router/gemini (quota restarts): haiku_ok false because haiku_pace_until expired 09:00 and weekly pacing allowance (~0.20) < usage 0.31. Set state/haiku_pace_off=T572 (per-task bypass, still under 0.56 cap) so next attempt uses Haiku.
 - 12-10 review(headless): done ok T583,T584,T589,T590,T594 (accept PASS; docs/test files spot-checked). T572 doing (haiku). Queue: no-phone todo=T595,T596,T599 runnable (T597 gated on T598 user). Checks clean: patch-docs, doc-links(435), strings, clippy(all native crates), no shellcheck errors. Added T600-T602 (only real gaps found; T601-style py tests already exist for other scripts). T089 blocked kept.
 - 12-10 09:15 coord: T572 accept hardened: old ROOT_CAUSE/FIX (offline display) would pass without fixing the CM disconnect loop -> added 75 s emulator runtime check (Connected, 0 "Disconnect called: true", no CancellationException).
 - 12-10 09:10 coord: emulator Steam login fails (user scanned QR + typed password -> "invalid"): logcat shows CM WebSocket connect then immediate code-initiated disconnect + reconnect loop -> auth session cancelled. Findings appended to T572, T572 ungated (no T598 dep) to fix it now; T597 still waits for login (T598).
