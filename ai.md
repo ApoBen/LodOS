@@ -82,6 +82,7 @@ D53 2026-12-09 review: Claude implementer (haiku) removed from todo tasks -> cod
 real systemd; flatpak/snap/docker/podman (no userns); kernel anticheat; VA-API hw decode; raw sockets/<1024 ports/vpn/kmods; direct usb/bt; 16K-page devices problematic (future)
 
 ## RISKS
+- R-vendor: 51a2a108 swept vendor-closure WIP; T576 reverted it. android/winlator builds at HEAD; vendor closure (html5/libarchive deps) still absent -> phone Steam path needs it re-run later under own task.
 - R-BUILD 12-10: commit 51a2a108 ("T520 wip a1") deleted 101 android/ files (Steam/gamenative) -> :winlator KSP MissingType, HEAD does not build; blocked T469/T483/T500/T506/T572. Fix queued T576 (restore from 51a2a108^, not stub). Watch: vendor-closure/steam-closure tasks must not prune android/ again.
 R82 phone absent from adb at 14:30 -> phone lane (T394,T390,T391) idles; PC lanes T400/T401/T402 keep runner busy
 R81 HyperOS user_refresh_rate=60 caps panel at 60Hz despite app 120Hz request (T353); not fixable rootless, user setting.
@@ -131,9 +132,10 @@ P4 tablet (turnip, gnome, dex)
 P5 generalize + github + CI
 
 ## TASKS (queue) [ ]=todo [~]=doing [x]=done
-[ ] T576 HEAD build fix: restore 101 files deleted by 51a2a108 (codex, gradle, deps none) -> unblocks Steam phone tasks
+[x] T576 HEAD build fix: restore 101 files deleted by 51a2a108 (codex, gradle, deps none) -> unblocks Steam phone tasks
 [ ] T572 Steam login/profile+logout (user bug) requeued deps T576 (impl haiku, user 12-10 PRIORITY); T469 deps T460,T576 max14; T483/T500/T506 requeued deps T576
-[ ] T577 shellcheck -S warning batch A (6 pc/fetch/build scripts, free local); [ ] T578 batch B (7 scripts, free local). Remaining shellcheck warnings = phone-*.sh (13) -> later after phone tasks
+[ ] T597 android JVM unit tests green after T576 restore (codex, gradle, no phone); gates T469/T506/T572 (deps +T597)
+[x] T577 shellcheck -S warning batch A (6 pc/fetch/build scripts, free local); [x] T578 batch B (7 scripts, free local). Remaining shellcheck warnings = phone-*.sh (13) -> later after phone tasks
 [x] T000 orchestration (claude, 2026-11-26)
 [x] T001 toolchain: ndk r30 (30.0.16248370), cmake 4.1.2, orch/env.sh
 [x] T002 app skeleton org.lodos.app (AGP8.9.3/Gradle8.11.1/Kt2.1.21); user did 1st install manually, adb updates OK
@@ -473,7 +475,7 @@ P5 generalize + github + CI
 [ ] T528-T537 unittest: check-patch-docs, check-strings, make-driver-index, ppm2png, embed_spv, bwrap-spawner, gamecenter schema/store/covers/bridge | [ ] T538 lodos-wl clippy -D warnings (all PC, free, local:yes; keeps qwen busy till phone ~19:00)
 [ ] T539-T544 native crate +tests (audio, rootfs, wine-launcher, audio-relay, init x2) | [ ] T545-T552 native crate README.md x8 | [ ] T553-T561 scripts/*.sh header comment (purpose/Usage/Needs) 9 batches; all PC free local:yes, no gradle
 [ ] T563-T564 lodos-init/lodos-ime +tests | [ ] T565 rpcgen.py unittest | [ ] T566-T570 .sh header comments (5 batches); PC free local:yes (user late, keep qwen busy)
-[ ] T571 lodos-wl: replace T538 allow(dead_code) x16 with cfg(test)/removal (free, local)
+[x] T571 lodos-wl: replace T538 allow(dead_code) x16 with cfg(test)/removal (free, local)
 [ ] T579-T593 README x15 (native: elogind-shim, flatpak-bwrap, t385bt, vk-bridge, wlr-ahb, wxtest; tools: ahbprobe, colortest, flatpak-bwrap-shim, glesprobe, proot-bench, segv-bt, turnipprobe, vklayer-smoke, vkprobe) | [ ] T594 embed.py test | [ ] T595 gamecenter app.py test | [ ] T596 lodos-ime im.rs tests; PC free local:yes (user back 19:00)
 [ ] T525 tools/wlctl.py unittest w/ fake socket (PC, free) | [ ] T526 check-arch-paths.py + fix docs/ARCHITECTURE.md stale paths (PC, free) | [ ] T527 check-patches.sh fixture tests (PC, free)
 
@@ -516,6 +518,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 08:20 review(headless): done ok T539,T571,T575,T576(restore),T577,T578,T580,T582 (accept PASS; T576 = assembleDebug only). T576 reverted 252 uncompilable vendor-closure files (tools/vendor-closure.py WIP) -> redo only via own task. Queued T597 gradle JVM tests (codex); T469/T506/T572 deps +T597. User phone window (07:20) passed: phone tasks now gated by T597 only.
 - 12-10 08:25 coord: BUILD FIXED: T576 a4 (opencode) restored the 353 android paths to 51a2a108^ per plan, assembleDebug PASS; only residual diff vs pre-break = T469 blit_converter swapRedBlue=true (legit). T469 max 12->16 for evening phone runs. EMULATOR PLAN (user installs Android Studio, says when to create AVD): x86_64 Google APIs image API 34 + ARM translation runs our arm64-only APK (JNI .so translated) -> use for UI, setup wizard, Steam login/session (T572), Steam library/download paths. NOT for: game launch (proot/box64 exec of arm64 ELF not translated), Mali GPU, perf. Steam login on emulator = user types own credentials. Later: runner resource "emulator" (ANDROID_SERIAL=emulator-5554).
 - 12-10 08:15 coord: NIGHT RESULT: all phone tasks (T469 a11-12, T572 a1-3, T506) failed at build: 51a2a108 (T520 wip a1, 12-09 05:26) swept a parallel vendor-closure run into the commit: android/winlator 252 added + 101 deleted + 3 modified -> KSP MissingType + unresolved refs. Only later touch = T576 wip a1 (partial restore). Plan: after T576 a4 ends (max set 4) restore the 353 android paths to 51a2a108^ and verify assembleDebug. Queued T579-T596 for qwen. User back 19:00, phone in evening.
 - 12-10 05:05 review(headless): ROOT CAUSE for blocked T469/T483/T500/T506/T572 = 51a2a108 deleted 101 android files (HEAD build broken, not task defects). Queued T576 restore (codex, gradle), requeued the 5 phone/Steam tasks behind it (REVIEW lines added). PC queue: T571,T575,T577,T578 (+T576) = 5 runnable needs_phone:no. Spot-check: doc links 0 broken, arch paths OK. Not committed (runner commits).
