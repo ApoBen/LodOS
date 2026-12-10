@@ -87,10 +87,9 @@ class SudoShimTests(unittest.TestCase):
                     received["fds_count"] = len(fds)
                     for fd in fds:
                         os.close(fd)
-                    # Wait until run_remote installed its forwarding handler; otherwise
-                    # the default handler raises KeyboardInterrupt in the main thread (CI race).
+                    # Wait until run_remote installed its forwarding handler (initial handler may be default or SIG_IGN).
                     deadline = time.monotonic() + 5
-                    while signal.getsignal(signal.SIGINT) is signal.default_int_handler and time.monotonic() < deadline:
+                    while signal.getsignal(signal.SIGINT) is orig_sigint and time.monotonic() < deadline:
                         time.sleep(0.01)
                     # Trigger SIGINT to our own process while sudo waits for exit.
                     os.kill(os.getpid(), signal.SIGINT)
@@ -98,6 +97,7 @@ class SudoShimTests(unittest.TestCase):
                     received["signal"] = json.loads(sig_line)
                     conn.sendall(b'{"type":"exit","code":130}\n')
 
+            orig_sigint = signal.getsignal(signal.SIGINT)
             t = threading.Thread(target=server_thread, daemon=True)
             t.start()
             code = sudo_shim.run_remote(

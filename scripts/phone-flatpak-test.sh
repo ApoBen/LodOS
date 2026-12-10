@@ -193,6 +193,8 @@ if [ -s \$pidf ]; then kill_tree \$(cat \$pidf); rm -f \$pidf; fi
 flatpak --user info $BAZAAR >/dev/null 2>&1 || flatpak --user install -y --noninteractive flathub $BAZAAR >/tmp/lodos-flatpak-bazaar.log 2>&1
 flatpak --user info $BAZAAR >/dev/null 2>&1 || { echo BAZAAR_INSTALLED=0; exit 0; }
 echo BAZAAR_INSTALLED=1
+# store catalog = flathub appstream (gnome-software/Bazaar read it); retry because guest DNS is flaky
+for i in 1 2 3 4 5; do flatpak --user update --appstream flathub >/tmp/lodos-appstream.log 2>&1 && test -s ~/.local/share/flatpak/appstream/flathub/aarch64/active/appstream.xml.gz && { echo APPSTREAM_OK=1; break; }; sleep 10; done
 # BAZAAR_LISTED: the store's own catalog fetch from inside the app sandbox works (TLS to Flathub summary)
 if flatpak run --command=sh $BAZAAR -c 'curl -fsS -o /dev/null --max-time 90 https://dl.flathub.org/repo/summary.idx' >/tmp/lodos-bazaar-fetch.log 2>&1; then echo BAZAAR_LISTED=1; else echo BAZAAR_LISTED=0; tail -2 /tmp/lodos-bazaar-fetch.log; fi
 rm -f /tmp/lodos-bazaar-run.log
