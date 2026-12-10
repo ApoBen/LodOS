@@ -908,3 +908,4 @@ P5 generalize + github + CI
 - 12-10 coord: user phone report -> T603 (logout not persistent; FH4 size 1.5GB + 'download not started'), impl haiku, Opus pending user OK.
 - 12-10 coord: qwen idle since 13:14 (no PC-only todo) -> added T604-T609 unit-test tasks (local).
 - 12-10 coord: T599 done (accept fix: wake app after install). T470/T472/T474 moved to emulator (scripts/emu-app-smoke.sh regression).
+- 12-10 coord: emu QR login fails (scan-again) -> T610 debug; T597 -> phone. Plan: 19:00 user plugs phone, phone tests; then flatpak stage on emulator in parallel (guest Linux on emu blocked by proot ptrace hang -> needs investigation task).
