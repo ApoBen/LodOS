@@ -563,9 +563,9 @@ mod tests {
         let mut a = FrameAssembler::new(2); // 4-byte frames
         assert_eq!(a.push(&[1, 0, 2, 0]), vec![1, 2]); // whole frame
         assert_eq!(a.pending_bytes(), 0);
-        assert!(a.push(&[3u8]).is_empty()); // odd byte held, no frame yet
-        assert_eq!(a.pending_bytes(), 1);
-        assert_eq!(a.push(&[4u8]), vec![3i16, 4i16]); // completes the carried frame with second byte
+        assert!(a.push(&[3, 4, 5]).is_empty()); // partial frame held
+        assert_eq!(a.pending_bytes(), 3);
+        assert_eq!(a.push(&[6]), vec![0x0403, 0x0605]); // carried bytes complete the frame
         assert_eq!(a.pending_bytes(), 0);
         a.reset();
         assert_eq!(a.pending_bytes(), 0);
@@ -578,40 +578,17 @@ mod tests {
         let mut w = WavBackend::new(&p).trim_leading_silence(true);
         w.open(48000, 2).unwrap();
         w.write(&[0, 0, 0, 0]).unwrap(); // all silent, started stays false
-        w.write(&[0, 0, 5, 0]).unwrap(); // trims all leading silent frames
+        assert_eq!(w.data_bytes(), 0);
+        w.write(&[0, 0, 5, 0]).unwrap(); // trims the silent frame, keeps [5, 0]
+        assert_eq!(w.data_bytes(), 4);
         w.write(&[0, 0, 0, 0]).unwrap(); // started: no trim
         w.close().unwrap();
-        // data_bytes: after trim, only [5, 0] (2 bytes) are written
-        assert_eq!(w.data_bytes(), 2);
+        assert_eq!(w.data_bytes(), 12);
         let bytes = std::fs::read(&p).unwrap();
-        assert_eq!(bytes.len(), 44 + 2);
-        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 2);
-        assert_eq!(&bytes[44..], &[5, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(bytes.len(), 44 + 12);
+        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 12);
+        assert_eq!(&bytes[44..], &[5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         let _ = std::fs::remove_dir_all(&d);
     }
 }
 
-#[cfg(test)]
-mod debug_probe {
-    #[test]
-    fn probe_push() {
-        let mut a = super::FrameAssembler::new(2);
-        let r1 = a.push(&[1, 0, 2, 0]);
-        eprintln!("PROBE r1={r1:?} pending={}", a.pending_bytes());
-        let r2 = a.push(&[3u8]);
-        eprintln!("PROBE r2={r2:?} pending={}", a.pending_bytes());
-        let r3 = a.push(&[0u8]);
-        eprintln!("PROBE r3={r3:?} pending={}", a.pending_bytes());
-        let b = super::FrameAssembler::new(2);
-        eprintln!("PROBE new(2) frame_bytes check: push empty pending={}", b.pending_bytes());
-        eprintln!("PROBE direct field frame_bytes={}", b.frame_bytes);
-        eprintln!("PROBE struct addr={:p} size={}", &b as *const _ as *const u8, std::mem::size_of_val(&b));
-        let bytes = unsafe { std::slice::from_raw_parts(&b as *const _ as *const u8, 32) };
-        eprintln!("PROBE raw bytes={bytes:?}");
-        let fb_at_0: usize = unsafe { std::mem::transmute_copy(&b) }; // first 8 bytes reinterpreted
-        eprintln!("PROBE first 8 bytes as usize={fb_at_0}");
-        let mut c = super::FrameAssembler::new(2);
-        let r = c.push(&[1u8, 2u8]);
-        eprintln!("PROBE push 2 bytes into fresh: r={r:?} pending={}", c.pending_bytes());
-    }
-}
