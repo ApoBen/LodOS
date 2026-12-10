@@ -23,9 +23,11 @@ object GameContainerNaming {
      */
     fun containerIdFor(exePath: String?): String {
         val clean = exePath?.replace('\\', '/')?.trim()?.takeIf { it.isNotEmpty() } ?: return LEGACY_SHARED_ID
-        val base = File(clean).name.substringBeforeLast('.').ifBlank { File(clean).name }
+        val name = File(clean).name
+        val base = name.substringBeforeLast('.').ifBlank { name }
         val slug = base.lowercase().replace(UNSAFE, "-").trim('-')
-        if (slug.isEmpty()) return LEGACY_SHARED_ID
+        // No usable characters (e.g. "..." placeholders, extension-only names): fall back.
+        if (slug.none { it.isLetterOrDigit() }) return LEGACY_SHARED_ID
         // 48-char cap keeps the `xuser-<id>` directory name safe on ext4/f2fs.
         return if (slug.length > 48) slug.take(48).trimEnd('-') else slug
     }

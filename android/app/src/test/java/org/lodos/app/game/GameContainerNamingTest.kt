@@ -28,13 +28,15 @@ class GameContainerNamingTest {
         assertEquals(GameContainerNaming.LEGACY_SHARED_ID, GameContainerNaming.containerIdFor("/games/...exe"))
     }
 
-    @Test fun slugIs filesystemSafeAndCapped() {
+    @Test fun slugIsFilesystemSafeAndCapped() {
         val id = GameContainerNaming.containerIdFor("/g/" + "x".repeat(200) + ".exe")
-        assertTrue("id too long: ${'$'}{id.length}", id.length <= 48)
+        assertTrue("id too long: ${id.length}", id.length <= 48)
         assertTrue("unsafe chars in id: $id", id.matches(Regex("[a-z0-9._-]+")))
         val weird = GameContainerNaming.containerIdFor("/g/Wéird!!Name (GOTY).exe")
         assertTrue("unsafe chars in id: $weird", weird.matches(Regex("[a-z0-9._-]+")))
-        assertFalse("legacy id must differ from derived ids", weird == GameContainerNaming.containerIdFor("/g/weird.exe").let { false })
+        // The legacy shared id must differ from ordinary derived ids (no collision).
+        val plainDerived = GameContainerNaming.containerIdFor("/g/legacy.exe")
+        assertFalse("legacy id must differ from derived ids", plainDerived == GameContainerNaming.LEGACY_SHARED_ID)
     }
 
     @Test fun containerDirFollowsContainerManagerLayout() {
