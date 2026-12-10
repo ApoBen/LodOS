@@ -130,15 +130,17 @@ class ProbeActivity : Activity() {
         if (started) return
         started = true
         val mode = intent?.getStringExtra("probe") ?: intent?.getStringExtra("action") ?: "default"
-        if (mode == "rootfs") {
+        val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+        // T470: rootfs mode takes a tarball path from the intent and skips SHA-256 verification; debug builds only.
+        if (mode == "rootfs" && debuggable) {
             val tarball = intent?.getStringExtra("tarball") ?: DEFAULT_TARBALL
             val rootfsName = intent?.getStringExtra("rootfs") ?: "rootfs"
             Thread({ runRootfsProbe(tarball, rootfsName) }, "lodos-rfs-probe").start()
-        } else if (mode == "desktop-packages" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        } else if (mode == "desktop-packages" && debuggable) {
             Thread({ installDesktopPackages() }, "lodos-desktop-packages").start()
-        } else if (mode == "desktop-apps" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        } else if (mode == "desktop-apps" && debuggable) {
             Thread({ installDesktopApps() }, "lodos-desktop-apps").start()
-        } else if ((mode == "clip-set" || mode == "clip-get") && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        } else if ((mode == "clip-set" || mode == "clip-get") && debuggable) {
             // T500 test harness: set/read the Android primary clip (text) while this activity is in front
             Thread({
                 Thread.sleep(1500)
@@ -150,7 +152,7 @@ class ProbeActivity : Activity() {
                     log("CLIP_GET=" + cm.primaryClip?.getItemAt(0)?.text)
                 }
             }, "lodos-clip-probe").start()
-        } else if (mode == "gnome-shell-pkgs" && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+        } else if (mode == "gnome-shell-pkgs" && debuggable) {
             Thread({ installGnomeShellPackages() }, "lodos-gnome-shell-pkgs").start()
         } else {
             Thread({ runProbe() }, "lodos-probe").start()

@@ -264,9 +264,9 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         // Register debug IME commit receiver (only in DEBUG builds) after surface is set
         if (BuildConfig.DEBUG) {
             val filter = IntentFilter("org.lodos.DEBUG_IME_COMMIT")
-            // API 33+ requires an explicit export flag; exported so `adb shell am broadcast` reaches it (debug only)
+            // T470: not exported; `adb shell am broadcast` (shell uid) still reaches a non-exported receiver.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(debugImeCommitReceiver, filter, Context.RECEIVER_EXPORTED)
+                registerReceiver(debugImeCommitReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
                 registerReceiver(debugImeCommitReceiver, filter)
             }

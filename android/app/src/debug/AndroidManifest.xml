@@ -2,10 +2,11 @@
 <!-- Copyright (C) 2026 LodOS contributors -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- T103 device harness: allow adb shell to invoke the real Start action. -->
+    <!-- T103 device harness: allow adb shell to invoke the real Start action. T470: DUMP guard (shell/system only). -->
     <application>
-        <activity android:name=".WineLauncherActivity" android:exported="true" />
+        <activity android:name=".WineLauncherActivity" android:exported="true" android:permission="android.permission.DUMP" />
         <service android:name=".session.GuestSessionService" android:exported="true"
+            android:permission="android.permission.DUMP"
             tools:replace="android:exported" />
         <!-- T599 adb debug command interface; debug builds only, DUMP permission guard. -->
         <receiver android:name=".debug.DebugCommandReceiver"

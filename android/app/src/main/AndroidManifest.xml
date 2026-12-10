@@ -29,9 +29,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".terminal.TerminalActivity" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" android:exported="true" android:icon="@mipmap/ic_terminal" android:label="Linux Terminal" android:windowSoftInputMode="adjustResize" />
+        <!-- T470: exported for adb `am start`; DUMP is held by shell/system only, so normal apps cannot launch it. -->
+        <activity android:name=".terminal.TerminalActivity" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" android:exported="true" android:permission="android.permission.DUMP" android:icon="@mipmap/ic_terminal" android:label="Linux Terminal" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".onboarding.OnboardingActivity" android:exported="false" />
-        <activity android:name=".setup.SetupActivity" android:exported="true" />
+        <activity android:name=".setup.SetupActivity" android:exported="true" android:permission="android.permission.DUMP" />
         <activity
             android:name=".settings.SettingsActivity"
             android:exported="false" />
@@ -44,11 +45,12 @@
             android:name=".launcher.GameSettingsActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="false" />
-        <activity android:name=".GameActivity" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" android:exported="true" android:launchMode="singleTask" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity android:name=".GameActivity" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" android:exported="true" android:permission="android.permission.DUMP" android:launchMode="singleTask" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <activity
             android:name=".BlackActivity"
             android:taskAffinity="org.lodos.app.keeper"
             android:exported="true"
+            android:permission="android.permission.DUMP"
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
@@ -56,12 +58,14 @@
             android:name=".ProbeActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="true"
+            android:permission="android.permission.DUMP"
             android:excludeFromRecents="true"
             android:noHistory="true" />
         <activity
             android:name=".DisplayActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize"
             android:exported="true"
+            android:permission="android.permission.DUMP"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
             android:launchMode="singleTask" />
         <!-- T040: read-only FileProvider for bug report zips -->
@@ -70,10 +74,11 @@
             android:authorities="${applicationId}.bugreport"
             android:exported="false"
             android:grantUriPermissions="true" />
-        <!-- T048: guest session (proot -> /sbin/lodos-init PID1) -->
+        <!-- T048: guest session (proot -> /sbin/lodos-init PID1). T470: exported for adb start-foreground-service; DUMP guard. -->
         <service
             android:name=".session.GuestSessionService"
-            android:exported="false"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
@@ -83,6 +88,7 @@
         <activity
             android:name=".steam.SteamLoginActivity"
             android:exported="true"
+            android:permission="android.permission.DUMP"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
     </application>

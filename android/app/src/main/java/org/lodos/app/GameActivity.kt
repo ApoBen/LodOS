@@ -237,7 +237,12 @@ class GameActivity : ComponentActivity() {
         val exePath = intent.getStringExtra(GameLaunchContract.EXTRA_EXE)
         val extraArgs = intent.getStringArrayExtra(GameLaunchContract.EXTRA_ARGS)?.toList().orEmpty()
         val gameName = intent.getStringExtra(GameLaunchContract.EXTRA_NAME)?.takeIf { it.isNotBlank() } ?: "Hades"
-        val extraEnv = intent.getBundleExtra(GameLaunchContract.EXTRA_ENV)
+        // T470: intent-supplied env is filtered so a non-shell caller cannot inject LD_PRELOAD/PATH/
+        // WINEDLLOVERRIDES etc. LodOS/wine/dxvk/box64 tuning keys survive; explicit puts below still win.
+        val extraEnv = intent.getBundleExtra(GameLaunchContract.EXTRA_ENV)?.let { bundle ->
+            val raw = bundle.keySet().associateWith { bundle.getString(it) }
+            org.lodos.app.game.GameLaunchEnv.sanitize(raw).toBundle()
+        }
         steamAppId = intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0)
         currentExePath = exePath
         currentGameName = gameName

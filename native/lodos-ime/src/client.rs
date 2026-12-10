@@ -145,4 +145,44 @@ mod tests {
             assert_eq!(socket_path(), PathBuf::from(DEFAULT_SOCK));
         }
     }
+
+    #[test]
+    fn client_send() {
+        let dir = unique_dir();
+        let sock = dir.join("ime.sock");
+        let listener = UnixListener::bind(&sock).unwrap();
+
+        let server = thread::spawn(move || {
+            let (mut conn, _) = listener.accept().unwrap();
+            conn.set_read_timeout(Some(std::time::Duration::from_secs(1)))
+                .unwrap();
+            let mut buf = String::new();
+            conn.read_to_string(&mut buf).unwrap();
+            assert!(buf.starts_with("show ") || buf.starts_with("hide"));
+        });
+
+        let (client, rx) = Client::connect(&sock).unwrap();
+        let _ = rx.recv().unwrap(); // drain the Hello
+        client.send(&GuestMsg::Show(Purpose::Normal)).unwrap();
+        client.send(&GuestMsg::Hide).unwrap();
+        drop(rx); // close channel so server thread exits
+
+        server.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn act_line_simple() {
+        assert_eq!(act_line(&AppMsg::Hello(0)), "ACT hello 0");
+        assert_eq!(act_line(&AppMsg::Commit("".to_owned())), "ACT commit ");
+    }
+
+    #[test]
+    fn encode_app_roundtrip() {
+        // Test encode_app is pure (no network/device access)
+        let msg = AppMsg::Hello(42);
+        let encoded = encode_app(&msg);
+        assert!(encoded.starts_with("hello "));
+        assert!(!encoded.ends_with("\n"));
+    }
 }
