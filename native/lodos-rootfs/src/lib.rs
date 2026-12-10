@@ -695,6 +695,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::error::Error as _;
     use flate2::write::GzEncoder;
     use flate2::Compression;
     use std::ffi::OsString;
@@ -865,5 +866,92 @@ mod tests {
         );
         // Short magic that resembles gzip start but is truncated still falls through.
         assert!(detect_format(&[0x1f], Path::new("x.bin")).is_err());
+    }
+
+    // ---- pure helpers ----
+
+    #[test]
+    fn extract_summary_display_formats_all_fields() {
+        let s = ExtractSummary {
+            files: 3,
+            dirs: 2,
+            symlinks: 1,
+            hardlinks: 0,
+            skipped_dev: 4,
+            ms: 56,
+        };
+        assert_eq!(
+            s.to_string(),
+            "files=3 dirs=2 symlinks=1 hardlinks=0 skipped_dev=4 ms=56"
+        );
+        assert_eq!(ExtractSummary::default(), ExtractSummary {
+            files: 0,
+            dirs: 0,
+            symlinks: 0,
+            hardlinks: 0,
+            skipped_dev: 0,
+            ms: 0,
+        });
+    }
+
+    #[test]
+    fn extract_error_display_and_source() {
+        let e = ExtractError::UnsupportedFormat("x.tar".into());
+        assert_eq!(e.to_string(), "unsupported archive format: x.tar");
+        assert!(e.source().is_none());
+
+        let io_err = ExtractError::from(io::Error::new(io::ErrorKind::NotFound, "missing"));
+        assert_eq!(io_err.to_string(), "I/O error: missing");
+        assert!(io_err.source().is_some());
+
+        let pt = ExtractError::PathTraversal("../evil".into());
+        assert!(pt.to_string().contains("path traversal rejected"));
+        let hl = ExtractError::InvalidHardlink("bad".into());
+        assert!(hl.to_string().contains("invalid hardlink"));
+        let ie = ExtractError::InvalidEntry("trunc".into());
+        assert!(ie.to_string().contains("invalid tar entry"));
+    }
+
+    #[test]
+    fn progress_reader_reports_initial_and_total() {
+        // Empty input: new() reports (0, total), finish() stays quiet.
+        let got = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let g2 = std::sync::Arc::clone(&got);
+        let mut pr = ProgressReader::new(&[][..], 999u64, move |done, total| {
+            g2.lock().unwrap().push((done, total));
+        });
+        pr.finish();
+        assert_eq!(*got.lock().unwrap(), vec![(0, 999)]);
+
+        // Exact-total input: reads past last step boundary, finish() is a no-op.
+        let g3 = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let data = vec![7u8; PROGRESS_STEP_BYTES as usize];
+        let mut pr = ProgressReader::new(data.as_slice(), PROGRESS_STEP_BYTES, {
+            let g3 = std::sync::Arc::clone(&g3);
+            move |d, t| {
+                g3.lock().unwrap().push((d, t));
+            }
+        });
+        let mut sink = Vec::new();
+        pr.read_to_end(&mut sink).unwrap();
+        assert_eq!(sink.len(), PROGRESS_STEP_BYTES as usize);
+        pr.finish();
+        let reports = g3.lock().unwrap();
+        assert_eq!(reports.first().copied(), Some((0, PROGRESS_STEP_BYTES)));
+        assert_eq!(reports.last().copied(), Some((PROGRESS_STEP_BYTES, PROGRESS_STEP_BYTES)));
+    }
+
+    #[test]
+    fn sanitize_rel_path_collapses_redundant_components() {
+        // Leading "./" and inner "." vanish; only Normal components remain.
+        assert_eq!(
+            sanitize_rel_path(Path::new("./usr/./bin/./ls")).unwrap(),
+            Path::new("usr/bin/ls")
+        );
+        // Deeply nested normal path round-trips unchanged.
+        assert_eq!(
+            sanitize_rel_path(Path::new("a/b/c/d/e.txt")).unwrap(),
+            Path::new("a/b/c/d/e.txt")
+        );
     }
 }
