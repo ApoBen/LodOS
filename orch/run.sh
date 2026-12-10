@@ -95,7 +95,7 @@ grok_limited(){ [ -f "$O/GROK_OFF" ] || [ ! -x "$GROK" ] || { [ -f "$S/grok_limi
 # local implementer (ollama via codex --oss): only cheap, non-GPU/non-device tasks; never the last attempt. touch orch/LOCAL_OFF to disable
 # backend: llama.cpp server (user unit llama-coder.service, port 8089, MoE experts partly on CPU; ~1.4x ollama), started on demand, stopped after
 LOCAL_MODEL=${LOCAL_MODEL:-qwen4-lodos}   # user 12-08: Qwen4-35B-A3B via llama-qwen4.service + Claude Code (claudex profile claude_qwen)
-local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && [ ! -s "$S/qwen_busy" ] && [ -f "$HOME/models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" ] && [ -x "$HOME/development/llama.cpp/build/bin/llama-server" ]; }
+local_ok(){ [ ! -f "$O/LOCAL_OFF" ] && [ ! -s "$S/qwen_busy" ] && [ ! -f "$S/qwen_chat" ] && [ -f "$HOME/models/qwen4/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf" ] && [ -x "$HOME/development/llama.cpp/build/bin/llama-server" ]; }
 local_up(){ systemctl --user start llama-qwen4; local i; for i in $(seq 90); do curl -s -m 2 127.0.0.1:8089/health | grep -q ok && return 0; sleep 2; done; return 1; }
 local_eligible(){ local f=$1 m a; m=$(field "$f" model); a=$(field "$f" accept)
   [ "$(field "$f" needs_emulator)" = yes ] && { [ "$(field "$f" local)" != no ]; return; }   # user 12-10: emulator is not the real phone -> any model ok
@@ -248,7 +248,7 @@ $prev"
     for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex" "$HOME/.claude" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
     ( cd "$R" && timeout 4h $BW "$O/claudex-run.sh" claude_qwen -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
        --append-system-prompt "$(cat "$O/qwen-prompt.md")" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
-    local qrc=$?; rm -f "$S/qwen_busy"; systemctl --user stop llama-qwen4   # user 12-08: free RAM/CPU when idle
+    local qrc=$?; rm -f "$S/qwen_busy"; [ -f "$S/qwen_chat" ] || systemctl --user stop llama-qwen4   # user 12-08: free RAM/CPU when idle
     log "QWEN $id a$att finished rc=$qrc"
   elif agy_limited && codex_limited && zai_ok; then
     # z.ai GLM (free flash model) via claudex profile, Claude Code harness; 1 lane at a time; bwrap like opencode
