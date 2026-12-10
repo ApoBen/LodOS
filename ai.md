@@ -511,6 +511,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 03:25 coord: runner had been stopped 01:06 (external systemctl stop); cleared stale running/ lane files, HAIKU_OFF removed (user: Haiku phone tasks till morning), lodos started. Night mix active (cap 0.56, pace off till 09:00).
 - 12-10 01:10 review(headless): done ok T555,T563-T568 (accept PASS; T555 header-comment diff only). T089 blocked kept (superseded T096/T097). Queued T573-T575 cargo fmt (PC free, local) -> no-phone todo=6. T572 impl haiku->codex (HAIKU_OFF; user bug first). Accept T573-75 fail pre-fix (expected).
 - 12-09 21:35 coord: USER: orch/HAIKU_OFF set (Haiku implementer paused, running ones finish); restart ONLY when user says. Night mix config (haiku_7d_cap etc.) kept for then. FH4 download: user does it at school.
 - 12-09 21:15 coord: USER NIGHT MIX: Haiku = phone tasks (T483,T500,T506-T509,T562 impl->haiku; serial via phone res), qwen/free = PC tasks in parallel. Budget: user gives 30% weekly -> state/haiku_7d_cap=0.56 (usage was 26%; run.sh h7cap() reads it), haiku_pace_until=12-10 09:00, 5h cap 0.85 unchanged, NO Opus. USER DELEGATED NIGHT APPROVAL to coord/reviewer: phone task may be marked done on accept PASS + screenshot/log evidence; tag NOTES "night-approved, user re-verify". Context: scripts/logcat-errors.sh + GEMINI.md CONTEXT BUDGET rule. T469 NOT included (user does it with coord).
