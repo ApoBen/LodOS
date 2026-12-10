@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 LodOS contributors
 # Push vkprobe to phone, run, pull JSON to docs/research/mali-g720-vk.json
+# Usage: tools/vkprobe/run.sh (no args; serial via $ADB_SERIAL or $ANDROID_SERIAL)
+# Needs: phone (adb) + built vkprobe (run build.sh first)
 set -e
 cd "$(dirname "$0")"
 . ../../orch/env.sh
