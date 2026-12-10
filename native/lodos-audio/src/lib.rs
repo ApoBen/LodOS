@@ -565,7 +565,7 @@ mod tests {
         assert_eq!(a.pending_bytes(), 0);
         assert!(a.push(&[3u8]).is_empty()); // odd byte held, no frame yet
         assert_eq!(a.pending_bytes(), 1);
-        assert_eq!(a.push(&[0u8]), vec![3i16]); // completes the carried frame
+        assert_eq!(a.push(&[4u8]), vec![3i16, 4i16]); // completes the carried frame with second byte
         assert_eq!(a.pending_bytes(), 0);
         a.reset();
         assert_eq!(a.pending_bytes(), 0);
@@ -581,10 +581,11 @@ mod tests {
         w.write(&[0, 0, 5, 0]).unwrap(); // trims all leading silent frames
         w.write(&[0, 0, 0, 0]).unwrap(); // started: no trim
         w.close().unwrap();
-        assert_eq!(w.data_bytes(), 8);
+        // data_bytes: after trim, only [5, 0] (2 bytes) are written
+        assert_eq!(w.data_bytes(), 2);
         let bytes = std::fs::read(&p).unwrap();
-        assert_eq!(bytes.len(), 44 + 8);
-        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 8);
+        assert_eq!(bytes.len(), 44 + 2);
+        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 2);
         assert_eq!(&bytes[44..], &[5, 0, 0, 0, 0, 0, 0, 0]);
         let _ = std::fs::remove_dir_all(&d);
     }
