@@ -572,6 +572,62 @@ mod tests {
     }
 
     #[test]
+    fn wav_backend_new_starts_empty_and_unopened() {
+        let d = test_dir("wav-new");
+        let p = d.join("fresh.wav");
+        let w = WavBackend::new(&p);
+        assert_eq!(w.data_bytes(), 0); // no file created by new()
+        assert!(!p.exists());
+        // trim_leading_silence() builder is chainable and defaults to off
+        let on = w.trim_leading_silence(true).trim_leading_silence(false);
+        assert_eq!(on.data_bytes(), 0);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn wav_backend_data_bytes_tracks_writes_only_after_open() {
+        let d = test_dir("wav-dbytes");
+        let mut w = WavBackend::new(d.join("d.wav"));
+        w.write(&[1, 2, 3, 4]).unwrap_err();
+        assert_eq!(w.data_bytes(), 0); // failed write counts nothing
+        w.open(48000, 2).unwrap();
+        w.write(&[1, 2]).unwrap();
+        assert_eq!(w.data_bytes(), 4);
+        w.write(&[]).unwrap();
+        assert_eq!(w.data_bytes(), 4); // empty write adds nothing
+        w.write(&[0, 0, 0, 0, 0, 0]).unwrap();
+        assert_eq!(w.data_bytes(), 16);
+        w.close().unwrap();
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn frame_assembler_reset_drops_pending_bytes() {
+        let mut a = FrameAssembler::new(2);
+        a.push(&[1, 0, 2, 0, 3, 4]);
+        assert_eq!(a.pending_bytes(), 2); // trailing partial frame
+        a.reset();
+        assert_eq!(a.pending_bytes(), 0);
+        // reset discards carried bytes: next whole frame starts fresh
+        assert_eq!(a.push(&[5, 0, 6, 0]), vec![5, 6]);
+        assert_eq!(a.pending_bytes(), 0);
+    }
+
+    #[test]
+    fn frame_assembler_push_beyond_one_frame_returns_all() {
+        let mut a = FrameAssembler::new(1); // 2-byte frames
+        // 3 frames + 1 byte in a single push
+        assert_eq!(a.push(&[1, 0, 2, 0, 3, 0, 4]), vec![1, 2, 3]);
+        assert_eq!(a.pending_bytes(), 1);
+        // large push: 5 mono frames (10 bytes) in a single call
+        let mut a2 = FrameAssembler::new(1);
+        let buf: Vec<u8> = (0..5i16).flat_map(|i| i.to_le_bytes()).collect();
+        assert_eq!(buf.len(), 10); // 5 whole 2-byte frames
+        assert_eq!(a2.push(&buf), vec![0, 1, 2, 3, 4]);
+        assert_eq!(a2.pending_bytes(), 0);
+    }
+
+    #[test]
     fn wav_backend_header_patched_on_disk_and_started_survives() {
         let d = test_dir("wav-patch");
         let p = d.join("p.wav");
