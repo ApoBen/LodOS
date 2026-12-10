@@ -521,6 +521,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 11:05 coord: T572 DONE by Opus a4 (watchdog job cancelled; unsolicited TryAnotherCM ignored; QR poll restarts after CM drop). Verified 3 min on emulator: 0 code-initiated disconnects; CM still drops the unauthenticated socket every ~65 s (server side, "Disconnect called: false"), app reconnects in ~2 s and restarts QR poll -> QR login must complete within ~60 s window. Next: user QR login (T598) when user asks.
 - 12-10 10:35 coord: USER: hand T572 to Opus -> state/opus_task=T572 (Opus lead, delegates to sonnet/haiku; soft caps 5h 0.90 / weekly 0.56), T572 max 3->5. Current Haiku a2 continues; next attempt = Opus. Live: TryAnotherCM loop still present 10:31:48.
 - 12-10 09:57 coord: sent timed QR (right after reconnect) - login still impossible: each cycle `Logged onto Steam: TryAnotherCM` -> app disconnects -> next CM (all Asian). Hint appended to T572 (logon sent while auth pending / cellID/server-list).
 - 12-10 09:50 coord: T572 kept routing to router/gemini (quota restarts): haiku_ok false because haiku_pace_until expired 09:00 and weekly pacing allowance (~0.20) < usage 0.31. Set state/haiku_pace_off=T572 (per-task bypass, still under 0.56 cap) so next attempt uses Haiku.
