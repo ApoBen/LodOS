@@ -135,6 +135,9 @@ P5 generalize + github + CI
 [x] T576 HEAD build fix: restore 101 files deleted by 51a2a108 (codex, gradle, deps none) -> unblocks Steam phone tasks
 [ ] T572 Steam login/profile+logout (user bug) requeued deps T576 (impl haiku, user 12-10 PRIORITY); T469 deps T460,T576 max14; T483/T500/T506 requeued deps T576
 [ ] T597 android JVM unit tests green after T576 restore (codex, gradle, no phone); gates T469/T506/T572 (deps +T597)
+[ ] T600 shellcheck -S warning clean: 13 scripts/tools files (free, PC, local)
+[ ] T601 guest/sudo/sudo unit tests (free, PC, local)
+[ ] T602 lodos-audio-relay main.rs +3 unit tests (free, PC, local)
 [x] T577 shellcheck -S warning batch A (6 pc/fetch/build scripts, free local); [x] T578 batch B (7 scripts, free local). Remaining shellcheck warnings = phone-*.sh (13) -> later after phone tasks
 [x] T000 orchestration (claude, 2026-11-26)
 [x] T001 toolchain: ndk r30 (30.0.16248370), cmake 4.1.2, orch/env.sh
@@ -518,6 +521,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-10 review(headless): done ok T583,T584,T589,T590,T594 (accept PASS; docs/test files spot-checked). T572 doing (haiku). Queue: no-phone todo=T595,T596,T599 runnable (T597 gated on T598 user). Checks clean: patch-docs, doc-links(435), strings, clippy(all native crates), no shellcheck errors. Added T600-T602 (only real gaps found; T601-style py tests already exist for other scripts). T089 blocked kept.
 - 12-10 09:15 coord: T572 accept hardened: old ROOT_CAUSE/FIX (offline display) would pass without fixing the CM disconnect loop -> added 75 s emulator runtime check (Connected, 0 "Disconnect called: true", no CancellationException).
 - 12-10 09:10 coord: emulator Steam login fails (user scanned QR + typed password -> "invalid"): logcat shows CM WebSocket connect then immediate code-initiated disconnect + reconnect loop -> auth session cancelled. Findings appended to T572, T572 ungated (no T598 dep) to fix it now; T597 still waits for login (T598).
 - 12-10 08:55 coord: USER: drive/debug LodOS via adb, not UI taps -> T599 debug-only DebugCommandReceiver (action org.lodos.app.DEBUG, DUMP-permission guarded; cmds state/open/steam-install/launch), emulator, haiku. Emulator findings: SetupActivity rootfs download fails on emulator (manifest URL placeholder?), Steam login screen brand says "GameNative" (should be LodOS). Steam QR sent to user (T598 pending).
