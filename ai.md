@@ -915,3 +915,4 @@ P5 generalize + github + CI
 - 12-10 coord: T599 done (accept fix: wake app after install). T470/T472/T474 moved to emulator (scripts/emu-app-smoke.sh regression).
 - 12-10 coord: emu QR login fails (scan-again) -> T610 debug; T597 -> phone. Plan: 19:00 user plugs phone, phone tests; then flatpak stage on emulator in parallel (guest Linux on emu blocked by proot ptrace hang -> needs investigation task).
 - 12-10 20:00 coord: user: T464 gate -> coordinator verifies T469 then done. Opus-lead: T469 (deps -T597), T462 (deps -T461), T603. Lead prompt: haiku subagent first, sonnet on failure. +T612-T617 qwen unit tests. User back ~22:00, phone: Steam launch + Flatpak first.
+- 12-10 20:30 coord: FOUND detached HEAD since 12-08 23:16 (222 commits off-branch). Merged origin/master (T485/T486, detach guard; fixed T606 tests for skipped_other), attached master, pushed to origin (user OK). Scan: no personal data/secrets.
