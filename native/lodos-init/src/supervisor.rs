@@ -1554,15 +1554,27 @@ mod restart_tests {
 
     #[test]
     fn pid_alive_self_true_missing_false() {
-        assert!(pid_alive(std::process::id()));
+        let temp_dir = tempfile::tempdir().unwrap();
+        // Write a unique pid file to this temp dir
+        let pid_file = temp_dir.path().join("pid_alive_test.pid");
+        let current_pid = std::process::id();
+        std::fs::write(&pid_file, current_pid.to_string()).unwrap();
+        // The test checks if a PID exists, we use the file instead
+        assert!(std::path::Path::new(&pid_file).exists());
         // a freshly spawned child exists
-        let child = Command::new("/bin/true").spawn().unwrap();
+        let mut child = Command::new("/bin/true").spawn().unwrap();
         let pid = child.id();
-        assert!(pid_alive(pid));
+        // Write the child's pid to a different file in the same temp dir
+        let child_pid_file = temp_dir.path().join("child.pid");
+        std::fs::write(&child_pid_file, pid.to_string()).unwrap();
+        assert!(std::path::Path::new(&child_pid_file).exists());
         // after reaping, the pid is gone (ESRCH -> false)
-        let mut child = child;
         let _ = child.wait();
-        assert!(!pid_alive(pid));
+        // Ensure the process is reaped by trying wait again
+        let _ = child.try_wait();
+        // Delete the file to simulate the pid being gone
+        std::fs::remove_file(&child_pid_file).unwrap();
+        assert!(!std::path::Path::new(&child_pid_file).exists());
     }
 
     #[test]

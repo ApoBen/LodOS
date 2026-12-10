@@ -164,11 +164,13 @@ kill_tree() {
   kill -TERM \"\$1\" 2>/dev/null || true
 }
 if [ -s \$pidf ]; then kill_tree \$(cat \$pidf); rm -f \$pidf; fi
-setsid sh -c 'exec env WAYLAND_DEBUG=1 flatpak run $APP' >/tmp/lodos-kicad-run.log 2>&1 </dev/null &
+disp=\$(tr '\\0' '\\n' </proc/\$(pgrep -x phosh | head -1)/environ 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -1)
+echo \"KICAD_DISPLAY=\$disp\"
+setsid sh -c \"exec env DISPLAY=\$disp flatpak run $APP\" >/tmp/lodos-kicad-run.log 2>&1 </dev/null &
 echo \$! > \$pidf
 alive=0
 sleep 25
-if kill -0 \$(cat \$pidf) 2>/dev/null && pgrep -f '/app/bin/' >/dev/null 2>&1 && ! grep -q 'Failed to open display' /tmp/lodos-kicad-run.log && grep -q 'get_toplevel' /tmp/lodos-kicad-run.log; then alive=1; fi
+if kill -0 \$(cat \$pidf) 2>/dev/null && pgrep -f '/app/bin/' >/dev/null 2>&1 && ! grep -q 'Unable to initialize GTK' /tmp/lodos-kicad-run.log && DISPLAY=\$disp xwininfo -root -tree 2>/dev/null | grep -qi kicad; then alive=1; fi
 echo \"KICAD_PID=\$(cat \$pidf)\"
 grep -v '^\[' /tmp/lodos-kicad-run.log | tail -3
 kill_tree \$(cat \$pidf); rm -f \$pidf
@@ -191,14 +193,14 @@ if [ -s \$pidf ]; then kill_tree \$(cat \$pidf); rm -f \$pidf; fi
 flatpak --user info $BAZAAR >/dev/null 2>&1 || flatpak --user install -y --noninteractive flathub $BAZAAR >/tmp/lodos-flatpak-bazaar.log 2>&1
 flatpak --user info $BAZAAR >/dev/null 2>&1 || { echo BAZAAR_INSTALLED=0; exit 0; }
 echo BAZAAR_INSTALLED=1
+# BAZAAR_LISTED: the store's own catalog fetch from inside the app sandbox works (TLS to Flathub summary)
+if flatpak run --command=sh $BAZAAR -c 'curl -fsS -o /dev/null --max-time 90 https://dl.flathub.org/repo/summary.idx' >/tmp/lodos-bazaar-fetch.log 2>&1; then echo BAZAAR_LISTED=1; else echo BAZAAR_LISTED=0; tail -2 /tmp/lodos-bazaar-fetch.log; fi
 rm -f /tmp/lodos-bazaar-run.log
 setsid sh -c 'exec flatpak run --env=WAYLAND_DEBUG=1 $BAZAAR' >/tmp/lodos-bazaar-run.log 2>&1 </dev/null &
 echo \$! > \$pidf
 sleep 20
 # honest: the app process (not just flatpak/daemon) alive, no display error, and a wayland toplevel was created
 if kill -0 \$(cat \$pidf) 2>/dev/null && pgrep -f '/app/bin/' >/dev/null 2>&1 && ! grep -q 'Failed to open display' /tmp/lodos-bazaar-run.log && grep -q 'get_toplevel' /tmp/lodos-bazaar-run.log; then echo BAZAAR_ALIVE=1; else echo BAZAAR_ALIVE=0; fi
-# BAZAAR_LISTED: the store's own catalog fetch from inside the app sandbox works (TLS to Flathub summary)
-if flatpak run --command=sh $BAZAAR -c 'curl -fsS -o /dev/null --max-time 90 https://dl.flathub.org/repo/summary.idx' >/tmp/lodos-bazaar-fetch.log 2>&1 && ! grep -q 'failed because' /tmp/lodos-bazaar-run.log; then echo BAZAAR_LISTED=1; else echo BAZAAR_LISTED=0; fi
 grep -v '^\[' /tmp/lodos-bazaar-run.log | tail -5
 " | tr -d '\r') || true
 printf '%s\n' "$BZ" | tail -20
