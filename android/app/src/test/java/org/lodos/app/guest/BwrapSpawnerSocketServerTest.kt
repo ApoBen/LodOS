@@ -126,4 +126,9 @@ class BwrapSpawnerSocketServerTest {
         } catch (_: IllegalArgumentException) {
         }
     }
+
+    @Test fun flatpakWaylandSocketTargetsSessionSocket() {
+        assertEquals("/run/lodos/wayland-0", BwrapSpawnerSocketServer.socketLinkTarget("/run/flatpak/wayland-0", "/run/lodos/.flatpak/wl/x"))
+        assertEquals("/run/lodos/.dbus-proxy/p", BwrapSpawnerSocketServer.socketLinkTarget("/run/flatpak/bus", "/run/lodos/.dbus-proxy/p"))
+    }
 }

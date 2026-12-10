@@ -156,10 +156,8 @@ if [ -s \$pidf ]; then kill_tree \$(cat \$pidf); rm -f \$pidf; fi
 setsid sh -c 'exec flatpak run $APP' >/tmp/lodos-flatpak-gui.log 2>&1 </dev/null &
 echo \$! > \$pidf
 alive=0
-for i in \$(seq 1 10); do
-  sleep 2
-  if kill -0 \$(cat \$pidf) 2>/dev/null && pgrep -f '/app/bin/' >/dev/null 2>&1; then alive=1; break; fi
-done
+sleep 15
+if kill -0 \$(cat \$pidf) 2>/dev/null && pgrep -f '/app/bin/' >/dev/null 2>&1 && ! grep -q 'Failed to open display' /tmp/lodos-flatpak-gui.log; then alive=1; fi
 echo \"FLATPAK_GUI_PID=\$(cat \$pidf)\"
 tail -5 /tmp/lodos-flatpak-gui.log
 kill_tree \$(cat \$pidf); rm -f \$pidf
@@ -182,11 +180,12 @@ if [ -s \$pidf ]; then kill_tree \$(cat \$pidf); rm -f \$pidf; fi
 flatpak --user info $BAZAAR >/dev/null 2>&1 || flatpak --user install -y --noninteractive flathub $BAZAAR >/tmp/lodos-flatpak-bazaar.log 2>&1
 flatpak --user info $BAZAAR >/dev/null 2>&1 || { echo BAZAAR_INSTALLED=0; exit 0; }
 echo BAZAAR_INSTALLED=1
-setsid sh -c 'exec flatpak run $BAZAAR' >/tmp/lodos-bazaar-run.log 2>&1 </dev/null &
+setsid sh -c 'exec flatpak run --env=WAYLAND_DEBUG=1 $BAZAAR' >/tmp/lodos-bazaar-run.log 2>&1 </dev/null &
 echo \$! > \$pidf
 sleep 20
-if kill -0 \$(cat \$pidf) 2>/dev/null; then echo BAZAAR_ALIVE=1; else echo BAZAAR_ALIVE=0; fi
-tail -5 /tmp/lodos-bazaar-run.log
+# honest: the app process (not just flatpak/daemon) alive, no display error, and a wayland toplevel was created
+if kill -0 \$(cat \$pidf) 2>/dev/null && pgrep -f '/app/bin/' >/dev/null 2>&1 && ! grep -q 'Failed to open display' /tmp/lodos-bazaar-run.log && grep -q 'get_toplevel' /tmp/lodos-bazaar-run.log; then echo BAZAAR_ALIVE=1; else echo BAZAAR_ALIVE=0; fi
+grep -v '^\[' /tmp/lodos-bazaar-run.log | tail -5
 " | tr -d '\r') || true
 printf '%s\n' "$BZ" | tail -20
 mkdir -p docs/screens docs/research

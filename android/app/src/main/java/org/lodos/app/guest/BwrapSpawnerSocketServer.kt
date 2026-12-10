@@ -84,7 +84,9 @@ class BwrapSpawnerSocketServer(
                             val link = Paths.get(map.rootfsPath(dest))
                             link.parent?.let { Files.createDirectories(it) }
                             Files.deleteIfExists(link)
-                            Files.createSymbolicLink(link, Paths.get(src))
+                            // flatpak's wayland-security-context socket is never serviced by our compositor (connect
+                            // succeeds, no reply -> "Failed to open display"): point at the session's own socket instead
+                            Files.createSymbolicLink(link, Paths.get(socketLinkTarget(dest, src)))
                             continue
                         }
                         if (File(hostSrc).canonicalPath == File(map.host(dest)).canonicalPath) continue
@@ -144,6 +146,9 @@ class BwrapSpawnerSocketServer(
                 workDir = req.cwd,
             ).copy(runner = GuestRunner.TAWCROOT)
         }
+
+        internal fun socketLinkTarget(dest: String, src: String) =
+            if (dest == "/run/flatpak/wayland-0") "${GuestLaunch.GUEST_RUN}/wayland-0" else src
 
         private fun chmod(path: String, mode: Int) {
             val all = PosixFilePermission.values() // OWNER_READ .. OTHERS_EXECUTE, high bit first
