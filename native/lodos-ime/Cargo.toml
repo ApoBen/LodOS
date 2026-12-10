@@ -19,6 +19,13 @@ path = "src/main.rs"
 default = []
 # Wayland input-method-v2 binding (needs wayland client libs at runtime).
 wl = ["dep:wayland-client", "dep:wayland-protocols", "dep:wayland-protocols-misc", "dep:libc"]
+# Always build the wl binding so its pure logic (src/im.rs) stays unit-testable
+# by the default `cargo test`; runtime needs are unchanged.
+[dev-dependencies]
+wayland-client = { version = "0.31" }
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+libc = { version = "0.2" }
 
 [dependencies]
 base64 = "0.22"

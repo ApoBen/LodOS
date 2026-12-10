@@ -330,3 +330,130 @@ pub fn run(client: &Client, rx: Receiver<AppMsg>) -> Result<(), Box<dyn Error>> 
         std::thread::sleep(Duration::from_millis(1));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // done-buffering: pending state applies only on `done`, serial counts.
+
+    #[test]
+    fn done_with_no_pending_only_bumps_serial() {
+        let mut st = State::default();
+        st.on_done();
+        assert_eq!(st.serial, 1);
+        assert!(!st.active);
+        assert!(st.out.is_empty());
+        st.on_done();
+        assert_eq!(st.serial, 2);
+    }
+
+    #[test]
+    fn activate_done_shows_normal_and_emits_surrounding() {
+        let mut st = State::default();
+        st.pend_active = Some(true);
+        st.pend_surrounding = Some(("ab".into(), 1, 0));
+        st.on_done();
+        assert!(st.active);
+        assert_eq!(st.out, vec![
+            GuestMsg::Show(Purpose::Normal),
+            GuestMsg::Surrounding("ab".into(), 1, 0),
+        ]);
+    }
+
+    #[test]
+    fn deactivate_done_hides_only_once() {
+        let mut st = State::default();
+        st.pend_active = Some(true);
+        st.on_done();
+        st.pend_active = Some(false);
+        st.on_done();
+        st.on_done(); // extra done: already hidden, no second Hide
+        assert!(!st.active);
+        assert_eq!(st.out, vec![GuestMsg::Show(Purpose::Normal), GuestMsg::Hide]);
+    }
+
+    #[test]
+    fn purpose_change_while_active_re_shows() {
+        let mut st = State::default();
+        st.pend_active = Some(true);
+        st.pend_purpose = Some(Purpose::Email);
+        st.on_done();
+        st.pend_purpose = Some(Purpose::Url);
+        st.on_done();
+        assert_eq!(
+            st.out,
+            vec![GuestMsg::Show(Purpose::Email), GuestMsg::Show(Purpose::Url)]
+        );
+    }
+
+    #[test]
+    fn deactivate_without_prior_show_emits_nothing() {
+        let mut st = State::default();
+        st.pend_active = Some(false);
+        st.on_done();
+        assert!(st.out.is_empty());
+    }
+
+    // purpose_of: wayland content-purpose -> bridge Purpose.
+
+    #[test]
+    fn purpose_of_maps_digits_variants() {
+        let digits = [
+            ContentPurpose::Digits,
+            ContentPurpose::Number,
+            ContentPurpose::Phone,
+            ContentPurpose::Pin,
+        ];
+        for p in digits {
+            assert_eq!(purpose_of(WEnum::Value(p)), Purpose::Digits);
+        }
+    }
+
+    #[test]
+    fn purpose_of_maps_named_and_unknown() {
+        assert_eq!(purpose_of(WEnum::Value(ContentPurpose::Email)), Purpose::Email);
+        assert_eq!(purpose_of(WEnum::Value(ContentPurpose::Url)), Purpose::Url);
+        assert_eq!(purpose_of(WEnum::Value(ContentPurpose::Password)), Purpose::Password);
+        // unmapped and unknown values fall back to Normal
+        assert_eq!(purpose_of(WEnum::Value(ContentPurpose::Normal)), Purpose::Normal);
+        assert_eq!(purpose_of(WEnum::Value(ContentPurpose::Terminal)), Purpose::Normal);
+        assert_eq!(purpose_of(WEnum::Unknown(1000)), Purpose::Normal);
+    }
+
+    // surrounding text: byte offsets -> code point offsets.
+
+    #[test]
+    fn done_surrounding_bytes_to_codepoints() {
+        let mut st = State::default();
+        st.pend_active = Some(true);
+        // 'ğ' is 2 bytes: cursor 3 = cp 2, anchor 0 = cp 0
+        st.pend_surrounding = Some(("ğx".into(), 3, 0));
+        st.on_done();
+        assert_eq!(
+            st.out,
+            vec![GuestMsg::Show(Purpose::Normal), GuestMsg::Surrounding("ğx".into(), 2, 0)]
+        );
+    }
+
+    #[test]
+    fn pending_state_cleared_after_done() {
+        let mut st = State::default();
+        st.pend_active = Some(true);
+        st.pend_purpose = Some(Purpose::Digits);
+        st.pend_surrounding = Some(("t".into(), 1, 1));
+        st.on_done();
+        assert_eq!(st.pend_active, None);
+        assert_eq!(st.pend_purpose, None);
+        assert_eq!(st.pend_surrounding, None);
+        // second done: serial advances, no new Show, but surrounding is kept
+        // and re-emitted while active
+        st.on_done();
+        assert_eq!(st.serial, 2);
+        assert_eq!(st.out, vec![
+            GuestMsg::Show(Purpose::Digits),
+            GuestMsg::Surrounding("t".into(), 1, 1),
+            GuestMsg::Surrounding("t".into(), 1, 1),
+        ]);
+    }
+}

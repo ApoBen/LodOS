@@ -7,5 +7,5 @@ pub mod keys;
 pub mod proto;
 pub mod text;
 
-#[cfg(feature = "wl")]
+#[cfg(any(feature = "wl", test))]
 pub mod im;
