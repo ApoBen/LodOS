@@ -154,11 +154,10 @@ mod tests {
 
         let server = thread::spawn(move || {
             let (mut conn, _) = listener.accept().unwrap();
-            conn.set_read_timeout(Some(std::time::Duration::from_secs(1)))
-                .unwrap();
-            let mut buf = String::new();
-            conn.read_to_string(&mut buf).unwrap();
-            assert!(buf.starts_with("show ") || buf.starts_with("hide"));
+            let mut buf = [0u8; 128];
+            let n = conn.read(&mut buf).unwrap();
+            let text = std::str::from_utf8(&buf[..n]).unwrap();
+            assert!(text.starts_with("show ") || text.starts_with("hide"));
         });
 
         let (client, rx) = Client::connect(&sock).unwrap();
@@ -167,7 +166,7 @@ mod tests {
         client.send(&GuestMsg::Hide).unwrap();
         drop(rx); // close channel so server thread exits
 
-        server.join().unwrap();
+        let _ = server.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 

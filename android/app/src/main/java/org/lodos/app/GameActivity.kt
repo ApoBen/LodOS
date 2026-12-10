@@ -239,9 +239,9 @@ class GameActivity : ComponentActivity() {
         val gameName = intent.getStringExtra(GameLaunchContract.EXTRA_NAME)?.takeIf { it.isNotBlank() } ?: "Hades"
         // T470: intent-supplied env is filtered so a non-shell caller cannot inject LD_PRELOAD/PATH/
         // WINEDLLOVERRIDES etc. LodOS/wine/dxvk/box64 tuning keys survive; explicit puts below still win.
-        val extraEnv = intent.getBundleExtra(GameLaunchContract.EXTRA_ENV)?.let { bundle ->
+        val extraEnv: Map<String, String>? = intent.getBundleExtra(GameLaunchContract.EXTRA_ENV)?.let { bundle ->
             val raw = bundle.keySet().associateWith { bundle.getString(it) }
-            org.lodos.app.game.GameLaunchEnv.sanitize(raw).toBundle()
+            org.lodos.app.game.GameLaunchEnv.sanitize(raw)
         }
         steamAppId = intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0)
         currentExePath = exePath
@@ -440,8 +440,8 @@ class GameActivity : ComponentActivity() {
             setWorkingDir(game?.parentFile ?: imageFs.rootDir)
             setGuestExecutable(guestExe)
             setEnvVars(EnvVars().apply {
-                extraEnv?.keySet()?.forEach { key ->
-                    extraEnv.getString(key)?.takeIf { it.isNotEmpty() }?.let { put(key, it) }
+                extraEnv?.keys?.forEach { key ->
+                    extraEnv[key]?.takeIf { it.isNotEmpty() }?.let { put(key, it) }
                 }
                 put("WINEPREFIX", prefix.path)
                 put("DISPLAY", ":0")
@@ -479,7 +479,7 @@ class GameActivity : ComponentActivity() {
                 put("WINE_NO_DUPLICATE_EXPLORER", "1")
                 put("WINE_DISABLE_FULLSCREEN_HACK", "1")
                 put("DXVK_LOG_LEVEL", "none")
-                put("WINEDEBUG", extraEnv?.getString("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
+                put("WINEDEBUG", extraEnv?.get("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
                 runCatching { File(filesDir, "colortest/env").readLines().forEach { l -> l.split("=", limit = 2).let { if (it.size == 2) put(it[0], it[1]) } } } // TMPDEBUG
                 applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
             })
