@@ -1825,4 +1825,72 @@ mod restart_tests {
             "lodos-phosh.service"
         ));
     }
+
+    #[test]
+    fn active_state_as_str() {
+        assert_eq!(ActiveState::Inactive.as_str(), "inactive");
+        assert_eq!(ActiveState::Activating.as_str(), "activating");
+        assert_eq!(ActiveState::Active.as_str(), "active");
+        assert_eq!(ActiveState::Deactivating.as_str(), "deactivating");
+        assert_eq!(ActiveState::Failed.as_str(), "failed");
+    }
+
+    #[test]
+    fn sub_state_as_str() {
+        assert_eq!(SubState::Dead.as_str(), "dead");
+        assert_eq!(SubState::StartPre.as_str(), "start-pre");
+        assert_eq!(SubState::Start.as_str(), "start");
+        assert_eq!(SubState::AutoRestart.as_str(), "auto-restart");
+        assert_eq!(SubState::Running.as_str(), "running");
+        assert_eq!(SubState::Exited.as_str(), "exited");
+        assert_eq!(SubState::Stop.as_str(), "stop");
+        assert_eq!(SubState::StopSigterm.as_str(), "stop-sigterm");
+        assert_eq!(SubState::StopSigkill.as_str(), "stop-sigkill");
+        assert_eq!(SubState::Failed.as_str(), "failed");
+    }
+
+    #[test]
+    fn unix_now_returns_epoch_seconds() {
+        // unix_now() returns seconds since UNIX_EPOCH; must be nonzero and recent
+        let now = unix_now();
+        assert!(now > 0, "unix_now() returned 0");
+        // sanity: after year 2024 (1704067200) and before 2100
+        assert!(now > 1_704_067_200, "unix_now() too small: {}", now);
+        assert!(now < 4_102_444_800, "unix_now() too large: {}", now);
+    }
+
+    #[test]
+    fn unit_dependencies_ready_requires_active_when_known() {
+        let mut units = BTreeMap::new();
+        units.insert(
+            "dep.service".into(),
+            make_unit("dep.service", &[], &[]),
+        );
+        units.insert(
+            "main.service".into(),
+            make_unit("main.service", &["dep.service"], &[]),
+        );
+        let mut states = BTreeMap::new();
+        states.insert(
+            "dep.service".into(),
+            UnitRuntime {
+                active_state: ActiveState::Inactive,
+                ..Default::default()
+            },
+        );
+        states.insert(
+            "main.service".into(),
+            UnitRuntime {
+                active_state: ActiveState::Inactive,
+                ..Default::default()
+            },
+        );
+        // dep.service is known but not Active -> not ready
+        assert!(!unit_dependencies_ready(&units, &states, "main.service"));
+        // mark dep Active -> ready
+        states.get_mut("dep.service").unwrap().active_state = ActiveState::Active;
+        assert!(unit_dependencies_ready(&units, &states, "main.service"));
+        // unknown unit -> true (vacuously)
+        assert!(unit_dependencies_ready(&units, &states, "unknown.service"));
+    }
 }
