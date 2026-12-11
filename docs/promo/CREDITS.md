@@ -9,3 +9,4 @@
 - Made by: Marek Moravec. Bed model by: Lech Sokolowsk
 - Seen on: https://www.youtube.com/watch?v=Crk5btO4WUw
 Young Serif font (fastfetch logo): Copyright 2023 The Young Serif Project Authors, SIL Open Font License 1.1, https://github.com/noirblancrouge/YoungSerif
+- KiCad board: KiCad demo ecc83-pp_v2 (ECC83 tube preamp), LodOS logo strip added: docs/promo/kicad/ecc83-lodos/
