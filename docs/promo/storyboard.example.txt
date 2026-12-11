@@ -1,0 +1,9 @@
+# clip|start_s|dur_s|caption   (clips from scripts/lodos-screenrecord.sh; TITLE/END = cards). Total ~60 s.
+TITLE|0|4|
+clips/01-boot.mp4|0|8|Open LodOS: a full Debian desktop starts
+clips/02-apps.mp4|0|8|Files, terminal, apt: real Linux apps
+clips/03-flathub.mp4|0|8|Flathub store built in
+clips/04-kicad.mp4|0|8|Pro apps like KiCad run on a phone
+clips/05-steam.mp4|0|14|Your Steam library: Windows games via Wine + FEX + DXVK
+clips/06-gamepad.mp4|0|6|Virtual gamepad, open Mali GPU drivers
+END|0|4|

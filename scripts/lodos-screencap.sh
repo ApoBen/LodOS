@@ -1,48 +1,30 @@
 #!/bin/bash
 # Privacy guard (user 12-07): only capture the phone screen when LodOS is in front, never the user's own Android UI.
 # usage: scripts/lodos-screencap.sh <out.png>   (exit 3 = refused, nothing written)
-# shortcut: heads-up notifications are detected via dumpsys window type 2040 and non-org.lodos visible windows; retry 3x.
+# shortcut: on-screen notifications detected via SystemUI dumpsys (heads-up/pinned/shade expanded) + non-org.lodos windows; waits up to 60 s.
 set -euo pipefail
 out=${1:?usage: $0 <out.png>}
 ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=(-s "$ANDROID_SERIAL")
 
-# Check window dump for heads-up/notification windows and non-org.lodos visible windows
-# Allow system UI (com.android.systemui) and LodOS windows
-check_windows() {
-  local has_forbidden=0
-  # Check for NotificationShade window with actual visible notifications
-  # A NotificationShade without notifications should not block screencap
-  # heads-up popups need IMPORTANCE_HIGH(4)+; importance 3 never peeks over the screen
-  if "${ADB[@]}" shell dumpsys notification 2>/dev/null | grep -qE 'importance=[45]'; then
-    has_forbidden=1
-  fi
-  # Visible windows from non-system, non-LodOS packages
-  # Skip system packages (com.android.systemui, android, etc.) and LodOS
-  local forbidden_packages
-  forbidden_packages=$("${ADB[@]}" shell dumpsys window windows 2>/dev/null | \
-    awk '/isOnScreen=true/{getline; getline; if(/package=/) {getline; if(/package=com.android.systemui/ || /package=android/ || /package=com.google.android/ || /package=org.lodos/) next; else {has_forbidden=1; print}}}' || true)
-  [[ -n "$forbidden_packages" ]] && has_forbidden=1
-  return $has_forbidden
-}
+source "$(dirname "${BASH_SOURCE[0]}")/lodos-guard.sh"
 
-# Retry check up to 3 times with 3 s waits
-for i in $(seq 1 3); do
-  if check_windows; then
-    :
-  else
-    rm -f "$out.tmp"
-    echo "lodos-screencap: REFUSED, heads-up notification or non-LodOS overlay visible" >&2; exit 3
-  fi
-  if [[ $i -lt 3 ]]; then
-    sleep 3
-  fi
+# wait (up to ~60 s) until no notification is on screen, then require 2 clean checks 2 s apart
+ok=0
+for i in $(seq 1 30); do
+  if check_windows; then ok=$((ok+1)); [[ $ok -ge 2 ]] && break; else ok=0; fi
+  sleep 2
 done
-
-top=$("${ADB[@]}" shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)
-focus=$("${ADB[@]}" shell dumpsys window 2>/dev/null | grep -m1 'mCurrentFocus' || true)
-if [[ "$top" != *org.lodos* ]] || [[ "$focus" != *org.lodos* ]]; then
+if [[ $ok -lt 2 ]]; then
   rm -f "$out.tmp"
-  echo "lodos-screencap: REFUSED, LodOS not in front (top='${top##* }' focus='${focus##* }')" >&2; exit 3
+  echo "lodos-screencap: REFUSED, notification or non-LodOS overlay still on screen after 60 s" >&2; exit 3
 fi
 
-"${ADB[@]}" exec-out screencap -p > "$out.tmp" && mv "$out.tmp" "$out"
+if ! lodos_front; then
+  rm -f "$out.tmp"
+  echo "lodos-screencap: REFUSED, LodOS not in front" >&2; exit 3
+fi
+
+"${ADB[@]}" exec-out screencap -p > "$out.tmp"
+# a popup may have appeared during the capture: re-check, drop the image if so
+check_windows || { rm -f "$out.tmp"; echo "lodos-screencap: REFUSED, notification appeared during capture" >&2; exit 3; }
+mv "$out.tmp" "$out"
