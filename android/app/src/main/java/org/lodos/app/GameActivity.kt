@@ -420,9 +420,18 @@ class GameActivity : ComponentActivity() {
         val containerId = GameContainerNaming.containerIdFor(exePath)
         val containerDir = GameContainerNaming.containerDir(imageFs.rootDir, containerId)
         val legacyDir = GameContainerNaming.containerDir(imageFs.rootDir, GameContainerNaming.LEGACY_SHARED_ID)
+        val sharedHome = File(File(imageFs.rootDir, "home"), com.winlator.xenvironment.ImageFs.USER)
+        // T469: pre-T472 installs keep the real prefix in home/xuser; move it to the legacy container so home/xuser can be the activation symlink.
+        if (sharedHome.isDirectory && !com.winlator.core.FileUtils.isSymlink(sharedHome) && !legacyDir.exists() && !sharedHome.renameTo(legacyDir))
+            Log.w(TAG, "CONTAINER_MIGRATE=0 rename $sharedHome -> $legacyDir failed")
         // Migrate: an existing install staged under the legacy shared id keeps its prefix/config.
-        if (containerId != GameContainerNaming.LEGACY_SHARED_ID && !containerDir.exists() && legacyDir.isDirectory) {
-            runCatching { legacyDir.copyRecursively(containerDir, overwrite = false) }
+        if (containerId != GameContainerNaming.LEGACY_SHARED_ID && !File(containerDir, ".wine/system.reg").exists() && legacyDir.isDirectory) {
+            // cp -a keeps dosdevices symlinks (z: -> /); copyRecursively would follow them.
+            runCatching {
+                containerDir.mkdirs()
+                val rc = ProcessBuilder("cp", "-a", "-n", "${legacyDir.path}/.", containerDir.path).redirectErrorStream(true).start().waitFor()
+                check(rc == 0) { "cp exit $rc" }
+            }
                 .onFailure { Log.w(TAG, "CONTAINER_MIGRATE=0 from=$legacyDir to=$containerDir: ${it.message}") }
         }
         val container = Container(containerId)
@@ -430,6 +439,9 @@ class GameActivity : ComponentActivity() {
         container.setContainerVariant(Container.BIONIC)
         container.setScreenSize(launchConfig.resolution)
         container.setRootDir(if (containerDir.exists() || !legacyDir.isDirectory) containerDir else legacyDir)
+        // Winlator ContainerManager.activateContainer: wine uses HOME=/home/xuser, so point it at this game's container.
+        sharedHome.delete()
+        com.winlator.core.FileUtils.symlink("./" + container.rootDir.name, sharedHome.path)
         container.setWineVersion(launchConfig.wineVersion)
         container.setEmulator(launchConfig.emulator)
         container.setBox64Preset(launchConfig.box64Preset)
