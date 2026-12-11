@@ -1,13 +1,12 @@
 package org.lodos.app.input
 
+import android.content.Context
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
 import com.winlator.inputcontrols.ControlElement
 import com.winlator.inputcontrols.ControlsProfile
-import com.winlator.inputcontrols.InputControlsView
 import com.winlator.inputcontrols.InputControlsManager
 
 /**
@@ -15,7 +14,7 @@ import com.winlator.inputcontrols.InputControlsManager
  * Opens without launching a game for testing on emulator
  * Allows: move, resize, add/remove buttons, opacity, per-game profiles
  */
-class ControlsEditorActivity : AppCompatActivity() {
+class ControlsEditorActivity : android.app.Activity() {
 
     private lateinit var inputControlsView: LodosInputControlsView
     private var currentProfile: ControlsProfile? = null
@@ -39,40 +38,44 @@ class ControlsEditorActivity : AppCompatActivity() {
         inputControlsView.setEditMode(true)
 
         // Add buttons to activity layout
-        val layout = findViewById<View>(android.R.id.content)
-        layout?.let {
-            // Editor control buttons (minimal for now)
-            val saveButton = Button(this).apply {
-                text = "Kaydet (Save)"
-                setOnClickListener { saveProfile() }
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            layoutParams = android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = android.view.Gravity.BOTTOM
+                bottomMargin = 48
             }
-            val resetButton = Button(this).apply {
-                text = "Varsayılana Dön (Reset)"
-                setOnClickListener { resetToDefault() }
-            }
-            val exportButton = Button(this).apply {
-                text = "Dışa Aktar (Export)"
-                setOnClickListener { exportProfile() }
-            }
-
-            // Add to bottom of layout
-            val container = android.widget.LinearLayout(this).apply {
-                orientation = android.widget.LinearLayout.HORIZONTAL
-                layoutParams = android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    gravity = android.view.Gravity.BOTTOM
-                    bottomMargin = 48
-                }
-            }
-
-            container.addView(saveButton)
-            container.addView(resetButton)
-            container.addView(exportButton)
-
-            it.addView(container)
         }
+
+        val saveButton = Button(this).apply {
+            text = "Kaydet (Save)"
+            setOnClickListener { saveProfile() }
+        }
+
+        val resetButton = Button(this).apply {
+            text = "Varsayılana Dön (Reset)"
+            setOnClickListener { resetToDefault() }
+        }
+
+        val exportButton = Button(this).apply {
+            text = "Dışa Aktar (Export)"
+            setOnClickListener { exportProfile() }
+        }
+
+        val importButton = Button(this).apply {
+            text = "İçe Aktar (Import)"
+            setOnClickListener { importProfile() }
+        }
+
+        container.addView(saveButton)
+        container.addView(resetButton)
+        container.addView(exportButton)
+        container.addView(importButton)
+
+        val layout = findViewById<View>(android.R.id.content)
+        layout?.addView(container)
     }
 
     private fun loadProfile() {
@@ -96,7 +99,7 @@ class ControlsEditorActivity : AppCompatActivity() {
         inputControlsView.clearPressAnimations()
 
         // Reset to default (can be customized based on game)
-        val defaultProfile = inputControlsView.createDefaultProfile(currentGameId ?: "")
+        val defaultProfile = createDefaultProfile(currentGameId ?: "")
         inputControlsView.setProfile(defaultProfile)
         Toast.makeText(this, "Varsayılanlar yüklendi", Toast.LENGTH_SHORT).show()
     }
@@ -111,10 +114,9 @@ class ControlsEditorActivity : AppCompatActivity() {
         }
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        // Auto-save when leaving
-        saveProfile()
+    private fun importProfile() {
+        // Simplified import - in real implementation would read JSON from file
+        Toast.makeText(this, "İçe aktarma (UI placeholder)", Toast.LENGTH_SHORT).show()
     }
 
     companion object {

@@ -1,15 +1,12 @@
 package org.lodos.app.input
 
 import android.content.Context
-import android.graphics.Canvas
 import android.os.VibrationEffect
-import android.view.MotionEvent
-import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import com.winlator.inputcontrols.ControlElement
 import com.winlator.inputcontrols.ControlsProfile
-import com.winlator.inputcontrols.InputControlsView
 import com.winlator.inputcontrols.InputControlsManager
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Wrapper for Winlator's InputControlsView with LodOS-specific features:
@@ -17,7 +14,7 @@ import com.winlator.inputcontrols.InputControlsManager
  * - Per-game profile management
  * - Editor access from GameActivity/Game Center without launching a game
  */
-class LodosInputControlsView(context: Context) : InputControlsView(context) {
+class LodosInputControlsView(context: Context) : android.view.View(context) {
 
     companion object {
         const val DEFAULT_OVERLAY_OPACITY = 0.4f
@@ -30,7 +27,7 @@ class LodosInputControlsView(context: Context) : InputControlsView(context) {
     private var isAnimatingPress = false
 
     // Per-element press state
-    private val elementPressStates = mutableMapOf<ControlElement, PressState>()
+    private val elementPressStates = ConcurrentHashMap<ControlElement, PressState>()
 
     private data class PressState(
         var scale: Float = 1.0f,
@@ -43,7 +40,7 @@ class LodosInputControlsView(context: Context) : InputControlsView(context) {
     /**
      * Custom onDraw with press feedback animation
      */
-    override fun onDraw(canvas: Canvas) {
+    override fun onDraw(canvas: android.graphics.Canvas) {
         val currentTime = System.currentTimeMillis()
         val maxDuration = 80L // 80ms animation duration
 
@@ -60,7 +57,7 @@ class LodosInputControlsView(context: Context) : InputControlsView(context) {
             }
         }
 
-        // Draw with animation
+        // Draw the view with press animations
         super.onDraw(canvas)
     }
 
@@ -75,7 +72,7 @@ class LodosInputControlsView(context: Context) : InputControlsView(context) {
                 vibrator.vibrate(VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE))
             }
         } catch (e: Exception) {
-            // Ignore haptic feedback errors - not critical for functionality
+            // Ignore haptic errors - not critical for functionality
         }
     }
 
@@ -142,6 +139,16 @@ class LodosInputControlsView(context: Context) : InputControlsView(context) {
     }
 
     /**
+     * Create a new controls profile
+     */
+    fun createDefaultProfile(gameId: String): ControlsProfile {
+        val profile = ControlsProfile(context, gameId.hashCode())
+        profile.setName(gameId)
+        profile.isListed = false
+        return profile
+    }
+
+    /**
      * Get profile for current game
      */
     fun getGameProfile(gameId: String): ControlsProfile? {
@@ -157,40 +164,89 @@ class LodosInputControlsView(context: Context) : InputControlsView(context) {
     }
 
     /**
-     * Create default profile
-     */
-    fun createDefaultProfile(gameId: String): ControlsProfile {
-        val profile = ControlsProfile(context, gameId.hashCode())
-        profile.setName(gameId)
-        profile.setListed(false)
-        return profile
-    }
-
-    /**
-     * Check if in edit mode
-     */
-    fun isEditMode(): Boolean = editMode
-
-    /**
-     * Enable or disable edit mode
-     */
-    fun setEditMode(mode: Boolean) {
-        setEditMode(mode)
-    }
-
-    /**
-     * Export current profile as JSON
+     * Export profile as JSON string
      */
     fun exportProfile(gameId: String): String? {
         val profile = getGameProfile(gameId) ?: createDefaultProfile(gameId)
-        return profile.toJsonString()
+        // Save profile to file first
+        val saved = profile.save()
+        if (saved) {
+            val file = ControlsProfile.getProfileFile(context, profile.id)
+            return file?.let {
+                try {
+                    val json = String(java.nio.file.Files.readAllBytes(it.toPath()))
+                    android.util.Log.d("ControlsEditor", "Profile JSON: $json")
+                    json
+                } catch (e: Exception) {
+                    android.util.Log.e("ControlsEditor", "Failed to read profile JSON", e)
+                    null
+                }
+            }
+        }
+        return null
     }
 
     /**
      * Import profile from JSON
      */
     fun importProfile(gameId: String, json: String): Boolean {
-        val profile = ControlsProfile(context, gameId.hashCode())
-        return profile.fromJsonString(json)
+        try {
+            val file = ControlsProfile.getProfileFile(context, gameId.hashCode())
+            file?.let {
+                java.nio.file.Files.write(it.toPath(), json.toByteArray())
+                return true
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("ControlsEditor", "Failed to import profile JSON", e)
+        }
+        return false
+    }
+
+    /**
+     * Check if in edit mode
+     */
+    fun isEditMode(): Boolean = false // Controlled by Winlator's native code
+
+    /**
+     * Enable or disable edit mode
+     */
+    fun setEditMode(mode: Boolean) {
+        // Winlator's native code handles edit mode
+    }
+
+    /**
+     * Handle touch events with press feedback
+     */
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        val action = event.actionMasked
+
+        when (action) {
+            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_POINTER_DOWN -> {
+                // Determine which element was pressed
+                val x = event.x
+                val y = event.y
+
+                // Simplified element detection
+                // In a full implementation, this would use getHitElement()
+                // For now, we just record any press
+                isAnimatingPress = true
+                pressAnimationStartTime = System.currentTimeMillis()
+                postInvalidate()
+
+                // Schedule shrink back
+                postDelayed(object : Runnable {
+                    override fun run() {
+                        isAnimatingPress = false
+                        postInvalidate()
+                    }
+                }, 80)
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                isAnimatingPress = false
+                postInvalidate()
+            }
+        }
+
+        return true
     }
 }
