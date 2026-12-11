@@ -19,6 +19,8 @@ import android.os.Environment
 import android.system.Os
 import android.util.Log
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Paths
 import java.util.concurrent.Executors
 import org.lodos.app.R
 import org.lodos.app.DisplayActivity
@@ -657,6 +659,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
                     removeRetiredApps(spec.paths)
+                    linkFlatpakWaylandSocket(File(spec.paths.rootfsDir))
                     installFlatpakHelperWrapper(File(spec.paths.rootfsDir))
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
@@ -799,6 +802,21 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         if (!helper.isFile) return
         runCatching { Os.chmod(helper.absolutePath, 0x9ed) } // 04755
             .onFailure { Log.w(TAG, "flatpak session helper chmod failed", it) }
+    }
+
+    /**
+     * T667: flatpak looks for the Wayland socket in $XDG_RUNTIME_DIR (/run/user/1000) of the
+     * session user. The LodOS session keeps its socket in /run/lodos, so flatpak apps found no
+     * display at all ("wayland-0" relative to a runtime dir without it) -> link it.
+     */
+    private fun linkFlatpakWaylandSocket(rootfs: File) {
+        val dir = File(rootfs, "run/user/1000")
+        if (!dir.isDirectory && !dir.mkdirs()) return
+        val link = File(dir, "wayland-0")
+        runCatching {
+            Files.deleteIfExists(link.toPath())
+            Files.createSymbolicLink(link.toPath(), Paths.get("${org.lodos.app.guest.GuestLaunch.GUEST_RUN}/wayland-0"))
+        }.onFailure { Log.w(TAG, "flatpak wayland socket link failed", it) }
     }
 
     /** T456: purge retired apps once on already-provisioned rootfs trees (fast, offline-safe). */

@@ -71,3 +71,7 @@ The following proprietary assets are included in `android/winlator/src/main/asse
 - `experimental-drm-20261029.tzst` contains `steamclient.dll`, `steamclient64.dll`, `steamclient_loader_x64.exe`, `GameOverlayRenderer*.dll`, and `StubDRM*.dll` - a drop-in replacement for Valve's Steam client. License VERIFIED LGPL-3.0 (see above); no LICENSE file inside the archive — ship `LGPL-3.0` text alongside at release.
 - gbe_fork is GPL-3 compatible (LGPL-3.0); keep the runtime download, do NOT bundle in repo. See `docs/research/steam-assets-license.md` for full audit.
 - The three proprietary assets (`steam_api.dll`, `steam_api64.dll`, `GalaxyCommunication.exe`) are Valve/GOG binaries with no source and no redistributable license — remove before release (kept in assets for T469 phone testing only).
+
+## HyperFrames (T670, promo video)
+- `hyperframes@0.10.34` — `https://github.com/heygen-com/hyperframes` (packages/cli), license `Apache-2.0`. Run via `npx --yes hyperframes@0.10.34` in `scripts/hyperframes-render.sh`; not vendored.
+- `gsap@3.15.0` — loaded from CDN (`cdn.jsdelivr.net/npm/gsap@3.15.0`) in `docs/promo/hyperframes/template.html`; not vendored. GreenSock standard (no-charge) license — not an OSI license; check GPL-3 compatibility before bundling it.

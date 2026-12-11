@@ -174,7 +174,10 @@ class BwrapSpawnerSocketServer(
                 // no private /etc/ld.so.cache (guest /etc is shared): LD_LIBRARY_PATH carries /app/lib + extension dirs
                 extraEnv = req.env +
                     (if (ldDirs.isEmpty() || !req.env["LD_LIBRARY_PATH"].isNullOrEmpty()) emptyMap() else mapOf("LD_LIBRARY_PATH" to ldDirs.joinToString(":"))) +
-                    (wayland?.let { mapOf("WAYLAND_DISPLAY" to it) } ?: emptyMap()),
+                    (wayland?.let { mapOf("WAYLAND_DISPLAY" to it) } ?: emptyMap()) +
+                    // T667: an X11 flatpak app gets no DISPLAY (flatpak only forwards the session's
+                    // DISPLAY when the socket lives in its runtime dir) -> point it at the guest's Xwayland
+                    (guestXDisplay(paths.rootfsDir)?.let { if (!req.env.containsKey("DISPLAY")) mapOf("DISPLAY" to it) else emptyMap() } ?: emptyMap()),
                 extraBinds = baseBinds + binds,
                 workDir = req.cwd,
             ).copy(runner = GuestRunner.TAWCROOT)
@@ -182,6 +185,14 @@ class BwrapSpawnerSocketServer(
 
         internal fun socketLinkTarget(dest: String, src: String) =
             if (dest == "/run/flatpak/wayland-0") "${GuestLaunch.GUEST_RUN}/wayland-0" else src
+
+        /** The guest's Xwayland display (":0"), taken from the X sockets in the guest /tmp. */
+        internal fun guestXDisplay(rootfsDir: String): String? {
+            val dir = File(rootfsDir, "tmp/.X11-unix")
+            val sock = dir.listFiles()?.filter { it.name.startsWith("X") && it.name.drop(1).all { c -> c.isDigit() } }
+                ?.minByOrNull { it.name.drop(1).toInt() } ?: return null
+            return ":" + sock.name.drop(1)
+        }
 
         private fun chmod(path: String, mode: Int) {
             val all = PosixFilePermission.values() // OWNER_READ .. OTHERS_EXECUTE, high bit first

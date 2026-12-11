@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0b0b0b; }
+      #root { position: relative; width: 1920px; height: 1080px; font-family: Outfit, sans-serif; color: #f2f2f0; }
+      .clip { position: absolute; inset: 0; }
+      .card { display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0b0b0b; }
+      .card-big { font-size: 180px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+      .card-long { font-size: 110px; }
+      .card-bar { width: 160px; height: 6px; margin: 36px 0; background: #3ddc84; transform-origin: 50% 50%; }
+      .card-sub { font-size: 48px; font-weight: 400; color: #dcdcd6; text-align: center; }
+      .cap { top: auto; height: 150px; }
+      .cap-box { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; display: flex; align-items: center; justify-content: center;
+        background: rgba(11, 11, 11, 0.78); border-top: 6px solid #3ddc84; font-size: 50px; font-weight: 600; color: #f2f2f0; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="__DUR__" data-width="1920" data-height="1080">
+<!--SCENES-->
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+<!--TIMELINE-->
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
