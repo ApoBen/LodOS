@@ -82,6 +82,7 @@ D53 2026-12-09 review: Claude implementer (haiku) removed from todo tasks -> cod
 real systemd; flatpak/snap/docker/podman (no userns); kernel anticheat; VA-API hw decode; raw sockets/<1024 ports/vpn/kmods; direct usb/bt; 16K-page devices problematic (future)
 
 ## RISKS
+- R107 12-11 T627 site/README images (docs/site/img/*.webp, docs/readme/hero.png) not visually reviewed by headless coord; check avatar/friend-list privacy before push.
 - R106 12-11 gradle lock is per-task detection (accept greps gradlew); implementers that build in phone-only tasks race other lanes (T632 a2 KSP FileNotFound). Phone tasks that rebuild the APK must call gradlew in accept or declare it.
 - R-vendor: 51a2a108 swept vendor-closure WIP; T576 reverted it. android/winlator builds at HEAD; vendor closure (html5/libarchive deps) still absent -> phone Steam path needs it re-run later under own task.
 - R-BUILD 12-10: commit 51a2a108 ("T520 wip a1") deleted 101 android/ files (Steam/gamenative) -> :winlator KSP MissingType, HEAD does not build; blocked T469/T483/T500/T506/T572. Fix queued T576 (restore from 51a2a108^, not stub). Watch: vendor-closure/steam-closure tasks must not prune android/ again.
@@ -498,6 +499,7 @@ P5 generalize + github + CI
 [x] T622 rootfs archive, T628 CI, T603 Steam logout/FH4, T630 Flathub, T489, T491, T613 (12-11 accept PASS) | [ ] T620 a1 fail (pre-existing quoter tests) -> deps T487 (quoter test fix, running a2)
 [x] T614-T617,T624,T625,T487,T490,T492,T620 (12-11 accept PASS) | [ ] T633-T638 queued (PC local free, prio 70): +2 unit tests wine-launcher/ime text+proto/init graph+log/rootfs | T623 prio 30
 [x] T633-T638,T623,T632,T610,T469 (12-11 accept PASS) | [ ] T639 RESEARCH Steam QR CM 60s drop (agy, prio 18) T640 locales rebrand T641 THIRD_PARTY licenses (free local, prio 30/32) T642-T643 +2 tests audio-relay/wine-launcher (free local 70) T644 RESEARCH video R/B swap (agy 50) | T504 impl haiku->codex
+[x] T639-T644,T478,T597,T618,T627 (12-11 accept PASS) | [ ] T645 Steam QR keep authSession (codex emu, prio 16, user bug) T646 R/B per-AHB format + rebuild renderer .so (codex, 26) T647 phone verify (agy, 27, deps T646) | T648-T651 PC local free (shellcheck, rootfs tests, MangoHudConfigTest, check-site.sh)
 
 ## OPEN (need user)
 - 2026-12-10 RELEASE: site/README link releases/latest/download/LodOS.apk -> GitHub 'latest' skips drafts+prereleases: publish 0.1.0-pre-alpha as normal (non-prerelease) release, or link breaks. Asset copy fixed by T629.
@@ -532,6 +534,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-11 07:40 review(headless): done ok T639-T644,T478,T597,T618,T627 (accept PASS; T478 follow-ups phosh grid/Flatpak exec parked = scope). Queued T645 (Steam QR fix from T639 recipe), T646+T647 (R/B fix from T644 recipe + phone verify), T648-T651 PC local free. No-phone todo now 6.
 - 12-11 07:30 T627 a2: accept PASS. game/hades/steam.webp + README hero refreshed (Hades gameplay MangoHud no n/a; steam = Game Center library, avatar removed; site steam slot -> portrait). Coordinator must review the images before push.
 - 12-11 06:50 review(headless): done ok T633-T638 (T634/T636 code swept into T633 commit, R67), T623, T632, T610 (diag only), T469 (3 games PASS; INGAME_REACHED=0, video R/B swap open). Queued T639-T644 from NOTES follow-ups. Risk: T632 implementer ran gradle w/o gradle resource (accept lacks gradlew) -> build race.
 - 12-11 05:15 review(headless): done ok T614-T617,T624,T625,T487,T490,T492,T620 (accept PASS; T620 emu smoke w/o guest rootfs, R105). Release-critical left: T469 doing, T632 (phone), T618/T627/T619. No-phone todo was 3 -> queued T633-T638 (local free, accepts fail pre-fix); T623 prio 30.
