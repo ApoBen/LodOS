@@ -499,7 +499,13 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             ACTION_RESTART_COMPOSITOR -> {
                 goForeground(controller.state)
                 worker.execute {
-                    if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
+                    // 12-11: phoc+phosh need a few seconds after (re)start; checking at once restarted the session in a loop
+                    var live = GuestProcessGuard.isLiveCompositor()
+                    var waited = 0
+                    while (!live && waited < 15 && controller.state is SessionState.Running) {
+                        Thread.sleep(1000); waited++; live = GuestProcessGuard.isLiveCompositor()
+                    }
+                    if (controller.state is SessionState.Running && !live) {
                         Log.w(TAG, "compositor dead in running session; restarting session")
                         controller.stop()
                         runDesktop(sdcardGranted = true, debugExternalDisplay = false, displayHostStarted = true)

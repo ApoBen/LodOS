@@ -1037,3 +1037,4 @@ T666 a1: RetiredApps.installRetiredAppsReplacements() no longer waitFor() apt-ge
 - 12-11 20:20 coord: Hades full save applied to all 8 gn prefixes (backup Saved Games/Hades.bak-1211 each). wtype installed in guest.
 - 12-11 20:30 coord: docs/promo/video-plan.md for user edits. T676 prio2: landscape touch not rotated (wlroots wayland backend ignores output transform) -> patch 0006. Hades runs in GameActivity (Android-side, own orientation) so gameplay not blocked.
 - 12-11 21:00 coord: ALL flatpak apps broken since 16:58 (guest system bus appeared -> dbus setuid launch helper error). Fix: flatpak wrapper hides system bus; wrapper copy guard (never overwrite flatpak.bin with script). T674/T667 unblocked.
+- 12-11 21:25 coord: soundtrack (T677 Haiku base) + coordinator Hades section: throat overtone drone + rising davul bars 19-27, calm final bar 28+. -15.3 LUFS, peak -1.6.
