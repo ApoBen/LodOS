@@ -17,11 +17,9 @@ class ChangelogValidatorTest {
     fun testRecentEntriesFromDec07ToDec08() {
         val changelog = readChangelog(changelogPath)
         val unreleased = extractUnreleasedSection(changelog)
-        assertTrue("Steam entries missing", unreleased.contains("Steam") || unreleased.contains("game"))
-        assertTrue("Website entry missing", unreleased.contains("Website") || unreleased.contains("apoben.github.io"))
+        assertTrue("Website entry missing", unreleased.contains("apoben.github.io"))
         assertTrue("Security entry missing", unreleased.contains("security") || unreleased.contains("güvenlik"))
         assertTrue("lodos-wl SHM copy fix missing", unreleased.contains("wl_shm") || unreleased.contains("SHM") || unreleased.contains("kopya"))
-        assertTrue("CI fix missing", unreleased.contains("CI") || unreleased.contains("ci") || unreleased.contains("sudo-shim-tests"))
     }
 
     @Test

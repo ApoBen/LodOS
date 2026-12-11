@@ -19,7 +19,12 @@ if str(GC_DIR) not in sys.path:
 
 sys.modules.setdefault("lodos_gamecenter", importlib.import_module("lodos_gamecenter"))
 
-_spec = importlib.util.spec_from_file_location("launch_game_cli", GC_DIR / "lodos-launch-game")
+from importlib.machinery import SourceFileLoader  # noqa: E402
+
+# the CLI file has no .py suffix, so spec_from_file_location cannot guess a loader
+_spec = importlib.util.spec_from_file_location(
+    "launch_game_cli", GC_DIR / "lodos-launch-game", loader=SourceFileLoader("launch_game_cli", str(GC_DIR / "lodos-launch-game"))
+)
 assert _spec and _spec.loader
 launch = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(launch)
@@ -63,9 +68,12 @@ class LoadProfileArgTests(unittest.TestCase):
         self.assertEqual(mapped["profile"]["resolution"], "1280x720")
         self.assertEqual(req_payload["name"], name)
 
-    def test_rejects_unknown_setting(self) -> None:
-        with self.assertRaises(KeyError):
-            launch._load_profile_arg(json.dumps({"nope": 1}))
+    def test_rejects_bad_values(self) -> None:
+        # unknown keys are ignored; bad known values raise
+        mapped = launch._load_profile_arg(json.dumps({"nope": 1}))
+        self.assertEqual(mapped["profile"], GameCenterProfile().to_dict())
+        with self.assertRaises(ValueError):
+            launch._load_profile_arg(json.dumps({"resolution": "nope"}))
 
 
 class FakeTreeHadesTests(unittest.TestCase):
