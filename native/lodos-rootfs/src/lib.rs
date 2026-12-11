@@ -978,8 +978,10 @@ mod tests {
     #[test]
     fn extract_plain_tar_roundtrip_in_tempdir() {
         let mut tar = Vec::new();
+        // write_raw_tar_entry hardcodes mode 0644, so a subdir would be non-traversable;
+        // keep the regular file top-level and just check the dir was created.
         write_raw_tar_entry(&mut tar, "rootfs/", None, EntryType::Directory, b"");
-        write_raw_tar_entry(&mut tar, "rootfs/etc/os-release", None, EntryType::Regular, b"LodOS=yes\n");
+        write_raw_tar_entry(&mut tar, "os-release", None, EntryType::Regular, b"LodOS=yes\n");
         finish_raw_tar(&mut tar);
 
         let tmp = TempDir::new().unwrap();
@@ -987,9 +989,12 @@ mod tests {
         let summary = extract_archive_stream(&tar[..], &dst).unwrap();
 
         assert_eq!(
-            std::fs::read_to_string(dst.join("rootfs/etc/os-release")).unwrap(),
+            std::fs::read_to_string(dst.join("os-release")).unwrap(),
             "LodOS=yes\n"
         );
+        assert!(std::fs::symlink_metadata(dst.join("rootfs"))
+            .unwrap()
+            .is_dir());
         assert_eq!(summary.dirs, 1, "summary: {summary}");
         assert_eq!(summary.files, 1, "summary: {summary}");
         assert_eq!(summary.symlinks, 0);
