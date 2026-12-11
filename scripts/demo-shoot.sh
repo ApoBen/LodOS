@@ -122,17 +122,18 @@ rec() { bash scripts/lodos-screenrecord.sh "$OUT/$1.mp4" "${SECS[$1]}"; }
 run_scene() {
   local s=$1 res
   mkdir -p "$OUT"
-  landscape
+  # launch: rotate while recording, a static screen gives screenrecord no frames (ffprobe N/A)
+  [[ $s == launch ]] || landscape
   case $s in
     launch)
       "${ADB[@]}" shell input keyevent KEYCODE_HOME; sleep 2
       "${ADB[@]}" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/.MainActivity" >/dev/null
-      sleep 6; rec launch ;;
+      ( sleep 3; landscape ) & rec launch ;;
     grid)
       "${ADB[@]}" shell "input swipe 610 1050 610 430 300" >/dev/null; sleep 2; rec grid ;;
     console)
       res=$(desk org.gnome.Console.desktop); [[ $res == *STARTED* ]] || { echo "SKIP console: Console not installed"; return; }
-      sleep 6; typeline "fastfetch; echo; id; uname -r"; sleep 1; rec console; close_apps ;;
+      sleep 6; ( typeline "fastfetch; echo; id; uname -r" ) & rec console; close_apps ;;
     files)
       res=$(desk org.gnome.Nautilus.desktop); [[ $res == *STARTED* ]] || { echo "SKIP files: Files not installed"; return; }
       guest "printf 'LodOS demo\n' > /home/lodos/demo.txt" >/dev/null

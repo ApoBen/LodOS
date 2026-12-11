@@ -775,13 +775,12 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             "exec /usr/bin/flatpak.bin \"\$@\"\n"
         // only (re)wrap the real binary; a dpkg upgrade puts the new one back at /usr/bin/flatpak
         if (real.readText() != wrapperText) {
-            runCatching {
-                real.copyTo(bin, overwrite = true)
-                bin.setExecutable(true, false)
-                bin.setReadable(true, false)
-            }.onFailure { Log.w(TAG, "flatpak binary copy failed", it); return }
+            runCatching { real.copyTo(bin, overwrite = true) }
+                .onFailure { Log.w(TAG, "flatpak binary copy failed", it); return }
         }
         runCatching {
+            bin.setExecutable(true, false)
+            bin.setReadable(true, false)
             real.writeText(wrapperText)
             real.setExecutable(true, false)
             real.setReadable(true, false)

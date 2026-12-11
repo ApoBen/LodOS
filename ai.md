@@ -1029,3 +1029,4 @@ P5 generalize + github + CI
 - 12-11 18:10 coord: phone: generated tr_TR+en_US locales (setlocale spam gone; generic fix still in T659). GuestGpuEnv: MESA_VK_IGNORE_CONFORMANCE_WARNING=1 (commit, needs next APK). GNOME About renderer = 'zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))'.
 - 12-11 18:15 user: T671 Blender EEVEE demo file on Mali (paid lane, prio3, phone): GPU name + EEVEE viewport + F12 render shots, credit in docs/promo/CREDITS.md; blender scene added to T669.
 - 12-11 18:30 coord: 2nd freeze (no leak): phoc CSF group starved >10 s (active 0, no CS error) -> DEVICE LOST -> frozen. panvk 0017: PANVK_KBASE_WATCHDOG_S + PANVK_KBASE_LOST_EXIT; phoc unit gets 30 s + exit=1 (Restart=always). Installed on phone. Real starvation cause (multi-client CSF scheduling) still open.
+T666 a1: RetiredApps.installRetiredAppsReplacements() no longer waitFor() apt-get install (runs in background), never blocking StartGuest; purge remains synchronous (fast, offline-safe).
