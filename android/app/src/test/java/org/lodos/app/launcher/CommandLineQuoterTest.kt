@@ -37,7 +37,7 @@ class CommandLineQuoterTest {
     @Test
     fun trailingBackslashAfterQuotedContentIsDoubled() {
         // "a\"b\": backslash run before the closing quote is doubled so the quote survives.
-        assertEquals("\"a\\\"b\\\\\\\\\"", CommandLineQuoter.quote("a\"b\\"))
+        assertEquals("\"a\\\"b\\\\\"", CommandLineQuoter.quote("a\"b\\"))
     }
 
     @Test
@@ -82,20 +82,23 @@ class CommandLineQuoterTest {
         while (i < line.length) {
             val c = line[i]
             when {
-                c == '\\' && i + 1 < line.length && line[i + 1] == '"' -> {
+                c == '\\' -> {
+                    // Scan the whole backslash run first, then decide based on what follows.
                     var n = 0
                     while (i < line.length && line[i] == '\\') { i++; n++ }
                     if (i < line.length && line[i] == '"') {
-                        current.append("\\".repeat(n / 2))
-                        if (n % 2 == 1) { current.append('"'); i++ }
-                        else inQuotes = !inQuotes
+                        // 2n+1 backslashes + quote -> n backslashes + a literal quote (no toggle).
+                        // 2n backslashes + quote -> n backslashes + toggle the quote state.
+                        if (n % 2 == 1) { current.append("\\".repeat(n / 2)); current.append('"'); i++ }
+                        else { current.append("\\".repeat(n / 2)); inQuotes = !inQuotes; i++ }
                     } else {
                         current.append("\\".repeat(n))
                     }
                 }
                 c == '"' -> { inQuotes = !inQuotes; inToken = true; i++ }
                 c == ' ' || c == '\t' -> {
-                    if (!inQuotes && inToken) { result.add(current.toString()); current.setLength(0); inToken = false }
+                    if (inQuotes) { current.append(c); inToken = true }
+                    else if (inToken) { result.add(current.toString()); current.setLength(0); inToken = false }
                     i++
                 }
                 else -> { current.append(c); inToken = true; i++ }
