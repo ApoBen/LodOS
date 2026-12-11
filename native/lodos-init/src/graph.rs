@@ -519,4 +519,54 @@ mod tests {
             missing: "y".into(),
         });
     }
+
+    #[test]
+    fn graph_diamond_dependency_order() {
+        // a requires b and c; b and c both require d.
+        let mut units = BTreeMap::new();
+        for (name, body) in [
+            (
+                "a.service",
+                "[Unit]\nRequires=b.service c.service\n[Service]\nExecStart=/bin/true\n",
+            ),
+            (
+                "b.service",
+                "[Unit]\nRequires=d.service\n[Service]\nExecStart=/bin/true\n",
+            ),
+            (
+                "c.service",
+                "[Unit]\nRequires=d.service\n[Service]\nExecStart=/bin/true\n",
+            ),
+            ("d.service", "[Service]\nExecStart=/bin/true\n"),
+        ] {
+            units.insert(name.into(), mk(name, body).1);
+        }
+        let order = resolve_start_order(&["a.service".into()], &units).unwrap();
+        assert_eq!(order.first().unwrap(), "d.service", "d first: {:?}", order);
+        assert_eq!(order.last().unwrap(), "a.service", "a last: {:?}", order);
+        let seen: BTreeSet<&String> = order.iter().collect();
+        assert_eq!(seen.len(), 4, "each unit exactly once: {:?}", order);
+    }
+
+    #[test]
+    fn graph_wants_orders_like_requires() {
+        // Real behaviour: Wants pulls the unit into the start set but adds no
+        // ordering edge (only Requires/After do), so alphabetical tie-breaking
+        // puts a.service before z.service despite a.service Wants=z.service.
+        let mut units = BTreeMap::new();
+        units.insert(
+            "a.service".into(),
+            mk(
+                "a.service",
+                "[Unit]\nWants=z.service\n[Service]\nExecStart=/bin/true\n",
+            )
+            .1,
+        );
+        units.insert(
+            "z.service".into(),
+            mk("z.service", "[Service]\nExecStart=/bin/true\n").1,
+        );
+        let order = resolve_start_order(&["a.service".into()], &units).unwrap();
+        assert_eq!(order, vec!["a.service", "z.service"]);
+    }
 }

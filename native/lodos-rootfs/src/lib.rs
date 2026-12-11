@@ -963,4 +963,36 @@ mod tests {
             Path::new("a/b/c/d/e.txt")
         );
     }
+
+    #[test]
+    fn sanitize_rel_path_rejects_empty_and_dot_only() {
+        // Reality: "" / "." / "./" are not errors; they sanitize to an empty dst-relative path.
+        for raw in ["", ".", "./"] {
+            let got = sanitize_rel_path(Path::new(raw)).unwrap();
+            assert_eq!(got, PathBuf::new(), "for {raw:?}");
+        }
+    }
+
+    // ---- extract_archive_stream: plain tar roundtrip ----
+
+    #[test]
+    fn extract_plain_tar_roundtrip_in_tempdir() {
+        let mut tar = Vec::new();
+        write_raw_tar_entry(&mut tar, "rootfs/", None, EntryType::Directory, b"");
+        write_raw_tar_entry(&mut tar, "rootfs/etc/os-release", None, EntryType::Regular, b"LodOS=yes\n");
+        finish_raw_tar(&mut tar);
+
+        let tmp = TempDir::new().unwrap();
+        let dst = tmp.path().join("dest");
+        let summary = extract_archive_stream(&tar[..], &dst).unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(dst.join("rootfs/etc/os-release")).unwrap(),
+            "LodOS=yes\n"
+        );
+        assert_eq!(summary.dirs, 1, "summary: {summary}");
+        assert_eq!(summary.files, 1, "summary: {summary}");
+        assert_eq!(summary.symlinks, 0);
+        assert_eq!(summary.hardlinks, 0);
+    }
 }

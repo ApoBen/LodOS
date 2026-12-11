@@ -174,6 +174,39 @@ mod tests {
     }
 
     #[test]
+    fn log_multiline_message_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("multi.log");
+        let mut logger = Logger::open(&log, false).unwrap();
+        logger.info("line one\nline two");
+        drop(logger);
+        let content = fs::read_to_string(&log).unwrap();
+        // real behaviour: message written verbatim, so the newline splits the line
+        // and the continuation carries no level prefix
+        assert!(content.contains("line one\nline two"));
+        assert_eq!(content.lines().count(), 2);
+        assert!(content.lines().next().unwrap().ends_with("[INFO] line one"));
+        assert_eq!(content.lines().nth(1).unwrap(), "line two");
+    }
+
+    #[test]
+    fn log_levels_interleave_in_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("order.log");
+        let mut logger = Logger::open(&log, false).unwrap();
+        logger.info("a");
+        logger.warn("b");
+        logger.error("c");
+        drop(logger);
+        let content = fs::read_to_string(&log).unwrap();
+        let lines: Vec<&str> = content.lines().collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].ends_with("[INFO] a"));
+        assert!(lines[1].ends_with("[WARN] b"));
+        assert!(lines[2].ends_with("[ERROR] c"));
+    }
+
+    #[test]
     fn error_writes_error_level() {
         let dir = tempfile::tempdir().unwrap();
         let log = dir.path().join("test.log");
