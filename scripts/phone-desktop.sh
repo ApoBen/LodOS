@@ -38,7 +38,7 @@ export EXTRA_BINDS="-b $RUN:/run/host-xdg"
 bash scripts/phone-run.sh 'set -e
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y --no-install-recommends phoc phosh foot dbus elogind gnome-settings-daemon-common hicolor-icon-theme shared-mime-info
+apt-get install -y --no-install-recommends phoc phosh dbus elogind gnome-settings-daemon-common hicolor-icon-theme shared-mime-info
 apt-get clean
 ' >"$OUT/packages.log" 2>&1
 
