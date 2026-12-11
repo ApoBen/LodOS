@@ -41,7 +41,7 @@ tawcroot="$nlib/libtawcroot.so"
 guest() {
   local b64
   b64=$(printf '%s' "$1" | base64 -w0)
-  "${ADB[@]}" shell "run-as $PKG sh -c \"exec $tawcroot -i 1000:1000 -r $rfs -b /dev:/dev -b $shm:/dev/shm -b /proc:/proc -b /sys:/sys -b $run:/run/lodos -b $display:/run/lodos-host -b $gpu:/opt/lodos-gpu/panvk -- /usr/bin/env -i HOME=/home/lodos USER=lodos LOGNAME=lodos HOSTNAME=lodos PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TERM=xterm-256color LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/lodos WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/lodos/sysbus-private FLATPAK_BWRAP=/usr/local/bin/lodos-bwrap SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt XDG_DATA_DIRS=/home/lodos/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share /bin/bash -c 'echo $b64 | base64 -d | /bin/bash'\"" < /dev/null 2>&1 | tr -d '\r'
+  timeout 120 "${ADB[@]}" shell "run-as $PKG sh -c \"exec $tawcroot -i 1000:1000 -r $rfs -b /dev:/dev -b $shm:/dev/shm -b /proc:/proc -b /sys:/sys -b $run:/run/lodos -b $display:/run/lodos-host -b $gpu:/opt/lodos-gpu/panvk -- /usr/bin/env -i HOME=/home/lodos USER=lodos LOGNAME=lodos HOSTNAME=lodos PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TERM=xterm-256color LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/lodos WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/lodos/sysbus-private FLATPAK_BWRAP=/usr/local/bin/lodos-bwrap SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt XDG_DATA_DIRS=/home/lodos/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share /bin/bash -c 'echo $b64 | base64 -d | /bin/bash'\"" < /dev/null 2>&1 | tr -d '\r'
 }
 
 # ------------------------------------------------- session / desktop ready ---
@@ -110,7 +110,7 @@ fi
 # Launch it the way the grid does: the desktop Exec= line (field codes removed)
 # with the phosh session env. Wait $WAIT_S, then judge: process alive + a window
 # was mapped. Window proof: a wayland client creates an xdg_toplevel (WAYLAND_DEBUG
-# prints xdg_surface.get_toplevel); an X11 client shows up as a new X window.
+# prints xdg_surface.get_toplevel). X11 apps are not judged (xwininfo hung the test).
 run_app() {
   local id=$1 name=$2 execline=$3 term=$4
   local tag out alive=0 win=0 err=0 errlines b64
@@ -140,21 +140,15 @@ if [ -n \"\$pid\" ]; then
 fi
 xd=':0'
 for l in \"\${E[@]}\"; do case \"\$l\" in DISPLAY=*) xd=\"\${l#DISPLAY=}\";; esac; done
-# X11 windows before the launch (Xwayland clients do not use xdg-shell)
-DISPLAY=\$xd xwininfo -root -tree 2>/dev/null | grep -oE '0x[0-9a-f]+' | sort -u > \$d/\$tag.xbefore
 cd /home/lodos 2>/dev/null || cd /
-setsid env -i \"\${E[@]:-HOME=/home/lodos}\" WAYLAND_DEBUG=1 bash \$d/\$tag.sh > \"\$fifo\" 2>&1 &
+setsid env -i \"\${E[@]:-HOME=/home/lodos}\" WAYLAND_DEBUG=1 bash \$d/\$tag.sh > \"\$fifo\" 2>&1 < /dev/null &
 # keep the app stderr, drop the huge wayland debug dump
-( awk '!/^\\[[0-9]+\\.[0-9]+\\]/ || /get_toplevel|xdg_toplevel/' < \"\$fifo\" > \"\$log\" ) &
+( awk '!/^\\[[0-9]+\\.[0-9]+\\]/ || /get_toplevel|xdg_toplevel/ { print; fflush() }' < \"\$fifo\" > \"\$log\" ) < /dev/null 2>/dev/null &
 sleep $WAIT_S
 alive=0
 if [ -s \$pidf ] && kill -0 \$(cat \$pidf) 2>/dev/null; then alive=1; fi
 win=0
 grep -q 'get_toplevel' \$log 2>/dev/null && win=1
-if [ \$win -eq 0 ]; then
-  DISPLAY=\$xd xwininfo -root -tree 2>/dev/null | grep -oE '0x[0-9a-f]+' | sort -u > \$d/\$tag.xafter
-  if comm -23 \$d/\$tag.xafter \$d/\$tag.xbefore | grep -q .; then win=1; fi
-fi
 err=0
 grep -qiE 'failed to open display|cannot open display|unable to initialize|could not|cannot connect|no protocol|not found|No such file' \$log 2>/dev/null && err=1
 echo ALIVE=\$alive WINDOW=\$win ERR=\$err
@@ -168,6 +162,9 @@ if [ -s \$pidf ]; then
   kill -KILL -\$p 2>/dev/null || true
   rm -f \$pidf
 fi
+# a flatpak app runs in a host-side sandbox (bwrap spawner) and outlives the launcher
+case \"$execline\" in *flatpak*) pkill -f '/app/bin/' 2>/dev/null || true;; esac
+sleep 1
 rm -f \$fifo
 " 2>&1)
   grep -q '^ALIVE=1' <<<"$out" && alive=1
@@ -193,6 +190,7 @@ rm -f \$fifo
 {
   echo "# T667 app-open test $DATE"
   echo "# desktop entries: $(wc -l <<<"$DESKS")"
+  printf '%s\n' "$DESKS" | sed 's/^/# /'
 } >"$LOG"
 
 OK=0; TOTAL=0

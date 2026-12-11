@@ -1019,3 +1019,5 @@ P5 generalize + github + CI
 - 12-11 17:00 user gave Hades full save -> build/demo/hades-save (data only, cloud vdf+log removed); T669 game scene installs it with backup + --restore-hades.
 - 12-11 17:05 coord: OpenRouter Haiku 5.5 = $0.10/$0.50 (cheaper than M3). Paid lane supports per-task model: openrouter/...; T669 uses Haiku 5.5 (A/B vs M3).
 - 12-11 17:10 user: paid lane default = Haiku 5.5 via OpenRouter (MiniMax dropped). T667 current M3 run left to finish.
+- 12-11 17:10 coord: T667 M3 run stalled 25m (no output) -> killed; a2 on Haiku 5.5 (run 2/12). Paid lane hang guard: 20m no log growth -> kill.
+- 12-11 17:15 user: edit with HyperFrames. T670 (paid lane, PC-only, prio2): docs/promo/hyperframes template + scripts/hyperframes-render.sh <storyboard> <out>; ffmpeg script stays fallback.

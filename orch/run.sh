@@ -216,8 +216,11 @@ $prev"
     local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
     for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.local/share/opencode" "$HOME/.local/state/opencode" "$HOME/.config/opencode" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
     # shortcut: no turn cap in opencode run -> 2h timeout + spend limit on the OpenRouter key
-    ( cd "$R" && timeout 2h $BW opencode run -m "$mm" "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1
-    local mrc=$?; rm -f "$S/minimax_busy"
+    ( cd "$R" && timeout 2h $BW opencode run -m "$mm" "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1 &
+    local mpid=$!
+    # hang guard (12-11: M3 run sat 25 min with no output): no log growth for 20 min -> kill
+    while kill -0 $mpid 2>/dev/null; do sleep 60; [ $(( $(date +%s) - $(stat -c %Y "$out") )) -gt 1200 ] && { log "MINIMAX $id stalled 20m -> kill"; pkill -P $mpid; kill $mpid; }; done
+    wait $mpid; local mrc=$?; rm -f "$S/minimax_busy"
     if tail -40 "$out" | grep -qiE 'insufficient (credits|balance)|\b402\b|\b401\b|key expired|unauthori[sz]ed|invalid.?api.?key|no auth'; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo; touch "$O/MINIMAX_OFF"; log "minimax balance/auth error (rc=$mrc) -> MINIMAX_OFF"; return 0
     fi
