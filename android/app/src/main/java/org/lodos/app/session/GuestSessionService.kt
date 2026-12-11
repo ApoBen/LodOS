@@ -657,7 +657,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
                     removeRetiredApps(spec.paths)
-                    ensureFlatpakHelperPerms(File(spec.paths.rootfsDir))
+                    installFlatpakHelperWrapper(File(spec.paths.rootfsDir))
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
                         Log.w(TAG, "compositor missing in active session; restarting cleanly")
@@ -754,6 +754,39 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         } catch (e: Exception) {
             from
         }
+    }
+
+    /**
+     * T667: flatpak refuses to start an app when its session helper is not setuid
+     * ("The permission of the setuid helper is not correct"), so every flatpak app (Bazaar,
+     * KiCad...) dies right after the grid icon is tapped. The setuid bit does not survive on
+     * the phone's filesystem (dpkg/apt and the flatpak sandbox drop it), so it is restored
+     * before every flatpak call: /usr/bin/flatpak becomes a wrapper that fixes the helper
+     * and execs the real binary.
+     */
+    private fun installFlatpakHelperWrapper(rootfs: File) {
+        val real = File(rootfs, "usr/bin/flatpak")
+        val bin = File(rootfs, "usr/bin/flatpak.bin")
+        val helper = File(rootfs, "usr/libexec/flatpak-session-helper")
+        if (!real.isFile || !helper.isFile) return
+        val wrapperText = "#!/bin/sh\n" +
+            "# T667: flatpak needs a setuid session helper or it refuses to run any app\n" +
+            "chmod 4755 /usr/libexec/flatpak-session-helper 2>/dev/null\n" +
+            "exec /usr/bin/flatpak.bin \"\$@\"\n"
+        // only (re)wrap the real binary; a dpkg upgrade puts the new one back at /usr/bin/flatpak
+        if (real.readText() != wrapperText) {
+            runCatching {
+                real.copyTo(bin, overwrite = true)
+                bin.setExecutable(true, false)
+                bin.setReadable(true, false)
+            }.onFailure { Log.w(TAG, "flatpak binary copy failed", it); return }
+        }
+        runCatching {
+            real.writeText(wrapperText)
+            real.setExecutable(true, false)
+            real.setReadable(true, false)
+            ensureFlatpakHelperPerms(rootfs)
+        }.onFailure { Log.w(TAG, "flatpak wrapper install failed", it) }
     }
 
     /**
