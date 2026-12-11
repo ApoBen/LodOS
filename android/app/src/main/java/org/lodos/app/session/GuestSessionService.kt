@@ -775,9 +775,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         val wrapperText = "#!/bin/sh\n" +
             "# T667: flatpak needs a setuid session helper or it refuses to run any app\n" +
             "chmod 4755 /usr/libexec/flatpak-session-helper 2>/dev/null\n" +
+            "# 12-11: a guest system bus exists now; flatpak then activates system services through the\n" +
+            "# setuid dbus launch helper, which cannot work rootless -> every app failed. User installs need no system bus.\n" +
+            "export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent-lodos\n" +
             "exec /usr/bin/flatpak.bin \"\$@\"\n"
         // only (re)wrap the real binary; a dpkg upgrade puts the new one back at /usr/bin/flatpak
-        if (real.readText() != wrapperText) {
+        // only copy a real ELF binary: an older wrapper text must never overwrite flatpak.bin (exec loop)
+        val isScript = runCatching { real.inputStream().use { it.read() == '#'.code } }.getOrDefault(false)
+        if (!isScript && real.readText() != wrapperText) {
             runCatching { real.copyTo(bin, overwrite = true) }
                 .onFailure { Log.w(TAG, "flatpak binary copy failed", it); return }
         }
