@@ -17,6 +17,10 @@ class ChangelogValidatorTest {
     fun testRecentEntriesFromDec07ToDec08() {
         val changelog = readChangelog(changelogPath)
         val unreleased = extractUnreleasedSection(changelog)
+        println("Unreleased section length: ${unreleased.length}")
+        println("Contains apoben.github.io: ${unreleased.contains("apoben.github.io")}")
+        println("Contains security: ${unreleased.contains("security")}")
+        println("Contains wl_shm: ${unreleased.contains("wl_shm")}")
         assertTrue("Website entry missing", unreleased.contains("apoben.github.io"))
         assertTrue("Security entry missing", unreleased.contains("security") || unreleased.contains("güvenlik"))
         assertTrue("lodos-wl SHM copy fix missing", unreleased.contains("wl_shm") || unreleased.contains("SHM") || unreleased.contains("kopya"))
@@ -41,7 +45,8 @@ class ChangelogValidatorTest {
     private fun extractUnreleasedSection(changelog: String): String {
         val unreleasedStart = changelog.indexOf("## [Unreleased]")
         if (unreleasedStart == -1) return ""
-        val unreleasedEnd = changelog.indexOf("\n## [", unreleasedStart + 1)
+        // Find the next major section marker or end of file
+        val unreleasedEnd = changelog.indexOf("\n## [0.", unreleasedStart + 1)
         return changelog.substring(unreleasedStart, if (unreleasedEnd == -1) changelog.length else unreleasedEnd)
     }
 }

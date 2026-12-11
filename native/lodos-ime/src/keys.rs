@@ -86,7 +86,6 @@ pub fn keymap_text() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn keys_evdev_codes() {
         assert_eq!(evdev_code(KeyName::Enter), 28);
@@ -146,6 +145,47 @@ mod tests {
         for k in ALL_KEYS {
             let name = format!("<{}>", xkb_name(k));
             assert_eq!(map.matches(&name).count(), 2, "{name} should appear twice");
+        }
+    }
+
+    #[test]
+    fn keys_xkb_keycodes_are_evdev_plus_8() {
+        let map = keymap_text();
+        assert!(map.contains("<ESC> = 9;"));
+        assert!(map.contains("<RTRN> = 36;"));
+        assert!(map.contains("<BKSP> = 22;"));
+        assert!(map.contains("<TAB> = 23;"));
+        assert!(map.contains("<LEFT> = 113;"));
+        assert!(map.contains("<RGHT> = 114;"));
+        for k in ALL_KEYS {
+            let line = format!("<{}> = {};", xkb_name(k), evdev_code(k) + 8);
+            assert!(map.contains(&line), "missing keycodes line {line}");
+        }
+    }
+
+    #[test]
+    fn keys_symbols_section_has_all_keys() {
+        let map = keymap_text();
+        assert!(map.contains("minimum = 8;"));
+        assert!(map.contains("maximum = 255;"));
+        let syms: Vec<&str> = map
+            .lines()
+            .filter(|l| l.contains("key <"))
+            .map(str::trim)
+            .collect();
+        assert_eq!(syms.len(), 6, "expected 6 symbol lines, got {syms:?}");
+        for (k, expected) in [
+            (KeyName::Escape, "key <ESC> { [ Escape ] };"),
+            (KeyName::BackSpace, "key <BKSP> { [ BackSpace ] };"),
+            (KeyName::Tab, "key <TAB> { [ Tab ] };"),
+            (KeyName::Enter, "key <RTRN> { [ Return ] };"),
+            (KeyName::Left, "key <LEFT> { [ Left ] };"),
+            (KeyName::Right, "key <RGHT> { [ Right ] };"),
+        ] {
+            assert!(
+                syms.contains(&expected),
+                "missing symbols line {expected} for {k:?}"
+            );
         }
     }
 }
