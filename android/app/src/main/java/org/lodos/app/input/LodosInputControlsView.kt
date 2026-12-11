@@ -69,7 +69,7 @@ class LodosInputControlsView(context: Context) : android.view.View(context) {
             val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator
             if (vibrator.hasVibrator()) {
                 // Use VIBRATE pattern which respects system haptics settings
-                vibrator.vibrate(VibrationEffect.createOneShot(10, VibrationEffect.DEFAULT_AMPLITUDE))
+                vibrator.vibrate(VibrationEffect.createOneShot(10, 50))
             }
         } catch (e: Exception) {
             // Ignore haptic errors - not critical for functionality
