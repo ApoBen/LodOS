@@ -419,4 +419,71 @@ mod tests {
         assert_eq!(resp.exit_code, 0);
         assert_eq!(resp.stdout, "active");
     }
+
+    #[test]
+    fn protocol_decode_status_and_isactive() {
+        assert_eq!(
+            decode_request("status\tfoo.service\n").unwrap(),
+            Request::Status("foo.service".into())
+        );
+        assert_eq!(
+            decode_request("is-active\tbar.service").unwrap(),
+            Request::IsActive("bar.service".into())
+        );
+        // CRLF and missing-newline variants decode the same.
+        assert_eq!(
+            decode_request("status\tfoo.service\r\n").unwrap(),
+            Request::Status("foo.service".into())
+        );
+        assert_eq!(
+            decode_request("is-active\tbar.service\r\n").unwrap(),
+            Request::IsActive("bar.service".into())
+        );
+    }
+
+    #[test]
+    fn protocol_response_constructors() {
+        let ok = Response::ok("hi");
+        assert_eq!(ok.exit_code, 0);
+        assert_eq!(ok.stdout, "hi");
+        assert_eq!(ok.stderr, "");
+
+        let err = Response::err(3, "bad");
+        assert_eq!(err.exit_code, 3);
+        assert_eq!(err.stdout, "");
+        assert_eq!(err.stderr, "bad");
+
+        let wc = Response::with_code(7, "o", "e");
+        assert_eq!(wc.exit_code, 7);
+        assert_eq!(wc.stdout, "o");
+        assert_eq!(wc.stderr, "e");
+
+        assert_eq!(DEFAULT_SOCKET_PATH, "/run/lodos-init.sock");
+    }
+
+    #[test]
+    fn protocol_enable_disable_flags() {
+        // `now` is encoded as the enable-now / disable-now command, not a flag argument.
+        assert_eq!(
+            decode_request("enable-now\tbaz.service").unwrap(),
+            Request::Enable {
+                units: vec!["baz.service".into()],
+                now: true,
+            }
+        );
+        assert_eq!(
+            decode_request("disable\tqux.service").unwrap(),
+            Request::Disable {
+                units: vec!["qux.service".into()],
+                now: false,
+            }
+        );
+        // Round-trip through the encoder.
+        let req = Request::Enable {
+            units: vec!["baz.service".into()],
+            now: true,
+        };
+        assert_eq!(encode_request(&req), "enable-now\tbaz.service\n");
+        assert_eq!(decode_request(&encode_request(&req)).unwrap(), req);
+    }
 }

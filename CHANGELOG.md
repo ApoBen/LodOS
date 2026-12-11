@@ -29,6 +29,17 @@ First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha
 
 ## [Unreleased] - alpha
 
+### 2024-12-07..2024-12-08
+
+#### Added
+- Website at https://apoben.github.io/LodOS/ with Vanilla OS-style sections, generic requirements, Steam overview, and bilingual (TR/EN) content.
+- Security hardening: screencap privacy guard prevents unauthorized captures.
+- lodos-wl SHM copy fix for zero-copy GPU presentation (T022, T028).
+- Steam via GameNative: QR/password login, Steam-mobile style library, downloads, in-game Steam overlay with friends/achievements.
+
+#### Fixed
+- Fix PC self-test suite: `sudo-shim-tests` now pass on CI by waiting for SIGINT handler to change on background jobs (T628).
+
 ### Added
 
 #### Desktop
