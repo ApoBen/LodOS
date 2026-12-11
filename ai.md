@@ -1034,3 +1034,4 @@ T666 a1: RetiredApps.installRetiredAppsReplacements() no longer waitFor() apt-ge
 - 12-11 18:55 coord: T672 prio1 paid: About page Graphics=Software Rendering + Disk Unknown (findings in task). Phone: chmod 755 rootfs/opt/lodos-gpu{,/panvk} (was 000). Weekly Claude 80% -> coordinator saves rest for video.
 - 12-11 19:00 user storyboard v1 (docs/promo/storyboard-v1.md): console+fastfetch L logo, Blender, Bazaar, KiCad LodOS board, Steam (no account), Hades, end card; TR+EN; site shots from video. Tasks T673 logo, T674 KiCad board, T675 Steam proof; T671 prio1, T670 updated, T669 rescoped, T672 prio6, T668 prio9.
 - 12-11 20:10 coord: fastfetch logo done (heptagon+L, #2EC4B6 = LodOS turquoise), on phone now; T673 done. Paid lane: 2 parallel, max 30 runs.
+- 12-11 20:20 coord: Hades full save applied to all 8 gn prefixes (backup Saved Games/Hades.bak-1211 each). wtype installed in guest.
