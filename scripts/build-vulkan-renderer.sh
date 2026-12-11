@@ -2,7 +2,7 @@
 # Build libvulkan_renderer.so with video R/B swap fix (T646)
 set -euo pipefail
 
-ANDROID_NDK_ROOT="${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/27.0.12077973}"
+ANDROID_NDK_ROOT="${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/27.2.12479018}"
 BUILD_DIR="/tmp/vulkan_renderer_build_$$"
 GAME_NATIVE_SRC="/mnt/SSD/LodOS/third_party/src/GameNative"
 
