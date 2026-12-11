@@ -1030,3 +1030,4 @@ P5 generalize + github + CI
 - 12-11 18:15 user: T671 Blender EEVEE demo file on Mali (paid lane, prio3, phone): GPU name + EEVEE viewport + F12 render shots, credit in docs/promo/CREDITS.md; blender scene added to T669.
 - 12-11 18:30 coord: 2nd freeze (no leak): phoc CSF group starved >10 s (active 0, no CS error) -> DEVICE LOST -> frozen. panvk 0017: PANVK_KBASE_WATCHDOG_S + PANVK_KBASE_LOST_EXIT; phoc unit gets 30 s + exit=1 (Restart=always). Installed on phone. Real starvation cause (multi-client CSF scheduling) still open.
 T666 a1: RetiredApps.installRetiredAppsReplacements() no longer waitFor() apt-get install (runs in background), never blocking StartGuest; purge remains synchronous (fast, offline-safe).
+- 12-11 18:45 coord: paid lane used 11/12 runs (Haiku runs short, many FAIL: T667 blocked, T669 blocked w/ partial scripts/demo-shoot.sh, T659 DONE, T658 x2). MAX_RUNS -> 20. fastfetch adds kernel/WM/CPU/GPU(vulkan) (commit + written to phone config).
