@@ -6,7 +6,7 @@
 # shortcut: guard is polled ~every 1-2 s (dumpsys is slow), so a popup shorter than the poll gap could slip
 #           between polls; MARGIN seconds around every bad poll are cut. Upgrade = SystemUI event stream.
 set -euo pipefail
-out=${1:?usage: $0 <out.mp4> [seconds]}; secs=${2:-60}; MARGIN=${MARGIN:-2}
+out=${1:?usage: $0 <out.mp4> [seconds]}; secs=${2:-60}; MARGIN=${MARGIN:-3}
 ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=(-s "$ANDROID_SERIAL")
 source "$(dirname "${BASH_SOURCE[0]}")/lodos-guard.sh"
 [[ $secs -le 180 ]] || { echo "max 180 s per clip (Android screenrecord limit)" >&2; exit 2; }
@@ -23,7 +23,7 @@ t0=$(date +%s.%N); : > "$tmp/bad"
 while kill -0 $rec 2>/dev/null; do
   t=$(awk -v a="$(date +%s.%N)" -v b="$t0" 'BEGIN{printf "%.2f", a-b}')
   if ! { check_windows && lodos_front; }; then echo "$t" >> "$tmp/bad"; echo "guard: bad at ${t}s (will be cut)" >&2; fi
-  sleep 0.5
+  sleep ${POLL:-2}   # dumpsys polling steals frames from screenrecord; MARGIN covers the gap
 done
 wait $rec || true
 sleep 1
