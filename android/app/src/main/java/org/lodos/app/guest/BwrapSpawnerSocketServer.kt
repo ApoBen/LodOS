@@ -41,6 +41,8 @@ class BwrapSpawnerSocketServer(
         const val SOCKET_NAME = "bwrap-spawner.sock"
         const val MAX_REQUEST_BYTES = 4 * 1024 * 1024
         private const val SIGTERM = 15
+        /** /etc dirs flatpak takes from the runtime (/usr/etc). Allowlist: add `pki` only after verifying SSL_CERT_FILE can go. */
+        private val RUNTIME_ETC_DIRS = setOf("fonts")
 
         /** Pure except for materializing dir/symlink/file/bind-mountpoint ops under the host rootfs. */
         fun buildBwrapSpec(
@@ -56,11 +58,18 @@ class BwrapSpawnerSocketServer(
             val ldDirs = linkedSetOf<String>() // flatpak's ld.so.conf lines (its /etc/ld.so.cache bind is skipped below)
             var wayland: String? = null // flatpak's wayland socket; the guest default WAYLAND_DISPLAY=wayland-0 would miss it
             var cacheSrc: String? = null // host path of the app's generated ld.so.cache (bind to /etc/ld.so.cache)
+            val usrSrc = req.ops.firstOrNull { it.optString("t") == "bind" && it.optString("dest") == "/usr" }?.optString("src")
+            val etcFromRuntime = linkedMapOf<String, String>() // /etc/<name> -> host path of the runtime's /usr/etc/<name>
             for (op in req.ops) {
                 // The sandbox shares the guest rootfs (no private root), so ops that would rewrite the guest's own
                 // /etc (passwd, hosts, resolv.conf, ld.so.conf as symlinks/files/copies) are skipped: flatpak runs
                 // with the guest /etc. shortcut: no per-app /etc and no /.flatpak-info, upgrade = private sandbox root.
                 val dst = op.optString("dest")
+                // flatpak binds the runtime's /usr/etc/<dir> over /etc/<dir>. The guest's Debian /etc/fonts conf.d links point
+                // into /usr/share/fontconfig, absent in the runtime -> no sans/serif/mono aliases. Bind the runtime's copy below.
+                val etcName = dst.removePrefix("/etc/")
+                if (op.optString("t") == "bind" && usrSrc != null && etcName in RUNTIME_ETC_DIRS &&
+                    op.optString("src") == "$usrSrc/etc/$etcName") etcFromRuntime[etcName] = map.host(op.optString("src"))
                 if (op.optString("t") == "bind" && dst == "/run/flatpak/wayland-0") wayland = dst
                 if (op.optString("t") == "bind" && dst == "/etc/ld.so.cache") cacheSrc = map.host(op.optString("src"))
                 if (op.optString("t") == "file" && (dst == "/etc/ld.so.conf" || dst.startsWith("/run/flatpak/ld.so.conf.d/"))) {
@@ -134,6 +143,13 @@ class BwrapSpawnerSocketServer(
                     }
                     else -> throw IllegalArgumentException("unsupported operation: $t")
                 }
+            }
+            // shortcut: only the RUNTIME_ETC_DIRS allowlist is bound from the runtime's /usr/etc; other /etc links stay guest.
+            // upgrade = private sandbox /etc per app (flatpak's own composition).
+            for ((name, rt) in etcFromRuntime) {
+                if (!File(rt).isDirectory) continue
+                File(map.rootfsPath("/etc/$name")).mkdirs()
+                binds += rt to "/etc/$name:ro"
             }
             // shortcut: ld.so.conf dirs are remembered next to the generated cache (<checksum>.dirs) by the ldconfig
             // request and replayed as LD_LIBRARY_PATH on app runs; upgrade = private /etc per sandbox.

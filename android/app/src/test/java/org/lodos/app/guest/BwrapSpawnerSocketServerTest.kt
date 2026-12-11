@@ -54,6 +54,17 @@ class BwrapSpawnerSocketServerTest {
         assertFalse(spec.extraBinds.any { it.second.startsWith("/home/lodos/.var/app/x") })
     }
 
+    @Test fun runtimeEtcFontsBindReplacesGuestEtcFonts() {
+        val rt = "/home/lodos/.local/share/flatpak/runtime/org.gnome.Platform/aarch64/51/files"
+        File(paths.rootfsDir, "$rt/etc/fonts").mkdirs()
+        val spec = req(
+            """{"t":"bind","src":"$rt","dest":"/usr","try":false}""",
+            """{"t":"bind","src":"$rt/etc/fonts","dest":"/etc/fonts","try":false}""",
+        )
+        assertTrue(spec.extraBinds.contains(File(paths.rootfsDir, "$rt/etc/fonts").path to "/etc/fonts:ro"))
+        assertFalse(spec.extraBinds.any { it.second == "/etc/fonts" }) // the guest-side bind is not a plain /etc/fonts
+    }
+
     @Test fun dotDotEscapeIsRejected() {
         for (bad in listOf("/../etc/passwd", "/app/../../etc")) {
             try {
