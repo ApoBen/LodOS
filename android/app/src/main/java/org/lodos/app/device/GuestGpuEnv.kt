@@ -60,6 +60,8 @@ object GuestGpuEnv {
                 "MESA_LOADER_DRIVER_OVERRIDE" to "zink",
                 // kbase SAME_VA CRC init faults on Mali-G720 CSF; disable CRC checksums.
                 "PANVK_DEBUG" to "no_crc",
+                // hide "panvk is not a conformant Vulkan implementation" spam in every terminal/app
+                "MESA_VK_IGNORE_CONFORMANCE_WARNING" to "1",
             ),
             binds = listOf(MALI_DEVICE, "$panvkDir:$PANVK_GUEST_DIR"),
         )
