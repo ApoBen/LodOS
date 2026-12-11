@@ -1005,3 +1005,9 @@ P5 generalize + github + CI
 - 12-11 15:2x MiniMax implementer: run.sh impl=minimax only (claudex claude_minimax, MiniMax-M3, max 12 runs via state/minimax_runs, --max-turns 150; balance/auth err -> orch/MINIMAX_OFF). MINIMAX_OFF set until user pastes new key into ~/.claudex/profiles/claude-minimax/.env (never read). Plan: hard tasks T652/T658/T655.
 - 12-11 15:2x user: Bazaar opens -> "?" splash -> vanishes (wallpaper). T667 prio3 phone (root cause + flatpak open test). Phone not connected (PHONE_OFF).
 - 12-11 15:18 qwen-coord: T659 icon-check script + hicolor/librsvg paket düzeltmeleri, accept PASS
+- 12-11 coord: MiniMax direct min $25 -> impl minimax now via OpenRouter (MINIMAX_PROFILE=claude-openrouter, minimax/minimax-m3 $0.30/$1.20, existing key). User tops up OpenRouter; then rm MINIMAX_OFF + small test.
+- 12-11 coord: phone plugged (PHONE_OFF removed). OpenRouter key in claude-openrouter/.env EXPIRED (401) -> orf lane also dead; user must paste new key. T652/T658/T655/T667 impl: minimax (wait for key).
+- 12-11 coord: impl minimax -> OpenCode harness (opencode run -m openrouter/minimax/minimax-m3, 2h timeout, key via opencode auth login). Waiting key; MINIMAX_OFF still set.
+- 12-11 coord: OpenRouter key added by user (opencode auth); MM_OK test passed; MINIMAX_OFF removed. impl=minimax tasks now wait for MiniMax instead of falling to free models.
+- 12-11 16:20 coord: T659 FALSE DONE (emulator had no rootfs; shot = setup page; check ran on build/pc-rootfs). Reopened: phone, impl minimax, prio3, flatpak icons in phosh grid, new accept.
+- 12-11 16:3x coord: Qwen disk thrash: model 32GB mmap + --cpu-moe vs MemoryHigh=14G -> ~50MB/s reads; IOSchedulingClass=idle ineffective (nvme1n1 scheduler kyber). Freed /tmp/opencode/t641 (2.4G tmpfs, T641 done). Asked user: bfq scheduler.

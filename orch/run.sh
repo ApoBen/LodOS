@@ -119,8 +119,9 @@ claude_limited(){ grep -qiE 'usage limit|limit reached|rate.?limit|out of (extra
 # z.ai via claudex (user 2026-11-29): keys in ~/.claudex/profiles/claude-zai/.env; touch orch/ZAI_OFF to disable
 # MiniMax (paid, user's $5 top-up 12-11): ONLY tasks with impl: minimax; key in ~/.claudex/profiles/claude-minimax/.env (user pastes, never read);
 # spend guard = run counter state/minimax_runs vs MINIMAX_MAX_RUNS; balance/auth error -> orch/MINIMAX_OFF
-MINIMAX_MODEL=${MINIMAX_MODEL:-MiniMax-M3}
-mm_ok(){ [ ! -f "$O/MINIMAX_OFF" ] && [ -f "$HOME/.claudex/profiles/claude-minimax/.env" ] && [ ! -s "$S/minimax_busy" ] && [ "$(cat "$S/minimax_runs" 2>/dev/null || echo 0)" -lt "${MINIMAX_MAX_RUNS:-12}" ]; }
+# 12-11: via OpenCode harness (user: more efficient than Claude Code) + OpenRouter (key via `opencode auth login`, never read)
+MINIMAX_MODEL=${MINIMAX_MODEL:-openrouter/minimax/minimax-m3}
+mm_ok(){ [ ! -f "$O/MINIMAX_OFF" ] && opencode auth list 2>/dev/null | grep -q "^OpenRouter" && [ ! -s "$S/minimax_busy" ] && [ "$(cat "$S/minimax_runs" 2>/dev/null || echo 0)" -lt "${MINIMAX_MAX_RUNS:-12}" ]; }
 zai_ok(){ [ ! -f "$O/ZAI_OFF" ] && [ -x "$O/claudex-run.sh" ] && [ -f "$HOME/.claudex/profiles/claude-zai/.env" ] && [ ! -s "$S/zai_busy" ] \
   && ! { [ -f "$S/zai_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/zai_limited_until")" ]; }; }
 orf_ok(){ [ ! -f "$O/ORFREE_OFF" ] && [ -x "$O/claudex-run.sh" ] && [ -f "$HOME/.claudex/profiles/claude-openrouter/.env" ] && [ ! -s "$S/orf_busy" ] \
@@ -212,14 +213,17 @@ $prev"
     echo "$id" > "$S/minimax_busy"; echo $(( $(cat "$S/minimax_runs" 2>/dev/null || echo 0) + 1 )) > "$S/minimax_runs"
     log "RUN $id a$att implementer=minimax ($MINIMAX_MODEL) run $(cat "$S/minimax_runs")/${MINIMAX_MAX_RUNS:-12}"
     local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
-    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex/profiles/claude-minimax" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
-    ( cd "$R" && timeout 3h $BW "$O/claudex-run.sh" claude_minimax -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
-       --model "$MINIMAX_MODEL" --max-turns "${MINIMAX_MAX_TURNS:-150}" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
+    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.local/share/opencode" "$HOME/.local/state/opencode" "$HOME/.config/opencode" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
+    # shortcut: no turn cap in opencode run -> 2h timeout + spend limit on the OpenRouter key
+    ( cd "$R" && timeout 2h $BW opencode run -m "$MINIMAX_MODEL" "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1
     local mrc=$?; rm -f "$S/minimax_busy"
-    if grep '"type":"result"' "$out" | tail -1 | grep -qiE '"is_error":true.*(insufficient|balance|401|403|unauthori|invalid.?api|1008|2049)'; then
+    if tail -40 "$out" | grep -qiE 'insufficient (credits|balance)|\b402\b|\b401\b|key expired|unauthori[sz]ed|invalid.?api.?key|no auth'; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo; touch "$O/MINIMAX_OFF"; log "minimax balance/auth error (rc=$mrc) -> MINIMAX_OFF"; return 0
     fi
     log "MINIMAX $id a$att finished rc=$mrc"
+  elif [ "$impl" = minimax ]; then
+    # paid task waits for MiniMax (busy/off) instead of burning attempts on free models; frees its resources meanwhile
+    setf "$f" attempts "$((att-1))"; setf "$f" status todo; : > "$RUN_D/$id"; sleep 300; return 0
   elif { { agy_limited && codex_limited; } || [ "$id" = "$ot" ]; } && haiku_ok; then
     # state/opus_until = epoch: retries (attempt>=2) use Opus until then (user boost window for stuck tasks)
     local hm=${HAIKU_MODEL:-haiku} ou; ou=$(cat "$S/opus_until" 2>/dev/null)

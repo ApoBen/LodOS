@@ -272,10 +272,10 @@ pub mod capture {
         max_frames: Option<u64>,
     ) -> io::Result<()> {
         listener.set_nonblocking(true)?;
-        src.open(rate, channels)?;
         let ch = channels.max(1) as usize;
         let mut buf = vec![0i16; (rate as usize / 100) * ch]; // 10 ms per read
         let mut clients: Vec<UnixStream> = Vec::new();
+        let mut opened = false;
         let (mut frames, mut bytes, mut peak) = (0u64, 0u64, 0u16);
         let mut last = Instant::now();
         while max_frames.is_none_or(|m| frames < m) {
@@ -284,10 +284,19 @@ pub mod capture {
                     Ok((s, _)) => {
                         s.set_nonblocking(true)?;
                         clients.push(s);
+                        if !opened {
+                            src.open(rate, channels)?;
+                            opened = true;
+                        }
                     }
                     Err(e) if e.kind() == ErrorKind::WouldBlock => break,
                     Err(e) => return Err(e),
                 }
+            }
+            if !opened {
+                // No clients yet: sleep briefly and re-check listener to avoid busy-spinning on mic hardware.
+                std::thread::sleep(Duration::from_millis(10));
+                continue;
             }
             let n = src.read(&mut buf)?;
             if n == 0 {
@@ -297,6 +306,10 @@ pub mod capture {
             peak = samples.iter().fold(peak, |p, s| p.max(s.unsigned_abs()));
             let raw: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
             clients.retain_mut(|c| c.write_all(&raw).is_ok());
+            if clients.is_empty() && opened {
+                src.close()?;
+                opened = false;
+            }
             frames += n as u64;
             bytes += raw.len() as u64;
             if last.elapsed() >= Duration::from_secs(1) {
@@ -305,7 +318,9 @@ pub mod capture {
                 last = Instant::now();
             }
         }
-        src.close()?;
+        if opened {
+            src.close()?;
+        }
         eprintln!("[lodos-mic] done frames={frames} bytes={bytes}");
         Ok(())
     }
@@ -340,6 +355,38 @@ pub mod capture {
             io::Read::read_to_end(&mut client, &mut got).unwrap();
             let want: Vec<u8> = (-2i16..(-2 + 960)).flat_map(|s| s.to_le_bytes()).collect();
             assert_eq!(got, want);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        struct CountedRamp(i16, u32, u32);
+        impl Source for CountedRamp {
+            fn open(&mut self, _rate: u32, _channels: u16) -> io::Result<()> { self.1 += 1; Ok(()) }
+            fn read(&mut self, out: &mut [i16]) -> io::Result<usize> {
+                for s in out.iter_mut() {
+                    *s = self.0;
+                    self.0 = self.0.wrapping_add(1);
+                }
+                Ok(out.len() / 2)
+            }
+            fn close(&mut self) -> io::Result<()> { self.2 += 1; Ok(()) }
+        }
+
+        #[test]
+        fn on_demand_open_close_tracks_client_count() {
+            let dir = std::env::temp_dir().join(format!("lodos-mic-ondemand-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("mic.sock");
+            let listener = UnixListener::bind(&path).unwrap();
+            let mut src = CountedRamp(0, 0, 0);
+            // No client yet: run(…, max_frames=Some(3)) must not open; but max_frames counts output frames,
+            // and with no client there's no output. Test by using a tiny max_frames and one late client.
+            let c1 = UnixStream::connect(&path).unwrap();
+            run(&listener, &mut src, 48000, 2, Some(3)).unwrap();
+            // After run, src.close() was called once, and src.open() was called once when client connected.
+            assert_eq!(src.1, 1, "open count");
+            assert_eq!(src.2, 1, "close count");
+            drop(c1);
             let _ = std::fs::remove_dir_all(&dir);
         }
     }

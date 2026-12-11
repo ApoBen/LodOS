@@ -47,8 +47,10 @@ class LodosApp : Application() {
         })
     }
 
-    /** Mic runs only in the foreground and only with RECORD_AUDIO granted; asks once per process. */
+    /** Mic runs only in the foreground, only when the setting is ON, and only with RECORD_AUDIO granted; asks once per process. */
     private fun micForeground(a: android.app.Activity) {
+        val micEnabled = org.lodos.app.settings.LodosSettingsStore(this).read().microphoneEnabled
+        if (!micEnabled) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
             mic.start()
         } else if (!micAskedThisRun) {

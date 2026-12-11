@@ -92,6 +92,10 @@ class OnboardingActivity : Activity() {
             getString(R.string.wizard_info_root_title), getString(R.string.wizard_info_root_desc)))
         content.addView(SettingsCards.card(this, android.R.drawable.ic_media_play,
             getString(R.string.wizard_info_games_title), getString(R.string.wizard_info_games_desc)))
+        val micSwitch = android.widget.Switch(this).apply { text = getString(R.string.settings_microphone_switch); isChecked = store.read().microphoneEnabled }
+        micSwitch.setOnCheckedChangeListener { _, on -> store.write(store.read().copy(microphoneEnabled = on)) }
+        content.addView(SettingsCards.card(this, android.R.drawable.ic_lock_idle_lock,
+            getString(R.string.settings_microphone_title), getString(R.string.settings_microphone_desc), micSwitch))
         content.addView(SettingsCards.card(this, android.R.drawable.ic_menu_save,
             getString(R.string.wizard_info_data_title), getString(R.string.wizard_info_data_desc)))
     }

@@ -1,6 +1,7 @@
 #!/bin/bash
+# reopened 12-11: real flatpak icon on the PHONE app grid (coordinator also looks at the shot)
 cd "$(git rev-parse --show-toplevel)" || exit 1
-grep -q '^RESULT: ICONS_MISSING=0 SHOT=1' orch/tasks/T659.md || { echo "no RESULT"; exit 1; }
-[ -s docs/screens/T659-grid.png ] && [ -x scripts/phone-icon-check.sh ] || exit 1
-ANDROID_SERIAL=emulator-5554 timeout 10m bash scripts/phone-icon-check.sh 2>&1 | tail -3 | grep -q 'ICONS_MISSING=0' || exit 1
+grep -q '^RESULT: FLATPAK_ICON_OK=1 SHOT=docs/screens/T659-phone-grid.png' orch/tasks/T659.md || { echo "no RESULT"; exit 1; }
+[ -s docs/screens/T659-phone-grid.png ] || { echo "no shot"; exit 1; }
+[ ! -e docs/screens/T659-grid.png ] || { echo "wrong evidence still present"; exit 1; }
 echo PASS

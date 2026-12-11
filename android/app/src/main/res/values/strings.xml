@@ -220,6 +220,9 @@
     <string name="settings_storage_desc">Cached downloads and temporary files. Your Linux files are not touched.</string>
     <string name="settings_clear_cache">Clear cache</string>
     <string name="settings_cache_cleared">Cache cleared (%d items).</string>
+    <string name="settings_microphone_switch">Enable microphone</string>
+    <string name="settings_microphone_title">Microphone</string>
+    <string name="settings_microphone_desc">Linux applications open the microphone only while they use it.</string>
     <string name="settings_about_title">About</string>
     <string name="settings_about_desc">Version, licenses and project links.</string>
     <string name="settings_about_links">Project page and licenses</string>

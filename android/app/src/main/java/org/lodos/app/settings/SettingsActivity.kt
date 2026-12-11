@@ -145,6 +145,10 @@ class SettingsActivity : Activity() {
         parent.addView(SettingsCards.card(this, android.R.drawable.ic_media_play, getString(R.string.settings_games_title), getString(R.string.settings_games_desc),
             LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(mango); addView(fpsSpin) }))
 
+        val micSwitch = Switch(this).apply { text = getString(R.string.settings_microphone_switch); isChecked = cur.microphoneEnabled }
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_lock_idle_lock, getString(R.string.settings_microphone_title), getString(R.string.settings_microphone_desc), micSwitch))
+        micSwitch.setOnCheckedChangeListener { _, on -> store.write(store.read().copy(microphoneEnabled = on)) }
+
         val flatpak = Switch(this).apply { isChecked = cur.flatpakEnabled; text = getString(R.string.settings_flatpak_switch) }
         flatpak.setOnCheckedChangeListener { _, on ->
             if (!on) { store.write(store.read().copy(flatpakEnabled = false)); return@setOnCheckedChangeListener }
