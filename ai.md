@@ -124,6 +124,7 @@ R102 half-vendored module wired into :app breaks every gradle task (T438 a5) -> 
 
 R100 clippy: native/lodos-wl has 18 warnings incl. dead ShmCopy* (live SHM path code, T394/T395) -> do NOT auto-clean until those settle; T516 excludes it
 R103 12-10 release asset name: release.yml uploads LodOS-<ver>-arm64.apk; site/README expect LodOS.apk under releases/latest (T629)
+R105 12-11 emulator app rootfs left at files/rootfs.off (T620 a2) because x86_64 desktop route SIGSEGVs on emulator -> emu smoke passes only w/o guest; restore: run-as org.lodos.app mv files/rootfs.off files/rootfs
 R104 12-11 implementers edit files outside task scope (T630 Flathub changed CommandLineQuoter -> 2 stale tests broke T620 gradle accept) -> accepts with full testDebugUnitTest fail on others' breakage; REVIEW names owner task
 ## PHASES
 P0 spikes: S1 mali bridge vkcube+zink glxgears | S2 wayland host+nested phoc+zero-copy | S3 phosh/gnome48 w/ elogind+mini-init (+test systemd --user standalone) | S4 box64+wine arm64ec in proot, Hades
@@ -494,6 +495,7 @@ P5 generalize + github + CI
 [x] T621 release prep (haiku a1: VERSION 0.1.0-pre-alpha, CHANGELOG, notes, site/README download) | [ ] T629 fix download 404: release.yml +LodOS.apk asset, site FAQ/roadmap (free, local, prio 12) | T489 REVIEW flaky lodos-init test, accept shows output
 
 [x] T622 rootfs archive, T628 CI, T603 Steam logout/FH4, T630 Flathub, T489, T491, T613 (12-11 accept PASS) | [ ] T620 a1 fail (pre-existing quoter tests) -> deps T487 (quoter test fix, running a2)
+[x] T614-T617,T624,T625,T487,T490,T492,T620 (12-11 accept PASS) | [ ] T633-T638 queued (PC local free, prio 70): +2 unit tests wine-launcher/ime text+proto/init graph+log/rootfs | T623 prio 30
 
 ## OPEN (need user)
 - 2026-12-10 RELEASE: site/README link releases/latest/download/LodOS.apk -> GitHub 'latest' skips drafts+prereleases: publish 0.1.0-pre-alpha as normal (non-prerelease) release, or link breaks. Asset copy fixed by T629.
@@ -528,6 +530,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-11 05:15 review(headless): done ok T614-T617,T624,T625,T487,T490,T492,T620 (accept PASS; T620 emu smoke w/o guest rootfs, R105). Release-critical left: T469 doing, T632 (phone), T618/T627/T619. No-phone todo was 3 -> queued T633-T638 (local free, accepts fail pre-fix); T623 prio 30.
 - 12-11 03:25 review(headless): done ok T622,T628,T603,T630,T489,T491,T613 (accept PASS). T620 a1 fail root cause = T630 a2 out-of-scope CommandLineQuoter change w/ stale tests -> T620 deps T487 + REVIEW recipes (MSVCRT test expectations; emu smoke: move app rootfs aside). PC-local queue 6 (T615-617,T624,T625,T490).
 - 12-10 23:55 review(headless): T621 done ok (accept PASS; commit swept other lanes' files, R67). Bug: download link LodOS.apk not produced by release.yml -> T629 (prio 12). T489 a1 fail = flaky lodos-init test (passes on rerun) -> REVIEW + accept prints test tail.
 - 12-10 19:20 impl(qwen): T472 a2 accept PASS (fixed GameContainerNamingTest syntax + `...` placeholder fallback to legacy id; D-5 per-game container id w/ legacy migrate, O-2 error dialog, O-3 configChanges done in a1).
