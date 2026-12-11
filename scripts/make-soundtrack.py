@@ -92,6 +92,37 @@ def hit(dur=1.5):
     return (tone + noise) * 0.9
 
 
+
+HADES_BAR = 19             # Hades scene: rising Turkic throat-singing drone + accelerating frame drum (user 12-11)
+
+
+def throat(length, f0=110.0, notes=(8, 9, 10, 12, 10, 9, 8, 6)):
+    """Overtone ('gırtlak', khöömei-like) voice: harmonic drone of f0 with a vowel formant plus a narrow
+    whistling peak that walks over the harmonics in `notes` (one step per beat)."""
+    t = np.arange(int(length * SR)) / SR
+    step = (t / BEAT).astype(int) % len(notes)
+    peak = np.array(notes, dtype=float)[step] * f0
+    vib = 1 + 0.004 * np.sin(2 * np.pi * 5.2 * t)
+    y = np.zeros(len(t))
+    for k in range(1, 28):
+        fk = k * f0
+        vowel = np.exp(-((fk - 520.0) / 380.0) ** 2) * 0.9 + 0.15 / k
+        whistle = 2.2 * np.exp(-((fk - peak) / (0.35 * f0)) ** 2)
+        y += (vowel + whistle) * np.sin(2 * np.pi * fk * vib * t + k)
+    env = np.minimum(1, t / 1.5) * np.minimum(1, (length - t) / 1.0)
+    y = y * env / 12.0
+    return np.stack([y * 0.95, y], axis=1)
+
+
+def davul(amp=0.7):
+    """Frame-drum hit: low pitch-dropping tone + short noise skin."""
+    n = int(0.45 * SR); t = np.arange(n) / SR
+    f = 75 + 70 * np.exp(-t * 30)
+    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 9)
+    y += 0.25 * rng.standard_normal(n) * np.exp(-t * 60)
+    y *= amp
+    return np.stack([y, y], axis=1)
+
 def write_wav(path, buf):
     buf = buf if buf.ndim == 2 else np.repeat(buf[:, None], 2, axis=1)
     pcm = (np.clip(buf, -1, 1) * 32767).astype("<i2")
@@ -124,6 +155,13 @@ def soundtrack():
         if BUILD_BAR <= bar < FINAL_BAR:
             for j in range(16):
                 mix(buf, hat(amp=0.08), t0 + j * BEAT / 4, pan=rng.uniform(-0.6, 0.6))
+    # Hades: throat drone rises over the build and dissolves into the calm final chord
+    mix(buf, throat(FINAL_BAR * BAR - HADES_BAR * BAR + 2.0) * 0.55, HADES_BAR * BAR)
+    for bar in range(HADES_BAR, FINAL_BAR):
+        per = 2 if bar < HADES_BAR + 3 else 4 if bar < BUILD_BAR else 8      # half notes -> quarters -> eighths
+        for j in range(per):
+            mix(buf, davul(0.45 + 0.35 * (bar - HADES_BAR) / (FINAL_BAR - HADES_BAR)), bar * BAR + j * BAR / per,
+                pan=-0.25 if j % 2 else 0.25)
     mix(buf, whoosh(), BUILD_BAR * BAR - 0.8)
     mix(buf, hit(), FINAL_BAR * BAR)
     fade = np.minimum(1, np.arange(n) / (0.5 * SR))
