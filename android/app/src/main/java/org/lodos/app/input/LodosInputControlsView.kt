@@ -153,7 +153,7 @@ class LodosInputControlsView(context: Context) : android.view.View(context) {
      */
     fun getGameProfile(gameId: String): ControlsProfile? {
         val manager = InputControlsManager(context)
-        return manager.getProfile(gameId)
+        return manager.getProfile(gameId.hashCode()) // same id as createDefaultProfile
     }
 
     /**

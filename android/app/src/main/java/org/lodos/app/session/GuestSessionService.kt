@@ -79,6 +79,11 @@ class GuestSessionService : Service() {
         internal const val SESSION_APP_ENV =
             "export MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=gtk3"
 
+        // T654: flatpak sandboxes see no host gsettings/portal Settings, so dark mode must reach each app via a
+        // user override (libadwaita/wxGTK then open dark like the guest desktop). shortcut: no light-mode setting exists yet, so always dark.
+        internal const val FLATPAK_DARK_OVERRIDE =
+            "command -v flatpak >/dev/null && flatpak --user override --env=GTK_THEME=Adwaita:dark --env=ADW_DEBUG_COLOR_SCHEME=prefer-dark || true"
+
         internal fun mobileShellScript(favs: String): String = """#!/bin/sh
 set -e
 gsettings set org.gnome.desktop.screensaver lock-enabled false
@@ -131,6 +136,7 @@ fi
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
+$FLATPAK_DARK_OVERRIDE
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true || true
@@ -182,6 +188,7 @@ gsettings set org.gnome.desktop.session idle-delay 0 || true
 gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg' || true
 gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
+$FLATPAK_DARK_OVERRIDE
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
 gsettings set org.gnome.shell favorite-apps "$favs" || true

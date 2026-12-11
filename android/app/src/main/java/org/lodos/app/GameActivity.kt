@@ -390,7 +390,6 @@ class GameActivity : ComponentActivity() {
         com.winlator.core.ProcessHelper.addDebugCallback { line -> Log.i(TAG, "WINE: $line") }
         (xServerView.renderer as? VulkanRenderer)?.apply {
             setVkPresentMode(2)
-            setSwapRB(true) // wrapper blits Vulkan B8G8R8A8 swapchain bytes into RGBA AHBs unswizzled
             setUnviewableWMClasses("explorer.exe")
             if (game != null) forceFullscreenWMClass = game.name
             val effectId = if (launchConfig.upscaleMode == GameProfile.UPSCALE_FSR) {
