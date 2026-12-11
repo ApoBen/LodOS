@@ -88,8 +88,10 @@ class GuestSessionService : Service() {
 set -e
 gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
-gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg'
-gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
+gsettings set org.gnome.desktop.background picture-uri '${Wallpapers.DEFAULT_LIGHT_URI}'
+gsettings set org.gnome.desktop.screensaver picture-uri '${Wallpapers.DEFAULT_URI}' || true
+gsettings set org.gnome.desktop.background picture-uri-dark '${Wallpapers.DEFAULT_URI}' || true
+gsettings set org.gnome.desktop.background picture-options 'zoom' || true
 # D-Bus-activated apps (Nautilus, Console...) inherit the bus env, not ours -> export display/TZ/LANG
 # libadwaita reads dark mode from the settings portal (absent here); force it via its env knob
 export ADW_DEBUG_COLOR_SCHEME=prefer-dark
@@ -185,8 +187,10 @@ fi
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set org.gnome.desktop.screensaver lock-enabled false || true
 gsettings set org.gnome.desktop.session idle-delay 0 || true
-gsettings set org.gnome.desktop.background picture-uri 'file:///usr/share/backgrounds/lodos-default.svg' || true
-gsettings set org.gnome.desktop.background picture-uri-dark 'file:///usr/share/backgrounds/lodos-default.svg' || true
+gsettings set org.gnome.desktop.background picture-uri '${Wallpapers.DEFAULT_LIGHT_URI}' || true
+gsettings set org.gnome.desktop.screensaver picture-uri '${Wallpapers.DEFAULT_URI}' || true
+gsettings set org.gnome.desktop.background picture-uri-dark '${Wallpapers.DEFAULT_URI}' || true
+gsettings set org.gnome.desktop.background picture-options 'zoom' || true
 gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
 $FLATPAK_DARK_OVERRIDE
 gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
@@ -643,6 +647,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                         .onFailure { Log.w(TAG, "bwrap spawner start failed: ${it.message}") }
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
+                    removeRetiredApps(spec.paths)
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
                         Log.w(TAG, "compositor missing in active session; restarting cleanly")
@@ -740,21 +745,38 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }
     }
 
+    /** T456: purge retired apps once on already-provisioned rootfs trees (stamp-guarded, free afterwards). */
+    private fun removeRetiredApps(paths: org.lodos.app.guest.GuestPaths) {
+        if (!org.lodos.app.guest.RetiredApps.needsRun(File(paths.rootfsDir))) return
+        runCatching {
+            val spec = org.lodos.app.guest.GuestLaunch.setupSpec(
+                paths = paths.copy(sdcard = null),
+                cmd = listOf("/bin/sh", "-c", org.lodos.app.guest.RetiredApps.script()),
+                extraEnv = mapOf("DEBIAN_FRONTEND" to "noninteractive"),
+            )
+            val log = File(filesDir, "logs/retired-apps.log").apply { parentFile?.mkdirs() }
+            val pb = ProcessBuilder(org.lodos.app.guest.GuestLaunch.buildArgv(spec))
+                .redirectErrorStream(true)
+                .redirectOutput(log)
+            pb.environment().remove(org.lodos.app.guest.GuestLaunch.PROOT_FAST_FSTAT_ENV)
+            pb.environment().putAll(org.lodos.app.guest.GuestLaunch.hostEnv(spec))
+            val p = pb.start()
+            if (p.waitFor(300, java.util.concurrent.TimeUnit.SECONDS)) {
+                Log.i(TAG, "retired apps cleanup rc=${p.exitValue()}")
+            } else {
+                p.destroyForcibly()
+                Log.w(TAG, "retired apps cleanup timed out; retrying next start")
+            }
+        }.onFailure { Log.w(TAG, "retired apps cleanup failed", it) }
+    }
+
     /** Android already provides the device lock screen; keep the guest shell directly usable. */
     private fun configureUnlockedPhosh(rootfsPath: String, storage: File?) {
         val rootfs = File(rootfsPath)
         runCatching {
             org.lodos.app.guest.SystemctlShim.install(rootfs) { assets.open(org.lodos.app.guest.SystemctlShim.ASSET) }
         }.onFailure { Log.w(TAG, "systemctl shim install failed", it) }
-        val wallpaper = File(rootfs, "usr/share/backgrounds/lodos-default.svg")
-        wallpaper.parentFile?.mkdirs()
-        wallpaper.writeText("""<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2400" viewBox="0 0 1080 2400">
-<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#182b49"/><stop offset="1" stop-color="#397b91"/></linearGradient></defs>
-<rect width="1080" height="2400" fill="url(#sky)"/><circle cx="820" cy="510" r="145" fill="#f4d58a"/>
-<path d="M0 1500 270 980 490 1430 720 820 1080 1510V2400H0Z" fill="#26445b"/>
-<path d="m0 1770 300-470 260 420 300-540 220 420v800H0Z" fill="#172d40"/>
-<path d="M0 2020q270-160 540 0t540 0v380H0Z" fill="#101f30"/>
-</svg>""")
+        runCatching { installWallpapers(rootfs) }.onFailure { Log.w(TAG, "wallpaper install failed", it) }
         // T248: alt session mode (default phosh). Marker file: files/session-mode = gnome-shell
         val gnomeMode = runCatching { File(filesDir, "session-mode").readText().trim() == "gnome-shell" }.getOrDefault(false)
         val hasXwayland = !gnomeMode && File(rootfs, "usr/bin/Xwayland").isFile
@@ -780,6 +802,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     if (sw != null && sh != null && sw > 0 && sh > 0) sw to sh else null
                 }
             val (w, h) = surfaceSize ?: org.lodos.app.device.DisplayOrientation.size(profile, dm.widthPixels, dm.heightPixels)
+            runCatching { selectWallpaper(rootfs, w, h) }.onFailure { Log.w(TAG, "wallpaper select failed", it) }
             File(rootfs, "tmp/lodos-desk-phoc.ini").apply {
                 parentFile?.mkdirs()
                 writeText(CompositorIni.render(w, h, dm.densityDpi, profile, xwayland = hasXwayland).let { ini ->
@@ -809,8 +832,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         // T246: GNOME-like home: favorites limited to apps present in the guest
         val wanted = listOf(
             "org.lodos.GameCenter",
-            "org.gnome.Nautilus", "firefox-esr", "org.gnome.Epiphany", "org.gnome.Console",
-            "org.gnome.TextEditor", "org.gnome.Settings", "org.gnome.Calculator", "org.gnome.clocks", "foot",
+            "org.gnome.Nautilus", "firefox-esr", "org.gnome.Console",
+            "org.xfce.mousepad", "org.gnome.Settings",
         )
         val favs = wanted.filter { File(rootfs, "usr/share/applications/$it.desktop").isFile }
             .joinToString(", ", "[", "]") { "'$it.desktop'" }
@@ -861,6 +884,36 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             text = text.replace("[Service]\n", "[Service]\nEnvironment=TZ=$tz\nEnvironment=LANG=$lang\n")
             val (_, patchedPhosh) = patchCompositorUnits("", text, false)
             if (patchedPhosh != null) phoshUnit.writeText(patchedPhosh)
+        }
+    }
+
+    /** Bundled Altair wallpapers -> guest; listed in GNOME Settings. Copies only when missing or changed in size. */
+    private fun installWallpapers(rootfs: File) {
+        for (theme in Wallpapers.THEMES) for (v in Wallpapers.VARIANTS) {
+            val asset = "${Wallpapers.ASSET_DIR}/${Wallpapers.assetName(v, theme)}"
+            val dest = File(rootfs, "${Wallpapers.GUEST_DIR}/${Wallpapers.assetName(v, theme)}")
+            val len = runCatching { assets.openFd(asset).use { it.length } }.getOrDefault(-1L)
+            if (!dest.isFile || dest.length() != len) copyAssetToRootfs(asset, dest, executable = false)
+        }
+        File(rootfs, Wallpapers.PROPERTIES).apply {
+            parentFile?.apply { mkdirs(); setReadable(true, false); setExecutable(true, false) }
+            val xml = Wallpapers.propertiesXml()
+            if (!isFile || readText() != xml) writeText(xml)
+            setReadable(true, false)
+        }
+        File(rootfs, Wallpapers.LEGACY_SVG).delete()
+    }
+
+    /** Point default.jpg at the variant drawn for this output's aspect (portrait phone, tablet, landscape). */
+    private fun selectWallpaper(rootfs: File, width: Int, height: Int) {
+        val variant = Wallpapers.variantFor(width, height)
+        for ((theme, target) in listOf("dark" to Wallpapers.DEFAULT, "light" to Wallpapers.DEFAULT_LIGHT)) {
+            val src = File(rootfs, "${Wallpapers.GUEST_DIR}/${Wallpapers.assetName(variant, theme)}")
+            val dest = File(rootfs, target)
+            if (src.isFile && (!dest.isFile || dest.length() != src.length())) {
+                src.copyTo(dest, overwrite = true)
+                dest.setReadable(true, false)
+            }
         }
     }
 

@@ -20,18 +20,16 @@ import org.lodos.app.session.CompositorIni
 
 internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
 internal const val DESKTOP_APPS_STAMP = "/var/lib/lodos/desktop-apps.stamp"
-internal const val DESKTOP_APPS_STAMP_VERSION = "6"
+internal const val DESKTOP_APPS_STAMP_VERSION = "7"
 
 internal val DESKTOP_APPS_PACKAGES = listOf(
     "nautilus",
-    "gnome-text-editor",
-    "gnome-calculator",
+    "mousepad",  // T456: replaces gnome-text-editor
+    "micro",     // T456: default terminal editor (nano stays as fallback)
     "gnome-console",
-    "gnome-clocks",
     "gnome-control-center",
     "fastfetch",
     "squeekboard",
-    "epiphany-browser",
     "adwaita-icon-theme",
     "gsettings-desktop-schemas",
     "locales",
@@ -86,7 +84,7 @@ internal fun desktopPackagesScript(): String = """
     printf '%s\n' 'APT::Sandbox::User "root";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
     export DEBIAN_FRONTEND=noninteractive
     missing=""
-    for p in phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 wl-clipboard \
+    for p in phoc phosh dbus elogind sysvinit-core libpam-elogind dbus-x11 wl-clipboard \
              libglib2.0-bin gnome-settings-daemon-common hicolor-icon-theme shared-mime-info xkb-data \
              ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")}; do
       dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
@@ -97,7 +95,7 @@ internal fun desktopPackagesScript(): String = """
     if [ -n "${'$'}missing" ]; then
       apt-get update -q
       apt-get install -y -q --allow-remove-essential --no-install-recommends \
-        phoc phosh foot dbus elogind sysvinit-core libpam-elogind dbus-x11 wl-clipboard \
+        phoc phosh dbus elogind sysvinit-core libpam-elogind dbus-x11 wl-clipboard \
         libglib2.0-bin gnome-settings-daemon-common librsvg2-common hicolor-icon-theme shared-mime-info \
         ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")} \
         systemd- systemd-sysv- dbus-user-session- libpam-systemd-
