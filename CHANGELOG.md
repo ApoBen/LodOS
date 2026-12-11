@@ -35,6 +35,7 @@ First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha
 - Website at https://apoben.github.io/LodOS/ with Vanilla OS-style sections, generic requirements, Steam overview, and bilingual (TR/EN) content.
 - Security hardening: screencap privacy guard prevents unauthorized captures.
 - lodos-wl SHM copy fix for zero-copy GPU presentation (T022, T028).
+- Steam via GameNative: QR/password login, Steam-mobile style library, downloads, in-game Steam overlay with friends/achievements.
 
 #### GPU
 - Survey Mali GPU bridge architecture (`S1`), IPC codegen, and `bionic-vulkan-wrapper` reuse path (T003).
@@ -93,7 +94,7 @@ First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha
 - Add dedicated `"Linux Terminal"` launcher entry (`TerminalActivity`) bundling rebuilt 16 KB-aligned `libtermux.so` PTY support (T057).
 - Add hardware classifier (`DeviceClass.kt`), `CompositorIni`, `LiteMode` auto/manual profiles, and `SettingsActivity` persistence for UI, GPU, keyboard, and `lodos-fg` flags (T044, T053, T070, T132, T138).
 - Implement per-game profile editor (`GameProfilesActivity`), `GameLaunch` / `WinePrefixPlan` environment generation, `ThermalFpsGovernor`, `FpsAutoController`, and SAF/bundled GPU driver installers (T082, T084, T121, T124, T126, T129, T133, T135, T145, T183, T185, T190, T193, T198, T201).
-- Add `BugReportCollector` and `Redactor` stripping emails, `/sdcard` paths, serial numbers, and non-loopback IPv4 addresses with rotated daemon logs (T040, T092, T113, T114, T117, T204, T207).
+- Add `BugReportCollector` and `Redactor` stripping emails, `/sdcard` paths, device identifiers, and non-loopback IPv4 addresses with rotated daemon logs (T040, T092, T113, T114, T117, T204, T207).
 
 #### Tooling
 - Add pure-PC self-test harness (`scripts/selftest.sh`), native Rust workspace test script (`scripts/ci-native.sh`), and GitHub Actions workflows (`.github/workflows/ci.yml`, `.github/workflows/pages.yml`) (T149, T213, T224).

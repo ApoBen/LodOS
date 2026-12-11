@@ -445,4 +445,36 @@ mod tests {
             GuestMsg::Surrounding("t".into(), 1, 1),
         ]);
     }
+
+    #[test]
+    fn serial_wraps_at_u32_max() {
+        let mut st = State::default();
+        st.serial = u32::MAX;
+        st.on_done();
+        assert_eq!(st.serial, 0); // wrapping_add, not panic
+    }
+
+    #[test]
+    fn same_purpose_does_not_re_show() {
+        let mut st = State { pend_active: Some(true), pend_purpose: Some(Purpose::Email), ..Default::default() };
+        st.on_done();
+        st.on_done(); // no pending change: no second Show
+        assert_eq!(st.out, vec![GuestMsg::Show(Purpose::Email)]);
+    }
+
+    #[test]
+    fn deactivate_reactivation_shows_again() {
+        let mut st = State::default();
+        st.pend_active = Some(true);
+        st.on_done();
+        st.pend_active = Some(false);
+        st.on_done();
+        st.pend_active = Some(true);
+        st.on_done();
+        assert_eq!(st.out, vec![
+            GuestMsg::Show(Purpose::Normal),
+            GuestMsg::Hide,
+            GuestMsg::Show(Purpose::Normal),
+        ]);
+    }
 }
