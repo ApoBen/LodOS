@@ -874,6 +874,52 @@ WantedBy=multi-user.target
     }
 
     #[test]
+    fn join_continuations_merges_backslash_lines() {
+        let out = join_continuations("ExecStart=/bin/a \\\n  --flag\nplain=1\n#comment\n");
+        assert_eq!(
+            out,
+            vec!["ExecStart=/bin/a  --flag", "plain=1"]
+        );
+        // A trailing continuation with no following line is kept as-is.
+        assert_eq!(join_continuations("ExecStart=/bin/a\\"), vec!["ExecStart=/bin/a"]);
+    }
+
+    #[test]
+    fn extend_or_reset_helpers() {
+        let mut units = vec!["old.service".to_string()];
+        extend_or_reset_units(&mut units, "foo bar.socket");
+        assert_eq!(units, vec!["old.service", "foo.service", "bar.socket"]);
+        // Empty value clears the list.
+        extend_or_reset_units(&mut units, "");
+        assert!(units.is_empty());
+        let mut words = vec!["old.target".to_string()];
+        extend_or_reset_words(&mut words, "a b");
+        assert_eq!(words, vec!["old.target", "a", "b"]);
+        extend_or_reset_words(&mut words, "");
+        assert!(words.is_empty());
+    }
+
+    #[test]
+    fn split_words_escapes_and_unit_search_dirs() {
+        // Escapes inside double quotes; backslash-quote outside quotes.
+        assert_eq!(
+            split_systemd_words(r#"A="x\ty" B=c\"d"#).unwrap(),
+            vec!["A=x\ty".to_string(), "B=c\"d".to_string()]
+        );
+        assert_eq!(split_systemd_words("").unwrap(), Vec::<String>::new());
+        // Search dirs: standard order, even when they do not exist.
+        let dirs = unit_search_dirs(Path::new("/nonexistent-root"));
+        assert_eq!(
+            dirs,
+            vec![
+                PathBuf::from("/nonexistent-root/etc/systemd/system"),
+                PathBuf::from("/nonexistent-root/lib/systemd/system"),
+                PathBuf::from("/nonexistent-root/usr/lib/systemd/system"),
+            ]
+        );
+    }
+
+    #[test]
     fn discover_and_enable_disable_units() {
         let dir = std::env::temp_dir().join(format!("lodos-init-discover-{}", std::process::id()));
         fs::create_dir_all(dir.join("etc/systemd/system")).expect("mkdir");
