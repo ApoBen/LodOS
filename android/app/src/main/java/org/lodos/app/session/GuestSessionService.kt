@@ -156,6 +156,8 @@ if command -v lodos-gamecenter >/dev/null 2>&1; then (lodos-gamecenter --list >/
 if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
 # T630: Fedora-like default: Flathub remote on first boot (retries until the network is up)
 if command -v flatpak >/dev/null; then (for i in $(seq 12); do flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >>/tmp/lodos-flathub-remote.log 2>&1 && { echo "lodos-flathub: ok" >>/tmp/lodos-flathub-remote.log; break; }; sleep 10; done) & fi
+# T659: flatpak icon export links vanish (grey "?" in the grid); re-export when an installed app has no icon link
+if command -v flatpak >/dev/null; then (flatpak --user list --app --columns=application 2>/dev/null | while read -r a; do ls ${'$'}HOME/.local/share/flatpak/exports/share/icons/hicolor/*/apps/${'$'}a.* >/dev/null 2>&1 || { echo missing; break; }; done | grep -q missing && flatpak --user repair >>/tmp/lodos-flatpak-repair.log 2>&1) & fi
 exec /usr/libexec/phosh --unlocked
 """
 
