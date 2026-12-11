@@ -138,6 +138,7 @@ P5 generalize + github + CI
 
 ## TASKS (queue) [ ]=todo [~]=doing [x]=done
 [x] T576 HEAD build fix: restore 101 files deleted by 51a2a108 (codex, gradle, deps none) -> unblocks Steam phone tasks
+[x] T657 GÜVENLİK: mikrofon sürekli açık — sadece bir Linux uygulaması gerçekten kayıt yaparken aç; LodOS Ayarlar + ilk kurulumda 'Mikrofon' seçeneği (varsayılan kapalı)
 [ ] T572 Steam login/profile+logout (user bug) requeued deps T576 (impl haiku, user 12-10 PRIORITY); T469 deps T460,T576 max14; T483/T500/T506 requeued deps T576
 [ ] T597 android JVM unit tests green after T576 restore (codex, gradle, no phone); gates T469/T506/T572 (deps +T597)
 [ ] T600 shellcheck -S warning clean: 13 scripts/tools files (free, PC, local)
@@ -1024,3 +1025,6 @@ P5 generalize + github + CI
 - 12-11 17:25 user brought Duet output: ~/Belgeler/mail-drafts-2026-12-11.md (improved 5 drafts + routes: MiniMax api@minimax.io, Moonshot api-sales@moonshot.ai (verify), Arm/MediaTek/Z.ai forms) + ~/Belgeler/sponsors-ai.md (16 programs). FLAG: NLnet GenAI policy 20 Oct 2026 says mostly-LLM-generated work not eligible -> check before applying. Tonight: update Gmail drafts once with video link.
 - 12-11 17:35 coord: phone desktop frozen (zombie [phoc] + 2 zombie lodos-phosh-start, live phoc not drawing). Restarted LodOS app. Note added to T667 (likely T658 root cause). T667 a2 Haiku FAIL (blocked by freeze), a3 running.
 - 12-11 17:40 user: freeze again ~17:37. T658 prio1 (freeze root cause, notes), T669 prio2.
+- 12-11 18:00 coord: FREEZE ROOT CAUSE fixed: panvk 0016 (sync_file waiter leak in kbase_cpu_sync -> 1 fd/frame in phoc -> GPU timeout -> zink DEVICE LOST -> frozen desktop). APK rebuilt+installed; phoc sync_file stays 0, desktop drawing. Flatpak icons: export icon symlinks were deleted (unknown deleter), relinked by hand on phone; T659 notes (find deleter, relink at start, tr_TR locale warning).
+- 12-11 18:10 coord: phone: generated tr_TR+en_US locales (setlocale spam gone; generic fix still in T659). GuestGpuEnv: MESA_VK_IGNORE_CONFORMANCE_WARNING=1 (commit, needs next APK). GNOME About renderer = 'zink Vulkan 1.4(Mali-G720 MC7 (MESA_PANVK))'.
+- 12-11 18:15 user: T671 Blender EEVEE demo file on Mali (paid lane, prio3, phone): GPU name + EEVEE viewport + F12 render shots, credit in docs/promo/CREDITS.md; blender scene added to T669.

@@ -260,6 +260,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 line == "Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1" ||
                     line.startsWith("Environment=PANVK_KBASE_SYNC_FILE=") ||
                     line.startsWith("Environment=LODOS_KBASE_GROUP_PRIO=") ||
+                    line.startsWith("Environment=PANVK_KBASE_WATCHDOG_S=") ||
+                    line.startsWith("Environment=PANVK_KBASE_LOST_EXIT=") ||
                     line.startsWith("Restart=") ||
                     line.startsWith("RestartSec=") ||
                     line.contains("/run/lodos/wayland-0.lock")
@@ -270,6 +272,9 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 append("RestartSec=1\n")
                 append("Environment=PANVK_KBASE_SYNC_FILE=eventfd\n")
                 append("Environment=LODOS_KBASE_GROUP_PRIO=HIGH\n")
+                // 12-11 freeze: ride out GPU starvation 30 s; if the GPU is really lost, exit -> Restart=always
+                append("Environment=PANVK_KBASE_WATCHDOG_S=30\n")
+                append("Environment=PANVK_KBASE_LOST_EXIT=1\n")
                 if (ahbWlr) append("Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1\n")
                 append("ExecStartPre=/bin/sh -c 'rm -f /run/lodos/wayland-0 /run/lodos/wayland-0.lock /tmp/.X0-lock'\n")
             }

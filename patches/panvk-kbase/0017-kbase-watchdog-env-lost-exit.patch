@@ -1,0 +1,50 @@
+From: LodOS contributors
+Subject: [PATCH] panvk/kbase: configurable queue watchdog + exit-on-timeout for the compositor
+
+What: PANVK_KBASE_WATCHDOG_S overrides the 10 s no-progress watchdog of kbase_wait_subqueue; PANVK_KBASE_LOST_EXIT=1 makes the process _exit(75) instead of reporting VK_ERROR_DEVICE_LOST when the watchdog fires. LodOS sets both only for phoc (30 s, exit=1).
+Why: under multi-client load the phoc CSF group sat descheduled (active 0, extract < insert, no CS error) for >10 s; Zink then reported DEVICE LOST, phoc kept a lost GL context and the whole LodOS desktop stayed frozen until the app was killed (12-11, twice). A longer grace period rides out starvation; if the GPU really is gone, phoc exits and systemd (Restart=always) brings the desktop back in ~1 s.
+Upstreamable: no (compositor policy); the env knob for the watchdog could be.
+
+---
+--- a/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
+@@ -28,6 +28,8 @@
+ 
+ #ifdef HAVE_PAN_KMOD_KBASE
+ #include <inttypes.h>
++#include <stdlib.h>
++#include <string.h>
+ #include <unistd.h>
+ #include "drm-uapi/mali_kbase_ioctl.h"
+ #include "kmod/kbase_kmod.h"
+@@ -796,7 +798,15 @@
+    uint64_t seqno_addr = kbase_subqueue_seqno_dev_addr(queue, subqueue);
+    int64_t start = os_time_get_nano();
+    int64_t last_kick = start;
+-   uint64_t watchdog = (uint64_t)start + KBASE_WAIT_TIMEOUT_NS;
++   /* LodOS: PANVK_KBASE_WATCHDOG_S lets the compositor ride out a CSF group
++    * that is only starved/descheduled for a while (default 10 s). */
++   static int64_t watchdog_ns = -1;
++   if (watchdog_ns < 0) {
++      const char *w = getenv("PANVK_KBASE_WATCHDOG_S");
++      int64_t sec = w ? atoll(w) : 0;
++      watchdog_ns = sec > 0 ? sec * 1000000000ll : KBASE_WAIT_TIMEOUT_NS;
++   }
++   uint64_t watchdog = (uint64_t)start + watchdog_ns;
+    uint64_t deadline = MIN2(abs_timeout_ns, watchdog);
+    uint32_t last_job_offset = subq->kbase.last_job_offset;
+    uint32_t last_last_job_offset = subq->kbase.last_last_job_offset;
+@@ -953,6 +963,13 @@
+                                  phys_dev->kmod.dev->props.gpu_id);
+          }
+ 
++         /* LodOS: a compositor that survives DEVICE_LOST keeps a dead GL
++          * context and freezes the whole desktop; exit so systemd restarts it. */
++         if (getenv("PANVK_KBASE_LOST_EXIT") &&
++             !strcmp(getenv("PANVK_KBASE_LOST_EXIT"), "1")) {
++            mesa_loge("kbase: timeout -> PANVK_KBASE_LOST_EXIT=1, exiting for restart");
++            _exit(75);
++         }
+          return vk_queue_set_lost(&queue->vk,
+                                   "kbase: timeout on subqueue %u", subqueue);
+       }
