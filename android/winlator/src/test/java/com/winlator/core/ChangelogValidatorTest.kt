@@ -26,6 +26,7 @@ class ChangelogValidatorTest {
     fun testNoAIOrPrivateData() {
         val changelog = readChangelog(changelogPath)
         val unreleased = extractUnreleasedSection(changelog)
+        println("Unreleased section:\n$unreleased")
         assertFalse("Should not mention AI agents", unreleased.contains("AI") && unreleased.contains("agent"))
         assertFalse("Should not contain email addresses", unreleased.contains("@") && unreleased.contains("gmail"))
         assertFalse("Should not contain /home paths", unreleased.contains("/home/"))
