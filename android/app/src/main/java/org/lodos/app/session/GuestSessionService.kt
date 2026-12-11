@@ -770,7 +770,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     }
 
     /** T456: purge retired apps once on already-provisioned rootfs trees (fast, offline-safe). */
-    private fun removeRetiredApps(paths: org.lodos.app.guest.GuestPaths) {        if (!org.lodos.app.guest.RetiredApps.needsRun(File(paths.rootfsDir))) return
+    private fun removeRetiredApps(paths: org.lodos.app.guest.GuestPaths) {
+        if (!org.lodos.app.guest.RetiredApps.needsRun(File(paths.rootfsDir))) return
         runCatching {
             val spec = org.lodos.app.guest.GuestLaunch.setupSpec(
                 paths = paths.copy(sdcard = null),
@@ -793,14 +794,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }.onFailure { Log.w(TAG, "retired apps purge failed", it) }
     }
 
-    /** T456: install replacement apps in background after desktop is up (once per start). */
+    /** T456: install replacement apps in background after desktop is up (once per start, never blocking StartGuest). */
     private fun installRetiredAppsReplacements(paths: org.lodos.app.guest.GuestPaths) {
         val rootfs = File(paths.rootfsDir)
         val needsInstall = !org.lodos.app.guest.RetiredApps.needsRun(rootfs)
         val alreadyAttempted = File(rootfs, org.lodos.app.guest.RetiredApps.INSTALL_ATTEMPTED_STAMP).isFile
         if (!needsInstall || alreadyAttempted) return
 
-        // Run in background so it never blocks StartGuest
+        // Run in background worker thread; never waitFor() so it never blocks StartGuest
         worker.execute {
             runCatching {
                 val spec = org.lodos.app.guest.GuestLaunch.setupSpec(
@@ -815,13 +816,10 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 pb.environment().remove(org.lodos.app.guest.GuestLaunch.PROOT_FAST_FSTAT_ENV)
                 pb.environment().putAll(org.lodos.app.guest.GuestLaunch.hostEnv(spec))
                 val p = pb.start()
-                if (p.waitFor(180, java.util.concurrent.TimeUnit.SECONDS)) {
-                    Log.i(TAG, "retired apps install rc=${p.exitValue()}")
-                } else {
-                    p.destroyForcibly()
-                    Log.w(TAG, "retired apps install timed out; will retry next start")
-                }
-            }.onFailure { Log.w(TAG, "retired apps install failed", it) }
+                // Do NOT waitFor: let the process run in background; install script writes INSTALL_STAMP on success
+                // and INSTALL_ATTEMPTED_STAMP; check logs later to confirm completion.
+                Log.i(TAG, "retired apps install started in background; check logs for rc")
+            }.onFailure { Log.w(TAG, "retired apps install start failed", it) }
         }
     }
 
