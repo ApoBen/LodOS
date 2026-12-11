@@ -22,7 +22,11 @@ import app.gamenative.service.DownloadService
 import app.gamenative.service.SteamOverlayClient
 import app.gamenative.service.SteamService
 import app.gamenative.ui.data.Achievement
+import app.gamenative.utils.ContainerUtils
 import app.gamenative.utils.SteamUtils
+import app.gamenative.workshop.WorkshopManager
+import com.winlator.core.FileUtils
+import com.winlator.xenvironment.ImageFs
 import `in`.dragonbra.javasteam.base.ClientMsgProtobuf
 import `in`.dragonbra.javasteam.enums.EClientPersonaStateFlag
 import `in`.dragonbra.javasteam.enums.EFriendRelationship
@@ -567,6 +571,72 @@ object SteamLib {
     }
     fun isConnected() = SteamService.isConnected
     fun isLoggedIn() = SteamService.isLoggedIn
+
+    /**
+     * Steam Workshop sync before launch (glue over vendored WorkshopManager, no UI).
+     * Returns the number of subscribed items (0 when skipped or failed).
+     */
+    fun syncWorkshop(context: Context, appId: Int): Int = runBlocking(Dispatchers.IO) {
+        runCatching {
+            val svc = SteamService.instance ?: return@runCatching 0
+            val client = svc.steamClient
+            val steamId = SteamService.userSteamId
+            if (client == null || steamId == null || !SteamService.isConnected || !SteamService.isLoggedIn) {
+                Log.i(WORKSHOP_TAG, "WORKSHOP_SYNC skip appid=$appId reason=not_connected")
+                return@runCatching 0
+            }
+            // Wine prefix bridge: WorkshopManager reads home/xuser-STEAM_<appId>, LodOS names containers by exe.
+            val target = ContainerUtils.current?.rootDir
+            val expected = File(File(ImageFs.find(context).rootDir, "home"), "${ImageFs.USER}-STEAM_$appId")
+            if (target != null && (target.isDirectory || target.mkdirs()) && !expected.exists()) {
+                FileUtils.symlink(target.absolutePath, expected.absolutePath)
+            }
+
+            val subscribed = WorkshopManager.getSubscribedItems(appId, client, steamId).items
+            if (subscribed.isEmpty()) {
+                Log.i(WORKSHOP_TAG, "WORKSHOP_SYNC appid=$appId items=0")
+                return@runCatching 0
+            }
+            val subscribedIds = subscribed.map { it.publishedFileId }.toSet()
+            val dao = svc.appDao
+            val enabled = WorkshopManager.parseEnabledIds(dao.getEnabledWorkshopItemIds(appId))
+                .ifEmpty { subscribedIds }
+            dao.updateWorkshopState(appId, true, enabled.joinToString(","))
+
+            var downloaded = 0
+            val check = WorkshopManager.checkForWorkshopUpdates(appId, enabled, context)
+            if (check != null) {
+                var ran = false
+                val spaceError = WorkshopManager.checkDiskSpace(check.workshopContentDir, check.totalUpdateBytes * 2)
+                if (spaceError != null) {
+                    Log.w(WORKSHOP_TAG, "WORKSHOP_SYNC appid=$appId disk: $spaceError")
+                } else {
+                    downloaded = WorkshopManager.downloadItems(
+                        items = check.itemsToSync,
+                        steamClient = client,
+                        licenses = SteamService.getLicensesFromDb(),
+                        workshopContentDir = check.workshopContentDir,
+                        onItemProgress = { _, _, _ -> },
+                        onBytesProgress = { _, _ -> },
+                    )
+                    ran = true
+                }
+                WorkshopManager.runPostProcessing(
+                    if (ran) check.itemsToSync else null,
+                    check.allItems,
+                    check.workshopContentDir,
+                )
+                WorkshopManager.configureSymlinksForApp(context, appId, check.allItems, check.winePrefix, check.workshopContentDir)
+            }
+            Log.i(WORKSHOP_TAG, "WORKSHOP_SYNC appid=$appId items=${subscribed.size} enabled=${enabled.size} downloaded=$downloaded")
+            subscribed.size
+        }.getOrElse {
+            Log.w(WORKSHOP_TAG, "WORKSHOP_SYNC appid=$appId failed: ${it.javaClass.simpleName} ${it.message}")
+            0
+        }
+    }
+
+    private const val WORKSHOP_TAG = "LodosWorkshop"
 
     fun startService(c: Context) = runCatching { c.startForegroundService(Intent(c, SteamService::class.java)) }
         .onFailure { Log.w(TAG, "startService failed: ${it.javaClass.simpleName}") }

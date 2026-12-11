@@ -565,6 +565,8 @@ class GameActivity : ComponentActivity() {
         app.gamenative.utils.SteamUtils::class.java.declaredMethods.first { it.name.startsWith("writeColdClientIni") && it.parameterCount == 3 }
             .invoke(app.gamenative.utils.SteamUtils, steamAppId, container, null)
         Log.i("LodosSteam", "STEAM_EMU replaceSteamApi=done coldclient exe=${container.executablePath}")
+        // Must run after steam_settings exists: WorkshopManager.configureModSymlinks needs it to expose mods.
+        runCatching { SteamLib.syncWorkshop(ctx, steamAppId) }
         achievementWatcher?.stop()
         achievementWatcher = SteamLib.startAchievementWatcher(ctx, steamAppId, container.language)
     }

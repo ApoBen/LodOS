@@ -65,6 +65,7 @@ object GameLaunchContract {
             .putExtra(EXTRA_ARGS, game.args.toTypedArray())
             .putExtra(EXTRA_NAME, game.name)
             .putExtra(EXTRA_ENV, Bundle().apply { env.forEach { (k, v) -> putString(k, v) } })
+            .apply { game.id.removePrefix("steam-").takeIf { game.id.startsWith("steam-") }?.toIntOrNull()?.let { putExtra(EXTRA_STEAM_APPID, it) } }
             .apply { if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     /**
