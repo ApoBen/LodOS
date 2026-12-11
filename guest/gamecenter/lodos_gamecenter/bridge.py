@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 from pathlib import Path
@@ -112,6 +113,31 @@ def send_launch_request(
         err = resp.get("error", "unknown error") if isinstance(resp, dict) else raw
         raise BridgeError(f"host rejected launch: {err}")
     return resp
+
+
+def send_pin_request(
+    name: str,
+    kind: str,
+    desktop_id: str | None = None,
+    steam_appid: int | None = None,
+    icon_png: bytes | None = None,
+    socket_path: str | Path = DEFAULT_SOCKET_PATH,
+) -> dict[str, Any]:
+    """Ask the host to pin an app ("app") or Steam game ("game") to the Android home screen."""
+    if kind not in ("app", "game"):
+        raise BridgeError(f"invalid pin kind: {kind}")
+    clean_name = (name or "").strip()
+    if not clean_name:
+        raise BridgeError("pin name is empty")
+    req: dict[str, Any] = {
+        "cmd": "pin_android",
+        "name": clean_name,
+        "kind": kind,
+        "desktop_id": desktop_id or "",
+        "steam_appid": int(steam_appid or 0),
+        "icon_png_b64": base64.b64encode(icon_png).decode("ascii") if icon_png else "",
+    }
+    return send_launch_request(req, socket_path=socket_path)
 
 
 def launch_game(

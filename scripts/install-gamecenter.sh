@@ -23,6 +23,7 @@ done
 
 install -D -m 755 "$SRC/lodos-gamecenter" "$RFS/usr/local/bin/lodos-gamecenter"
 install -D -m 755 "$SRC/lodos-launch-game" "$RFS/usr/local/bin/lodos-launch-game"
+install -D -m 755 "$SRC/lodos-pin-android" "$RFS/usr/local/bin/lodos-pin-android"
 install -D -m 644 "$SRC/data/org.lodos.GameCenter.desktop" "$RFS/usr/share/applications/org.lodos.GameCenter.desktop"
 install -D -m 644 "$SRC/data/org.lodos.GameCenter.svg" "$RFS/usr/share/icons/hicolor/scalable/apps/org.lodos.GameCenter.svg"
 if command -v gtk-update-icon-cache >/dev/null 2>&1 && [ -f "$RFS/usr/share/icons/hicolor/index.theme" ]; then

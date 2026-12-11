@@ -343,6 +343,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     }
     private val gameLaunchServer by lazy {
         GameLaunchSocketServer(
+            context = this,
             socketFile = File(filesDir, "run/${GameLaunchBridge.SOCKET_NAME}"),
             allowedPrefixes = GameLaunchBridge.defaultAllowedPrefixes(filesDir, packageName) + (dataDir.path.trimEnd('/') + "/Steam/") + (runCatching { org.lodos.steam.SteamLib.installRoot().trimEnd('/') + "/" }.getOrNull()?.let { listOf(it) } ?: emptyList()),
             onLaunch = { req ->

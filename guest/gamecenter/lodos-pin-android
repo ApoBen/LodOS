@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+"""Pin a guest app or Steam game to the Android home screen (/usr/local/bin/lodos-pin-android)."""
+
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import sys
+
+ROOT = os.path.dirname(os.path.realpath(__file__))
+if os.path.isdir("/opt/lodos-gamecenter/lodos_gamecenter"):
+    sys.path.insert(0, "/opt/lodos-gamecenter")
+else:
+    sys.path.insert(0, ROOT)
+
+from lodos_gamecenter.bridge import DEFAULT_SOCKET_PATH, BridgeError, send_pin_request
+from lodos_gamecenter.pin import PinError, pin_desktop_app
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="lodos-pin-android")
+    parser.add_argument("desktop_id", nargs="?", help="desktop file id, e.g. org.gnome.Calculator.desktop")
+    parser.add_argument("--steam-appid", type=int, default=0, help="pin a Steam game instead of a desktop app")
+    parser.add_argument("--name", default=None, help="game name (with --steam-appid)")
+    parser.add_argument("--icon", default=None, help="PNG file for the game icon (with --steam-appid)")
+    parser.add_argument("--socket", default=DEFAULT_SOCKET_PATH, help="host bridge socket")
+    ns = parser.parse_args(argv)
+
+    try:
+        if ns.steam_appid > 0:
+            if not ns.name:
+                parser.error("--name is required with --steam-appid")
+            icon = Path(ns.icon).read_bytes() if ns.icon else None
+            send_pin_request(ns.name, "game", steam_appid=ns.steam_appid, icon_png=icon, socket_path=ns.socket)
+            ident = f"steam:{ns.steam_appid}"
+        elif ns.desktop_id:
+            pin_desktop_app(ns.desktop_id, socket_path=ns.socket)
+            ident = ns.desktop_id
+        else:
+            parser.error("give a desktop id or --steam-appid N --name X")
+    except (BridgeError, PinError, OSError) as exc:
+        print(f"PIN_FAIL {exc}")
+        return 1
+    print(f"PIN_OK {ident}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

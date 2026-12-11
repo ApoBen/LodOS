@@ -72,13 +72,14 @@ import org.lodos.app.hud.FrameCountSource
 import org.lodos.app.hud.FrameStats
 import org.lodos.app.hud.PerformanceHudView
 import org.lodos.app.hud.SystemMetrics
+import org.lodos.app.launcher.LinuxAppShortcuts
 
 /**
  * T022 (S2 v0): Fullscreen Wayland SurfaceView host.
  * Starts liblodos_wl.so JNI Wayland server on <filesDir>/run/wayland-0 with the SurfaceView's Surface,
  * and spawns the staged wl_shm green test client (libshmfill.so) unless `-e autoclient false` is given.
  */
-class DisplayActivity : Activity(), SurfaceHolder.Callback {
+open class DisplayActivity : Activity(), SurfaceHolder.Callback {
     private var chosenRefreshMilliHz = 0
     private var chosenModeHz = 0f
 
@@ -362,7 +363,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         if (autoClient && clientMode != DesktopLaunchPlan.SESSION_CLIENT && !clientStarted) {
             clientStarted = true
             val bench = intent?.getIntExtra("bench", 0) ?: 0
-            if (clientMode == "guest" || clientMode == "input-probe") {
+            if (clientMode == "guest" || clientMode == "input-probe" || clientMode == "app") {
                 spawnGuest(runDir)
             } else {
                 spawnShmFill(runDir, sockPath, bench)
@@ -609,6 +610,11 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
         Thread({
             try {
                 val isInputProbe = intent?.getStringExtra("client") == "input-probe"
+                // LinuxAppActivity (client=app): one Linux app via its desktop entry, same guest proot path as "guest".
+                val appCmd = intent?.getStringExtra("desktop_id")?.takeIf { LinuxAppShortcuts.DESKTOP_ID_RE.matches(it) }?.let { id ->
+                    "export WAYLAND_DISPLAY=${GuestLaunch.GUEST_RUN}/${DesktopLaunchPlan.SOCKET_NAME} GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland; " +
+                        "command -v gtk-launch >/dev/null 2>&1 && exec gtk-launch $id || exec gio launch /usr/share/applications/$id"
+                }
                 val probeSource = if (isInputProbe) File(cacheDir, "input-probe.c").also { out ->
                     assets.open("input-probe.c").use { input -> out.outputStream().use { output -> input.copyTo(output) } }
                 } else null
@@ -625,7 +631,7 @@ class DisplayActivity : Activity(), SurfaceHolder.Callback {
                 )
                 val spec = GuestSpec(
                     paths = paths,
-                    cmd = listOf("/bin/sh", "-lc", if (isInputProbe) """
+                    cmd = listOf("/bin/sh", "-lc", if (intent?.getStringExtra("client") == "app") (appCmd ?: error("client=app without a valid desktop_id")) else if (isInputProbe) """
                         set -e
                         export DEBIAN_FRONTEND=noninteractive
                         apt-get update -q

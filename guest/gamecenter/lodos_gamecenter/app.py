@@ -16,6 +16,7 @@ from .bridge import (
     launch_game,
     list_steam_owned,
     merged_games,
+    send_pin_request,
     steam_app_info,
     steam_install,
     steam_login,
@@ -25,12 +26,15 @@ from .bridge import (
     validate_exe_path,
 )
 from .covers import (
+    DEFAULT_CACHE_DIR,
     CoverCache,
     capsule_candidate_urls,
     filter_and_sort_games,
     format_size,
     hero_candidate_urls,
 )
+from .desktop_entry import write_game_desktop_entry
+from .pin import scale_to_png
 from .schema import (
     BOX64_PRESETS,
     CONTROLS_PROFILES,
@@ -705,10 +709,35 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             prog.set_visible(False)
             card.add_overlay(prog)
 
+            pin_btn_desktop = Gtk.Button(label="Masaüstüne ekle")
+            pin_btn_android = Gtk.Button(label="Android ana ekranına ekle")
+            pin_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            pin_box.set_margin_start(6)
+            pin_box.set_margin_end(6)
+            pin_box.set_margin_top(6)
+            pin_box.set_margin_bottom(6)
+            pin_box.append(pin_btn_desktop)
+            pin_box.append(pin_btn_android)
+            pin_pop = Gtk.Popover()
+            pin_pop.set_child(pin_box)
+            pin_pop.set_parent(card)
+            pin_btn_desktop.connect("clicked", lambda _b, c=card: self._pin_from_card(c, "desktop"))
+            pin_btn_android.connect("clicked", lambda _b, c=card: self._pin_from_card(c, "android"))
+            long_press = Gtk.GestureLongPress()
+            long_press.connect("pressed", lambda _g, x, y, c=card: self._show_pin_menu(c, x, y))
+            right_click = Gtk.GestureClick()
+            right_click.set_button(3)
+            right_click.connect("pressed", lambda _g, _n, x, y, c=card: self._show_pin_menu(c, x, y))
+            card.add_controller(long_press)
+            card.add_controller(right_click)
+
             card._fallback = fallback
             card._pic = pic
             card._badge = badge
             card._prog = prog
+            card._pin_pop = pin_pop
+            card._pin_android = pin_btn_android
+            card._game = None
             card._bound_id = None
             list_item.set_child(card)
 
@@ -719,6 +748,8 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 return
             game: GameRecord = item.game
             card._bound_id = game.id
+            card._game = game
+            card._pin_android.set_visible(game.steam_appid > 0)
             card._fallback.set_label(game.name)
             card._fallback.set_visible(True)
             card._pic.set_paintable(None)
@@ -752,6 +783,8 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             card = list_item.get_child()
             if card is not None:
                 card._bound_id = None
+                card._game = None
+                card._pin_pop.popdown()
                 card._pic.set_paintable(None)
 
         def _on_cover_ready(self, card: Any, target_id: str, key: str, path: Path | None) -> bool:
@@ -762,6 +795,63 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 card._pic.set_paintable(tex)
                 card._fallback.set_visible(False)
             return False
+
+        def _show_pin_menu(self, card: Any, x: float, y: float) -> None:
+            if card._game is None:
+                return
+            rect = Gdk.Rectangle()
+            rect.x, rect.y, rect.width, rect.height = int(x), int(y), 1, 1
+            card._pin_pop.set_pointing_to(rect)
+            card._pin_pop.popup()
+
+        def _pin_from_card(self, card: Any, target: str) -> None:
+            card._pin_pop.popdown()
+            if card._game is not None:
+                self._pin_game(card._game, target)
+
+        def _game_icon_png(self, game: GameRecord, size: int) -> bytes | None:
+            # Reuses the library capsule cache: downloads once, then scales to PNG.
+            if game.steam_appid <= 0:
+                return None
+            key = f"capsule_{game.steam_appid}"
+            path = self._covers.cached_path(key)
+            if path is None:
+                done = threading.Event()
+                got: list[Path | None] = []
+
+                def _on_done(p: Path | None) -> None:
+                    got.append(p)
+                    done.set()
+
+                self._covers.fetch_async(key, capsule_candidate_urls(game), _on_done)
+                done.wait(30)
+                path = got[0] if got else None
+            return scale_to_png(str(path), size) if path else None
+
+        def _pin_game(self, game: GameRecord, target: str) -> None:
+            def _worker() -> None:
+                try:
+                    if target == "desktop":
+                        png = self._game_icon_png(game, 256)
+                        icon = ""
+                        if png:
+                            icon_dir = DEFAULT_CACHE_DIR.parent / "icons"
+                            icon_dir.mkdir(parents=True, exist_ok=True)
+                            icon_path = icon_dir / f"{game.steam_appid}.png"
+                            icon_path.write_bytes(png)
+                            icon = str(icon_path)
+                        write_game_desktop_entry(game, Path.home() / ".local/share/applications", icon=icon)
+                        msg = f"{game.name} masaüstüne eklendi"
+                    else:
+                        png = self._game_icon_png(game, 192)
+                        send_pin_request(game.name, "game", steam_appid=game.steam_appid,
+                                         icon_png=png, socket_path=self._socket_path)
+                        msg = f"{game.name} Android ana ekranına eklendi"
+                except Exception as exc:
+                    msg = str(exc) or "işlem başarısız"
+                GLib.idle_add(self._toast, msg)
+
+            threading.Thread(target=_worker, daemon=True).start()
 
         def _on_grid_activate(self, grid: Any, pos: int) -> None:
             item = grid.get_model().get_item(pos)
