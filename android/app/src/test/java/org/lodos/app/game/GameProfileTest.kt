@@ -42,14 +42,14 @@ class GameProfileTest {
     @Test fun fpsCapSetsDxvkAndMangoHud() {
         val env = GameProfileEnv.toEnv(GameProfile("game.exe", fpsCap = 60))
         assertEquals("60", env["DXVK_FRAME_RATE"])
-        assertEquals("fps_limit=60", env["MANGOHUD_CONFIG"])
+        assertEquals("fps,frametime,cpu_stats,ram,fps_limit=60", env["MANGOHUD_CONFIG"])
     }
 
     @Test fun profileEnvWinsOverCompatibilityPreset() {
         val presets = CompatPresets.parse("""{"version":1,"presets":[{"id":"x","name":"X","box64":{"DXVK_FRAME_RATE":"30","CUSTOM":"preset"},"wine":{},"dxvk":{},"notes":""}]}""")
         val env = GameProfileEnv.toEnv(GameProfile("game.exe", fpsCap = 60, compatPresetId = "x"), presets)
         assertEquals("60", env["DXVK_FRAME_RATE"])
-        assertEquals("fps_limit=60", env["MANGOHUD_CONFIG"])
+        assertEquals("fps,frametime,cpu_stats,ram,fps_limit=60", env["MANGOHUD_CONFIG"])
         assertEquals("preset", env["CUSTOM"])
     }
 

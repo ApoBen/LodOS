@@ -269,7 +269,8 @@ class GameActivity : ComponentActivity() {
         root.addView(vpadToggleButton, toggleParams)
 
         performanceHud = PerformanceHudView(this, GPUInformation.getRenderer(this)).apply {
-            visibility = if (launchConfig.mangohud) View.VISIBLE else View.GONE
+            // Guest MangoHud draws the overlay when enabled; the Android HUD would duplicate it.
+            visibility = if (launchConfig.mangohud) View.GONE else View.VISIBLE
         }
         root.addView(performanceHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
 
@@ -676,10 +677,10 @@ class GameActivity : ComponentActivity() {
 
         if (config.fpsCap > 0) {
             envVars.put("DXVK_FRAME_RATE", config.fpsCap.toString())
-            envVars.put("MANGOHUD_CONFIG", "fps_limit=${config.fpsCap}")
         }
         if (config.mangohud) {
             envVars.put("MANGOHUD", "1")
+            envVars.put("MANGOHUD_CONFIG", org.lodos.app.game.MangoHudConfig.of(config.fpsCap))
         }
         if (config.videoMemorySize != "0") {
             envVars.put("WRAPPER_VMEM_MAX_SIZE", config.videoMemorySize)

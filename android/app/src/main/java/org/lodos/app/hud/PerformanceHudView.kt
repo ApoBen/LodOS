@@ -21,11 +21,15 @@ class PerformanceHudView(context: Context, private val gpuName: String) : TextVi
         isClickable = false
     }
 
+    /** Omits any field whose value is unavailable instead of printing placeholders. */
     fun render(fps: Double?, frameMs: Double?, metrics: SystemMetrics, cpuPercent: Double?) {
-        fun value(v: Double?, suffix: String, decimals: Int = 1) = v?.let { String.format(Locale.US, "%.${decimals}f%s", it, suffix) } ?: "n/a"
-        text = "FPS ${value(fps, "")}  FT ${value(frameMs, " ms")}\n" +
-            "GPU $gpuName\n" +
-            "CPU ${value(cpuPercent, "%")}  GPU ${value(metrics.gpuTempC(), "°C")}\n" +
-            "TEMP ${value(metrics.cpuTempC(), "°C")}  RAM ${value(metrics.usedRamGb(), " GB", 2)}"
+        fun field(label: String, v: Double?, suffix: String = "", decimals: Int = 1) =
+            v?.let { "$label ${String.format(Locale.US, "%.${decimals}f%s", it, suffix)}" }
+        text = listOf(
+            listOfNotNull(field("FPS", fps), field("FT", frameMs, " ms")),
+            listOf("GPU $gpuName"),
+            listOfNotNull(field("CPU", cpuPercent, "%"), field("GPU", metrics.gpuTempC(), "°C")),
+            listOfNotNull(field("TEMP", metrics.cpuTempC(), "°C"), field("RAM", metrics.usedRamGb(), " GB", 2)),
+        ).map { it.joinToString("  ") }.filter { it.isNotEmpty() }.joinToString("\n")
     }
 }

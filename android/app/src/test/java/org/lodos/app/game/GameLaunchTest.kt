@@ -65,7 +65,7 @@ class GameLaunchTest {
         val plan = GameLaunch.resolve("game.exe", emptyList(),
             store(GameProfile("game.exe", fpsCap = 45, fgPreset = GameProfile.FG_BALANCED)))
         assertEquals("45", plan.env["DXVK_FRAME_RATE"])
-        assertEquals("fps_limit=45", plan.env["MANGOHUD_CONFIG"])
+        assertEquals("fps,frametime,cpu_stats,ram,fps_limit=45", plan.env["MANGOHUD_CONFIG"])
         assertEquals("1", plan.env["LODOS_FG"])
         assertEquals("balanced", plan.env["LODOS_FG_PRESET"])
     }
