@@ -3821,16 +3821,20 @@ class SteamService : Service(), IChallengeUrlChanged {
                         } catch (e: CancellationException) {
                             // CM dropped the socket: the in-flight job is cancelled, not our coroutine. Wait for reconnect, start a new QR session.
                             if (!isActive) throw e
-                            Timber.w("QR poll interrupted by disconnect, restarting QR session after reconnect")
+                            Timber.w("QR poll interrupted by disconnect, waiting for reconnect")
                             while (isWaitingForQRAuth && !isConnected) delay(500)
                             if (!isWaitingForQRAuth) break
-                            try {
-                                authSession = steamClient.authentication.beginAuthSessionViaQR(authDetails).await()
-                                authSession.challengeUrlChanged = service
-                                PluviaApp.events.emit(SteamEvent.QrChallengeReceived(authSession.challengeUrl))
-                            } catch (e2: CancellationException) {
-                                if (!isActive) throw e2
-                            }
+                            // Same authSession stays valid: re-show its challenge URL and keep polling.
+                            Timber.d("QR session kept across reconnect")
+                            PluviaApp.events.emit(SteamEvent.QrChallengeReceived(authSession.challengeUrl))
+                            continue
+                        } catch (e: AuthenticationException) {
+                            // Only a dead session is replaced; anything else is a real error.
+                            if (e.result !in listOf(EResult.Expired, EResult.FileNotFound, EResult.Fail)) throw e
+                            Timber.w("QR session dead (${e.result}), starting a new one")
+                            authSession = steamClient.authentication.beginAuthSessionViaQR(authDetails).await()
+                            authSession.challengeUrlChanged = service
+                            PluviaApp.events.emit(SteamEvent.QrChallengeReceived(authSession.challengeUrl))
                             continue
                         } catch (e: Exception) {
                             Timber.e(e, "Poll auth session status error")
