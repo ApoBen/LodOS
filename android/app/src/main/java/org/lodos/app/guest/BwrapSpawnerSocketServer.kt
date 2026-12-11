@@ -90,6 +90,9 @@ class BwrapSpawnerSocketServer(
                         if (dest == "/tmp") continue
                         val hostSrc = map.host(src)
                         if (op.optBoolean("try") && !File(hostSrc).exists()) continue
+                        // the source already sits at that path in the guest tree (the X11 socket):
+                        // nothing to bind, and a symlink would point at itself and kill the socket
+                        if (File(hostSrc).canonicalPath == File(map.rootfsPath(dest)).canonicalPath) continue
                         // tawcroot binds directories only; a socket (wayland/dbus proxy) becomes a symlink to its guest path
                         val hf = File(hostSrc)
                         if (hf.exists() && !hf.isDirectory && !hf.isFile) {

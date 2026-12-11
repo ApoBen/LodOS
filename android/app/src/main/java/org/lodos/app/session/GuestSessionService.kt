@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Process
 import android.os.Environment
+import android.system.Os
 import android.util.Log
 import java.io.File
 import java.util.concurrent.Executors
@@ -649,6 +650,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
                     removeRetiredApps(spec.paths)
+                    ensureFlatpakHelperPerms(File(spec.paths.rootfsDir))
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
                         Log.w(TAG, "compositor missing in active session; restarting cleanly")
@@ -747,9 +749,21 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }
     }
 
+    /**
+     * T667: flatpak refuses to start an app when its session helper is not setuid
+     * ("The permission of the setuid helper is not correct"), so every flatpak app (Bazaar,
+     * KiCad...) dies right after the grid icon is tapped. dpkg drops the setuid bit again on
+     * every (re)install -> set it here, at every session start.
+     */
+    private fun ensureFlatpakHelperPerms(rootfs: File) {
+        val helper = File(rootfs, "usr/libexec/flatpak-session-helper")
+        if (!helper.isFile) return
+        runCatching { Os.chmod(helper.absolutePath, 0x9ed) } // 04755
+            .onFailure { Log.w(TAG, "flatpak session helper chmod failed", it) }
+    }
+
     /** T456: purge retired apps once on already-provisioned rootfs trees (fast, offline-safe). */
-    private fun removeRetiredApps(paths: org.lodos.app.guest.GuestPaths) {
-        if (!org.lodos.app.guest.RetiredApps.needsRun(File(paths.rootfsDir))) return
+    private fun removeRetiredApps(paths: org.lodos.app.guest.GuestPaths) {        if (!org.lodos.app.guest.RetiredApps.needsRun(File(paths.rootfsDir))) return
         runCatching {
             val spec = org.lodos.app.guest.GuestLaunch.setupSpec(
                 paths = paths.copy(sdcard = null),

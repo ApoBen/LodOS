@@ -175,3 +175,10 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Why**: under multi-client GPU contention on Mali kbase CSF, exporting KCPU `CQS_WAIT + FENCE_SIGNAL` `sync_file` FDs from `phoc` into Android `SurfaceFlinger` (`ASurfaceTransaction_setBuffer`) caused 12.29–18.4 s/frame `phoc` stalls and >10 s `screencap` / `SystemUI` / `system_server` ANRs. Using `PANVK_KBASE_SYNC_FILE=eventfd` on `lodos-phoc.service` (with `poll()` in `ahb_zc.rs`) avoids touching the KCPU export queue or passing KCPU fences to SurfaceFlinger, avoids synchronous `glFinish()` blocking inside `phoc`, and preserves `FPS_APP >= 100` while guest clients keep `0008` + `0009-0013` enabled without `DEVICE_LOST`.
 - **Test**: `scripts/check-patches.sh`, `orch/accept/T181.sh`, `bash scripts/build-panvk-kbase-glibc.sh`, `scripts/phone-gpu-safety.sh`, and `scripts/phone-app-zc.sh` (`docs/research/phone-gpu-safety.md`).
 - **Upstreamable**: no; Android SurfaceFlinger / kbase KCPU fence interop workaround.
+
+### `0016-kbase-free-sync-file-waiter.patch`
+
+- **What**: free the imported `kbase_sync_file_waiter` (dup'ed `sync_file` fd + malloc) on every path that drops it: successful wait, signal (only when no waiter polls it), reset, and re-arm in `panvk_kbase_sync_set_pending`.
+- **Why**: Zink imports a dma-buf `sync_file` into a temporary semaphore every frame, so `phoc` leaked one `sync_file` fd per presented frame (1384 after ~12 min on POCO X7 Pro); the pinned kbase fences ended in a GPU queue timeout, Zink `DEVICE LOST`, `phoc` GL context lost and a frozen desktop (12-11).
+- **Test**: `bash scripts/build-panvk-kbase-glibc.sh`; on the phone `ls -l /proc/$(pidof phoc)/fd | grep -c sync_file` stays flat while the desktop animates.
+- **Upstreamable**: yes, with the kbase sync series.

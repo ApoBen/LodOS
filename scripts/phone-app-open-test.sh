@@ -61,6 +61,8 @@ fi
 # Every .desktop the phosh grid can show: the native apt ones + the flatpak
 # exports, minus the ones the grid hides (XDG desktop-entry spec rules).
 DESKS=$(guest '
+# keys only from [Desktop Entry]: a file'"'"'s [Desktop Action] Exec= must not win
+dk() { awk -v k="$1" '"'"'/^\[/{s=($0=="[Desktop Entry]")} s && index($0,k"=")==1{print substr($0,length(k)+2); exit}'"'"' "$2"; }
 for d in /usr/share/applications /usr/local/share/applications \
          /home/lodos/.local/share/flatpak/exports/share/applications \
          /var/lib/flatpak/exports/share/applications; do
@@ -70,7 +72,7 @@ for d in /usr/share/applications /usr/local/share/applications \
     grep -qi "^NoDisplay=true" "$f" && continue
     grep -qi "^Hidden=true" "$f" && continue
     grep -qi "^Type=Application" "$f" || continue
-    te=$(sed -n "s/^TryExec=//p" "$f" | head -1)
+    te=$(dk TryExec "$f")
     if [ -n "$te" ]; then
       case "$te" in /*) [ -x "$te" ] || continue;; *) command -v "$te" >/dev/null 2>&1 || continue;; esac
     fi
@@ -93,8 +95,8 @@ for d in /usr/share/applications /usr/local/share/applications \
       [ $hide -eq 0 ] || continue
     fi
     id=$(basename "$f")
-    name=$(sed -n "s/^Name=//p" "$f" | head -1)
-    exec=$(sed -n "s/^Exec=//p" "$f" | head -1)
+    name=$(dk Name "$f")
+    exec=$(dk Exec "$f")
     term=$(sed -n "s/^Terminal=//p" "$f" | head -1)
     printf "%s\t%s\t%s\t%s\n" "$id" "$name" "$exec" "$term"
   done
@@ -110,7 +112,7 @@ fi
 # Launch it the way the grid does: the desktop Exec= line (field codes removed)
 # with the phosh session env. Wait $WAIT_S, then judge: process alive + a window
 # was mapped. Window proof: a wayland client creates an xdg_toplevel (WAYLAND_DEBUG
-# prints xdg_surface.get_toplevel). X11 apps are not judged (xwininfo hung the test).
+# prints xdg_surface.get_toplevel); an X11 client shows up as a new X window.
 run_app() {
   local id=$1 name=$2 execline=$3 term=$4
   local tag out alive=0 win=0 err=0 errlines b64
@@ -126,10 +128,8 @@ d=/tmp/lodos-appopen
 mkdir -p \$d
 tag=$tag
 log=\$d/\$tag.log
-fifo=\$d/\$tag.fifo
 pidf=\$d/\$tag.pid
-rm -f \"\$log\" \"\$fifo\" \"\$pidf\"
-mkfifo \"\$fifo\"
+rm -f \"\$log\" \"\$pidf\"
 printf '%s' '$b64' | base64 -d > \$d/\$tag.exec
 { echo \"echo \$\$ > \$d/\$tag.pid\"; cat \$d/\$tag.exec; } > \$d/\$tag.sh
 # the session env (the grid inherits it from phosh)
@@ -140,20 +140,25 @@ if [ -n \"\$pid\" ]; then
 fi
 xd=':0'
 for l in \"\${E[@]}\"; do case \"\$l\" in DISPLAY=*) xd=\"\${l#DISPLAY=}\";; esac; done
+xwin() { DISPLAY=\$xd timeout 10 xwininfo -root -tree 2>/dev/null | grep -oE '0x[0-9a-f]+' | sort -u; }
+# X11 windows before the launch (Xwayland clients do not use xdg-shell)
+xwin > \$d/\$tag.xbefore
 cd /home/lodos 2>/dev/null || cd /
-setsid env -i \"\${E[@]:-HOME=/home/lodos}\" WAYLAND_DEBUG=1 bash \$d/\$tag.sh > \"\$fifo\" 2>&1 < /dev/null &
-# keep the app stderr, drop the huge wayland debug dump
-( awk '!/^\\[[0-9]+\\.[0-9]+\\]/ || /get_toplevel|xdg_toplevel/ { print; fflush() }' < \"\$fifo\" > \"\$log\" ) < /dev/null 2>/dev/null &
+setsid env -i \"\${E[@]:-HOME=/home/lodos}\" WAYLAND_DEBUG=1 bash \$d/\$tag.sh > \"\$log\" 2>&1 < /dev/null &
 sleep $WAIT_S
 alive=0
 if [ -s \$pidf ] && kill -0 \$(cat \$pidf) 2>/dev/null; then alive=1; fi
 win=0
 grep -q 'get_toplevel' \$log 2>/dev/null && win=1
+if [ \$win -eq 0 ]; then
+  xwin > \$d/\$tag.xafter
+  if comm -23 \$d/\$tag.xafter \$d/\$tag.xbefore 2>/dev/null | grep -q .; then win=1; fi
+fi
 err=0
 grep -qiE 'failed to open display|cannot open display|unable to initialize|could not|cannot connect|no protocol|not found|No such file' \$log 2>/dev/null && err=1
 echo ALIVE=\$alive WINDOW=\$win ERR=\$err
 echo '--- stderr ---'
-tail -8 \$log 2>/dev/null
+grep -v '^\\[[0-9]' \$log 2>/dev/null | tail -8
 # close the app tree we started
 if [ -s \$pidf ]; then
   p=\$(cat \$pidf)
@@ -165,11 +170,10 @@ fi
 # a flatpak app runs in a host-side sandbox (bwrap spawner) and outlives the launcher
 case \"$execline\" in *flatpak*) pkill -f '/app/bin/' 2>/dev/null || true;; esac
 sleep 1
-rm -f \$fifo
 " 2>&1)
-  grep -q '^ALIVE=1' <<<"$out" && alive=1
-  grep -q '^WINDOW=1' <<<"$out" && win=1
-  grep -q '^ERR=1' <<<"$out" && err=1
+  grep -q 'ALIVE=1' <<<"$out" && alive=1
+  grep -q 'WINDOW=1' <<<"$out" && win=1
+  grep -q 'ERR=1' <<<"$out" && err=1
   errlines=$(sed -n '/^--- stderr ---$/,$p' <<<"$out" | tail -n +2 | grep -v '^[[:space:]]*$' | head -6)
   if [[ $alive -eq 1 && $win -eq 1 ]]; then
     echo "OK $id"

@@ -1,0 +1,45 @@
+From: LodOS contributors
+Subject: [PATCH] panvk/kbase: free imported sync_file waiters (fd leak -> desktop freeze)
+
+What: kbase_cpu_sync dropped its kbase_sync_file_waiter (dup'ed sync_file fd + malloc) without closing it whenever the payload left the "imported sync_file" state: successful wait, signal, reset, and re-arm via panvk_kbase_sync_set_pending. Free it on all those paths (signal only when no waiter is polling it).
+Why: Zink imports a dma-buf sync_file into a temporary semaphore every frame (zink_screen_export_dmabuf_semaphore), so phoc leaked one sync_file fd per presented frame (1384 open sync_file fds after ~12 min on POCO X7 Pro). Each leaked fd pins a kbase fence; after minutes the GPU queue timed out, Zink reported DEVICE LOST, phoc lost its GL context and the LodOS desktop froze (user 12-11: "lodos yine takılmış").
+Upstreamable: yes, together with the kbase sync series it fixes.
+
+---
+--- a/src/panfrost/vulkan/panvk_physical_device.c
++++ b/src/panfrost/vulkan/panvk_physical_device.c
+@@ -695,6 +695,9 @@
+ {
+    struct kbase_cpu_sync *ks = container_of(sync, struct kbase_cpu_sync, sync);
+    mtx_lock(&ks->mutex);
++   /* a concurrent waiter may still poll the waiter fd: only free when idle */
++   if (ks->state != KBASE_CPU_SYNC_WAITING)
++      kbase_sync_file_waiter_free(ks);
+    ks->state = KBASE_CPU_SYNC_SIGNALED;
+    ks->result = VK_SUCCESS;
+    ks->pending_data = NULL;
+@@ -712,6 +715,7 @@
+    assert(ks->state != KBASE_CPU_SYNC_WAITING);
+    ks->state = KBASE_CPU_SYNC_RESET;
+    ks->result = VK_SUCCESS;
++   kbase_sync_file_waiter_free(ks);
+    ks->pending_data = NULL;
+    ks->pending_wait = NULL;
+    memset(ks->targets, 0, sizeof(ks->targets));
+@@ -741,6 +745,8 @@
+     * (e.g. a reused WSI semaphore that was CPU-waited) is legal.  Only an
+     * in-progress wait on the old payload would be a genuine bug. */
+    assert(ks->state != KBASE_CPU_SYNC_WAITING);
++   if (ks->pending_data != data)
++      kbase_sync_file_waiter_free(ks);
+    ks->pending_data = data;
+    ks->pending_wait = wait;
+    memcpy(ks->targets, targets, sizeof(ks->targets));
+@@ -822,6 +828,7 @@
+          mtx_lock(&ks->mutex);
+          if (result == VK_SUCCESS) {
+             ks->state = KBASE_CPU_SYNC_SIGNALED;
++            kbase_sync_file_waiter_free(ks);
+             ks->pending_data = NULL;
+             ks->pending_wait = NULL;
+          } else if (result == VK_TIMEOUT) {

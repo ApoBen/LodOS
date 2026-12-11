@@ -146,6 +146,16 @@ class BwrapSpawnerSocketServerTest {
         }
     }
 
+    @Test fun x11SocketStaysInPlaceInsteadOfBecomingASelfSymlink() {
+        // T667: flatpak binds the X11 socket onto itself; linking it would break the socket
+        val dir = File(paths.rootfsDir, "tmp/.X11-unix").apply { mkdirs() }
+        val sock = File(dir, "X0").apply { createNewFile() }
+        val spec = req("""{"t":"bind","src":"/tmp/.X11-unix/X0","dest":"/tmp/.X11-unix/X0","try":false}""")
+        assertTrue(sock.isFile)
+        assertFalse(Files.isSymbolicLink(sock.toPath()))
+        assertFalse(spec.extraBinds.any { it.second.startsWith("/tmp/.X11-unix") })
+    }
+
     @Test fun flatpakWaylandSocketTargetsSessionSocket() {
         assertEquals("/run/lodos/wayland-0", BwrapSpawnerSocketServer.socketLinkTarget("/run/flatpak/wayland-0", "/run/lodos/.flatpak/wl/x"))
         assertEquals("/run/lodos/.dbus-proxy/p", BwrapSpawnerSocketServer.socketLinkTarget("/run/flatpak/bus", "/run/lodos/.dbus-proxy/p"))

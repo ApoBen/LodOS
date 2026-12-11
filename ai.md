@@ -1021,3 +1021,6 @@ P5 generalize + github + CI
 - 12-11 17:10 user: paid lane default = Haiku 5.5 via OpenRouter (MiniMax dropped). T667 current M3 run left to finish.
 - 12-11 17:10 coord: T667 M3 run stalled 25m (no output) -> killed; a2 on Haiku 5.5 (run 2/12). Paid lane hang guard: 20m no log growth -> kill.
 - 12-11 17:15 user: edit with HyperFrames. T670 (paid lane, PC-only, prio2): docs/promo/hyperframes template + scripts/hyperframes-render.sh <storyboard> <out>; ffmpeg script stays fallback.
+- 12-11 17:25 user brought Duet output: ~/Belgeler/mail-drafts-2026-12-11.md (improved 5 drafts + routes: MiniMax api@minimax.io, Moonshot api-sales@moonshot.ai (verify), Arm/MediaTek/Z.ai forms) + ~/Belgeler/sponsors-ai.md (16 programs). FLAG: NLnet GenAI policy 20 Oct 2026 says mostly-LLM-generated work not eligible -> check before applying. Tonight: update Gmail drafts once with video link.
+- 12-11 17:35 coord: phone desktop frozen (zombie [phoc] + 2 zombie lodos-phosh-start, live phoc not drawing). Restarted LodOS app. Note added to T667 (likely T658 root cause). T667 a2 Haiku FAIL (blocked by freeze), a3 running.
+- 12-11 17:40 user: freeze again ~17:37. T658 prio1 (freeze root cause, notes), T669 prio2.
