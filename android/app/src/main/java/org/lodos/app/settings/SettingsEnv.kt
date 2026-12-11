@@ -34,6 +34,11 @@ object SettingsEnv {
             put("LODOS_GPU_DRIVER", profile.gpuDriver)
         }
         put("LODOS_IME", if (settings.lodosImeEnabled) "1" else "0")
+        put("LODOS_USERNAME", settings.username)
+        put("LODOS_FLATPAK", if (settings.flatpakEnabled) "1" else "0")
+        put("LODOS_MANGOHUD", if (settings.mangohud) "1" else "0")
+        if (settings.fpsCap != LodosSettings.FPS_OFF) put("LODOS_FPS_CAP", settings.fpsCap)
+        if (settings.displayScale != LodosSettings.SCALE_AUTO) put("LODOS_SCALE", settings.displayScale)
         when (settings.fgPreset) {
             LodosSettings.FG_QUALITY, LodosSettings.FG_BALANCED, LodosSettings.FG_PERFORMANCE -> {
                 put("LODOS_FG", "1")

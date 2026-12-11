@@ -15,6 +15,12 @@ data class LodosSettings(
     val zeroCopy: Boolean = true,
     val prootFastFstat: Boolean = true,
     val fastRunner: Boolean = true,
+    val username: String = DEFAULT_USERNAME,
+    val contributeLevel: Int = CONTRIBUTE_OFF,
+    val flatpakEnabled: Boolean = false,
+    val displayScale: String = SCALE_AUTO,
+    val mangohud: Boolean = false,
+    val fpsCap: String = FPS_OFF,
 ) {
     companion object {
         const val LITE_AUTO = "auto"
@@ -27,6 +33,16 @@ data class LodosSettings(
         const val UI_AUTO = "auto"
         const val KEYBOARD_ANDROID = "android"
         const val KEYBOARD_SQUEEKBOARD = "squeekboard"
+        const val DEFAULT_USERNAME = "lodos"
+        /** Login name rule (guest passwd entry); uid 1000 and /home/lodos stay fixed. */
+        val USERNAME_RE = Regex("^[a-z_][a-z0-9_-]{0,31}$")
+        fun validUsername(s: String) = USERNAME_RE.matches(s)
+        const val CONTRIBUTE_OFF = 0
+        const val CONTRIBUTE_CRASH = 1
+        const val CONTRIBUTE_DEVICE = 2
+        const val CONTRIBUTE_LOGS = 3
+        const val SCALE_AUTO = "auto"
+        const val FPS_OFF = "off"
     }
 }
 
@@ -46,6 +62,13 @@ class LodosSettingsStore(context: Context) {
         zeroCopy = prefs.getBoolean(KEY_ZERO_COPY, true),
         prootFastFstat = prefs.getBoolean(KEY_PROOT_FAST_FSTAT, true),
         fastRunner = prefs.getBoolean(KEY_FAST_RUNNER, true),
+        username = prefs.getString(KEY_USERNAME, LodosSettings.DEFAULT_USERNAME)
+            ?.takeIf { LodosSettings.validUsername(it) } ?: LodosSettings.DEFAULT_USERNAME,
+        contributeLevel = prefs.getInt(KEY_CONTRIBUTE, LodosSettings.CONTRIBUTE_OFF).coerceIn(0, 3),
+        flatpakEnabled = prefs.getBoolean(KEY_FLATPAK, false),
+        displayScale = prefs.getString(KEY_SCALE, LodosSettings.SCALE_AUTO) ?: LodosSettings.SCALE_AUTO,
+        mangohud = prefs.getBoolean(KEY_MANGOHUD, false),
+        fpsCap = prefs.getString(KEY_FPS_CAP, LodosSettings.FPS_OFF) ?: LodosSettings.FPS_OFF,
     )
 
     fun write(settings: LodosSettings) {
@@ -60,6 +83,12 @@ class LodosSettingsStore(context: Context) {
             .putBoolean(KEY_ZERO_COPY, settings.zeroCopy)
             .putBoolean(KEY_PROOT_FAST_FSTAT, settings.prootFastFstat)
             .putBoolean(KEY_FAST_RUNNER, settings.fastRunner)
+            .putString(KEY_USERNAME, settings.username.takeIf { LodosSettings.validUsername(it) } ?: LodosSettings.DEFAULT_USERNAME)
+            .putInt(KEY_CONTRIBUTE, settings.contributeLevel.coerceIn(0, 3))
+            .putBoolean(KEY_FLATPAK, settings.flatpakEnabled)
+            .putString(KEY_SCALE, settings.displayScale)
+            .putBoolean(KEY_MANGOHUD, settings.mangohud)
+            .putString(KEY_FPS_CAP, settings.fpsCap)
             .apply()
     }
 
@@ -74,6 +103,12 @@ class LodosSettingsStore(context: Context) {
         const val KEY_ZERO_COPY = "zero_copy"
         const val KEY_PROOT_FAST_FSTAT = "proot_fast_fstat"
         const val KEY_FAST_RUNNER = "fast_runner"
+        const val KEY_USERNAME = "username"
+        const val KEY_CONTRIBUTE = "contribute_level"
+        const val KEY_FLATPAK = "flatpak_enabled"
+        const val KEY_SCALE = "display_scale"
+        const val KEY_MANGOHUD = "mangohud"
+        const val KEY_FPS_CAP = "fps_cap"
     }
 }
 

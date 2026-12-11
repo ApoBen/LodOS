@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import org.lodos.app.settings.ContributeLevel
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -48,6 +49,8 @@ class SettingsActivity : Activity() {
             text = getString(R.string.launcher_open_button)
             setOnClickListener { startActivity(android.content.Intent(this@SettingsActivity, org.lodos.app.game.GameProfilesActivity::class.java)) }
         })
+        addSettingsCards(layout)
+        layout.addView(TextView(this).apply { setText(R.string.settings_advanced); textSize = 18f; setPadding(0, dp(16), 0, 0) })
         val current = store.read()
         val liteChoices = listOf("auto", "on", "off")
         val presetChoices = listOf("off", "quality", "balanced", "performance")
@@ -75,13 +78,12 @@ class SettingsActivity : Activity() {
         }
         layout.addView(sharpness, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         fun save() {
-            store.write(LodosSettings(
-                lite.selectedItem.toString(),
-                preset.selectedItem.toString(),
-                sharpness.progress / 100f,
+            store.write(store.read().copy(
+                liteMode = lite.selectedItem.toString(),
+                fgPreset = preset.selectedItem.toString(),
+                fgSharpness = sharpness.progress / 100f,
                 keyboard = keyboard.selectedItem.toString(),
                 keyboardLayout = layoutValues[layoutSpinner.selectedItemPosition.coerceIn(0, layoutValues.size - 1)],
-                lodosImeEnabled = current.lodosImeEnabled,
                 zeroCopy = zeroCopy.selectedItem.toString() == "on",
                 prootFastFstat = prootFastFstat.selectedItem.toString() == "on",
                 fastRunner = fastRunner.isChecked,
@@ -102,9 +104,128 @@ class SettingsActivity : Activity() {
             override fun onStartTrackingTouch(bar: SeekBar?) = Unit
             override fun onStopTrackingTouch(bar: SeekBar?) = Unit
         })
+        layout.addView(SettingsCards.card(this, android.R.drawable.ic_menu_preferences, getString(R.string.settings_driver_title), getString(R.string.settings_driver_desc)))
         addGpuDriverSection(layout)
         addBugReportSection(layout)
-        setContentView(layout)
+        setContentView(android.widget.ScrollView(this).apply { addView(layout) })
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /** Top-of-screen cards: Account, Display, Graphics driver (below), Games, Flatpak, Storage, Privacy, About. */
+    private fun addSettingsCards(parent: LinearLayout) {
+        val cur = store.read()
+        val name = android.widget.EditText(this).apply { setText(cur.username) }
+        name.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val v = s?.toString().orEmpty()
+                if (LodosSettings.validUsername(v)) store.write(store.read().copy(username = v))
+                else name.error = getString(R.string.wizard_username_rule)
+            }
+        })
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_menu_edit, getString(R.string.settings_account_title), getString(R.string.settings_account_desc), name))
+
+        val scales = listOf(LodosSettings.SCALE_AUTO, "1", "1.25", "1.5", "2")
+        val scale = Spinner(this).apply {
+            adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, scales)
+            setSelection(scales.indexOf(cur.displayScale).coerceAtLeast(0))
+        }
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_menu_view, getString(R.string.settings_display_title), getString(R.string.settings_display_desc), scale))
+        scale.onItemSelected = { store.write(store.read().copy(displayScale = scales[scale.selectedItemPosition])) }
+
+        val mango = Switch(this).apply { isChecked = cur.mangohud; setOnCheckedChangeListener { _, on -> store.write(store.read().copy(mangohud = on)) } }
+        val fps = listOf(LodosSettings.FPS_OFF, "30", "60", "90", "120")
+        val fpsSpin = Spinner(this).apply {
+            adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, fps)
+            setSelection(fps.indexOf(cur.fpsCap).coerceAtLeast(0))
+        }
+        fpsSpin.onItemSelected = { store.write(store.read().copy(fpsCap = fps[fpsSpin.selectedItemPosition])) }
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_media_play, getString(R.string.settings_games_title), getString(R.string.settings_games_desc),
+            LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(mango); addView(fpsSpin) }))
+
+        val flatpak = Switch(this).apply { isChecked = cur.flatpakEnabled; text = getString(R.string.settings_flatpak_switch) }
+        flatpak.setOnCheckedChangeListener { _, on ->
+            if (!on) { store.write(store.read().copy(flatpakEnabled = false)); return@setOnCheckedChangeListener }
+            // Flatpak apps run WITHOUT sandbox isolation: explicit confirmation, revert on cancel.
+            android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.flatpak_warning_title)
+                .setMessage(R.string.flatpak_warning_body)
+                .setPositiveButton(R.string.flatpak_warning_ok) { _, _ -> store.write(store.read().copy(flatpakEnabled = true)) }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> flatpak.isChecked = false }
+                .setOnCancelListener { flatpak.isChecked = false }
+                .show()
+        }
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_dialog_alert, getString(R.string.settings_flatpak_title), getString(R.string.settings_flatpak_desc), flatpak))
+
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_menu_save, getString(R.string.settings_storage_title), getString(R.string.settings_storage_desc),
+            Button(this).apply {
+                setText(R.string.settings_clear_cache)
+                setOnClickListener {
+                    val n = cacheDir.listFiles()?.size ?: 0
+                    cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                    Toast.makeText(this@SettingsActivity, getString(R.string.settings_cache_cleared, n), Toast.LENGTH_SHORT).show()
+                }
+            }))
+
+        val level = cur.contributeLevel
+        val preview = TextView(this).apply { text = contributePreview(level) }
+        val slider = SeekBar(this).apply {
+            max = 3; progress = level
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, p: Int, fromUser: Boolean) {
+                    preview.text = contributePreview(p)
+                    if (fromUser) store.write(store.read().copy(contributeLevel = p))
+                }
+                override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+            })
+        }
+        val privacy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(slider); addView(preview)
+            // User-initiated only: nothing is sent automatically.
+            addView(Button(this@SettingsActivity).apply { setText(R.string.contribute_share); setOnClickListener { sendReport(share = true) } })
+            addView(Button(this@SettingsActivity).apply { setText(R.string.contribute_issue); setOnClickListener { sendReport(share = false) } })
+        }
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_lock_idle_lock, getString(R.string.contribute_title), getString(R.string.contribute_desc), privacy))
+
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_menu_info_details, getString(R.string.settings_about_title), getString(R.string.settings_about_desc),
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(this@SettingsActivity).apply { text = "LodOS ${packageManager.getPackageInfo(packageName, 0).versionName}" })
+                addView(Button(this@SettingsActivity).apply { setText(R.string.settings_about_links); setOnClickListener {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(org.lodos.app.bugreport.BugReport.ISSUE_REPO_URL)))
+                } })
+            }))
+
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_menu_rotate, getString(R.string.wizard_rerun_title), getString(R.string.wizard_rerun_desc),
+            Button(this).apply { setText(R.string.wizard_rerun_button); setOnClickListener { startActivity(Intent(this@SettingsActivity, org.lodos.app.onboarding.OnboardingActivity::class.java)) } }))
+    }
+
+    private fun contributePreview(level: Int): String {
+        val items = ContributeLevel.includes(level)
+        return if (items.isEmpty()) getString(R.string.contribute_level_off)
+        else getString(R.string.contribute_level_includes, items.joinToString(" · "))
+    }
+
+    /** Builds the report for the chosen level and hands it to the user: share sheet, or a prefilled GitHub issue. */
+    private fun sendReport(share: Boolean) {
+        val level = store.read().contributeLevel
+        if (level == LodosSettings.CONTRIBUTE_OFF) { Toast.makeText(this, R.string.contribute_off_toast, Toast.LENGTH_SHORT).show(); return }
+        Thread {
+            val text = ContributeLevel.build(level, BugReportCollector.deviceInfo(applicationContext), BugReportCollector.ownLogcat())
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (share) {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+                } else {
+                    val url = org.lodos.app.bugreport.BugReport.issueUrl("LodOS report", org.lodos.app.bugreport.BugReport.issueBody(text))
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            }
+        }.start()
     }
 
     private fun addBugReportSection(parent: LinearLayout) {

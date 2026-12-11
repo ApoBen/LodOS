@@ -46,6 +46,14 @@ class BwrapSpawnerSocketServerTest {
         assertTrue(File(paths.rootfsDir, "app/foo").isDirectory)
     }
 
+    @Test fun rwBindOfRootfsDirBecomesSymlinkToGuestSource() {
+        File(paths.rootfsDir, "home/lodos/.local/share/flatpak").mkdirs()
+        val spec = req("""{"t":"bind","src":"/home/lodos/.local/share/flatpak","dest":"/home/lodos/.var/app/x/data/flatpak","try":false}""")
+        val link = Files.readSymbolicLink(File(paths.rootfsDir, "home/lodos/.var/app/x/data/flatpak").toPath())
+        assertEquals("/home/lodos/.local/share/flatpak", link.toString())
+        assertFalse(spec.extraBinds.any { it.second.startsWith("/home/lodos/.var/app/x") })
+    }
+
     @Test fun dotDotEscapeIsRejected() {
         for (bad in listOf("/../etc/passwd", "/app/../../etc")) {
             try {

@@ -93,14 +93,25 @@ class BwrapSpawnerSocketServer(
                             continue
                         }
                         if (File(hostSrc).canonicalPath == File(map.host(dest)).canonicalPath) continue
+                        // :ro = tawcroot resolves hardlink-token symlinks inside this bind (ostree runtimes/apps)
+                        val ro = dest == "/usr" || dest == "/app" || dest.startsWith("/usr/") || dest.startsWith("/app/")
+                        // rw alias of a guest dir (flatpak maps the user install into the app data dir): tawcroot's bind breaks
+                        // dirfd lookups of hardlinked repo objects (ENOENT in ostree). The sandbox shares the rootfs, so a symlink
+                        // to the guest source is enough. shortcut: only for absent rw dests (existing guest dirs keep the bind); upgrade = private sandbox root.
+                        val destPath = Paths.get(map.rootfsPath(dest))
+                        if (!ro && hostSrc.startsWith("${paths.rootfsDir}/") && File(hostSrc).isDirectory &&
+                            !Files.exists(destPath, LinkOption.NOFOLLOW_LINKS)) {
+                            destPath.parent?.let { Files.createDirectories(it) }
+                            Files.createSymbolicLink(destPath, Paths.get(src))
+                            continue
+                        }
                         // proot needs the bind mount point to exist inside the rootfs
                         val mount = File(map.rootfsPath(dest))
                         if (!Files.exists(mount.toPath(), LinkOption.NOFOLLOW_LINKS)) {
                             mount.parentFile?.mkdirs()
                             if (File(hostSrc).isDirectory) mount.mkdirs() else mount.createNewFile()
                         }
-                        // :ro = tawcroot resolves hardlink-token symlinks inside this bind (ostree runtimes/apps)
-                        binds += hostSrc to if (dest == "/usr" || dest == "/app" || dest.startsWith("/usr/") || dest.startsWith("/app/")) "$dest:ro" else dest
+                        binds += hostSrc to if (ro) "$dest:ro" else dest
                     }
                     "dev", "proc" -> Unit // the guest's own /dev and /proc (GuestLaunch binds) are enough
                     "dir" -> {
