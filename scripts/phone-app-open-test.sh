@@ -44,12 +44,27 @@ guest() {
   timeout 120 "${ADB[@]}" shell "run-as $PKG sh -c \"exec $tawcroot -i 1000:1000 -r $rfs -b /dev:/dev -b $shm:/dev/shm -b /proc:/proc -b /sys:/sys -b $run:/run/lodos -b $display:/run/lodos-host -b $gpu:/opt/lodos-gpu/panvk -- /usr/bin/env -i HOME=/home/lodos USER=lodos LOGNAME=lodos HOSTNAME=lodos PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TERM=xterm-256color LANG=C.UTF-8 XDG_RUNTIME_DIR=/run/lodos WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/lodos/sysbus-private FLATPAK_BWRAP=/usr/local/bin/lodos-bwrap SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt XDG_DATA_DIRS=/home/lodos/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share /bin/bash -c 'echo $b64 | base64 -d | /bin/bash'\"" < /dev/null 2>&1 | tr -d '\r'
 }
 
+# ----------------------------------------------------------- session control ---
+# Starts the desktop session the way the Start button does (service + display).
+restart_session() {
+  "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1
+  sleep 3
+  "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
+    -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true >/dev/null 2>&1
+  sleep 3
+  "${ADB[@]}" shell am start -W -n "$PKG/.DisplayActivity" --es client session >/dev/null 2>&1
+  for _ in $(seq 1 40); do
+    if "${ADB[@]}" shell 'ps -A -o NAME' | tr -d '\r' | grep -qE '(^|/)phosh([[:space:]]|$)'; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
 # ------------------------------------------------- session / desktop ready ---
 PS_OUT=$("${ADB[@]}" shell 'ps -A -o NAME' | tr -d '\r')
 if ! grep -qE '(^|/)phosh([[:space:]]|$)' <<<"$PS_OUT"; then
-  echo "no phosh session on the phone: start the LodOS desktop first" >&2
-  echo "APP_OPEN=0/0"
-  exit 1
+  echo "no phosh session on the phone: starting it" >&2
+  restart_session || { echo "could not start the desktop session" >&2; echo "APP_OPEN=0/0"; exit 1; }
 fi
 if ! "${ADB[@]}" shell "run-as $PKG test -S files/run/bwrap-spawner.sock" >/dev/null 2>&1; then
   echo "no bwrap-spawner.sock: flatpak apps cannot start" >&2
@@ -210,6 +225,12 @@ while IFS=$'\t' read -r id name execline term; do
   echo "$res"
   echo "$res" >>"$LOG"
   [[ "$res" == OK* ]] && OK=$((OK+1))
+  # the desktop session can die (GPU timeout, T658); restart it and keep going, so the run
+  # stays unattended and every app is really tested
+  if ! "${ADB[@]}" shell 'ps -A -o NAME' | tr -d '\r' | grep -qE '(^|/)phosh([[:space:]]|$)'; then
+    echo "the desktop session died during the test (GPU/compositor): restarting it" | tee -a "$LOG"
+    restart_session
+  fi
 done <<<"$DESKS"
 
 {

@@ -20,7 +20,7 @@ import org.lodos.app.session.CompositorIni
 
 internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
 internal const val DESKTOP_APPS_STAMP = "/var/lib/lodos/desktop-apps.stamp"
-internal const val DESKTOP_APPS_STAMP_VERSION = "8"
+internal const val DESKTOP_APPS_STAMP_VERSION = "9"
 
 internal val DESKTOP_APPS_PACKAGES = listOf(
     "nautilus",
@@ -140,6 +140,8 @@ class ProbeActivity : Activity() {
             Thread({ installDesktopPackages() }, "lodos-desktop-packages").start()
         } else if (mode == "desktop-apps" && debuggable) {
             Thread({ installDesktopApps() }, "lodos-desktop-apps").start()
+        } else if (mode == "guest-root" && debuggable) {
+            Thread({ runGuestRootScript() }, "lodos-guest-root").start()
         } else if ((mode == "clip-set" || mode == "clip-get") && debuggable) {
             // T500 test harness: set/read the Android primary clip (text) while this activity is in front
             Thread({
@@ -373,6 +375,27 @@ class ProbeActivity : Activity() {
             else log("DESKTOP_APPS_FAILED rc=${result.rc} ${tail(result.err, 400)}")
         } catch (t: Throwable) {
             log("DESKTOP_APPS_FAILED ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /** Debug harness: runs files/run/guest-root.sh as root in the guest (apt installs of staged debs). */
+    private fun runGuestRootScript() {
+        try {
+            val rootfs = File(filesDir, "rootfs")
+            check(File(rootfs, "etc/debian_version").isFile) { "rootfs missing; run rootfs probe first" }
+            val result = runGuest(
+                applicationInfo.nativeLibraryDir,
+                File(cacheDir, "proot-tmp").apply { mkdirs() },
+                File(filesDir, "shm").apply { mkdirs() },
+                rootfs,
+                "guest-root",
+                File(filesDir, "run/guest-root.sh").readText(),
+                1800,
+            )
+            if (result.rc == 0) log("GUEST_ROOT_DONE")
+            else log("GUEST_ROOT_FAILED rc=${result.rc} ${tail(result.err, 400)}")
+        } catch (t: Throwable) {
+            log("GUEST_ROOT_FAILED ${t.javaClass.simpleName}: ${t.message}")
         }
     }
 
