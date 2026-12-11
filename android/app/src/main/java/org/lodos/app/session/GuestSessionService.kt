@@ -88,7 +88,7 @@ class GuestSessionService : Service() {
 set -e
 gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
-gsettings set org.gnome.desktop.background picture-uri '${Wallpapers.DEFAULT_URI}'
+gsettings set org.gnome.desktop.background picture-uri '${Wallpapers.DEFAULT_LIGHT_URI}'
 gsettings set org.gnome.desktop.screensaver picture-uri '${Wallpapers.DEFAULT_URI}' || true
 gsettings set org.gnome.desktop.background picture-uri-dark '${Wallpapers.DEFAULT_URI}' || true
 gsettings set org.gnome.desktop.background picture-options 'zoom' || true
@@ -187,7 +187,7 @@ fi
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set org.gnome.desktop.screensaver lock-enabled false || true
 gsettings set org.gnome.desktop.session idle-delay 0 || true
-gsettings set org.gnome.desktop.background picture-uri '${Wallpapers.DEFAULT_URI}' || true
+gsettings set org.gnome.desktop.background picture-uri '${Wallpapers.DEFAULT_LIGHT_URI}' || true
 gsettings set org.gnome.desktop.screensaver picture-uri '${Wallpapers.DEFAULT_URI}' || true
 gsettings set org.gnome.desktop.background picture-uri-dark '${Wallpapers.DEFAULT_URI}' || true
 gsettings set org.gnome.desktop.background picture-options 'zoom' || true
@@ -889,9 +889,9 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     /** Bundled Altair wallpapers -> guest; listed in GNOME Settings. Copies only when missing or changed in size. */
     private fun installWallpapers(rootfs: File) {
-        Wallpapers.VARIANTS.forEach { v ->
-            val asset = "${Wallpapers.ASSET_DIR}/${Wallpapers.assetName(v)}"
-            val dest = File(rootfs, "${Wallpapers.GUEST_DIR}/${Wallpapers.assetName(v)}")
+        for (theme in Wallpapers.THEMES) for (v in Wallpapers.VARIANTS) {
+            val asset = "${Wallpapers.ASSET_DIR}/${Wallpapers.assetName(v, theme)}"
+            val dest = File(rootfs, "${Wallpapers.GUEST_DIR}/${Wallpapers.assetName(v, theme)}")
             val len = runCatching { assets.openFd(asset).use { it.length } }.getOrDefault(-1L)
             if (!dest.isFile || dest.length() != len) copyAssetToRootfs(asset, dest, executable = false)
         }
@@ -906,11 +906,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     /** Point default.jpg at the variant drawn for this output's aspect (portrait phone, tablet, landscape). */
     private fun selectWallpaper(rootfs: File, width: Int, height: Int) {
-        val src = File(rootfs, "${Wallpapers.GUEST_DIR}/${Wallpapers.assetName(Wallpapers.variantFor(width, height))}")
-        val dest = File(rootfs, Wallpapers.DEFAULT)
-        if (src.isFile && (!dest.isFile || dest.length() != src.length())) {
-            src.copyTo(dest, overwrite = true)
-            dest.setReadable(true, false)
+        val variant = Wallpapers.variantFor(width, height)
+        for ((theme, target) in listOf("dark" to Wallpapers.DEFAULT, "light" to Wallpapers.DEFAULT_LIGHT)) {
+            val src = File(rootfs, "${Wallpapers.GUEST_DIR}/${Wallpapers.assetName(variant, theme)}")
+            val dest = File(rootfs, target)
+            if (src.isFile && (!dest.isFile || dest.length() != src.length())) {
+                src.copyTo(dest, overwrite = true)
+                dest.setReadable(true, false)
+            }
         }
     }
 

@@ -18,14 +18,16 @@ class WallpapersTest {
     @Test fun everyVariantIsBundled() {
         val assets = listOf(File("src/main/assets"), File("app/src/main/assets"), File("android/app/src/main/assets"))
             .first { it.isDirectory }
-        Wallpapers.VARIANTS.forEach { v ->
-            val f = File(assets, "${Wallpapers.ASSET_DIR}/${Wallpapers.assetName(v)}")
+        for (theme in Wallpapers.THEMES) for (v in Wallpapers.VARIANTS) {
+            val f = File(assets, "${Wallpapers.ASSET_DIR}/${Wallpapers.assetName(v, theme)}")
             assertTrue("missing $f", f.isFile && f.length() > 0)
         }
     }
 
     @Test fun propertiesListEveryVariant() {
         val xml = Wallpapers.propertiesXml()
-        Wallpapers.VARIANTS.forEach { assertTrue(xml.contains("/${Wallpapers.GUEST_DIR}/${Wallpapers.assetName(it)}")) }
+        for (theme in Wallpapers.THEMES) for (v in Wallpapers.VARIANTS) {
+            assertTrue(xml.contains("/${Wallpapers.GUEST_DIR}/${Wallpapers.assetName(v, theme)}"))
+        }
     }
 }

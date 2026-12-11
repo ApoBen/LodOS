@@ -11,11 +11,15 @@ object Wallpapers {
     const val GUEST_DIR = "usr/share/backgrounds/lodos"
     const val DEFAULT = "$GUEST_DIR/default.jpg"
     const val DEFAULT_URI = "file:///$DEFAULT"
+    /** Used by GNOME when the colour scheme is light (picture-uri); dark mode uses [DEFAULT] (picture-uri-dark). */
+    const val DEFAULT_LIGHT = "$GUEST_DIR/default-light.jpg"
+    const val DEFAULT_LIGHT_URI = "file:///$DEFAULT_LIGHT"
     const val PROPERTIES = "usr/share/gnome-background-properties/lodos-backgrounds.xml"
     /** The old inline wallpaper, removed on upgrade. */
     const val LEGACY_SVG = "usr/share/backgrounds/lodos-default.svg"
 
     val VARIANTS = listOf("portrait", "tablet", "landscape")
+    val THEMES = listOf("dark", "light")
 
     fun assetName(variant: String, theme: String = "dark") = "altair-$theme-$variant.jpg"
 
@@ -34,7 +38,8 @@ object Wallpapers {
         VARIANTS.forEach { v ->
             appendLine("  <wallpaper deleted=\"false\">")
             appendLine("    <name>LodOS Altair (${v})</name>")
-            appendLine("    <filename>/$GUEST_DIR/${assetName(v)}</filename>")
+            appendLine("    <filename>/$GUEST_DIR/${assetName(v, "light")}</filename>")
+            appendLine("    <filename-dark>/$GUEST_DIR/${assetName(v, "dark")}</filename-dark>")
             appendLine("    <options>zoom</options>")
             appendLine("  </wallpaper>")
         }
