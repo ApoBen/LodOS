@@ -39,13 +39,14 @@ task_res(){ local f=$1 a; a=$(field "$f" accept)
 res_busy(){ local r; for r in $(task_res "$1" | sort -u); do grep -qsx "$r" "$RUN_D"/* && return 0; done; return 1; }
 
 next_task(){
-  local f st id pr rsv=""
+  local f st id pr rsv="" a
   [ -f "$O/PAUSE" ] && return 1   # user pause: start nothing new (rm orch/PAUSE to resume)
   for st in doing todo; do
     for f in $(for g in "$T"/T*.md; do echo "$(grep -m1 -oP '^prio: *\K[0-9]+' "$g" 2>/dev/null || echo 50) $g"; done | sort -n -k1,1 -k2,2 | cut -d" " -f2); do   # user 12-10: prio: N (lower first), then id
       [ "$(field "$f" status)" = "$st" ] || continue
       id=$(basename "$f" .md); [ -e "$RUN_D/$id" ] && continue
       deps_done "$f" || continue
+      a=$(field "$f" after); [ -n "$a" ] && [ "$(date +%s)" -lt "$a" ] && continue   # after: <epoch> = not before (e.g. agy quota reset)
       pr=$(grep -m1 -oP '^prio: *\K[0-9]+' "$f" || echo 50)
       # urgent (prio<30) task waiting -> its exclusive resources stay reserved; lower-prio tasks can't grab them (12-11: Qwen T490 held gradle 4h while T620 waited)
       if [ "$pr" -ge 30 ] && [ -n "$rsv" ] && task_res "$f" | grep -qxF -f <(echo "$rsv" | tr ' ' '\n' | grep .); then continue; fi
@@ -91,7 +92,8 @@ AGY_COOLDOWN=${AGY_COOLDOWN:-10800}
 CODEX_COOLDOWN=${CODEX_COOLDOWN:-18000}
 CODEX=$HOME/.local/bin/codex
 # touch orch/AGY_OFF / orch/CODEX_OFF to disable an implementer manually
-agy_limited(){ [ -n "${AGY_SKIP:-}" ] || [ -f "$O/AGY_OFF" ] || { [ -f "$S/agy_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/agy_limited_until")" ]; }; }
+agy_limited(){ [ -n "${AGY_SKIP:-}" ] || [ -f "$O/AGY_OFF" ] || { [ -s "$S/agy_only" ] && ! grep -qw -- "${id:-none}" "$S/agy_only"; } ||   # state/agy_only = task ids allowed to spend agy quota (user 12-11: video)
+  { [ -f "$S/agy_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/agy_limited_until")" ]; }; }
 codex_limited(){ [ -n "${CODEX_SKIP:-}" ] || [ -f "$O/CODEX_OFF" ] || [ ! -x "$CODEX" ] || { [ -f "$S/codex_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/codex_limited_until")" ]; }; }
 GROK_COOLDOWN=${GROK_COOLDOWN:-18000}
 GROK=$HOME/.local/bin/grok
@@ -115,6 +117,10 @@ claude_limited(){ grep -qiE 'usage limit|limit reached|rate.?limit|out of (extra
   && grep -qE '"is_error": *true' "$1"; }
 
 # z.ai via claudex (user 2026-11-29): keys in ~/.claudex/profiles/claude-zai/.env; touch orch/ZAI_OFF to disable
+# MiniMax (paid, user's $5 top-up 12-11): ONLY tasks with impl: minimax; key in ~/.claudex/profiles/claude-minimax/.env (user pastes, never read);
+# spend guard = run counter state/minimax_runs vs MINIMAX_MAX_RUNS; balance/auth error -> orch/MINIMAX_OFF
+MINIMAX_MODEL=${MINIMAX_MODEL:-MiniMax-M3}
+mm_ok(){ [ ! -f "$O/MINIMAX_OFF" ] && [ -f "$HOME/.claudex/profiles/claude-minimax/.env" ] && [ ! -s "$S/minimax_busy" ] && [ "$(cat "$S/minimax_runs" 2>/dev/null || echo 0)" -lt "${MINIMAX_MAX_RUNS:-12}" ]; }
 zai_ok(){ [ ! -f "$O/ZAI_OFF" ] && [ -x "$O/claudex-run.sh" ] && [ -f "$HOME/.claudex/profiles/claude-zai/.env" ] && [ ! -s "$S/zai_busy" ] \
   && ! { [ -f "$S/zai_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/zai_limited_until")" ]; }; }
 orf_ok(){ [ ! -f "$O/ORFREE_OFF" ] && [ -x "$O/claudex-run.sh" ] && [ -f "$HOME/.claudex/profiles/claude-openrouter/.env" ] && [ ! -s "$S/orf_busy" ] \
@@ -128,7 +134,7 @@ except Exception: sys.exit(1)' > "$S/claude_util.tmp" && mv "$S/claude_util.tmp"
 haiku_hit(){ grep '"rate_limit_event"' "$1" | tail -1 | grep -q '"status":"rejected"' \
   || grep '"type":"result"' "$1" | tail -1 | grep -qiE '"is_error":true.*(usage limit|limit reached|out of (extra )?usage)'; }
 h7cap(){ cat "$S/haiku_7d_cap" 2>/dev/null || echo "${HAIKU_7D_CAP:-0.60}"; }   # coord 12-09: weekly cap overridable via state file (user budget)
-haiku_ok(){ [ -n "${HAIKU_SKIP:-}" ] && return 1; [ -f "$O/HAIKU_OFF" ] && [ "${id:-}" != "${ot:-$(cat "$S/opus_task" 2>/dev/null)}" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
+haiku_ok(){ [ -n "${HAIKU_SKIP:-}" ] && return 1; [ -f "$O/CLAUDE_OFF" ] && return 1; [ -f "$O/HAIKU_OFF" ] && [ "${id:-}" != "${ot:-$(cat "$S/opus_task" 2>/dev/null)}" ] && return 1; local now u5=0 r5=0 u7=0 r7=0; now=$(date +%s)
   [ -f "$S/haiku_limited_until" ] && [ "$now" -lt "$(cat "$S/haiku_limited_until")" ] && return 1
   [ -s "$S/claude_util" ] && read -r u5 r5 u7 r7 < "$S/claude_util"
   [ "$now" -ge "${r5%.*}" ] && u5=0; [ "$now" -ge "${r7%.*}" ] && u7=0
@@ -202,6 +208,18 @@ $prev"
       echo $(( $(date +%s) + 21600 )) > "$S/agyc_limited_until.$AGYC"
       log "agy-claude quota $AGYC -> off 6h"; return 0
     fi
+  elif [ "$impl" = minimax ] && mm_ok; then
+    echo "$id" > "$S/minimax_busy"; echo $(( $(cat "$S/minimax_runs" 2>/dev/null || echo 0) + 1 )) > "$S/minimax_runs"
+    log "RUN $id a$att implementer=minimax ($MINIMAX_MODEL) run $(cat "$S/minimax_runs")/${MINIMAX_MAX_RUNS:-12}"
+    local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
+    for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.claudex/profiles/claude-minimax" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
+    ( cd "$R" && timeout 3h $BW "$O/claudex-run.sh" claude_minimax -p "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" \
+       --model "$MINIMAX_MODEL" --max-turns "${MINIMAX_MAX_TURNS:-150}" --output-format stream-json --verbose --dangerously-skip-permissions ) </dev/null >"$out" 2>&1
+    local mrc=$?; rm -f "$S/minimax_busy"
+    if grep '"type":"result"' "$out" | tail -1 | grep -qiE '"is_error":true.*(insufficient|balance|401|403|unauthori|invalid.?api|1008|2049)'; then
+      setf "$f" attempts "$((att-1))"; setf "$f" status todo; touch "$O/MINIMAX_OFF"; log "minimax balance/auth error (rc=$mrc) -> MINIMAX_OFF"; return 0
+    fi
+    log "MINIMAX $id a$att finished rc=$mrc"
   elif { { agy_limited && codex_limited; } || [ "$id" = "$ot" ]; } && haiku_ok; then
     # state/opus_until = epoch: retries (attempt>=2) use Opus until then (user boost window for stuck tasks)
     local hm=${HAIKU_MODEL:-haiku} ou; ou=$(cat "$S/opus_until" 2>/dev/null)
@@ -346,7 +364,7 @@ $prev"
   else
     log "RUN $id a$att model=$model"
     # agy 12-02 dropped neon/carbon ids (only Gemini 4 Hydrogen); task files keep logical names
-    local am; case $model in gemini-4-carbon-*) am=${AGY_HARD:-gemini-4-hydrogen-xhigh};; *) am=${AGY_EASY:-gemini-4-hydrogen-high};; esac
+    local am=$model; [ -n "$(field "$f" model)" ] && am=$(field "$f" model)   # agy lists neon/carbon/hydrogen again (12-11); task model: wins
     timeout 3h "$AGY" -p "$prompt" --model "$am" --output-format json \
        --dangerously-skip-permissions --add-dir "$R" >"$out" 2>&1
     st=$(agy_status "$out"); log "AGY $id a$att -> $st"

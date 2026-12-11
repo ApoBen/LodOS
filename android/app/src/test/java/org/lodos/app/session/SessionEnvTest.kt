@@ -53,4 +53,23 @@ class SessionEnvTest {
         assertTrue("DISPLAY propagation must precede D-Bus activation update", displayIdx < dbusIdx)
         assertTrue("missing phoc scale-to-fit setting", script.contains("gsettings set sm.puri.phoc scale-to-fit true"))
     }
+
+    @Test fun themeCommandsFollowDarkAndLightMode() {
+        val dark = GuestSessionService.themeCommands(true)
+        assertTrue(dark.contains("color-scheme 'prefer-dark'"))
+        assertTrue(dark.contains("gtk-theme 'Adwaita-dark'"))
+        assertTrue(dark.contains("ADW_DEBUG_COLOR_SCHEME=prefer-dark"))
+        val light = GuestSessionService.themeCommands(false)
+        assertTrue(light.contains("color-scheme 'default'"))
+        assertTrue(light.contains("gtk-theme 'Adwaita'"))
+        assertTrue(!light.contains("Adwaita-dark"))
+        assertTrue(light.contains("ADW_DEBUG_COLOR_SCHEME=prefer-light"))
+    }
+
+    @Test fun mobileShellUsesLightSchemeAndLiveThemeSwitchWhenNotDark() {
+        val script = GuestSessionService.mobileShellScript("[]", false)
+        assertTrue(script.contains("export ADW_DEBUG_COLOR_SCHEME=prefer-light"))
+        assertTrue(script.contains("theme-dark) "))
+        assertTrue(script.contains("theme-light) "))
+    }
 }

@@ -79,12 +79,17 @@ class GuestSessionService : Service() {
         internal const val SESSION_APP_ENV =
             "export MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=gtk3"
 
-        // T654: flatpak sandboxes see no host gsettings/portal Settings, so dark mode must reach each app via a
-        // user override (libadwaita/wxGTK then open dark like the guest desktop). shortcut: no light-mode setting exists yet, so always dark.
-        internal const val FLATPAK_DARK_OVERRIDE =
-            "command -v flatpak >/dev/null && flatpak --user override --env=GTK_THEME=Adwaita:dark --env=ADW_DEBUG_COLOR_SCHEME=prefer-dark || true"
+        internal fun adwScheme(dark: Boolean) = if (dark) "prefer-dark" else "prefer-light"
 
-        internal fun mobileShellScript(favs: String): String = """#!/bin/sh
+        // T654: flatpak sandboxes see no host gsettings/portal Settings, so dark/light must reach each app via a
+        // user override. GTK_THEME is NOT set globally: it makes libadwaita apps (Bazaar) load plain old Adwaita.
+        internal fun themeCommands(dark: Boolean): String = listOf(
+            "gsettings set org.gnome.desktop.interface color-scheme '${if (dark) "prefer-dark" else "default"}' || true",
+            "gsettings set org.gnome.desktop.interface gtk-theme '${if (dark) "Adwaita-dark" else "Adwaita"}' || true",
+            "command -v flatpak >/dev/null && flatpak --user override --unset-env=GTK_THEME --env=ADW_DEBUG_COLOR_SCHEME=${adwScheme(dark)} || true",
+        ).joinToString("\n")
+
+        internal fun mobileShellScript(favs: String, dark: Boolean = true): String = """#!/bin/sh
 set -e
 gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
@@ -94,7 +99,7 @@ gsettings set org.gnome.desktop.background picture-uri-dark '${Wallpapers.DEFAUL
 gsettings set org.gnome.desktop.background picture-options 'zoom' || true
 # D-Bus-activated apps (Nautilus, Console...) inherit the bus env, not ours -> export display/TZ/LANG
 # libadwaita reads dark mode from the settings portal (absent here); force it via its env knob
-export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+export ADW_DEBUG_COLOR_SCHEME=${adwScheme(dark)}
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 $SESSION_GTK_ENV
 $SESSION_APP_ENV
@@ -137,9 +142,7 @@ if grep -q '^xwayland=true$' /tmp/lodos-desk-phoc.ini 2>/dev/null; then
 fi
 dbus-update-activation-environment --all 2>/dev/null || true
 gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh favorites "$favs" || true
-gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
-$FLATPAK_DARK_OVERRIDE
-gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
+${themeCommands(dark)}
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true || true
 gsettings set sm.puri.phoc scale-to-fit true || true
@@ -147,7 +150,7 @@ gsettings set sm.puri.phoc scale-to-fit true || true
 mkdir -p /run/lodos
 rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
 ( last=x; while :; do v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) || v=""; case "${'$'}v" in *true) n=1;; *) n=0;; esac; if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi; sleep 0.4; done ) &
-( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
+( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; theme-dark) ${themeCommands(true).lines().joinToString("; ")} ;; theme-light) ${themeCommands(false).lines().joinToString("; ")} ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
 if command -v lodos-gamecenter >/dev/null 2>&1; then (lodos-gamecenter --list >/tmp/lodos-gc-preseed.log 2>&1 || true) & fi
 if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
 # T630: Fedora-like default: Flathub remote on first boot (retries until the network is up)
@@ -156,9 +159,9 @@ exec /usr/libexec/phosh --unlocked
 """
 
         /** T248: GNOME Shell session = rootful Xwayland (client of phoc) + gnome-shell --nested on it. */
-        internal fun gnomeShellScript(favs: String): String = """#!/bin/sh
+        internal fun gnomeShellScript(favs: String, dark: Boolean = true): String = """#!/bin/sh
 export XDG_CURRENT_DESKTOP=GNOME XDG_SESSION_DESKTOP=gnome XDG_SESSION_TYPE=wayland
-export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+export ADW_DEBUG_COLOR_SCHEME=${adwScheme(dark)}
 # WebKit (Epiphany): bwrap sandbox cannot run under proot/Android (no /proc/sys/kernel/overflowuid); no dmabuf GPU path
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 $SESSION_GTK_ENV
@@ -191,9 +194,7 @@ gsettings set org.gnome.desktop.background picture-uri '${Wallpapers.DEFAULT_LIG
 gsettings set org.gnome.desktop.screensaver picture-uri '${Wallpapers.DEFAULT_URI}' || true
 gsettings set org.gnome.desktop.background picture-uri-dark '${Wallpapers.DEFAULT_URI}' || true
 gsettings set org.gnome.desktop.background picture-options 'zoom' || true
-gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark' || true
-$FLATPAK_DARK_OVERRIDE
-gsettings set org.gnome.desktop.interface gtk-theme 'Adwaita-dark' || true
+${themeCommands(dark)}
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
 gsettings set org.gnome.shell favorite-apps "$favs" || true
 gsettings set org.gnome.shell welcome-dialog-last-shown-version '999' || true
@@ -664,6 +665,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     controller.start(step.spec)
                     publishInstall(installProgress.advance(InstallStage.DESKTOP, 0))
                     startInstallMonitor()
+                    installRetiredAppsReplacements(spec.paths)
                 }
             }
         } catch (t: Throwable) {
@@ -745,29 +747,61 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }
     }
 
-    /** T456: purge retired apps once on already-provisioned rootfs trees (stamp-guarded, free afterwards). */
+    /** T456: purge retired apps once on already-provisioned rootfs trees (fast, offline-safe). */
     private fun removeRetiredApps(paths: org.lodos.app.guest.GuestPaths) {
         if (!org.lodos.app.guest.RetiredApps.needsRun(File(paths.rootfsDir))) return
         runCatching {
             val spec = org.lodos.app.guest.GuestLaunch.setupSpec(
                 paths = paths.copy(sdcard = null),
-                cmd = listOf("/bin/sh", "-c", org.lodos.app.guest.RetiredApps.script()),
+                cmd = listOf("/bin/sh", "-c", org.lodos.app.guest.RetiredApps.purgeScript()),
                 extraEnv = mapOf("DEBIAN_FRONTEND" to "noninteractive"),
             )
-            val log = File(filesDir, "logs/retired-apps.log").apply { parentFile?.mkdirs() }
+            val log = File(filesDir, "logs/retired-apps-purge.log").apply { parentFile?.mkdirs() }
             val pb = ProcessBuilder(org.lodos.app.guest.GuestLaunch.buildArgv(spec))
                 .redirectErrorStream(true)
                 .redirectOutput(log)
             pb.environment().remove(org.lodos.app.guest.GuestLaunch.PROOT_FAST_FSTAT_ENV)
             pb.environment().putAll(org.lodos.app.guest.GuestLaunch.hostEnv(spec))
             val p = pb.start()
-            if (p.waitFor(300, java.util.concurrent.TimeUnit.SECONDS)) {
-                Log.i(TAG, "retired apps cleanup rc=${p.exitValue()}")
-            } else {
+            if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
                 p.destroyForcibly()
-                Log.w(TAG, "retired apps cleanup timed out; retrying next start")
+                Log.w(TAG, "retired apps purge timed out; retrying next start")
+            } else {
+                Log.i(TAG, "retired apps purge rc=${p.exitValue()}")
             }
-        }.onFailure { Log.w(TAG, "retired apps cleanup failed", it) }
+        }.onFailure { Log.w(TAG, "retired apps purge failed", it) }
+    }
+
+    /** T456: install replacement apps in background after desktop is up (once per start). */
+    private fun installRetiredAppsReplacements(paths: org.lodos.app.guest.GuestPaths) {
+        val rootfs = File(paths.rootfsDir)
+        val needsInstall = !org.lodos.app.guest.RetiredApps.needsRun(rootfs)
+        val alreadyAttempted = File(rootfs, org.lodos.app.guest.RetiredApps.INSTALL_ATTEMPTED_STAMP).isFile
+        if (!needsInstall || alreadyAttempted) return
+
+        // Run in background so it never blocks StartGuest
+        worker.execute {
+            runCatching {
+                val spec = org.lodos.app.guest.GuestLaunch.setupSpec(
+                    paths = paths.copy(sdcard = null),
+                    cmd = listOf("/bin/sh", "-c", org.lodos.app.guest.RetiredApps.installScript()),
+                    extraEnv = mapOf("DEBIAN_FRONTEND" to "noninteractive"),
+                )
+                val log = File(filesDir, "logs/retired-apps-install.log").apply { parentFile?.mkdirs() }
+                val pb = ProcessBuilder(org.lodos.app.guest.GuestLaunch.buildArgv(spec))
+                    .redirectErrorStream(true)
+                    .redirectOutput(log)
+                pb.environment().remove(org.lodos.app.guest.GuestLaunch.PROOT_FAST_FSTAT_ENV)
+                pb.environment().putAll(org.lodos.app.guest.GuestLaunch.hostEnv(spec))
+                val p = pb.start()
+                if (p.waitFor(180, java.util.concurrent.TimeUnit.SECONDS)) {
+                    Log.i(TAG, "retired apps install rc=${p.exitValue()}")
+                } else {
+                    p.destroyForcibly()
+                    Log.w(TAG, "retired apps install timed out; will retry next start")
+                }
+            }.onFailure { Log.w(TAG, "retired apps install failed", it) }
+        }
     }
 
     /** Android already provides the device lock screen; keep the guest shell directly usable. */
@@ -874,7 +908,9 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }
         val script = File(rootfs, "tmp/lodos-phosh-start.sh")
         script.parentFile?.mkdirs()
-        script.writeText(if (gnomeMode) gnomeShellScript(favs) else mobileShellScript(favs))
+        val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        script.writeText(if (gnomeMode) gnomeShellScript(favs, dark) else mobileShellScript(favs, dark))
         script.setExecutable(true, false)
         script.setReadable(true, false)
         if (phoshUnit.isFile) {

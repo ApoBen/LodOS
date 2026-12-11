@@ -1,27 +1,30 @@
 #!/usr/bin/env bash
-# Build libvulkan_renderer.so with video R/B swap fix (T646)
+# Rebuild android/winlator/src/main/jniLibs/arm64-v8a/libvulkan_renderer.so (T646, T644 recipe).
+# Source = GameNative's cpp CMake tree (build recipe) with LodOS's winlator/ renderer sources overlaid
+# (the LodOS copy carries the per-AHB format fix). NDK from orch/env.sh (r30 here; r27+ required).
 set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/orch/env.sh"
 
-ANDROID_NDK_ROOT="${ANDROID_NDK_ROOT:-$HOME/Android/Sdk/ndk/27.2.12479018}"
-BUILD_DIR="/tmp/vulkan_renderer_build_$$"
-GAME_NATIVE_SRC="/mnt/SSD/LodOS/third_party/src/GameNative"
+GN_CPP="$ROOT/third_party/src/GameNative/app/src/main/cpp"
+LODOS_RENDERER="$ROOT/android/winlator/src/main/cpp/winlator"
+OUT_SO="$ROOT/android/winlator/src/main/jniLibs/arm64-v8a/libvulkan_renderer.so"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/vkr-build.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
 
-mkdir -p "$BUILD_DIR/build" && cd "$BUILD_DIR/build"
+cp -r "$GN_CPP" "$WORK/cpp"
+rm -rf "$WORK/cpp/winlator"
+cp -r "$LODOS_RENDERER" "$WORK/cpp/winlator"
 
-echo "Building vulkan_renderer from $GAME_NATIVE_SRC..."
-"$ANDROID_NDK_ROOT"/cmake/3.22.1/toolchains/llvm/prebuilt/linux-x86_64/bin/cmake" \
-    -S "$GAME_NATIVE_SRC/app/src/main/cpp" \
-    -B build \
-    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
-    -DANDROID_ABI=arm64-v8a \
-    -DANDROID_PLATFORM=android-24 \
-    -DCMAKE_BUILD_TYPE=Release
+cmake -S "$WORK/cpp" -B "$WORK/build" \
+    -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
+    -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release >"$WORK/configure.log" 2>&1 \
+    || { tail -40 "$WORK/configure.log"; exit 1; }
+cmake --build "$WORK/build" --target vulkan_renderer -j"$(nproc)" >"$WORK/build.log" 2>&1 \
+    || { grep -E 'error|Error' "$WORK/build.log" | head -40; exit 1; }
 
-"$ANDROID_NDK_ROOT"/cmake/3.22.1/toolchains/llvm/prebuilt/linux-x86_64/bin/cmake" --build build --target vulkan_renderer -j$(nproc)
-
-echo "Copying libvulkan_renderer.so to android/winlator/src/main/jniLibs/arm64-v8a/..."
-cp -v build/android/app/src/main/cpp/libvulkan_renderer.so \
-    /mnt/SSD/LodOS/android/winlator/src/main/jniLibs/arm64-v8a/libvulkan_renderer.so
-
-echo "Done. Building with: cmake ... && cmake --build build --target vulkan_renderer"
-rm -rf "$BUILD_DIR"
+SO="$(find "$WORK/build" -name libvulkan_renderer.so -print -quit)"
+[ -n "$SO" ] || { echo "libvulkan_renderer.so not produced"; exit 1; }
+cp "$SO" "$OUT_SO"
+file "$OUT_SO"

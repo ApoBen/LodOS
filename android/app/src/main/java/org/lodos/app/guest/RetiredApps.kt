@@ -34,11 +34,13 @@ object RetiredApps {
 
     const val PURGE_STAMP = "var/lib/lodos/retired-apps.v1"
     const val INSTALL_STAMP = "var/lib/lodos/replacement-apps.v1"
+    const val INSTALL_ATTEMPTED_STAMP = "var/lib/lodos/replacement-apps.attempted.v1"
 
     fun needsRun(rootfs: File): Boolean =
         !File(rootfs, PURGE_STAMP).isFile || !File(rootfs, INSTALL_STAMP).isFile
 
-    fun script(): String = """
+    /** Fast purge: removes retired packages without network. Works offline. */
+    fun purgeScript(): String = """
         export DEBIAN_FRONTEND=noninteractive
         mkdir -p /var/lib/lodos
         if [ ! -f /$PURGE_STAMP ]; then
@@ -57,19 +59,29 @@ object RetiredApps {
             touch /$PURGE_STAMP
           fi
         fi
+        [ -f /$PURGE_STAMP ]
+    """.trimIndent()
+
+    /** Install replacement apps: apt-get update + install (needs network). Runs in background. */
+    fun installScript(): String = """
+        export DEBIAN_FRONTEND=noninteractive
+        mkdir -p /var/lib/lodos
         if [ ! -f /$INSTALL_STAMP ]; then
-          if apt-get update -q && apt-get install -y -q --no-install-recommends ${REPLACEMENTS.joinToString(" ")} \
-               systemd- systemd-sysv- dbus-user-session- libpam-systemd-; then
-            update-alternatives --set editor /usr/bin/micro || true
-            mkdir -p /etc/xdg
-            grep -qs '^text/plain=' /etc/xdg/mimeapps.list || {
-              grep -qs '^\[Default Applications\]' /etc/xdg/mimeapps.list || printf '[Default Applications]\n' >> /etc/xdg/mimeapps.list
-              sed -i '/^\[Default Applications\]/a text/plain=org.xfce.mousepad.desktop' /etc/xdg/mimeapps.list
-            }
-            apt-get clean
-            touch /$INSTALL_STAMP
+          if [ ! -f /$INSTALL_ATTEMPTED_STAMP ]; then
+            if apt-get update -q && apt-get install -y -q --no-install-recommends ${REPLACEMENTS.joinToString(" ")} \
+                 systemd- systemd-sysv- dbus-user-session- libpam-systemd-; then
+              update-alternatives --set editor /usr/bin/micro || true
+              mkdir -p /etc/xdg
+              grep -qs '^text/plain=' /etc/xdg/mimeapps.list || {
+                grep -qs '^\[Default Applications\]' /etc/xdg/mimeapps.list || printf '[Default Applications]\n' >> /etc/xdg/mimeapps.list
+                sed -i '/^\[Default Applications\]/a text/plain=org.xfce.mousepad.desktop' /etc/xdg/mimeapps.list
+              }
+              apt-get clean
+              touch /$INSTALL_STAMP
+              touch /$INSTALL_ATTEMPTED_STAMP
+            fi
           fi
         fi
-        [ -f /$PURGE_STAMP ]
+        [ -f /$INSTALL_STAMP ]
     """.trimIndent()
 }

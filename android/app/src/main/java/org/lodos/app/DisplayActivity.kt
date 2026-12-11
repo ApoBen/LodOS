@@ -150,12 +150,14 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
     @Volatile private var sawActiveProgress = false
     private var firstBootAtMs = 0L
     private var displayActivityStartedAtMs = 0L
+    private var lastNightMode = false
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag") // pre-33 branch: the export flag does not exist there
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         displayActivityStartedAtMs = android.os.SystemClock.elapsedRealtime()
         Log.i(TAG, "DisplayActivity onCreate")
+        lastNightMode = isNightMode(resources.configuration)
         // T292: guest output size is fixed at session start, so phones pin portrait and tablets lock the start orientation
         val formFactor = org.lodos.app.device.DeviceClass.classify(org.lodos.app.device.AndroidDeviceFacts.read(this)).formFactor
         requestedOrientation = if (formFactor == org.lodos.app.device.FormFactor.PHONE) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -383,6 +385,19 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
         stopImeServer()
         releaseWindow()
     }
+
+    // uiMode is in configChanges, so the system night bit arrives here instead of recreating the activity
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val night = isNightMode(newConfig)
+        if (night != lastNightMode) {
+            lastNightMode = night
+            sendGuestCmd(if (night) "theme-dark" else "theme-light")
+        }
+    }
+
+    private fun isNightMode(c: android.content.res.Configuration) =
+        (c.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
 
     override fun onDestroy() {
         uiHandler.removeCallbacks(stallProbe)

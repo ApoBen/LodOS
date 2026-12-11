@@ -106,7 +106,7 @@ EOF
     localepurge >/dev/null || true
   fi
 
-  PROTECTED="^(phoc|phosh|nautilus|mousepad|micro|gnome-control-center|gnome-console|firefox-esr|squeekboard|xwayland|xterm|x11-apps|weston|pulseaudio|pipewire|dbus|elogind|sysvinit-core|python3-minimal|python3-gi|gir1.2-gtk-4.0|gir1.2-adw-1|libadwaita-1-0|libgtk-4-1|libreoffice-writer|papers|file-roller|loupe|libegl1|libgl1|libvulkan1|mesa-libgallium)$"
+  PROTECTED="^(phoc|phosh|nautilus|mousepad|micro|gnome-control-center|gnome-console|firefox-esr|squeekboard|xwayland|xterm|x11-apps|weston|pulseaudio|pipewire|dbus|elogind|sysvinit-core|python3-minimal|python3-gi|gir1.2-gtk-4.0|gir1.2-adw-1|libadwaita-1-0|libgtk-4-1|libreoffice-writer|papers|file-roller|loupe|libegl1|libgl1|libvulkan1|mesa-libgallium|adwaita-icon-theme|hicolor-icon-theme|librsvg2-common)$"
   # In-place (phone) keeps all GPU drivers: Mali/PanVK and /opt/mesa-lodos are in use.
   if [ "${SLIM_GPU_PRUNE:-1}" = 1 ]; then
   for p in mesa-vulkan-drivers mesa-va-drivers mesa-vdpau-drivers va-driver-all vdpau-driver-all \

@@ -21,6 +21,7 @@ data class LodosSettings(
     val displayScale: String = SCALE_AUTO,
     val mangohud: Boolean = false,
     val fpsCap: String = FPS_OFF,
+    val microphoneEnabled: Boolean = false,
 ) {
     companion object {
         const val LITE_AUTO = "auto"

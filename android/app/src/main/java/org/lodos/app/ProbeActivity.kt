@@ -20,7 +20,7 @@ import org.lodos.app.session.CompositorIni
 
 internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
 internal const val DESKTOP_APPS_STAMP = "/var/lib/lodos/desktop-apps.stamp"
-internal const val DESKTOP_APPS_STAMP_VERSION = "7"
+internal const val DESKTOP_APPS_STAMP_VERSION = "8"
 
 internal val DESKTOP_APPS_PACKAGES = listOf(
     "nautilus",
@@ -31,6 +31,8 @@ internal val DESKTOP_APPS_PACKAGES = listOf(
     "fastfetch",
     "squeekboard",
     "adwaita-icon-theme",
+    "hicolor-icon-theme",  // T659: hicolor index.theme + fallback icons (Phosh grid grey icons)
+    "librsvg2-common",     // T659: gdk-pixbuf SVG loader for symbolic icons
     "gsettings-desktop-schemas",
     "locales",
     "tzdata",
