@@ -10,7 +10,7 @@
 #        LOAD_TITLE_S=<s> INGAME_REACHED=<0|1>
 # and a final SUMMARY line. Each check is measured on the phone; none is per-game code.
 #   EXE_OK      the launched exe is the client (not a server/dedicated exe) and the launch bridge accepted it
-#   OVERLAY_OK  before the first game frame the screen is not bare black (loading view with text/spinner)
+#   OVERLAY_OK  before the first game frame the screen is not bare black (loading view with text/spinner) or app log LOADING_OVERLAY_HIDDEN=1 since launch
 #   FIRST_FRAME a non-black game frame appears (title or later); LOAD_TITLE_S = seconds to that frame
 #   COLORS_OK   scripts/phone-colortest.sh (known pure-red DX11 test through the same GameActivity/DXVK present path) passes;
 #               run once per load test, the same present path serves every game (no per-game colour check)
@@ -85,6 +85,10 @@ run_game() {
     sleep 3
   done
   if [[ $title == 1 ]]; then FIRST_FRAME=1; LOAD_TITLE_S=$(( $(date +%s) - t0 )); fi
+  # Fast launches: first shot is already the game frame; the app's own log proves the overlay covered the gap.
+  if (( OVERLAY_OK == 0 )) && "${ADB[@]}" logcat -d -v epoch -s T410-Hades:I 2>/dev/null | awk -v t0="$t0" '$1+0 >= t0 && /LOADING_OVERLAY_HIDDEN=1/ {f=1} END {exit !f}'; then
+    OVERLAY_OK=1; echo "OVERLAY_OK via log LOADING_OVERLAY_HIDDEN"
+  fi
   echo "LOAD_TITLE_S=$LOAD_TITLE_S"
   if [[ $title == 1 ]]; then
     sleep 5; shot "$T/title.png"; prev="$T/title.png"
