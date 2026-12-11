@@ -283,4 +283,30 @@ mod tests {
         let later = reconnect_at(now);
         assert_eq!(later.duration_since(now), Duration::from_millis(200));
     }
+    #[test]
+    fn relay_extra_parse_args_without_arguments() {
+        assert_eq!(
+            parse_args(std::iter::empty::<&str>()).unwrap_err(),
+            "missing --fifo"
+        );
+        assert_eq!(
+            parse_args(["relay", "--fifo", "/tmp/f", "--sock"]).unwrap_err(),
+            "missing value for --sock"
+        );
+        assert_eq!(
+            parse_args(["relay", "--bogus"]).unwrap_err(),
+            "unknown argument: --bogus"
+        );
+    }
+    #[test]
+    fn relay_extra_sockaddr_lengths_include_terminator() {
+        let family = std::mem::size_of::<libc::sa_family_t>();
+        let (_, fs_len) = sockaddr("/tmp/a.sock").unwrap();
+        assert_eq!(fs_len as usize, family + "/tmp/a.sock".len() + 1);
+        let (_, ab_len) = sockaddr("@ab").unwrap();
+        assert_eq!(ab_len as usize, family + 1 + 2);
+        let max =
+            std::mem::size_of::<libc::sockaddr_un>() - std::mem::size_of::<libc::sa_family_t>() - 1;
+        assert!(sockaddr(&"x".repeat(max + 1)).is_err());
+    }
 }
