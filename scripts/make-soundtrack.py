@@ -96,7 +96,7 @@ def hit(dur=1.5):
 HADES_BAR = 19             # Hades scene: rising Turkic throat-singing drone + accelerating frame drum (user 12-11)
 
 
-def throat(length, f0=110.0, notes=(8, 9, 10, 12, 10, 9, 8, 6)):
+def throat(length, f0=55.0, notes=(8, 9, 12, 9, 8, 6, 8, 12)):   # A1 drone; harmonics 6/8/9/12 = E/A/B/E, in key (no 10th = C#)
     """Overtone ('gırtlak', khöömei-like) voice: harmonic drone of f0 with a vowel formant plus a narrow
     whistling peak that walks over the harmonics in `notes` (one step per beat)."""
     t = np.arange(int(length * SR)) / SR
@@ -104,10 +104,10 @@ def throat(length, f0=110.0, notes=(8, 9, 10, 12, 10, 9, 8, 6)):
     peak = np.array(notes, dtype=float)[step] * f0
     vib = 1 + 0.004 * np.sin(2 * np.pi * 5.2 * t)
     y = np.zeros(len(t))
-    for k in range(1, 28):
+    for k in range(1, 17):                       # top harmonic ~880 Hz: warm, not shrill
         fk = k * f0
-        vowel = np.exp(-((fk - 520.0) / 380.0) ** 2) * 0.9 + 0.15 / k
-        whistle = 2.2 * np.exp(-((fk - peak) / (0.35 * f0)) ** 2)
+        vowel = np.exp(-((fk - 330.0) / 260.0) ** 2) * 0.9 + 0.3 / k
+        whistle = 0.45 * np.exp(-((fk - peak) / (0.5 * f0)) ** 2)
         y += (vowel + whistle) * np.sin(2 * np.pi * fk * vib * t + k)
     env = np.minimum(1, t / 1.5) * np.minimum(1, (length - t) / 1.0)
     y = y * env / 12.0
@@ -156,7 +156,7 @@ def soundtrack():
             for j in range(16):
                 mix(buf, hat(amp=0.08), t0 + j * BEAT / 4, pan=rng.uniform(-0.6, 0.6))
     # Hades: throat drone rises over the build and dissolves into the calm final chord
-    mix(buf, throat(FINAL_BAR * BAR - HADES_BAR * BAR + 2.0) * 0.55, HADES_BAR * BAR)
+    mix(buf, throat(FINAL_BAR * BAR - HADES_BAR * BAR + 2.0) * 0.7, HADES_BAR * BAR)
     for bar in range(HADES_BAR, FINAL_BAR):
         per = 2 if bar < HADES_BAR + 3 else 4 if bar < BUILD_BAR else 8      # half notes -> quarters -> eighths
         for j in range(per):
