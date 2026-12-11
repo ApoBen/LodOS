@@ -926,13 +926,17 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         val lang = if (java.util.Locale.getDefault().language == "tr" && File(rootfs, "usr/lib/locale/locale-archive").isFile) "tr_TR.UTF-8" else "C.UTF-8"
         // T248: alt session mode (default phosh). Marker file: files/session-mode = gnome-shell
         // (computed earlier for CompositorIni)
-        // Terminal opens with a short fastfetch (logo on top for portrait): OS, RAM, storage only
+        // Terminal opens with a short fastfetch (logo on top for portrait): OS, kernel (Android), WM, CPU, GPU (Vulkan = Mali), RAM, storage
         runCatching {
             val fastfetchConfig = """{
   "logo": { "source": "debian", "position": "top", "padding": { "top": 0, "left": 2 } },
-  "display": { "separator": "  ", "key": { "width": 10 } },
+  "display": { "separator": "  ", "key": { "width": 11 } },
   "modules": [
     { "type": "os", "key": "Sistem", "format": "{name} {version-id}" },
+    { "type": "kernel", "key": "Çekirdek" },
+    { "type": "wm", "key": "Pencere Y." },
+    { "type": "cpu", "key": "İşlemci" },
+    { "type": "gpu", "key": "GPU", "detectionMethod": "vulkan", "format": "{name}" },
     { "type": "memory", "key": "RAM" },
     { "type": "disk", "key": "Depolama", "folders": "/", "format": "{size-used} / {size-total} ({size-percentage})" }
   ]
