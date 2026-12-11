@@ -532,6 +532,7 @@ P5 generalize + github + CI
 (none)
 
 ## LOG (newest first, 1 line each)
+- 12-11 07:30 T627 a2: accept PASS. game/hades/steam.webp + README hero refreshed (Hades gameplay MangoHud no n/a; steam = Game Center library, avatar removed; site steam slot -> portrait). Coordinator must review the images before push.
 - 12-11 06:50 review(headless): done ok T633-T638 (T634/T636 code swept into T633 commit, R67), T623, T632, T610 (diag only), T469 (3 games PASS; INGAME_REACHED=0, video R/B swap open). Queued T639-T644 from NOTES follow-ups. Risk: T632 implementer ran gradle w/o gradle resource (accept lacks gradlew) -> build race.
 - 12-11 05:15 review(headless): done ok T614-T617,T624,T625,T487,T490,T492,T620 (accept PASS; T620 emu smoke w/o guest rootfs, R105). Release-critical left: T469 doing, T632 (phone), T618/T627/T619. No-phone todo was 3 -> queued T633-T638 (local free, accepts fail pre-fix); T623 prio 30.
 - 12-11 03:25 review(headless): done ok T622,T628,T603,T630,T489,T491,T613 (accept PASS). T620 a1 fail root cause = T630 a2 out-of-scope CommandLineQuoter change w/ stale tests -> T620 deps T487 + REVIEW recipes (MSVCRT test expectations; emu smoke: move app rootfs aside). PC-local queue 6 (T615-617,T624,T625,T490).
