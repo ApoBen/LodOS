@@ -195,6 +195,7 @@ class SettingsActivity : Activity() {
             LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(TextView(this@SettingsActivity).apply { text = "LodOS ${packageManager.getPackageInfo(packageName, 0).versionName}" })
+                addView(TextView(this@SettingsActivity).apply { text = getString(R.string.settings_about_licenses) })
                 addView(Button(this@SettingsActivity).apply { setText(R.string.settings_about_links); setOnClickListener {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(org.lodos.app.bugreport.BugReport.ISSUE_REPO_URL)))
                 } })

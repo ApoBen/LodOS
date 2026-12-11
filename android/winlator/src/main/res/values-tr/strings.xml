@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">Kullanıcı girişi</string>
     <string name="login_2fa">İki adımlı doğrulama</string>
     <string name="home">Ana Sayfa</string>
@@ -774,7 +774,7 @@
     <string name="custom_game_importing">Oyun içe aktarılıyor…</string>
     <string name="custom_game_import_success">Oyun içe aktarıldı</string>
     <string name="custom_game_import_failed">İçe aktarma başarısız</string>
-    <string name="custom_game_import_dialog_message">Oyunun bulunduğu klasörü seçin. Depolama izni olmadan çalışabilmesi için GameNative depolama alanına aktarılır. Büyük oyunlar birkaç dakika sürebilir.</string>
+    <string name="custom_game_import_dialog_message">Oyunun bulunduğu klasörü seçin. Depolama izni olmadan çalışabilmesi için LodOS depolama alanına aktarılır. Büyük oyunlar birkaç dakika sürebilir.</string>
     <string name="custom_game_import_remove_original">İçe aktardıktan sonra özgün dosyayı kaldır</string>
     <string name="base_app_shortcut_created">Kısayol oluşturuldu</string>
     <string name="base_app_shortcut_failed">Kısayol oluşturulamadı: %s</string>
@@ -866,7 +866,7 @@
     <string name="anticheat_runtime_download_failed">Hile Koruması çalışma zamanı Steam\u2019den indirilemedi. Tekrar deneyin.</string>
     <string name="anticheat_incomplete">Hile Koruması dosyaları eksik. Tekrar deneyin.</string>
     <string name="anticheat_warning_title">Bu oyun Hile Koruması kullanıyor</string>
-    <string name="anticheat_warning_message">GameNative bu oyunu Steam Deck\u2019in kullandığı Hile Koruması bileşenleriyle çalıştırabilir. Oyun bu cihazı resmi olarak desteklemediği için hesabınız yasaklanabilir. GameNative, yasaklamalar veya hesabınıza yönelik diğer işlemler için hiçbir sorumluluk kabul etmez.\n\nHile Koruması olmadan da oynayabilirsiniz. Bu durumda çevrimiçi oyun büyük olasılıkla çalışmaz.</string>
+    <string name="anticheat_warning_message">LodOS bu oyunu Steam Deck\u2019in kullandığı Hile Koruması bileşenleriyle çalıştırabilir. Oyun bu cihazı resmi olarak desteklemediği için hesabınız yasaklanabilir. LodOS, yasaklamalar veya hesabınıza yönelik diğer işlemler için hiçbir sorumluluk kabul etmez. Hile Koruması olan oyunlar için ana hesabınızı kullanmamanızı, ikincil bir hesap kullanmanızı öneririz.\n\nHile Koruması olmadan da oynayabilirsiniz. Bu durumda çevrimiçi oyun büyük olasılıkla çalışmaz.</string>
     <string name="anticheat_warning_accept">Riski anlıyorum ve kabul ediyorum</string>
     <string name="anticheat_warning_play_without">Hile Koruması olmadan oyna</string>
     <string name="steam_starting">Steam başlatılıyor…</string>
@@ -1328,7 +1328,7 @@
     <string name="settings_info_libraries_title">Kullanılan kütüphaneler</string>
     <string name="settings_info_libraries_subtitle">GameNative’i mümkün kılan teknolojileri görün</string>
     <string name="settings_info_privacy_title">Gizlilik ilkesi</string>
-    <string name="settings_info_privacy_subtitle">GameNative gizlilik ilkesinin bağlantısını açar</string>
+    <string name="settings_info_privacy_subtitle">LodOS gizlilik politikasının bağlantısını açar</string>
     <string name="settings_hide_ai_title">YZ hata ayıklama tekliflerini gizle</string>
     <string name="settings_hide_ai_subtitle">Otomatik teklifleri durdurur. \"YZ yardımı al\" oyun menüsünde kalır</string>
     <string name="settings_info_boot_ads_title">Sponsorlu yükleme ekranları</string>
@@ -1581,7 +1581,7 @@
     <string name="container_storage_location_external">Harici</string>
     <string name="container_storage_location_unknown">Bilinmeyen konum</string>
     <string name="container_storage_unknown_error">Bilinmeyen hata</string>
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">Gizlilik ilkesi</string>
     <string name="login_welcome_back">Tekrar hoş geldiniz</string>
     <string name="login_subtitle">Steam kütüphanenize erişmek için oturum açın</string>

@@ -223,5 +223,8 @@
     <string name="settings_about_title">About</string>
     <string name="settings_about_desc">Version, licenses and project links.</string>
     <string name="settings_about_links">Project page and licenses</string>
+    <string name="settings_about_licenses">Open-source components (license):
+GameNative (GPL-3.0-or-later), Winlator (LGPL-2.1), Box64 (MIT), Wine (LGPL-2.1+), DXVK (zlib), Mesa (MIT), JavaSteam (MIT), MangoHud (MIT), Debian (various, DFSG).
+LodOS is GPL-3.0-or-later. Source code: https://github.com/ApoBen/LodOS</string>
     <string name="wizard_welcome_body">Rootless Linux and games on Android. LodOS runs a full Linux desktop and Windows games without root, on your phone.</string>
 </resources>

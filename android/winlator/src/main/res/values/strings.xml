@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">User Login</string>
     <string name="login_2fa">Two Factor</string>
     <string name="home">Home</string>
@@ -859,7 +859,7 @@
     <string name="custom_game_importing">Importing game…</string>
     <string name="custom_game_import_success">Game imported</string>
     <string name="custom_game_import_failed">Import failed</string>
-    <string name="custom_game_import_dialog_message">Select the folder containing the game. It will be imported into GameNative\'s storage so it can run without any storage permission. Large games may take a few minutes.</string>
+    <string name="custom_game_import_dialog_message">Select the folder containing the game. It will be imported into LodOS\'s storage so it can run without any storage permission. Large games may take a few minutes.</string>
     <string name="custom_game_import_remove_original">Remove original after import</string>
     <string name="base_app_shortcut_created">Shortcut created</string>
     <string name="base_app_shortcut_failed">Failed to create shortcut: %s</string>
@@ -984,7 +984,7 @@
     <string name="anticheat_runtime_download_failed">The Anti-Cheat runtime could not be downloaded from Steam. Try again.</string>
     <string name="anticheat_incomplete">The Anti-Cheat files are incomplete. Try again.</string>
     <string name="anticheat_warning_title">This Game Uses Anti-Cheat</string>
-    <string name="anticheat_warning_message">GameNative can run this game with the same Anti-Cheat components that the Steam Deck uses. The game does not officially support this device, so your account could be banned. GameNative accepts no responsibility for bans or other actions on your account.\n\nYou can also play without Anti-Cheat. Online play will probably not work then.</string>
+    <string name="anticheat_warning_message">LodOS can run this game with the same Anti-Cheat components that the Steam Deck uses. The game does not officially support this device, so your account could be banned. LodOS accepts no responsibility for bans or other actions on your account. We recommend not using your main account for games with Anti-Cheat; use a secondary account instead.\n\nYou can also play without Anti-Cheat. Online play will probably not work then.</string>
     <string name="anticheat_warning_accept">I understand the risk and accept it</string>
     <string name="anticheat_warning_play_without">Play without Anti-Cheat</string>
     <string name="steam_starting">Starting Steam…</string>
@@ -1532,7 +1532,7 @@
     <string name="settings_info_libraries_title">Libraries Used</string>
     <string name="settings_info_libraries_subtitle">See what technologies make GameNative possible</string>
     <string name="settings_info_privacy_title">Privacy Policy</string>
-    <string name="settings_info_privacy_subtitle">Opens a link to GameNative\'s privacy policy</string>
+    <string name="settings_info_privacy_subtitle">Opens a link to the LodOS privacy policy</string>
     <string name="settings_hide_ai_title">Hide AI debugging offers</string>
     <string name="settings_hide_ai_subtitle">Stops the automatic offers. Get AI help stays in the game menu</string>
     <string name="settings_info_boot_ads_title">Sponsored loading screens</string>
@@ -1799,7 +1799,7 @@
     <string name="container_storage_unknown_error">Unknown error</string>
 
     <!-- Login Screen -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">Privacy Policy</string>
     <string name="login_welcome_back">Welcome Back</string>
     <string name="login_subtitle">Sign in to access your Steam library</string>
