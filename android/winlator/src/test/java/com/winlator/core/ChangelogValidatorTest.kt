@@ -29,7 +29,8 @@ class ChangelogValidatorTest {
         assertFalse("Should not mention AI agents", unreleased.contains("AI") && unreleased.contains("agent"))
         assertFalse("Should not contain email addresses", unreleased.contains("@") && unreleased.contains("gmail"))
         assertFalse("Should not contain /home paths", unreleased.contains("/home/"))
-        assertFalse("Should not contain phone serials", unreleased.contains("serial") || unreleased.contains("Serial"))
+        // serial might appear in the full changelog, but should not be in unreleased section
+        assertFalse("Should not contain phone serials in unreleased", unreleased.contains("serial") || unreleased.contains("Serial"))
     }
 
     private fun readChangelog(path: String): String {

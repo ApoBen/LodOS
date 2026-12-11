@@ -148,4 +148,40 @@ mod tests {
         assert_eq!(logger.path(), log);
         assert!(log.parent().unwrap().is_dir());
     }
+
+    #[test]
+    fn info_writes_info_level() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("test.log");
+        let mut logger = Logger::open(&log, false).unwrap();
+        logger.info("test message");
+        drop(logger);
+        let content = fs::read_to_string(&log).unwrap();
+        assert!(content.contains("[INFO]"));
+        assert!(content.contains("test message"));
+    }
+
+    #[test]
+    fn warn_writes_warn_level() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("test.log");
+        let mut logger = Logger::open(&log, false).unwrap();
+        logger.warn("warning message");
+        drop(logger);
+        let content = fs::read_to_string(&log).unwrap();
+        assert!(content.contains("[WARN]"));
+        assert!(content.contains("warning message"));
+    }
+
+    #[test]
+    fn error_writes_error_level() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("test.log");
+        let mut logger = Logger::open(&log, false).unwrap();
+        logger.error("error message");
+        drop(logger);
+        let content = fs::read_to_string(&log).unwrap();
+        assert!(content.contains("[ERROR]"));
+        assert!(content.contains("error message"));
+    }
 }
