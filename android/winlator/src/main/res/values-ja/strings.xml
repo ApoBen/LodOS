@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">ユーザーログイン</string>
     <string name="login_2fa">二要素認証</string>
     <string name="home">ホーム</string>
@@ -866,7 +866,7 @@
     <string name="custom_game_importing">ゲームをインポート中…</string>
     <string name="custom_game_import_success">ゲームをインポートしました</string>
     <string name="custom_game_import_failed">インポートに失敗しました</string>
-    <string name="custom_game_import_dialog_message">ゲームが含まれるフォルダーを選択してください。ストレージ権限なしで実行できるように、GameNative のストレージにインポートされます。大きなゲームは数分かかる場合があります。</string>
+    <string name="custom_game_import_dialog_message">ゲームが含まれるフォルダーを選択してください。ストレージ権限なしで実行できるように、LodOS のストレージにインポートされます。大きなゲームは数分かかる場合があります。</string>
     <string name="custom_game_import_remove_original">インポート後に元のファイルを削除</string>
     <string name="base_app_shortcut_created">ショートカットが作成されました</string>
     <string name="base_app_shortcut_failed">ショートカットの作成に失敗しました: %s</string>
@@ -975,7 +975,7 @@
     <string name="anticheat_runtime_download_failed">アンチチートのランタイムを Steam からダウンロードできませんでした。もう一度お試しください。</string>
     <string name="anticheat_incomplete">アンチチートファイルが不完全です。もう一度お試しください。</string>
     <string name="anticheat_warning_title">このゲームはアンチチートを使用しています</string>
-    <string name="anticheat_warning_message">GameNative は、Steam Deck と同じアンチチートコンポーネントを使ってこのゲームを実行できます。このゲームはこのデバイスを公式にはサポートしていないため、アカウントが BAN される可能性があります。GameNative は、BAN やアカウントに対するその他の措置について一切責任を負いません。\n\nアンチチートなしでプレイすることもできます。その場合、オンラインプレイはおそらく動作しません。</string>
+    <string name="anticheat_warning_message">LodOS は、Steam Deck と同じアンチチートコンポーネントを使ってこのゲームを実行できます。このゲームはこのデバイスを公式にはサポートしていないため、アカウントが BAN される可能性があります。LodOS は、BAN やアカウントに対するその他の措置について一切責任を負いません。\n\nアンチチートなしでプレイすることもできます。その場合、オンラインプレイはおそらく動作しません。</string>
     <string name="anticheat_warning_accept">リスクを理解し、同意します</string>
     <string name="anticheat_warning_play_without">アンチチートなしでプレイ</string>
     <string name="steam_starting">Steam を起動中…</string>
@@ -1432,7 +1432,7 @@
     <string name="settings_info_libraries_title">使用するライブラリ</string>
     <string name="settings_info_libraries_subtitle">GameNative を可能にするテクノロジーをご覧ください</string>
     <string name="settings_info_privacy_title">プライバシーポリシー</string>
-    <string name="settings_info_privacy_subtitle">GameNative\'s プライバシー ポリシーへのリンクを開きます</string>
+    <string name="settings_info_privacy_subtitle">LodOS\'s プライバシー ポリシーへのリンクを開きます</string>
     <string name="settings_hide_ai_title">AIデバッグの提案を非表示</string>
     <string name="settings_hide_ai_subtitle">自動の提案を停止します。「AI サポートを受ける」はゲームメニューに残ります</string>
     <string name="settings_info_boot_ads_title">スポンサー付きローディング画面</string>
@@ -1692,7 +1692,7 @@
     <string name="container_storage_unknown_error">不明なエラー</string>
 
     <!-- Login Screen -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">プライバシーポリシー</string>
     <string name="login_welcome_back">おかえりなさい</string>
     <string name="login_subtitle">サインインして Steam ライブラリにアクセスします</string>

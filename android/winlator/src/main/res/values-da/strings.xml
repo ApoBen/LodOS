@@ -1,5 +1,5 @@
 ﻿<resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">Brugerlogin</string>
     <string name="login_2fa">Tofaktorgodkendelse</string>
     <string name="home">Hjem</string>
@@ -624,7 +624,7 @@
     <string name="anticheat_runtime_download_failed">Anti-Cheat-runtimen kunne ikke hentes fra Steam. Prøv igen.</string>
     <string name="anticheat_incomplete">Anti-Cheat-filerne er ufuldstændige. Prøv igen.</string>
     <string name="anticheat_warning_title">Dette spil bruger Anti-Cheat</string>
-    <string name="anticheat_warning_message">GameNative kan køre dette spil med de samme Anti-Cheat-komponenter, som Steam Deck bruger. Spillet understøtter ikke officielt denne enhed, så din konto kan blive udelukket. GameNative påtager sig intet ansvar for udelukkelser eller andre handlinger mod din konto.\n\nDu kan også spille uden Anti-Cheat. Onlinespil vil sandsynligvis ikke virke.</string>
+    <string name="anticheat_warning_message">LodOS kan køre dette spil med de samme Anti-Cheat-komponenter, som Steam Deck bruger. Spillet understøtter ikke officielt denne enhed, så din konto kan blive udelukket. LodOS påtager sig intet ansvar for udelukkelser eller andre handlinger mod din konto.\n\nDu kan også spille uden Anti-Cheat. Onlinespil vil sandsynligvis ikke virke.</string>
     <string name="anticheat_warning_accept">Jeg forstår risikoen og accepterer den</string>
     <string name="anticheat_warning_play_without">Spil uden Anti-Cheat</string>
     <string name="steam_starting">Starter Steam…</string>
@@ -1088,7 +1088,7 @@
     <string name="settings_info_libraries_title">Anvendte biblioteker</string>
     <string name="settings_info_libraries_subtitle">Se hvilke teknologier der gør GameNative mulig</string>
     <string name="settings_info_privacy_title">Privatlivspolitik</string>
-    <string name="settings_info_privacy_subtitle">Åbner et link til GameNatives privatlivspolitik</string>
+    <string name="settings_info_privacy_subtitle">Åbner et link til LodOSs privatlivspolitik</string>
     <string name="settings_info_usage_analytics_title">Brugsanalyse</string>
     <string name="settings_info_usage_analytics_subtitle">Vi sporer aldrig personlige oplysninger. Deaktivering stopper ikke-essentiel analyse, men grundlæggende spilydelsesdata indsamles stadig som en berettiget interesse for at forbedre kompatibilitet.</string>
 
@@ -1262,7 +1262,7 @@
     <string name="settings_downloads_title">Downloads</string>
 
     <!-- TODO: Manual review - New strings for Login Screen -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">Privatlivspolitik</string>
     <string name="login_welcome_back">Velkommen tilbage</string>
     <string name="login_subtitle">Log ind for at få adgang til dit Steam-bibliotek</string>
@@ -1750,7 +1750,7 @@
     <string name="custom_game_importing">Importerer spil…</string>
     <string name="custom_game_import_success">Spil importeret</string>
     <string name="custom_game_import_failed">Import mislykkedes</string>
-    <string name="custom_game_import_dialog_message">Vælg mappen der indeholder spillet. Det importeres til GameNatives lager, så det kan køre uden nogen lagertilladelse. Store spil kan tage et par minutter.</string>
+    <string name="custom_game_import_dialog_message">Vælg mappen der indeholder spillet. Det importeres til LodOSs lager, så det kan køre uden nogen lagertilladelse. Store spil kan tage et par minutter.</string>
     <string name="custom_game_import_remove_original">Fjern originalen efter import</string>
     <string name="add_custom_game_dont_show_again">Vis ikke denne dialog igen</string>
     <string name="base_app_shortcut_created">Genvej oprettet</string>

@@ -1,5 +1,5 @@
 ﻿<resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">사용자 로그인</string>
     <string name="login_2fa">2단계 인증</string>
     <string name="home">홈</string>
@@ -686,7 +686,7 @@
     <string name="custom_game_importing">게임 가져오는 중…</string>
     <string name="custom_game_import_success">게임을 가져왔습니다</string>
     <string name="custom_game_import_failed">가져오기 실패</string>
-    <string name="custom_game_import_dialog_message">게임이 있는 폴더를 선택하세요. 저장소 권한 없이 실행할 수 있도록 GameNative 저장소로 가져옵니다. 용량이 큰 게임은 몇 분 정도 걸릴 수 있습니다.</string>
+    <string name="custom_game_import_dialog_message">게임이 있는 폴더를 선택하세요. 저장소 권한 없이 실행할 수 있도록 LodOS 저장소로 가져옵니다. 용량이 큰 게임은 몇 분 정도 걸릴 수 있습니다.</string>
     <string name="custom_game_import_remove_original">가져온 후 원본 삭제</string>
     <string name="add_custom_game_dont_show_again">이 대화상자 다시 표시 안 함</string>
     <string name="base_app_shortcut_created">바로가기가 생성되었습니다</string>
@@ -798,7 +798,7 @@
     <string name="anticheat_runtime_download_failed">안티 치트 런타임을 Steam에서 다운로드할 수 없습니다. 다시 시도하세요.</string>
     <string name="anticheat_incomplete">안티 치트 파일이 불완전합니다. 다시 시도하세요.</string>
     <string name="anticheat_warning_title">이 게임은 안티 치트를 사용합니다</string>
-    <string name="anticheat_warning_message">GameNative는 Steam Deck이 사용하는 것과 동일한 안티 치트 구성 요소로 이 게임을 실행할 수 있습니다. 이 게임은 이 기기를 공식적으로 지원하지 않으므로 계정이 정지될 수 있습니다. GameNative는 정지 또는 계정에 대한 기타 조치에 대해 어떠한 책임도 지지 않습니다.\n\n안티 치트 없이 플레이할 수도 있습니다. 이 경우 온라인 플레이는 작동하지 않을 가능성이 큽니다.</string>
+    <string name="anticheat_warning_message">LodOS는 Steam Deck이 사용하는 것과 동일한 안티 치트 구성 요소로 이 게임을 실행할 수 있습니다. 이 게임은 이 기기를 공식적으로 지원하지 않으므로 계정이 정지될 수 있습니다. LodOS는 정지 또는 계정에 대한 기타 조치에 대해 어떠한 책임도 지지 않습니다.\n\n안티 치트 없이 플레이할 수도 있습니다. 이 경우 온라인 플레이는 작동하지 않을 가능성이 큽니다.</string>
     <string name="anticheat_warning_accept">위험을 이해하며 이에 동의합니다</string>
     <string name="anticheat_warning_play_without">안티 치트 없이 플레이</string>
     <string name="steam_starting">Steam 시작 중…</string>
@@ -1265,7 +1265,7 @@
     <string name="settings_info_libraries_title">사용된 라이브러리</string>
     <string name="settings_info_libraries_subtitle">GameNative를 가능하게 하는 기술 보기</string>
     <string name="settings_info_privacy_title">개인정보 보호정책</string>
-    <string name="settings_info_privacy_subtitle">GameNative의 개인정보 보호정책 링크 열기</string>
+    <string name="settings_info_privacy_subtitle">LodOS의 개인정보 보호정책 링크 열기</string>
     <string name="settings_info_usage_analytics_title">사용 분석</string>
     <string name="settings_info_usage_analytics_subtitle">개인 정보는 절대 추적하지 않습니다. 이 기능을 비활성화하면 비필수 분석이 중지되지만, 호환성 향상을 위한 정당한 이익으로서 핵심 게임 성능 데이터는 계속 수집됩니다.</string>
 
@@ -1438,7 +1438,7 @@
     <string name="settings_downloads_title">다운로드</string>
 
     <!-- Login Screen -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">개인정보 보호정책</string>
     <string name="login_welcome_back">환영합니다</string>
     <string name="login_subtitle">Steam 라이브러리에 액세스하려면 로그인하세요</string>

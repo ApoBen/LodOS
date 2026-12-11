@@ -1,5 +1,5 @@
 ﻿<resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">Connexion utilisateur</string>
     <string name="login_2fa">Authentification à deux facteurs</string>
     <string name="home">Accueil</string>
@@ -700,7 +700,7 @@
     <string name="custom_game_importing">Importation du jeu…</string>
     <string name="custom_game_import_success">Jeu importé</string>
     <string name="custom_game_import_failed">Échec de l\'importation</string>
-    <string name="custom_game_import_dialog_message">Sélectionnez le dossier contenant le jeu. Il sera importé dans le stockage de GameNative afin de pouvoir fonctionner sans aucune permission de stockage. Les jeux volumineux peuvent prendre quelques minutes.</string>
+    <string name="custom_game_import_dialog_message">Sélectionnez le dossier contenant le jeu. Il sera importé dans le stockage de LodOS afin de pouvoir fonctionner sans aucune permission de stockage. Les jeux volumineux peuvent prendre quelques minutes.</string>
     <string name="custom_game_import_remove_original">Supprimer l\'original après l\'importation</string>
     <string name="add_custom_game_dont_show_again">Ne plus afficher ce dialogue</string>
     <string name="base_app_shortcut_created">Raccourci créé</string>
@@ -813,7 +813,7 @@
     <string name="anticheat_runtime_download_failed">Le runtime Anti-Triche n\'a pas pu être téléchargé depuis Steam. Réessayez.</string>
     <string name="anticheat_incomplete">Les fichiers Anti-Triche sont incomplets. Réessayez.</string>
     <string name="anticheat_warning_title">Ce jeu utilise un Anti-Triche</string>
-    <string name="anticheat_warning_message">GameNative peut lancer ce jeu avec les mêmes composants Anti-Triche que ceux du Steam Deck. Le jeu ne prend pas officiellement en charge cet appareil, votre compte pourrait donc être banni. GameNative décline toute responsabilité en cas de bannissement ou d\'autres mesures visant votre compte.\n\nVous pouvez aussi jouer sans Anti-Triche. Le jeu en ligne ne fonctionnera probablement pas.</string>
+    <string name="anticheat_warning_message">LodOS peut lancer ce jeu avec les mêmes composants Anti-Triche que ceux du Steam Deck. Le jeu ne prend pas officiellement en charge cet appareil, votre compte pourrait donc être banni. LodOS décline toute responsabilité en cas de bannissement ou d\'autres mesures visant votre compte.\n\nVous pouvez aussi jouer sans Anti-Triche. Le jeu en ligne ne fonctionnera probablement pas.</string>
     <string name="anticheat_warning_accept">Je comprends le risque et je l\'accepte</string>
     <string name="anticheat_warning_play_without">Jouer sans Anti-Triche</string>
     <string name="steam_starting">Démarrage de Steam…</string>
@@ -1292,7 +1292,7 @@
     <string name="settings_info_libraries_title">Bibliothèques utilisées</string>
     <string name="settings_info_libraries_subtitle">Voir les technologies qui rendent GameNative possible</string>
     <string name="settings_info_privacy_title">Politique de confidentialité</string>
-    <string name="settings_info_privacy_subtitle">Ouvre un lien vers la politique de confidentialité de GameNative</string>
+    <string name="settings_info_privacy_subtitle">Ouvre un lien vers la politique de confidentialité de LodOS</string>
     <string name="settings_info_usage_analytics_title">Analyses d\'utilisation</string>
     <string name="settings_info_usage_analytics_subtitle">Nous ne collectons jamais de données personnelles. La désactivation arrête les analyses non essentielles, cependant les données de performance de jeu sont toujours collectées dans le cadre d\'un intérêt légitime pour améliorer la compatibilité.</string>
 
@@ -1466,7 +1466,7 @@
     <string name="settings_downloads_title">Téléchargements</string>
 
     <!-- Login Screen -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">Politique de confidentialité</string>
     <string name="login_welcome_back">Bienvenue</string>
     <string name="login_subtitle">Connectez-vous pour accéder à votre bibliothèque Steam</string>

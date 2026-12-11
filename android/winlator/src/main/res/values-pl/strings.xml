@@ -1,5 +1,5 @@
 ﻿<resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">Logowanie</string>
     <string name="login_2fa">Weryfikacja dwuetapowa</string>
     <string name="home">Start</string>
@@ -688,7 +688,7 @@
     <string name="custom_game_importing">Importowanie gry…</string>
     <string name="custom_game_import_success">Grę zaimportowano</string>
     <string name="custom_game_import_failed">Import nie powiódł się</string>
-    <string name="custom_game_import_dialog_message">Wybierz folder zawierający grę. Zostanie ona zaimportowana do pamięci GameNative, aby mogła działać bez żadnych uprawnień do pamięci. Duże gry mogą zająć kilka minut.</string>
+    <string name="custom_game_import_dialog_message">Wybierz folder zawierający grę. Zostanie ona zaimportowana do pamięci LodOS, aby mogła działać bez żadnych uprawnień do pamięci. Duże gry mogą zająć kilka minut.</string>
     <string name="custom_game_import_remove_original">Usuń oryginał po imporcie</string>
     <string name="add_custom_game_dont_show_again">Nie pokazuj tego ponownie</string>
     <string name="base_app_shortcut_created">Utworzono skrót</string>
@@ -802,7 +802,7 @@
     <string name="anticheat_runtime_download_failed">Nie udało się pobrać ze Steam środowiska uruchomieniowego Anti-Cheata. Spróbuj ponownie.</string>
     <string name="anticheat_incomplete">Pliki Anti-Cheata są niekompletne. Spróbuj ponownie.</string>
     <string name="anticheat_warning_title">Ta gra używa Anti-Cheata</string>
-    <string name="anticheat_warning_message">GameNative może uruchomić tę grę z tymi samymi komponentami Anti-Cheat, których używa Steam Deck. Gra oficjalnie nie obsługuje tego urządzenia, więc twoje konto może zostać zbanowane. GameNative nie ponosi żadnej odpowiedzialności za bany ani inne działania wobec twojego konta.\n\nMożesz też grać bez Anti-Cheata. Gra online prawdopodobnie nie będzie wtedy działać.</string>
+    <string name="anticheat_warning_message">LodOS może uruchomić tę grę z tymi samymi komponentami Anti-Cheat, których używa Steam Deck. Gra oficjalnie nie obsługuje tego urządzenia, więc twoje konto może zostać zbanowane. LodOS nie ponosi żadnej odpowiedzialności za bany ani inne działania wobec twojego konta.\n\nMożesz też grać bez Anti-Cheata. Gra online prawdopodobnie nie będzie wtedy działać.</string>
     <string name="anticheat_warning_accept">Rozumiem ryzyko i je akceptuję</string>
     <string name="anticheat_warning_play_without">Graj bez Anti-Cheata</string>
     <string name="steam_starting">Uruchamianie Steam…</string>
@@ -1285,7 +1285,7 @@
     <string name="settings_info_libraries_title">Użyte biblioteki</string>
     <string name="settings_info_libraries_subtitle">Zobacz, jakie technologie umożliwiają działanie GameNative</string>
     <string name="settings_info_privacy_title">Polityka prywatności</string>
-    <string name="settings_info_privacy_subtitle">Otwiera link do polityki prywatności GameNative</string>
+    <string name="settings_info_privacy_subtitle">Otwiera link do polityki prywatności LodOS</string>
     <string name="settings_info_usage_analytics_title">Analityka użytkowania</string>
     <string name="settings_info_usage_analytics_subtitle">Nigdy nie śledzimy danych osobowych. Wyłączenie tego zatrzymuje nieistotne analizy, jednak podstawowe dane o wydajności gier są nadal zbierane jako uzasadniony interes w celu poprawy kompatybilności.</string>
 
@@ -1461,7 +1461,7 @@
     <string name="settings_downloads_title">Pobieranie</string>
 
     <!-- Login Screen -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">Polityka prywatności</string>
     <string name="login_welcome_back">Witaj ponownie</string>
     <string name="login_subtitle">Zaloguj się, aby uzyskać dostęp do biblioteki Steam</string>

@@ -1,5 +1,5 @@
 ﻿<resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">登录</string>
     <string name="login_2fa">双重验证</string>
     <string name="home">主页</string>
@@ -673,7 +673,7 @@
     <string name="custom_game_importing">正在导入游戏…</string>
     <string name="custom_game_import_success">游戏已导入</string>
     <string name="custom_game_import_failed">导入失败</string>
-    <string name="custom_game_import_dialog_message">请选择包含游戏的文件夹。游戏将被导入到 GameNative 的存储空间，无需任何存储权限即可运行。大型游戏可能需要几分钟。</string>
+    <string name="custom_game_import_dialog_message">请选择包含游戏的文件夹。游戏将被导入到 LodOS 的存储空间，无需任何存储权限即可运行。大型游戏可能需要几分钟。</string>
     <string name="custom_game_import_remove_original">导入后删除原文件</string>
     <string name="add_custom_game_dont_show_again">不再显示</string>
     <string name="base_app_shortcut_created">快捷方式已创建</string>
@@ -782,7 +782,7 @@
     <string name="anticheat_runtime_download_failed">无法从 Steam 下载反作弊运行时。请重试。</string>
     <string name="anticheat_incomplete">反作弊文件不完整。请重试。</string>
     <string name="anticheat_warning_title">此游戏使用反作弊</string>
-    <string name="anticheat_warning_message">GameNative 可以使用与 Steam Deck 相同的反作弊组件运行此游戏。此游戏未正式支持本设备，因此您的账号可能会被封禁。对于封禁或针对您账号的其他处理，GameNative 不承担任何责任。\n\n您也可以不使用反作弊进行游戏，但在线游玩很可能无法使用。</string>
+    <string name="anticheat_warning_message">LodOS 可以使用与 Steam Deck 相同的反作弊组件运行此游戏。此游戏未正式支持本设备，因此您的账号可能会被封禁。对于封禁或针对您账号的其他处理，LodOS 不承担任何责任。\n\n您也可以不使用反作弊进行游戏，但在线游玩很可能无法使用。</string>
     <string name="anticheat_warning_accept">我了解并接受此风险</string>
     <string name="anticheat_warning_play_without">不使用反作弊进行游戏</string>
     <string name="steam_starting">正在启动 Steam…</string>
@@ -1258,7 +1258,7 @@
     <string name="settings_info_libraries_title">使用的库</string>
     <string name="settings_info_libraries_subtitle">了解哪些技术让 GameNative 成为可能</string>
     <string name="settings_info_privacy_title">隐私政策</string>
-    <string name="settings_info_privacy_subtitle">打开链接至 GameNative 的隐私政策</string>
+    <string name="settings_info_privacy_subtitle">打开链接至 LodOS 的隐私政策</string>
     <string name="settings_info_usage_analytics_title">使用分析</string>
     <string name="settings_info_usage_analytics_subtitle">我们绝不追踪个人信息。关闭此选项将停止非必要的分析，但核心游戏性能数据仍会作为合法权益继续收集，以改善兼容性。</string>
 
@@ -1428,7 +1428,7 @@
     <string name="settings_downloads_title">下载</string>
 
     <!-- 登录界面 -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">隐私政策</string>
     <string name="login_welcome_back">欢迎回来</string>
     <string name="login_subtitle">登录以访问您的 Steam 游戏库</string>

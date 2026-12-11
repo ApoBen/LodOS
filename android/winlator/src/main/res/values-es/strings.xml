@@ -1,5 +1,5 @@
 ﻿<resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">Inicio de sesión</string>
     <string name="login_2fa">Autenticación de dos factores</string>
     <string name="home">Inicio</string>
@@ -724,7 +724,7 @@
     <string name="custom_game_importing">Importando juego…</string>
     <string name="custom_game_import_success">Juego importado</string>
     <string name="custom_game_import_failed">Error al importar</string>
-    <string name="custom_game_import_dialog_message">Selecciona la carpeta que contiene el juego. Se importará al almacenamiento de GameNative para que pueda ejecutarse sin ningún permiso de almacenamiento. Los juegos grandes pueden tardar unos minutos.</string>
+    <string name="custom_game_import_dialog_message">Selecciona la carpeta que contiene el juego. Se importará al almacenamiento de LodOS para que pueda ejecutarse sin ningún permiso de almacenamiento. Los juegos grandes pueden tardar unos minutos.</string>
     <string name="custom_game_import_remove_original">Eliminar el original tras la importación</string>
     <string name="add_custom_game_dont_show_again">No volver a mostrar este diálogo.</string>
     <string name="base_app_shortcut_created">Acceso directo creado.</string>
@@ -828,7 +828,7 @@
     <string name="anticheat_runtime_download_failed">No se pudo descargar de Steam el runtime de Anti-Cheat. Inténtalo de nuevo.</string>
     <string name="anticheat_incomplete">Los archivos de Anti-Cheat están incompletos. Inténtalo de nuevo.</string>
     <string name="anticheat_warning_title">Este juego usa Anti-Cheat</string>
-    <string name="anticheat_warning_message">GameNative puede ejecutar este juego con los mismos componentes Anti-Cheat que usa la Steam Deck. El juego no es compatible oficialmente con este dispositivo, por lo que tu cuenta podría ser baneada. GameNative no se hace responsable de baneos ni de otras medidas contra tu cuenta.\n\nTambién puedes jugar sin Anti-Cheat. Es probable que el juego en línea no funcione.</string>
+    <string name="anticheat_warning_message">LodOS puede ejecutar este juego con los mismos componentes Anti-Cheat que usa la Steam Deck. El juego no es compatible oficialmente con este dispositivo, por lo que tu cuenta podría ser baneada. LodOS no se hace responsable de baneos ni de otras medidas contra tu cuenta.\n\nTambién puedes jugar sin Anti-Cheat. Es probable que el juego en línea no funcione.</string>
     <string name="anticheat_warning_accept">Entiendo el riesgo y lo acepto</string>
     <string name="anticheat_warning_play_without">Jugar sin Anti-Cheat</string>
     <string name="steam_starting">Iniciando Steam…</string>
@@ -1280,7 +1280,7 @@
     <string name="settings_info_libraries_title">Librerías utilizadas</string>
     <string name="settings_info_libraries_subtitle">Descubre qué tecnologías hacen posible GameNative.</string>
     <string name="settings_info_privacy_title">Política de privacidad</string>
-    <string name="settings_info_privacy_subtitle">Abre un enlace a la política de privacidad de GameNative.</string>
+    <string name="settings_info_privacy_subtitle">Abre un enlace a la política de privacidad de LodOS.</string>
     <string name="settings_info_usage_analytics_title">Análisis de uso</string>
     <string name="settings_info_usage_analytics_subtitle">Nunca rastreamos información personal. Al desactivar esto se detienen los análisis no esenciales, sin embargo los datos de rendimiento de juegos se siguen recopilando como interés legítimo para mejorar la compatibilidad.</string>
 
@@ -1454,7 +1454,7 @@
     <string name="settings_downloads_title">Descargas</string>
 
     <!-- Login Screen -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">Política de privacidad</string>
     <string name="login_welcome_back">¡Bienvenido de nuevo!</string>
     <string name="login_subtitle">Inicia sesión para acceder a tu biblioteca de Steam.</string>

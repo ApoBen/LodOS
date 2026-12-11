@@ -33,7 +33,7 @@
     <string name="custom_game_importing">Импорт игры…</string>
     <string name="custom_game_import_success">Игра импортирована</string>
     <string name="custom_game_import_failed">Не удалось импортировать</string>
-    <string name="custom_game_import_dialog_message">Выберите папку с игрой. Она будет импортирована в хранилище GameNative, чтобы работать без разрешения на доступ к хранилищу. Импорт больших игр может занять несколько минут.</string>
+    <string name="custom_game_import_dialog_message">Выберите папку с игрой. Она будет импортирована в хранилище LodOS, чтобы работать без разрешения на доступ к хранилищу. Импорт больших игр может занять несколько минут.</string>
     <string name="custom_game_import_remove_original">Удалить оригинал после импорта</string>
     <string name="add_custom_game_dialog_title">Добавить пользовательскую игру</string>
     <string name="add_custom_game_dont_show_again">Не показывать этот диалог снова</string>
@@ -90,7 +90,7 @@
     <string name="app_filter_installed">Установлено</string>
     <string name="app_filter_tool">Инструмент</string>
     <string name="app_library">Библиотека</string>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="appbar_scrolling_view_behavior">com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior</string>
     <string name="appearance">Внешний вид</string>
     <string name="audio_driver">Аудиодрайвер</string>
@@ -721,7 +721,7 @@
     <string name="anticheat_runtime_download_failed">Не удалось загрузить из Steam среду выполнения Античита. Повторите попытку.</string>
     <string name="anticheat_incomplete">Файлы Античита неполные. Повторите попытку.</string>
     <string name="anticheat_warning_title">Эта игра использует Античит</string>
-    <string name="anticheat_warning_message">GameNative может запустить эту игру с теми же компонентами Античита, которые использует Steam Deck. Игра официально не поддерживает это устройство, поэтому ваш аккаунт могут заблокировать. GameNative не несёт ответственности за блокировки и другие меры в отношении вашего аккаунта.\n\nМожно играть и без Античита. Сетевая игра тогда, скорее всего, работать не будет.</string>
+    <string name="anticheat_warning_message">LodOS может запустить эту игру с теми же компонентами Античита, которые использует Steam Deck. Игра официально не поддерживает это устройство, поэтому ваш аккаунт могут заблокировать. LodOS не несёт ответственности за блокировки и другие меры в отношении вашего аккаунта.\n\nМожно играть и без Античита. Сетевая игра тогда, скорее всего, работать не будет.</string>
     <string name="anticheat_warning_accept">Я понимаю риск и принимаю его</string>
     <string name="anticheat_warning_play_without">Играть без Античита</string>
     <string name="steam_starting">Запуск Steam…</string>
@@ -816,7 +816,7 @@ Ubuntu RootFs - releases.ubuntu.com/focal</string>
     <string name="location">Местоположение</string>
     <string name="log_out">Выход</string>
     <string name="login_2fa">Двухфакторная аутентификация</string>
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_or_sign_in_with">Или войдите через:</string>
     <string name="login_password">Пароль</string>
     <string name="login_password_hide">Скрыть пароль</string>
@@ -1419,7 +1419,7 @@ https://gamenative.app
     <string name="settings_emulation_wine_proton_manager_title">Менеджер Wine/Proton</string>
     <string name="settings_info_libraries_subtitle">Узнайте, какие технологии делают GameNative возможным</string>
     <string name="settings_info_libraries_title">Используемые библиотеки</string>
-    <string name="settings_info_privacy_subtitle">Открывает ссылку на политику конфиденциальности GameNative</string>
+    <string name="settings_info_privacy_subtitle">Открывает ссылку на политику конфиденциальности LodOS</string>
     <string name="settings_info_privacy_title">Политика конфиденциальности</string>
     <string name="settings_info_usage_analytics_title">Аналитика использования</string>
     <string name="settings_info_usage_analytics_subtitle">Мы никогда не отслеживаем личную информацию. Отключение останавливает несущественную аналитику, однако основные данные о производительности игр по-прежнему собираются как законный интерес для улучшения совместимости.</string>

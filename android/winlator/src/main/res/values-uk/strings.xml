@@ -1,5 +1,5 @@
 ﻿<resources>
-    <string name="app_name">GameNative</string>
+    <string name="app_name">LodOS</string>
     <string name="login_user">Вхід користувача</string>
     <string name="login_2fa">Двофакторна автентифікація</string>
     <string name="home">Домівка</string>
@@ -677,7 +677,7 @@
     <string name="custom_game_importing">Імпорт гри…</string>
     <string name="custom_game_import_success">Гру імпортовано</string>
     <string name="custom_game_import_failed">Не вдалося імпортувати</string>
-    <string name="custom_game_import_dialog_message">Виберіть папку з грою. Її буде імпортовано до сховища GameNative, щоб вона могла працювати без дозволу на доступ до сховища. Імпорт великих ігор може тривати кілька хвилин.</string>
+    <string name="custom_game_import_dialog_message">Виберіть папку з грою. Її буде імпортовано до сховища LodOS, щоб вона могла працювати без дозволу на доступ до сховища. Імпорт великих ігор може тривати кілька хвилин.</string>
     <string name="custom_game_import_remove_original">Видалити оригінал після імпорту</string>
     <string name="add_custom_game_dont_show_again">Більше не показувати</string>
     <string name="base_app_shortcut_created">Ярлик створено</string>
@@ -790,7 +790,7 @@
     <string name="anticheat_runtime_download_failed">Не вдалося завантажити зі Steam середовище виконання Античиту. Спробуйте ще раз.</string>
     <string name="anticheat_incomplete">Файли Античиту неповні. Спробуйте ще раз.</string>
     <string name="anticheat_warning_title">Ця гра використовує Античит</string>
-    <string name="anticheat_warning_message">GameNative може запустити цю гру з тими самими компонентами Античиту, які використовує Steam Deck. Гра офіційно не підтримує цей пристрій, тому ваш обліковий запис можуть заблокувати. GameNative не несе відповідальності за блокування чи інші заходи щодо вашого облікового запису.\n\nМожна грати й без Античиту. Мережева гра тоді, найімовірніше, не працюватиме.</string>
+    <string name="anticheat_warning_message">LodOS може запустити цю гру з тими самими компонентами Античиту, які використовує Steam Deck. Гра офіційно не підтримує цей пристрій, тому ваш обліковий запис можуть заблокувати. LodOS не несе відповідальності за блокування чи інші заходи щодо вашого облікового запису.\n\nМожна грати й без Античиту. Мережева гра тоді, найімовірніше, не працюватиме.</string>
     <string name="anticheat_warning_accept">Я розумію ризик і приймаю його</string>
     <string name="anticheat_warning_play_without">Грати без Античиту</string>
     <string name="steam_starting">Запуск Steam…</string>
@@ -1273,7 +1273,7 @@
     <string name="settings_info_libraries_title">Використані бібліотеки</string>
     <string name="settings_info_libraries_subtitle">Дізнайтеся, завдяки яким технологіям працює GameNative</string>
     <string name="settings_info_privacy_title">Політика конфіденційності</string>
-    <string name="settings_info_privacy_subtitle">Відкриває посилання на Політику конфіденційності GameNative</string>
+    <string name="settings_info_privacy_subtitle">Відкриває посилання на Політику конфіденційності LodOS</string>
     <string name="settings_info_usage_analytics_title">Аналітика використання</string>
     <string name="settings_info_usage_analytics_subtitle">Ми ніколи не відстежуємо особисту інформацію. Вимкнення зупиняє несуттєву аналітику, однак основні дані про продуктивність ігор все одно збираються як законний інтерес для покращення сумісності.</string>
 
@@ -1449,7 +1449,7 @@
     <string name="settings_downloads_title">Завантаження</string>
 
     <!-- Login Screen -->
-    <string name="login_app_name">GameNative</string>
+    <string name="login_app_name">LodOS</string>
     <string name="login_privacy_policy">Політика конфіденційності</string>
     <string name="login_welcome_back">З поверненням</string>
     <string name="login_subtitle">Увійдіть, щоб отримати доступ до бібліотеки Steam</string>
