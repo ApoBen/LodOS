@@ -505,6 +505,30 @@ mod tests {
         println!("SLOT_SUM_OK {:016x}", sum);
     }
 
+    #[test]
+    fn sum_interval_from_ignores_invalid_values() {
+        assert_eq!(sum_interval_from(Some("-5")), 60);
+        assert_eq!(sum_interval_from(Some(" 5")), 60);
+        assert_eq!(sum_interval_from(Some("")), 60);
+        assert_eq!(sum_interval_from(Some(&usize::MAX.to_string())), usize::MAX);
+        assert_eq!(sum_interval_from(Some("99999999999999999999999")), 60);
+    }
+
+    #[test]
+    fn bind_listener_rejects_long_path() {
+        let long = PathBuf::from(format!("/{}", "a".repeat(200)));
+        let err = bind_listener(&long).expect_err("oversized path must fail");
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput, "{err}");
+    }
+
+    #[test]
+    fn bind_listener_rejects_interior_nul() {
+        use std::os::unix::ffi::OsStrExt;
+        let p = Path::new(std::ffi::OsStr::from_bytes(b"/tmp/a\0b"));
+        let err = bind_listener(p).expect_err("NUL path must fail");
+        assert_eq!(err.kind(), io::ErrorKind::InvalidInput, "{err}");
+    }
+
     struct DropGuard<'a>(&'a PathBuf);
     impl<'a> Drop for DropGuard<'a> {
         fn drop(&mut self) {
