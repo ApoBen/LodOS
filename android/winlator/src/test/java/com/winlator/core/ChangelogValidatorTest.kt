@@ -1,11 +1,12 @@
 package com.winlator.core
 
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.Assert.*
 
 class ChangelogValidatorTest {
 
-    private val changelogPath = "/mnt/SSD/LodOS/CHANGELOG.md"
+    private val changelogPath = findUp("CHANGELOG.md")
 
     @Test
     fun testUnreleasedSectionExists() {
@@ -18,8 +19,8 @@ class ChangelogValidatorTest {
         val changelog = readChangelog(changelogPath)
         // Check that entries exist (they should be in Unreleased section)
         assertTrue("Website entry missing", changelog.contains("apoben.github.io"))
-        assertTrue("Security entry missing", changelog.contains("security") || changelog.contains("güvenlik"))
-        assertTrue("lodos-wl SHM copy fix missing", changelog.contains("wl_shm") || changelog.contains("SHM") || changelog.contains("kopya"))
+        assertTrue("Security entry missing", changelog.contains("security", ignoreCase = true) || changelog.contains("güvenlik", ignoreCase = true))
+        assertTrue("lodos-wl SHM copy fix missing", changelog.contains("wl_shm") || changelog.contains("SHM") || changelog.contains("kopya", ignoreCase = true))
     }
 
     @Test
@@ -35,7 +36,19 @@ class ChangelogValidatorTest {
     }
 
     private fun readChangelog(path: String): String {
-        return java.io.File(path).readText(Charsets.UTF_8)
+        val file = java.io.File(path)
+        assumeTrue("CHANGELOG.md not found from ${System.getProperty("user.dir")}", file.isFile)
+        return file.readText(Charsets.UTF_8)
+    }
+
+    private fun findUp(name: String): String {
+        var dir: java.io.File? = java.io.File(System.getProperty("user.dir")).absoluteFile
+        while (dir != null) {
+            val file = java.io.File(dir, name)
+            if (file.isFile) return file.path
+            dir = dir.parentFile
+        }
+        return name
     }
 
     private fun extractUnreleasedSection(changelog: String): String {

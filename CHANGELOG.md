@@ -29,24 +29,25 @@ First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha
 
 ## [Unreleased] - alpha
 
-### 2024-12-07..2024-12-08
+### 2026-12-07..2026-12-08
 
 #### Added
-- Website at https://apoben.github.io/LodOS/ with Vanilla OS-style sections, generic requirements, Steam overview, and bilingual (TR/EN) content.
-- Security hardening: screencap privacy guard prevents unauthorized captures.
-- lodos-wl SHM copy fix for zero-copy GPU presentation (T022, T028).
-- Steam via GameNative: QR/password login, Steam-mobile style library, downloads, in-game Steam overlay with friends/achievements.
+- Steam in the Game Center via GameNative: QR/password sign-in with Steam Guard, library sync, game downloads, and a Steam-mobile style library.
+- In-game Steam overlay with friends list and achievements.
+- Website at https://apoben.github.io/LodOS/: Vanilla OS-style sections, generic requirements, Steam overview, and bilingual (TR/EN) content.
+
+#### Changed
+- `lodos-wl` presents the guest desktop through a shared-memory copy path, so the GPU path works without a render node.
+
+#### Security
+- Screencap privacy guard: screen capture is refused unless the LodOS desktop is in front.
+- Further hardening (log redaction, capture permissions) queued for the next build.
 
 #### Fixed
-- Fix PC self-test suite: `sudo-shim-tests` now pass on CI by waiting for SIGINT handler to change on background jobs (T628).
+- Fix PC self-test suite: `sudo-shim-tests` now pass on CI by waiting for the SIGINT handler to change on background jobs.
+- Fix CI: skip the `lodos-wl` staging check when native staging is off, and document the wlroots patch series.
 
 ### Added
-
-#### Desktop
-- Website at https://apoben.github.io/LodOS/ with Vanilla OS-style sections, generic requirements, Steam overview, and bilingual (TR/EN) content.
-- Security hardening: screencap privacy guard prevents unauthorized captures.
-- lodos-wl SHM copy fix for zero-copy GPU presentation (T022, T028).
-- Steam via GameNative: QR/password login, Steam-mobile style library, downloads, in-game Steam overlay with friends/achievements.
 
 #### GPU
 - Survey Mali GPU bridge architecture (`S1`), IPC codegen, and `bionic-vulkan-wrapper` reuse path (T003).
