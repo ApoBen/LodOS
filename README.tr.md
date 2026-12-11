@@ -42,8 +42,8 @@ LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb
 | <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Adreno tabletlerde Turnip | Hedefleniyor |
 | <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Box64 / FEX ile x86_64 Linux uygulamaları | Geliştiriliyor |
 | <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Wine + FEX + DXVK ile Windows oyunları | Telefonda çalışıyor; LodOS Game Center'dan sanal gamepad ile açılıyor |
-| <img src="https://cdn.simpleicons.org/steam/171a21" width="18"> | Steam | Çalışıyor: kendi hesabınla giriş, sahip olduğun oyunları indir, Game Center'dan oyna ve in-game Steam arayüzü | 
-| <img src="https://cdn.simpleicons.org/globe/171a21" width="18"> | Web sitesi | Güncellendi: yeni sayfa, Vanilla OS stili bölümler, genel gereksinimler, Steam özeti, TR/EN ikili dil içerik | 
+| <img src="https://cdn.simpleicons.org/steam/171a21" width="18"> | Steam | Tamamlandı: kendi hesabınla giriş, sahip olduğun oyunları indir, Game Center'dan oyna ve in-game Steam arayüzü |
+| <img src="https://cdn.simpleicons.org/globe/171a21" width="18"> | Web sitesi | Tamamlandı: yeni sayfa, Vanilla OS stili bölümler, genel gereksinimler, Steam özeti, TR/EN ikili dil içerik | 
 | <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Linux uygulamaları | Debian arm64 paketleri `sudo apt` ile kuruluyor (şifresiz; asıl sınır Android'in uygulama yalıtımı) |
 | <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | `lodos-fg` (FSR 1 ve kare üretimi) | Erken aşamada |
 

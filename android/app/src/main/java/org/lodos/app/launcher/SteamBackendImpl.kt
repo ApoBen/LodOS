@@ -42,4 +42,5 @@ class SteamBackendImpl(
     override fun avatarUrl() = SteamLib.avatarUrl()
     override fun friendsCount() = SteamLib.friendsCount()
     override fun openLogin() = loginLauncher()
+    override fun logOut() = SteamLib.logOut()
 }

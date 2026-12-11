@@ -285,6 +285,7 @@ else
 fi
 
 # 9. gamecenter & sudo-shim Python unittest suites (pure PC)
+run_check "gamecenter" python3 -I -m unittest discover -s guest/gamecenter -p "test_*.py"
 if [ -d tests/gamecenter ]; then
     run_check "gamecenter-tests" python3 -m unittest discover -s tests/gamecenter
 else

@@ -151,8 +151,9 @@ object SteamLib {
     fun dirSize(appId: Int): Long = File(dirOf(appId)).walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
     /** Uncompressed bytes of the depots GameNative would download for [appId] (0 if unknown). */
+    // Same fallback as SteamService's progress weights: encrypted manifests count too (big depots).
     fun installSize(appId: Int): Long = runCatching {
-        SteamService.getDownloadableDepots(appId).values.sumOf { it.manifests["public"]?.size ?: 0L }
+        SteamService.getDownloadableDepots(appId).values.sumOf { (it.manifests["public"] ?: it.encryptedManifests["public"])?.size ?: 0L }
     }.getOrDefault(0L)
 
     fun installRoot(): String = SteamService.defaultAppInstallPath
@@ -164,6 +165,8 @@ object SteamLib {
     /** null = started; else error text. */
     fun startInstall(appId: Int, verify: Boolean = false): String? {
         if (SteamService.getAppInfoOf(appId) == null) return "unknown app"
+        // GameNative's downloadApp returns null silently on this gate; say why instead.
+        if (PrefManager.downloadOnWifiOnly && !NetworkMonitor.hasWifiOrEthernet.value) return "no Wi-Fi (download on Wi-Fi only is on)"
         downloadErrors.remove(appId)
         return if (SteamService.downloadApp(appId, if (verify) app.gamenative.service.download.SteamDownloadMode.VERIFY else app.gamenative.service.download.SteamDownloadMode.INSTALL) != null) null
         else "download not started"
@@ -556,6 +559,12 @@ object SteamLib {
     }
 
     fun hasStoredCredentials() = SteamUtils.hasStoredCredentials()
+
+    /** Logout: GameNative's logOut only works while connected (it calls steamUser.logOff); otherwise just drop the stored session. */
+    fun logOut() {
+        if (SteamService.instance != null && SteamService.isLoggedIn) SteamService.logOut()
+        else PrefManager.clearSteamSessionPreferences()
+    }
     fun isConnected() = SteamService.isConnected
     fun isLoggedIn() = SteamService.isLoggedIn
 

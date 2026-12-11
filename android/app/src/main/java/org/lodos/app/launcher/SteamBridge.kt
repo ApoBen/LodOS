@@ -33,6 +33,7 @@ interface SteamBackend {
     fun avatarUrl(): String = ""
     fun friendsCount(): Int = 0
     fun openLogin(): String? = null
+    fun logOut() {}
 }
 
 /** Handles `{"cmd":...}` socket requests; always returns a JSON object with "ok". */
@@ -85,6 +86,7 @@ class SteamBridge(private val b: SteamBackend) {
                 }
             }
             "steam-login" -> b.openLogin()?.let { err(it) } ?: ok()
+            "steam-logout" -> { b.logOut(); ok() }
             "steam-friends" -> if (!b.loggedIn()) err("not logged in") else ok().put("count", b.friendsCount())
             else -> err("unknown cmd: $cmd")
         }
