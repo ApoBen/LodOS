@@ -613,7 +613,8 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
                 // LinuxAppActivity (client=app): one Linux app via its desktop entry, same guest proot path as "guest".
                 val appCmd = intent?.getStringExtra("desktop_id")?.takeIf { LinuxAppShortcuts.DESKTOP_ID_RE.matches(it) }?.let { id ->
                     "export WAYLAND_DISPLAY=${GuestLaunch.GUEST_RUN}/${DesktopLaunchPlan.SOCKET_NAME} GDK_BACKEND=wayland QT_QPA_PLATFORM=wayland; " +
-                        "command -v gtk-launch >/dev/null 2>&1 && exec gtk-launch $id || exec gio launch /usr/share/applications/$id"
+                        // gtk-launch returns at once (detached child) and proot --kill-on-exit would kill the app; exec its Exec= in the foreground
+                        "exec \$(sed -n 's/^Exec=//p' /usr/share/applications/$id | head -1 | sed 's/ %[a-zA-Z]//g')"
                 }
                 val probeSource = if (isInputProbe) File(cacheDir, "input-probe.c").also { out ->
                     assets.open("input-probe.c").use { input -> out.outputStream().use { output -> input.copyTo(output) } }

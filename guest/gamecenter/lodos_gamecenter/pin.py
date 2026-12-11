@@ -158,7 +158,7 @@ def resolve_icon_png(icon: str, size: int = MAX_ANDROID_ICON_PX, shares: list[Pa
     else:
         if not _ICON_NAME_RE.fullmatch(icon):
             return None
-        gtk = _gtk_icon_path(icon, size)
+        gtk = _gtk_icon_path(icon, size) if shares is None else None  # explicit shares: no system lookup
         src = Path(gtk) if gtk else _hicolor_icon_path(icon, shares or share_dirs())
     if src is None or not src.is_file():
         return None
