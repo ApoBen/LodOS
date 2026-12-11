@@ -129,7 +129,7 @@ if bash scripts/phone-colortest.sh >"$T/colortest.log" 2>&1; then COLORS_PATH_OK
 grep '^COLORTEST' "$T/colortest.log" || echo "COLORTEST COLORS_OK=$COLORS_PATH_OK"
 
 total=0; pass=0
-while IFS=$'\t' read -r idf name exe; do
+while IFS=$'\t' read -r -u 3 idf name exe; do
   appid=${idf#steam:}
   run_game "$appid" "$name" "$exe"
   emit_line "$appid" "$name"
@@ -137,6 +137,6 @@ while IFS=$'\t' read -r idf name exe; do
   if [[ $EXE_OK == 1 && $OVERLAY_OK == 1 && $FIRST_FRAME == 1 && $COLORS_OK == 1 && $CLEAN_EXIT == 1 ]]; then
     pass=$((pass+1))
   fi
-done <<<"$list"
+done 3<<<"$list"
 echo "SUMMARY games=$total all_checks_pass=$pass"
 (( pass == total )) || exit 1
