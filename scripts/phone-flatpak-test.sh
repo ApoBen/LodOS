@@ -16,7 +16,6 @@ source orch/env.sh
 PKG=org.lodos.app
 APK=android/app/build/outputs/apk/debug/app-debug.apk
 ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=( -s "$ANDROID_SERIAL" )
-REMOTE=https://dl.flathub.org/repo/flathub.flatpakrepo
 BAZAAR=io.github.kolunmi.Bazaar
 APP=org.kicad.KiCad
 SHOT=docs/screens/T630-bazaar.png
