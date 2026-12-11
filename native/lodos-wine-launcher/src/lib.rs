@@ -106,6 +106,35 @@ mod tests {
         assert_eq!(s.matches('\'').count(), 2);
     }
 
+    // Undoes build_am_cmd's framing and POSIX quoting, i.e. what the shell/am sees.
+    fn unquote(s: &str) -> String {
+        let prefix = "am start -a android.intent.action.MAIN -n org.lodos.app/.WineLauncherActivity --es cmd '";
+        let inner = s
+            .strip_prefix(prefix)
+            .and_then(|r| r.strip_suffix('\''))
+            .expect("build_am_cmd frame");
+        inner.replace(r"'\''", "'")
+    }
+
+    #[test]
+    fn launcher_extra_spacey_unicode_path_roundtrip() {
+        let cmd = "/home/u0/My Games/ğüşi İ.ode --dir=/tmp/a b";
+        let s = build_am_cmd(cmd);
+        assert!(s.ends_with(&format!("--es cmd '{cmd}'")));
+        assert_eq!(s.matches('\'').count(), 2);
+        assert_eq!(unquote(&s), cmd);
+    }
+
+    #[test]
+    fn launcher_extra_empty_args_and_quotes_roundtrip() {
+        let cmd = "wine '' '/p ath/x.exe' it's";
+        let s = build_am_cmd(cmd);
+        // every literal quote gets POSIX-escaped, nothing is dropped or doubled
+        assert_eq!(s.matches(r"'\''").count(), cmd.matches('\'').count());
+        assert_eq!(unquote(&s), cmd);
+        assert!(unquote(&s).contains("''"));
+    }
+
     #[test]
     fn wine_path_is_absolute() {
         // constant used by JNI get_wine_path
