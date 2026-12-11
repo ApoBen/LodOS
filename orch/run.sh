@@ -120,7 +120,7 @@ claude_limited(){ grep -qiE 'usage limit|limit reached|rate.?limit|out of (extra
 # MiniMax (paid, user's $5 top-up 12-11): ONLY tasks with impl: minimax; key in ~/.claudex/profiles/claude-minimax/.env (user pastes, never read);
 # spend guard = run counter state/minimax_runs vs MINIMAX_MAX_RUNS; balance/auth error -> orch/MINIMAX_OFF
 # 12-11: via OpenCode harness (user: more efficient than Claude Code) + OpenRouter (key via `opencode auth login`, never read)
-MINIMAX_MODEL=${MINIMAX_MODEL:-openrouter/minimax/minimax-m3}
+MINIMAX_MODEL=${MINIMAX_MODEL:-openrouter/anthropic/claude-haiku-5.5}   # 12-11 user: Haiku 5.5 default (cheaper than M3)
 mm_ok(){ [ ! -f "$O/MINIMAX_OFF" ] && opencode auth list 2>/dev/null | grep -q "^OpenRouter" && [ ! -s "$S/minimax_busy" ] && [ "$(cat "$S/minimax_runs" 2>/dev/null || echo 0)" -lt "${MINIMAX_MAX_RUNS:-12}" ]; }
 zai_ok(){ [ ! -f "$O/ZAI_OFF" ] && [ -x "$O/claudex-run.sh" ] && [ -f "$HOME/.claudex/profiles/claude-zai/.env" ] && [ ! -s "$S/zai_busy" ] \
   && ! { [ -f "$S/zai_limited_until" ] && [ "$(date +%s)" -lt "$(cat "$S/zai_limited_until")" ]; }; }
@@ -211,11 +211,12 @@ $prev"
     fi
   elif [ "$impl" = minimax ] && mm_ok; then
     echo "$id" > "$S/minimax_busy"; echo $(( $(cat "$S/minimax_runs" 2>/dev/null || echo 0) + 1 )) > "$S/minimax_runs"
-    log "RUN $id a$att implementer=minimax ($MINIMAX_MODEL) run $(cat "$S/minimax_runs")/${MINIMAX_MAX_RUNS:-12}"
+    local mm=$MINIMAX_MODEL; case "$(field "$f" model)" in openrouter/*) mm=$(field "$f" model);; esac   # per-task paid model (e.g. Haiku 5.5)
+    log "RUN $id a$att implementer=minimax ($mm) run $(cat "$S/minimax_runs")/${MINIMAX_MAX_RUNS:-12}"
     local BW="bwrap --ro-bind / / --dev /dev --proc /proc --bind $R $R --bind /tmp /tmp --die-with-parent" d
     for d in "$HOME/.cache" "$HOME/.cargo" "$HOME/.gradle" "$HOME/.local/share/opencode" "$HOME/.local/state/opencode" "$HOME/.config/opencode" "$XDG_RUNTIME_DIR"; do [ -e "$d" ] && BW="$BW --bind $d $d"; done
     # shortcut: no turn cap in opencode run -> 2h timeout + spend limit on the OpenRouter key
-    ( cd "$R" && timeout 2h $BW opencode run -m "$MINIMAX_MODEL" "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1
+    ( cd "$R" && timeout 2h $BW opencode run -m "$mm" "IMPLEMENTER MODE (runner): you implement this task yourself. $prompt" ) </dev/null >"$out" 2>&1
     local mrc=$?; rm -f "$S/minimax_busy"
     if tail -40 "$out" | grep -qiE 'insufficient (credits|balance)|\b402\b|\b401\b|key expired|unauthori[sz]ed|invalid.?api.?key|no auth'; then
       setf "$f" attempts "$((att-1))"; setf "$f" status todo; touch "$O/MINIMAX_OFF"; log "minimax balance/auth error (rc=$mrc) -> MINIMAX_OFF"; return 0

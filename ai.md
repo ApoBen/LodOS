@@ -1011,3 +1011,11 @@ P5 generalize + github + CI
 - 12-11 coord: OpenRouter key added by user (opencode auth); MM_OK test passed; MINIMAX_OFF removed. impl=minimax tasks now wait for MiniMax instead of falling to free models.
 - 12-11 16:20 coord: T659 FALSE DONE (emulator had no rootfs; shot = setup page; check ran on build/pc-rootfs). Reopened: phone, impl minimax, prio3, flatpak icons in phosh grid, new accept.
 - 12-11 16:3x coord: Qwen disk thrash: model 32GB mmap + --cpu-moe vs MemoryHigh=14G -> ~50MB/s reads; IOSchedulingClass=idle ineffective (nvme1n1 scheduler kyber). Freed /tmp/opencode/t641 (2.4G tmpfs, T641 done). Asked user: bfq scheduler.
+- 12-11 16:20 user: Qwen STOPPED (orch/LOCAL_OFF, llama-qwen4 stopped, runtime CPU tweak reverted, T657 attempts reset to 0). Restart only when user says 'qwen başlat'.
+- 12-11 16:30 user: video first. MiniMax order (phone): T667(1) T658(2) T659(3) T656 fonts(4) T652 Hades(5) T663 KiCad dark->phone(6); T655 prio20. Qwen tasks to free cloud chain (T657 zai running, T665, T666, T650).
+- 12-11 16:40 user video needs: icons, few Linux apps, a game, rootless+Android kernel proof, creative app. T668 (minimax, prio3, phone): ArtCraft PhotoCraft+FilmCraft arm64 deb (sha256 verified) + fastfetch default pkg + 3 shots.
+- 12-11 16:45 user: Hades R/B fixed in edit if needed: make-promo-video.sh storyboard 5th field fx=swaprb. T652 prio 15 (after video tasks).
+- 12-11 16:50 user: coord shoots video tonight, token-lean. T669 (minimax prio2): scripts/demo-shoot.sh scenes launch/grid/console/files/kicad/photocraft/filmcraft/bazaar/game, landscape w/ restore, only lodos-screenrecord. Tonight: run all -> storyboard -> make-promo-video -> check frames.
+- 12-11 17:00 user gave Hades full save -> build/demo/hades-save (data only, cloud vdf+log removed); T669 game scene installs it with backup + --restore-hades.
+- 12-11 17:05 coord: OpenRouter Haiku 5.5 = $0.10/$0.50 (cheaper than M3). Paid lane supports per-task model: openrouter/...; T669 uses Haiku 5.5 (A/B vs M3).
+- 12-11 17:10 user: paid lane default = Haiku 5.5 via OpenRouter (MiniMax dropped). T667 current M3 run left to finish.

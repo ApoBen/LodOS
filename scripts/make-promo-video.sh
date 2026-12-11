@@ -1,7 +1,8 @@
 #!/bin/bash
 # Promo video editor (user 12-11), ffmpeg only. Title card + phone clips (blurred-background letterbox) + captions + end card.
 # usage: scripts/make-promo-video.sh <storyboard.txt> <out.mp4> [landscape|portrait]
-# storyboard lines (| separated, # comments):  clip.mp4|start_s|dur_s|caption
+# storyboard lines (| separated, # comments):  clip.mp4|start_s|dur_s|caption[|fx]
+#   fx (optional): swaprb = swap red/blue channels (cosmetic fix for clips hit by a known R/B rendering bug)
 #   special clips: TITLE (title card) and END (end card); start is ignored for them.
 # env: AUDIO=<track> mixes a user-provided music track (faded out at the end); TITLE/SUB/END1/END2 override card texts.
 set -euo pipefail
@@ -22,7 +23,7 @@ drawtext=fontfile=$FONTR:text='$(esc "$4")':fontcolor=0xc8d3f5:fontsize=$((S/SUB
 fade=t=in:d=0.4,fade=t=out:st=$(awk -v d="$2" 'BEGIN{print d-0.4}'):d=0.4,format=yuv420p" -c:v libx264 -crf 18 "$1"
 }
 n=0; : > "$tmp/list"
-while IFS='|' read -r clip start dur cap; do
+while IFS="|" read -r clip start dur cap fx; do
   [[ -z "${clip// }" || $clip == \#* ]] && continue
   n=$((n+1)); seg="$tmp/seg$n.mp4"
   case $clip in
@@ -32,7 +33,7 @@ while IFS='|' read -r clip start dur cap; do
       [[ -f $clip ]] || { echo "missing clip: $clip" >&2; exit 1; }
       cf=""; [[ -n "${cap// }" ]] && cf=",drawbox=y=ih-$((S/5)):w=iw:h=$((S/5)):color=black@0.45:t=fill,drawtext=fontfile=$FONT:text='$(esc "$cap")':fontcolor=white:fontsize=$FS:x=(w-tw)/2:y=h-$((S/10))-th/2"
       ffmpeg -nostdin -v error -y -ss "$start" -t "$dur" -i "$clip" -filter_complex \
-"[0:v]fps=$FPS,split[a][b];[a]scale=$W:$H:force_original_aspect_ratio=increase,crop=$W:$H,boxblur=30:3,eq=brightness=-0.15[bg];\
+"[0:v]fps=$FPS${fx:+,}${fx/swaprb/colorchannelmixer=rr=0:rb=1:br=1:bb=0},split[a][b];[a]scale=$W:$H:force_original_aspect_ratio=increase,crop=$W:$H,boxblur=30:3,eq=brightness=-0.15[bg];\
 [b]scale=$W:$H:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2$cf,\
 fade=t=in:d=0.3,fade=t=out:st=$(awk -v d="$dur" 'BEGIN{print d-0.3}'):d=0.3,format=yuv420p[v]" \
         -map "[v]" -an -c:v libx264 -preset medium -crf 18 "$seg" ;;
