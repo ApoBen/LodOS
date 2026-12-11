@@ -1000,4 +1000,50 @@ mod tests {
         assert_eq!(summary.symlinks, 0);
         assert_eq!(summary.hardlinks, 0);
     }
+
+    #[test]
+    fn rootfs_extra_ensure_real_dir_creates_nested_structure() {
+        use std::collections::HashSet;
+        let tmp = TempDir::new().unwrap();
+        let dst = tmp.path();
+        let mut verified: HashSet<PathBuf> = HashSet::new();
+        verified.insert(PathBuf::new());
+
+        // Create nested dirs: dst/a/b
+        ensure_real_dir(dst, Path::new("a/b"), &mut verified).unwrap();
+        assert!(std::fs::symlink_metadata(dst.join("a/b")).unwrap().is_dir());
+        
+        // Empty path returns Ok immediately
+        ensure_real_dir(dst, Path::new(""), &mut verified).unwrap();
+        
+        // Already verified is cached
+        ensure_real_dir(dst, Path::new("a/b"), &mut verified).unwrap();
+        
+        // Traversal rejection: unexpected component (ParentDir)
+        let mut v3 = HashSet::new();
+        v3.insert(PathBuf::new());
+        let err = ensure_real_dir(dst, Path::new("../escape"), &mut v3).unwrap_err();
+        assert!(matches!(err, ExtractError::PathTraversal(_)));
+    }
+
+    #[test]
+    fn rootfs_extra_verify_ancestors_handles_edge_cases() {
+        let tmp = TempDir::new().unwrap();
+        let dst = tmp.path();
+        
+        // Empty parent returns Ok
+        verify_existing_ancestors_no_symlink(dst, Path::new("")).unwrap();
+        
+        // Single-level path with no parents
+        std::fs::create_dir_all(dst.join("testdir")).unwrap();
+        verify_existing_ancestors_no_symlink(dst, Path::new("testdir/file.txt")).unwrap();
+        
+        // Missing ancestor fails
+        let err = verify_existing_ancestors_no_symlink(dst, Path::new("missing/file")).unwrap_err();
+        assert!(matches!(err, ExtractError::InvalidHardlink(_)));
+        
+        // Unicode in path components
+        std::fs::create_dir_all(dst.join("测试")).unwrap();
+        verify_existing_ancestors_no_symlink(dst, Path::new("测试/文件.txt")).unwrap();
+    }
 }
