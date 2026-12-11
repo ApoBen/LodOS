@@ -945,11 +945,13 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             .onFailure { Log.w(TAG, "gamecenter install failed", it) }
         // T246: GNOME-like home: favorites limited to apps present in the guest
         val wanted = listOf(
-            "org.lodos.GameCenter",
+            "org.lodos.GameCenter", "io.github.kolunmi.Bazaar",
             "org.gnome.Nautilus", "firefox-esr", "org.gnome.Console",
             "org.xfce.mousepad", "org.gnome.Settings",
         )
-        val favs = wanted.filter { File(rootfs, "usr/share/applications/$it.desktop").isFile }
+        // Bazaar is a flatpak: its .desktop lives in the flatpak exports, not /usr/share
+        val appDirs = listOf("usr/share/applications", "home/lodos/.local/share/flatpak/exports/share/applications", "var/lib/flatpak/exports/share/applications")
+        val favs = wanted.filter { id -> appDirs.any { File(rootfs, "$it/$id.desktop").isFile } }
             .joinToString(", ", "[", "]") { "'$it.desktop'" }
         val tz = java.util.TimeZone.getDefault().id.takeIf { it.matches(Regex("[A-Za-z0-9_+/-]+")) && File(rootfs, "usr/share/zoneinfo/$it").isFile } ?: "UTC"
         val lang = if (java.util.Locale.getDefault().language == "tr" && File(rootfs, "usr/lib/locale/locale-archive").isFile) "tr_TR.UTF-8" else "C.UTF-8"
