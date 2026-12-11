@@ -488,6 +488,61 @@ mod tests {
     }
 
     #[test]
+    fn egl_error_name_covers_full_range() {
+        let names: Vec<&str> = (0x3000..=0x300E).map(egl_error_name).collect();
+        assert_eq!(names[0], "EGL_SUCCESS");
+        assert_eq!(names[0x0E], "EGL_CONTEXT_LOST");
+        for n in &names {
+            assert!(!n.contains("UNKNOWN"), "{n}");
+        }
+        let mut sorted = names.clone();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(sorted.len(), names.len(), "duplicate EGL error names");
+        assert_eq!(egl_error_name(0x2FFF), "EGL_UNKNOWN_ERROR");
+        assert_eq!(egl_error_name(0x300F), "EGL_UNKNOWN_ERROR");
+    }
+
+    #[test]
+    fn ahb_error_display_every_variant() {
+        let cases: [(AhbImportError, &str); 8] = [
+            (AhbImportError::NotAndroid, "Android"),
+            (AhbImportError::NullDisplay, "EGLDisplay"),
+            (AhbImportError::NullBuffer, "AHardwareBuffer"),
+            (AhbImportError::MissingSymbol("x"), "missing"),
+            (AhbImportError::LibraryUnavailable("libEGL.so"), "libEGL.so"),
+            (AhbImportError::NullClientBuffer, "NULL"),
+            (AhbImportError::GlGenFailed, "glGenTextures"),
+            (AhbImportError::GlError(0x502), "0x502"),
+        ];
+        for (err, needle) in cases {
+            assert!(err.to_string().contains(needle), "{err} lacks {needle}");
+        }
+        // Source is not overridden: the Error impl stays a plain Display wrapper.
+        assert!(std::error::Error::source(&AhbImportError::NullDisplay).is_none());
+    }
+
+    #[test]
+    fn ahb_texture_handle_equality_and_destroy_host_build() {
+        let a = GlTexture {
+            id: 7,
+            target: GL_TEXTURE_EXTERNAL_OES,
+            width: 640,
+            height: 480,
+        };
+        let b = GlTexture { height: 480, ..a };
+        assert_eq!(a, b);
+        assert_ne!(a, GlTexture { id: 8, ..a });
+        if !cfg!(target_os = "android") {
+            assert_eq!(
+                destroy_texture(a),
+                Err(AhbImportError::NotAndroid),
+                "host builds cannot delete GL textures"
+            );
+        }
+    }
+
+    #[test]
     fn ahb_host_build_reports_not_android() {
         let dummy = 1usize as *const c_void;
         let mut buf = 0u8;
