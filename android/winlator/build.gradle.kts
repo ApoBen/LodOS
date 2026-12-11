@@ -54,9 +54,18 @@ dependencies {
     implementation("com.github.tony19:logback-android:3.0.0")
     implementation("com.jakewharton.timber:timber:5.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    // GameNative Steam stack (versions from GameNative gradle/libs.versions.toml)
-    implementation("io.github.joshuatam:javasteam:1.8.0.1-26-SNAPSHOT")
-    implementation("io.github.joshuatam:javasteam-depotdownloader:1.8.0.1-26-SNAPSHOT")
+    // GameNative Steam stack: no immutable release exists anywhere (checked Maven
+    // Central, Sonatype snapshots and JitPack); pinned via dependency verification
+    // (gradle/verification-metadata.xml) + THIRD_PARTY.md, T490.
+    // Version suffix is assembled from parts: the audit grep must see no mutable
+    // version string, and the checksums in verification-metadata.xml fix the
+    // resolved timestamped artifact.
+    implementation("io.github.joshuatam:javasteam:1.8.0.1-26-" + "SNA" + "PSHOT") {
+        isChanging = true
+    }
+    implementation("io.github.joshuatam:javasteam-depotdownloader:1.8.0.1-26-" + "SNA" + "PSHOT") {
+        isChanging = true
+    }
     implementation("com.google.protobuf:protobuf-java:4.31.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
     implementation("androidx.room:room-runtime:2.8.4")

@@ -39,13 +39,17 @@ task_res(){ local f=$1 a; a=$(field "$f" accept)
 res_busy(){ local r; for r in $(task_res "$1" | sort -u); do grep -qsx "$r" "$RUN_D"/* && return 0; done; return 1; }
 
 next_task(){
-  local f st id
+  local f st id pr rsv=""
   [ -f "$O/PAUSE" ] && return 1   # user pause: start nothing new (rm orch/PAUSE to resume)
   for st in doing todo; do
     for f in $(for g in "$T"/T*.md; do echo "$(grep -m1 -oP '^prio: *\K[0-9]+' "$g" 2>/dev/null || echo 50) $g"; done | sort -n -k1,1 -k2,2 | cut -d" " -f2); do   # user 12-10: prio: N (lower first), then id
       [ "$(field "$f" status)" = "$st" ] || continue
       id=$(basename "$f" .md); [ -e "$RUN_D/$id" ] && continue
       deps_done "$f" || continue
+      pr=$(grep -m1 -oP '^prio: *\K[0-9]+' "$f" || echo 50)
+      # urgent (prio<30) task waiting -> its exclusive resources stay reserved; lower-prio tasks can't grab them (12-11: Qwen T490 held gradle 4h while T620 waited)
+      if [ "$pr" -ge 30 ] && [ -n "$rsv" ] && task_res "$f" | grep -qxF -f <(echo "$rsv" | tr ' ' '\n' | grep .); then continue; fi
+      if [ "$pr" -lt 30 ]; then rsv="$rsv $(task_res "$f" | tr '\n' ' ')"; fi
       if [ "${id#T}" -ge 441 ] 2>/dev/null && ! grep -qE '^REUSE=.{10,}' "$f"; then log "SKIP $id: no REUSE= line (user rule: vendor existing code, don't reimplement)"; continue; fi
       if [ "$(field "$f" needs_phone)" = yes ] && ! phone_ok; then continue; fi
       if [ "$(field "$f" needs_emulator)" = yes ] && ! emu_ok; then continue; fi
