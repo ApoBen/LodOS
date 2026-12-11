@@ -83,4 +83,27 @@ mod tests {
         // cursor past end clamps to len: start is 1 byte back, nothing after
         assert_eq!(span_to_bytes("ab", 99, 1, 1), (1, 0));
     }
+
+    #[test]
+    fn text_four_byte_emoji_span() {
+        let t = "a😀b"; // 'a' 0..1, '😀' 1..5, 'b' 5..6
+        assert_eq!(cp_to_byte(t, 1), 1); // emoji start
+        assert_eq!(cp_to_byte(t, 2), 5); // emoji end
+        assert_eq!(byte_to_cp(t, 1), 1);
+        assert_eq!(byte_to_cp(t, 5), 2);
+        // cursor after the emoji, one cp before: the whole 4-byte emoji
+        assert_eq!(span_to_bytes(t, 5, 1, 1), (4, 1));
+    }
+
+    #[test]
+    fn text_offsets_past_end() {
+        let t = "a😀b";
+        // past the end clamps to len / total cp count, no panic
+        assert_eq!(cp_to_byte(t, 99), t.len());
+        assert_eq!(cp_to_byte(t, u32::MAX), t.len());
+        assert_eq!(byte_to_cp(t, 1000), 3);
+        assert_eq!(byte_to_cp(t, usize::MAX), 3);
+        // cursor past end clamps to len (6), so one cp back is 'b' (5..6)
+        assert_eq!(span_to_bytes(t, 99, 1, 1), (1, 0));
+    }
 }

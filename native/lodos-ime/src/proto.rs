@@ -361,4 +361,35 @@ mod tests {
             Err(ProtoError::UnknownKey(_))
         ));
     }
+
+    #[test]
+    fn proto_key_name_parse_roundtrip_all() {
+        for k in [
+            KeyName::Enter,
+            KeyName::BackSpace,
+            KeyName::Tab,
+            KeyName::Left,
+            KeyName::Right,
+            KeyName::Escape,
+        ] {
+            assert_eq!(parse_key(key_name(k)), Ok(k), "{k:?}");
+        }
+    }
+
+    #[test]
+    fn proto_purpose_name_parse_roundtrip_all() {
+        for p in [
+            Purpose::Normal,
+            Purpose::Digits,
+            Purpose::Email,
+            Purpose::Url,
+            Purpose::Password,
+        ] {
+            assert_eq!(parse_purpose(purpose_name(p)), Ok(p), "{p:?}");
+        }
+        assert!(matches!(
+            parse_purpose("bogus"),
+            Err(ProtoError::UnknownPurpose(_))
+        ));
+    }
 }

@@ -85,6 +85,28 @@ mod tests {
     }
 
     #[test]
+    fn wl_build_am_cmd_multiple_args_order() {
+        let s = build_am_cmd("wine a.exe b.exe --flag value");
+        assert!(s.ends_with("--es cmd 'wine a.exe b.exe --flag value'"));
+        let pos: Vec<usize> = ["wine", "a.exe", "b.exe", "--flag", "value"]
+            .iter()
+            .map(|p| s.find(p).unwrap())
+            .collect();
+        assert!(pos.windows(2).all(|w| w[0] < w[1]));
+        // whole command is one single-quoted block
+        assert_eq!(s.matches('\'').count(), 2);
+    }
+
+    #[test]
+    fn wl_build_am_cmd_unicode_and_newline() {
+        let cmd = "wine ğşıİ a.exe\nsecond line";
+        let s = build_am_cmd(cmd);
+        assert!(s.ends_with("--es cmd 'wine ğşıİ a.exe\nsecond line'"));
+        assert!(s.contains(cmd));
+        assert_eq!(s.matches('\'').count(), 2);
+    }
+
+    #[test]
     fn wine_path_is_absolute() {
         // constant used by JNI get_wine_path
         let path = "/usr/bin/wine";
