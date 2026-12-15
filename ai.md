@@ -1049,3 +1049,4 @@ T666 a1: RetiredApps.installRetiredAppsReplacements() no longer waitFor() apt-ge
 - 12-15 20:05 coord: site: hades.webp R/B swapped back (magick -channel-fx red<=>blue); gameplay image game.webp removed (user: FPS too low, re-add after FPS fix); hero+og+Oyna use hades menu. steam.webp = user's own library (open question).
 - 12-15 20:10 coord: site: steam.webp removed (user's own Steam library; user request). Never ship shots of user's account/library.
 - 12-15 20:20 coord: sponsor mails: Gmail drafts MiniMax (api@minimax.io) + Moonshot (api-sales@moonshot.ai, verified on kimi.com help page) updated to reviewed text (no video line, 'alpha in preparation'); NOT sent, waiting user OK. Arm/MediaTek/Z.ai = web forms (user submits). 16-program list: ~/Belgeler/sponsors-ai.md.
+- 12-15 20:07 coord: + Gmail reply drafts Collabora (thread 2 Dec) + Purism ticket #19668 (Reply-To service-desk addr). 4 drafts ready, user presses send. Forms Arm/MediaTek/Z.ai not done.
