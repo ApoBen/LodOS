@@ -265,6 +265,7 @@ dependencies = [
  "jni-sys",
  "libc",
  "smithay",
+ "wayland-backend",
  "wayland-client",
  "wayland-protocols",
 ]

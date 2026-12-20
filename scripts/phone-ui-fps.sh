@@ -15,9 +15,10 @@ for r in "${@:-cairo ngl}"; do
     sleep 7
     # warm-up pass: the first frames after launch compile shaders and skew ngl low
     "${ADBC[@]}" shell "for i in 1 2 3; do input swipe 600 2200 600 900 300; done"
-    "${ADBC[@]}" logcat -c
+    # no logcat -c: it erased lodos-wl disconnect evidence (12-20); read only lines after $t0
+    t0=$("${ADBC[@]}" shell 'date "+%m-%d %H:%M:%S.000"' | tr -d '\r')
     "${ADBC[@]}" shell "for i in 1 2 3 4 5 6 7 8; do input swipe 600 2200 600 900 300; sleep 0.1; done"
-    fps=$("${ADBC[@]}" logcat -d -s LODOS_WL | awk -F'present_rate=|fps' '/present_rate=/{v=$2+0; if(v>5){s+=v;n++}} END{if(n) printf "%.1f",s/n; else print 0}')
+    fps=$("${ADBC[@]}" logcat -d -T "$t0" -s LODOS_WL | awk -F'present_rate=|fps' '/present_rate=/{v=$2+0; if(v>5){s+=v;n++}} END{if(n) printf "%.1f",s/n; else print 0}')
     echo "UI_SCROLL_FPS renderer=$rr fps=$fps"
   done
 done

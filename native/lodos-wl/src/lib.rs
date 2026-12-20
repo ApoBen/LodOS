@@ -2112,8 +2112,11 @@ delegate_pointer_constraints!(App);
 delegate_presentation!(App);
 
 fn add_client(dh: &mut DisplayHandle, stream: UnixStream) {
-    if let Err(e) = dh.insert_client(stream, Arc::new(ClientState::default())) {
-        log_msg(&format!("lodos-wl: insert_client failed: {e}"));
+    match dh.insert_client(stream, Arc::new(ClientState::default())) {
+        // The 4 KiB default out-buffer overflowed while phoc stalled under touch input and the
+        // client was killed (phoc ECONNRESET -> frozen/restarted desktop, 12-20).
+        Ok(client) => dh.backend_handle().set_client_max_buffer_size(client.id(), 1 << 20),
+        Err(e) => log_msg(&format!("lodos-wl: insert_client failed: {e}")),
     }
 }
 
