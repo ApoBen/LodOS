@@ -37,6 +37,7 @@ class CompositorGuardTest {
         assertTrue(phoc.contains("Restart=always\n"))
         assertTrue(phoc.contains("RestartSec=1\n"))
         assertTrue(phoc.contains("Environment=PANVK_KBASE_SYNC_FILE=eventfd\n"))
+        assertTrue(phoc.contains("Environment=PANVK_KBASE_GPU_SEMAPHORE_WAITS=0\n"))
         assertTrue(phoc.contains("Environment=LODOS_KBASE_GROUP_PRIO=HIGH\n"))
         assertTrue(phoc.contains("Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1\n"))
         assertTrue(phoc.contains("rm -f /run/lodos/wayland-0 /run/lodos/wayland-0.lock /tmp/.X0-lock"))

@@ -263,6 +263,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             phoc = phoc.lines().filterNot { line ->
                 line == "Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1" ||
                     line.startsWith("Environment=PANVK_KBASE_SYNC_FILE=") ||
+                    line.startsWith("Environment=PANVK_KBASE_GPU_SEMAPHORE_WAITS=") ||
                     line.startsWith("Environment=LODOS_KBASE_GROUP_PRIO=") ||
                     line.startsWith("Environment=PANVK_KBASE_WATCHDOG_S=") ||
                     line.startsWith("Environment=PANVK_KBASE_LOST_EXIT=") ||
@@ -275,6 +276,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 append("Restart=always\n")
                 append("RestartSec=1\n")
                 append("Environment=PANVK_KBASE_SYNC_FILE=eventfd\n")
+                // T680: GPU-side semaphore waits deadlocked phoc's CSF subqueues when a new client mapped (1/15 opens)
+                append("Environment=PANVK_KBASE_GPU_SEMAPHORE_WAITS=0\n")
                 append("Environment=LODOS_KBASE_GROUP_PRIO=HIGH\n")
                 // 12-11 freeze: ride out GPU starvation 30 s; if the GPU is really lost, exit -> Restart=always
                 append("Environment=PANVK_KBASE_WATCHDOG_S=30\n")
