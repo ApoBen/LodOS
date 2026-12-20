@@ -48,16 +48,20 @@ index cf205e5e..6e0c4b08 100644
  struct tawcroot_bind {
  	int    src_fd;               /* O_PATH | O_DIRECTORY of the host src */
 diff --git a/tawcroot/include/path_oracle.h b/tawcroot/include/path_oracle.h
-index 45ad1246..fdc51029 100644
+index 45ad1246..3225e0a6 100644
 --- a/tawcroot/include/path_oracle.h
 +++ b/tawcroot/include/path_oracle.h
-@@ -45,4 +45,7 @@ struct tawcroot_path_oracle {
+@@ -45,4 +45,11 @@ struct tawcroot_path_oracle {
  	void                            *ctx;
  	tawcroot_path_readlink_fn        readlink;
  	tawcroot_path_readlink_store_fn  readlink_store;  /* may be NULL */
 +	/* LodOS: readlink for walks rooted at a bind src instead of the
 +	 * rootfs; ctx carries the base fd ((intptr_t)fd). May be NULL. */
 +	tawcroot_path_readlink_fn        readlink_bind;
++	/* LodOS: bind walks stop at an absolute (non-token) symlink: suf
++	 * becomes target + rest and the resolver returns 1, so the caller
++	 * restarts translation from the guest root. */
++	int                              abs_restart;
  };
 diff --git a/tawcroot/src/path.c b/tawcroot/src/path.c
 index bab3c6da..359d9116 100644
@@ -89,10 +93,10 @@ index bab3c6da..359d9116 100644
  
  /* Kernel-cwd-to-guest-absolute resolver: read the kernel cwd via raw
 diff --git a/tawcroot/src/path_orchestrate.c b/tawcroot/src/path_orchestrate.c
-index 85efd45c..745a1eef 100644
+index 85efd45c..390ac084 100644
 --- a/tawcroot/src/path_orchestrate.c
 +++ b/tawcroot/src/path_orchestrate.c
-@@ -129,6 +129,41 @@ static const struct tawcroot_bind *route_through_binds(
+@@ -129,6 +129,47 @@ static const struct tawcroot_bind *route_through_binds(
  	return best;
  }
  
@@ -114,12 +118,18 @@ index 85efd45c..745a1eef 100644
 +	struct tawcroot_path_oracle o = *ctx->oracle;
 +	o.ctx      = (void *)(intptr_t)b->src_fd;
 +	o.readlink = o.readlink_bind;
++	/* LodOS 12-21: absolute symlinks inside a bind (flatpak:
++	 * /app/bin/zypak-wrapper -> /app/bin/zypak-wrapper.sh, runtime
++	 * /usr/share/X11/xkb -> /usr/share/xkeyboard-config-2) are guest
++	 * paths; the kernel would follow them on the host. */
++	o.abs_restart = b->read_only;  /* not /proc magic links (host paths) */
 +	if (tawc_strlen(suf) >= TAWCROOT_PATH_SCRATCH_SIZE) return 0;
 +	size_t n = tawc_strlen(suf) + 1;
 +	for (size_t i = 0; i < n; i++) tmp[i] = suf[i];
 +	int token_hit = 0;
 +	long er = tawcroot_path_resolve_symlinks_tok(tmp, TAWCROOT_PATH_SCRATCH_SIZE, mode, &o,
 +						     &token_hit);
++	if (er == 1) return 2;  /* tmp = new absolute guest path */
 +	if (er < 0 || !token_hit) return 0;
 +	int sfd = ctx->store_link_fd;
 +	if (sfd <= 0 && ctx->store_upgrade) sfd = ctx->store_upgrade();
@@ -134,31 +144,82 @@ index 85efd45c..745a1eef 100644
  /* Kernel trailing-slash semantics (fs/namei.c lookup_last /
   * open_last_lookups): bytes after the final component — trailing '/'
   * runs and '/.' components — force LOOKUP_FOLLOW | LOOKUP_DIRECTORY
-@@ -352,7 +385,12 @@ tawcroot_path_result tawcroot_path_translate_with_ctx(
+@@ -349,10 +390,18 @@ tawcroot_path_result tawcroot_path_translate_with_ctx(
+ 		if (fr < 0) { r.err = fr; return r; }
+ 	}
+ 
++	int abs_hops = 0;
++rebind:
  	/* Bind first. If matched, the bind src takes over — skip memo
  	 * and resolver, both of which are rootfs-view-only. */
  	matched = route_through_binds(&r, out_suffix, ctx->binds, ctx->n_binds);
 -	if (r.base_fd != ctx->rootfs_base_fd) goto done;
 +	if (r.base_fd != ctx->rootfs_base_fd) {
-+		if (bind_token_rebase(&r, out_suffix, out_cap, walk_mode, ctx,
-+				      matched, scratch->buf[3]))
-+			matched = 0;
++		int br = bind_token_rebase(&r, out_suffix, out_cap, walk_mode, ctx,
++					   matched, scratch->buf[3]);
++		if (br == 2) goto restart_abs;
++		if (br) matched = 0;
 +		goto done;
 +	}
  
  	/* Well-known-symlink rewrite. If the rewrite kicks in, the suffix
  	 * may now contain `..`/`.` from the target, so re-fold. Bound
-@@ -384,7 +422,12 @@ tawcroot_path_result tawcroot_path_translate_with_ctx(
+@@ -384,7 +433,13 @@ tawcroot_path_result tawcroot_path_translate_with_ctx(
  	 * file where the bind has a dir) drives resolution against the
  	 * wrong tree. */
  	matched = route_through_binds(&r, out_suffix, ctx->binds, ctx->n_binds);
 -	if (r.base_fd != ctx->rootfs_base_fd) goto done;
 +	if (r.base_fd != ctx->rootfs_base_fd) {
-+		if (bind_token_rebase(&r, out_suffix, out_cap, walk_mode, ctx,
-+				      matched, scratch->buf[3]))
-+			matched = 0;
++		int br = bind_token_rebase(&r, out_suffix, out_cap, walk_mode, ctx,
++					   matched, scratch->buf[3]);
++		if (br == 2) goto restart_abs;
++		if (br) matched = 0;
 +		goto done;
 +	}
  
  	/* Manual symlink resolver. See path_resolve.h banner. Token
  	 * detection is enabled only when a store is open — without one,
+@@ -412,6 +467,18 @@ tawcroot_path_result tawcroot_path_translate_with_ctx(
+ 
+ 	/* Final bind pass — memo may have surfaced a match. */
+ 	matched = route_through_binds(&r, out_suffix, ctx->binds, ctx->n_binds);
++	goto done;
++restart_abs:
++	/* LodOS: absolute symlink inside a bind -> retranslate from the
++	 * guest root (buf[3] holds target + rest). */
++	if (++abs_hops > 8) { r.err = TAWC_ELOOP; return r; }
++	{
++		long af = tawcroot_path_fold_absolute(scratch->buf[3], out_suffix,
++						      out_cap);
++		if (af < 0) { r.err = af; return r; }
++	}
++	r.base_fd = ctx->rootfs_base_fd;
++	goto rebind;
+ done:
+ 	/* THE read-only enforcement point. Every path-bearing syscall
+ 	 * funnels through here; handlers only declare intent, they never
+diff --git a/tawcroot/src/path_resolve.c b/tawcroot/src/path_resolve.c
+index 1b1c6403..a728bdee 100644
+--- a/tawcroot/src/path_resolve.c
++++ b/tawcroot/src/path_resolve.c
+@@ -258,6 +258,20 @@ long tawcroot_path_resolve_symlinks_tok(char *suf, size_t cap,
+ 				}
+ 			}
+ 
++			if (oracle->abs_restart && target[0] == '/') {
++				char *at = scratch->buf[1];
++				size_t apos = 0;
++				long ae = tawc_str_append(at,
++					TAWCROOT_PATH_SCRATCH_SIZE, &apos, target);
++				if (!ae && comp_end < suf_len)
++					ae = tawc_str_append(at,
++						TAWCROOT_PATH_SCRATCH_SIZE, &apos,
++						suf + comp_end);
++				if (ae) return ae;
++				long ac = tawc_str_copy(suf, cap, at);
++				if (ac < 0) return ac;
++				return 1;
++			}
+ 			char *tmp = scratch->buf[1];
+ 			long sr = splice_target(suf, suf_len,
+ 						comp_start, comp_end,

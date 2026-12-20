@@ -103,10 +103,10 @@ index 9e33d6eb..9b79e2f8 100644
  
  	switch (tawcroot_linkstore_state()) {
 diff --git a/tawcroot/tests/hosted/test_linkstore.c b/tawcroot/tests/hosted/test_linkstore.c
-index a2eaf1e0..ff892789 100644
+index a2eaf1e0..7289ca02 100644
 --- a/tawcroot/tests/hosted/test_linkstore.c
 +++ b/tawcroot/tests/hosted/test_linkstore.c
-@@ -1235,29 +1235,32 @@ test(linkstore_latent_linkat_of_token_name_adds)
+@@ -1235,29 +1235,55 @@ test(linkstore_latent_linkat_of_token_name_adds)
  	th_teardown(&v);
  }
  
@@ -147,10 +147,33 @@ index a2eaf1e0..ff892789 100644
 +	test_int_eq(th_sys(TAWC_SYS_unlinkat, AT_FDCWD,
 +			   "/usr/share/tawc/copy", 0, 0, 0, 0), 0);
 +	check_content(test_ctx, "/run/f", "v1b\n");
++
++	th_teardown(&v);
++}
++
++/* LodOS: an absolute symlink inside a bind names a guest path (flatpak
++ * /app/bin/zypak-wrapper -> /app/bin/zypak-wrapper.sh); following it on the
++ * host gave ENOENT. */
++test(linkstore_bind_abs_symlink_is_guest_path)
++{
++	th_view v;
++	th_setup(&v, "ls-bindabs");
++	store_setup(&v);
++	const char *src = th_add_bind_ro(&v, "/usr/share/tawc");
++	char host_link[4300];
++	snprintf(host_link, sizeof host_link, "%s/abs", src);
++	test_int_eq(symlink("/run/target", host_link), 0);
++
++	write_file(test_ctx, "/run/target", "abs\n");
++	check_content(test_ctx, "/usr/share/tawc/abs", "abs\n");
++	/* NOFOLLOW leaf still sees the link itself. */
++	struct stat st;
++	test_int_eq(lstat_guest("/usr/share/tawc/abs", &st), 0);
++	test_true(S_ISLNK(st.st_mode));
  
  	th_teardown(&v);
  }
-@@ -1279,6 +1282,11 @@ test(linkstore_bind_operands_degrade)
+@@ -1279,6 +1305,11 @@ test(linkstore_bind_operands_degrade)
  	check_content(test_ctx, "/run/f", "bo\n");
  	check_content(test_ctx, "/usr/share/tawc/b", "bo\n");
  	test_true(store_link_entries() <= 0);  /* no cluster minted */

@@ -207,6 +207,9 @@ object GuestLaunch {
             "WAYLAND_DISPLAY" to spec.waylandDisplay,
             "PULSE_SERVER" to "unix:$GUEST_PULSE_SOCKET",
             "FLATPAK_BWRAP" to "/usr/local/bin/lodos-bwrap", // T462: DroidDeck shim -> host spawner
+            // flatpak writes this into exported .desktop Exec lines; Bazaar's bundled flatpak would write /app/bin/flatpak
+            // (absent outside its sandbox -> GIO hides the app from the grid)
+            "FLATPAK_BINARY" to "/usr/bin/flatpak",
             // T630: flatpak runtimes' OpenSSL/libcurl look in /etc/pki (absent) -> Flathub TLS fails without this
             "SSL_CERT_FILE" to "/etc/ssl/certs/ca-certificates.crt",
             // T630: flatpak exports (app grid .desktop files) must be in the launcher's XDG data dirs

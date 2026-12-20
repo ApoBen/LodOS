@@ -812,6 +812,17 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         // which flatpak skips. Replaces the old fake DBUS_SYSTEM_BUS_ADDRESS (that made installs fail "Could not connect").
         val accounts = File(rootfs, "usr/share/dbus-1/system-services/org.freedesktop.Accounts.service")
         if (accounts.isFile) runCatching { accounts.renameTo(File(accounts.path + ".lodos-disabled")) }
+        // 12-21: apps installed from Bazaar before FLATPAK_BINARY was set export Exec=/app/bin/flatpak -> hidden in the grid
+        File(rootfs, "home/lodos/.local/share/flatpak/app").listFiles()?.forEach { app ->
+            listOf("applications", "dbus-1/services").forEach { sub ->
+                File(app, "current/active/export/share/$sub").listFiles()?.forEach { f ->
+                    runCatching {
+                        val t = f.readText()
+                        if ("/app/bin/flatpak " in t) f.writeText(t.replace("/app/bin/flatpak ", "/usr/bin/flatpak "))
+                    }
+                }
+            }
+        }
         val wrapperText = "#!/bin/sh\n" +
             "# T667: flatpak needs a setuid session helper or it refuses to run any app\n" +
             "chmod 4755 /usr/libexec/flatpak-session-helper 2>/dev/null\n" +
