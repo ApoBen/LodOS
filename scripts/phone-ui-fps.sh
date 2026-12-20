@@ -13,6 +13,8 @@ for r in "${@:-cairo ngl}"; do
   for rr in $r; do
     GT=30 app_guest "pkill -x gtk4-demo; env \$(tr '\0' '\n' < /proc/\$(pgrep -x phosh)/environ | grep -vE '^(GSK_RENDERER|_)=' | tr '\n' ' ') GSK_RENDERER=$rr setsid gtk4-demo --run=listview_colors </dev/null >/tmp/ui-fps-$rr.log 2>&1 &" >/dev/null
     sleep 7
+    # warm-up pass: the first frames after launch compile shaders and skew ngl low
+    "${ADBC[@]}" shell "for i in 1 2 3; do input swipe 600 2200 600 900 300; done"
     "${ADBC[@]}" logcat -c
     "${ADBC[@]}" shell "for i in 1 2 3 4 5 6 7 8; do input swipe 600 2200 600 900 300; sleep 0.1; done"
     fps=$("${ADBC[@]}" logcat -d -s LODOS_WL | awk -F'present_rate=|fps' '/present_rate=/{v=$2+0; if(v>5){s+=v;n++}} END{if(n) printf "%.1f",s/n; else print 0}')
