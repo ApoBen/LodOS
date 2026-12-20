@@ -81,3 +81,6 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 - **Upstreamable:** yes (upstream has the same TODO; nested wlroots with a rotated output).
 - 12-20: 0003 per-present logs (`ZERO_COPY_PRESENT`, `AHB_*_PRESENTS`) and lodos_ahb.c `T387TS` now print only with `LODOS_PRESENT_LOG=1` (set by phone-phoc-ahb.sh / phone-gpu-client.sh). Default session wrote ~3 lines/frame at 120 fps into /tmp/lodos-desk/init.log (389 MB) -> desktop stalls.
 - 12-20: shipping. `scripts/build-wlroots-glibc.sh` cross builds the same patched lib on the PC (trixie pc-rootfs, multiarch arm64) -> `build/wlr-lodos/aarch64/libwlroots-0.18.so`; gradle `stageWlrAssets` packs it as `assets/wlr-lodos/`, `GuestSessionService.installBundledWlroots()` copies it to `files/gpu/wlr-lodos/lib` once per APK update. Before this, the lib existed only on the dev phone (hand copy 12-07). `phone-wlroots-build.sh` stays the on-device dev loop.
+
+## 0007-lodos-exit-on-host-display-loss.patch
+12-20: phoc lost its lodos-wl connection ("Failed to dispatch remote Wayland display", lodos-wl logged no disconnect) and kept running without output -> frozen desktop, no restart. Now logs errno/display/protocol error and `_exit(75)` so lodos-init restarts phoc.

@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 from pathlib import Path
 import sys
 import threading
@@ -302,6 +303,8 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             self._socket_path = socket_path
             self._covers = CoverCache()
             self._textures: dict[str, Any] = {}
+            # Cover JPEG decode off the main thread: decoding in grid bind stalled scrolling 100-200 ms.
+            self._decode_pool = concurrent.futures.ThreadPoolExecutor(max_workers=2)
             self._downloads: dict[int, float] = {}  # appid -> progress 0..1
 
             self._steam_logged_in: bool | None = None
@@ -353,6 +356,36 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 self._textures.clear()
             self._textures[key] = tex
             return tex
+
+        def _texture_async(self, key: str, path: Path, done: Callable[[Any], None], width: int = 240, height: int = 360) -> None:
+            if key in self._textures:
+                done(self._textures[key])
+                return
+
+            def _decode() -> None:
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(path), width, height, True)
+                except GLib.Error:
+                    pb = None
+
+                def _apply() -> bool:
+                    tex = None
+                    if pb is not None:
+                        tex = self._textures.get(key) or Gdk.Texture.new_for_pixbuf(pb)
+                        if len(self._textures) > 250:
+                            self._textures.clear()
+                        self._textures[key] = tex
+                    done(tex)
+                    return False
+
+                GLib.idle_add(_apply)
+
+            self._decode_pool.submit(_decode)
+
+        def _set_card_cover(self, card: Any, target_id: str, tex: Any) -> None:
+            if tex is not None and getattr(card, "_bound_id", None) == target_id:
+                card._pic.set_paintable(tex)
+                card._fallback.set_visible(False)
 
         def _build_library_page(self) -> None:
             header = Adw.HeaderBar()
@@ -765,14 +798,11 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             if game.steam_appid > 0:
                 key = f"capsule_{game.steam_appid}"
                 cached = self._covers.cached_path(key)
-                if cached is not None:
-                    tex = self._texture_for_path(key, cached)
-                    if tex is not None:
-                        card._pic.set_paintable(tex)
-                        card._fallback.set_visible(False)
-                        return
-                urls = capsule_candidate_urls(game)
                 target_id = game.id
+                if cached is not None:
+                    self._texture_async(key, cached, lambda t, c=card, tid=target_id: self._set_card_cover(c, tid, t))
+                    return
+                urls = capsule_candidate_urls(game)
                 self._covers.fetch_async(
                     key,
                     urls,
@@ -788,12 +818,9 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 card._pic.set_paintable(None)
 
         def _on_cover_ready(self, card: Any, target_id: str, key: str, path: Path | None) -> bool:
-            if getattr(card, "_bound_id", None) != target_id:
+            if getattr(card, "_bound_id", None) != target_id or path is None:
                 return False
-            tex = self._texture_for_path(key, path)
-            if tex is not None:
-                card._pic.set_paintable(tex)
-                card._fallback.set_visible(False)
+            self._texture_async(key, path, lambda t: self._set_card_cover(card, target_id, t))
             return False
 
         def _show_pin_menu(self, card: Any, x: float, y: float) -> None:

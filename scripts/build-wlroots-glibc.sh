@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross build patched wlroots 0.18.2 (patches/wlroots 0001-0006 + lodos_ahb) for the aarch64 Debian guest on a PC.
+# Cross build patched wlroots 0.18.2 (patches/wlroots 0001-0007 + lodos_ahb) for the aarch64 Debian guest on a PC.
 # Same source/options as scripts/phone-wlroots-build.sh, but in the PC trixie rootfs (multiarch arm64) so the
 # APK can bundle the lib (assets/wlr-lodos/) instead of it living only on a dev phone.
 # Usage: scripts/build-wlroots-glibc.sh   Output: build/wlr-lodos/aarch64/libwlroots-0.18.so
@@ -22,7 +22,7 @@ OUT="$ROOT/build/wlr-lodos/aarch64"
 rm -rf "$SRC" "$STATE/build"; mkdir -p "$SRC" "$STATE/tmp" "$STATE/shm" "$OUT"; chmod 1777 "$STATE/shm"
 git -C "$WLR_REPO" archive --format=tar --prefix=wlroots/ "$WLR_REF" | tar -x -C "$SRC"
 bash "$ROOT/scripts/wlr-ahb-inject.sh" "$SRC/wlroots"
-for p in "$ROOT"/patches/wlroots/000[1-6]-*.patch; do patch -s -d "$SRC/wlroots" -p1 < "$p"; done
+for p in "$ROOT"/patches/wlroots/000[1-7]-*.patch; do patch -s -d "$SRC/wlroots" -p1 < "$p"; done
 
 PROOT_TMP_DIR="$STATE/tmp" "$PROOT" -0 -r "$RFS" --link2symlink --sysvipc \
     -b /dev -b /proc -b /sys -b "$STATE/shm:/dev/shm" -b "$ROOT:$ROOT" -w /root \

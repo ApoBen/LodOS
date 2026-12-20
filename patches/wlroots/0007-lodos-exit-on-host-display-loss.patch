@@ -1,0 +1,35 @@
+From: LodOS contributors
+Subject: [PATCH] backend/wayland: log why the host display was lost and exit for restart
+
+phoc kept running with no output after the host (lodos-wl) connection failed,
+leaving the phone desktop frozen with no supervisor restart (12-20 23:19).
+
+--- a/backend/wayland/backend.c	2026-12-20 23:24:24.366639266 +0300
++++ b/backend/wayland/backend.c	2026-12-20 23:24:24.376392876 +0300
+@@ -1,4 +1,6 @@
+ #include <assert.h>
++#include <string.h>
++#include <errno.h>
+ #include <fcntl.h>
+ #include <limits.h>
+ #include <stdint.h>
+@@ -75,9 +77,16 @@
+ 	}
+ 
+ 	if (count < 0) {
+-		wlr_log(WLR_ERROR, "Failed to dispatch remote Wayland display");
+-		wlr_backend_destroy(&wl->backend);
+-		return 0;
++		int err = errno;
++		const struct wl_interface *iface = NULL;
++		uint32_t obj = 0;
++		uint32_t code = wl_display_get_protocol_error(wl->remote_display, &iface, &obj);
++		wlr_log(WLR_ERROR, "Failed to dispatch remote Wayland display: errno=%d (%s) display_error=%d protocol=%s#%u code=%u",
++			err, strerror(err), wl_display_get_error(wl->remote_display),
++			iface ? iface->name : "-", obj, code);
++		/* LodOS: a nested compositor that lost its host display shows a frozen
++		 * screen forever; exit so the supervisor restarts it (as PANVK_KBASE_LOST_EXIT). */
++		_exit(75);
+ 	}
+ 	return count;
+ }
