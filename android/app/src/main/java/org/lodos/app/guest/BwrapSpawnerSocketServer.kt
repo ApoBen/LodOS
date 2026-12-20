@@ -82,6 +82,10 @@ class BwrapSpawnerSocketServer(
                         val src = op.optString("src")
                         val dest = op.optString("dest")
                         if (src == "/" && dest == "/") continue
+                        // flatpak's system-bus proxy socket: the sandbox shares the guest /run, so linking it would replace the
+                        // guest's real system bus socket (lodos-init dbus.service) with a proxy that has no upstream ->
+                        // "Connection reset by peer" for every app (Bazaar NULL-derefs in malcontent). Apps use the real bus.
+                        if (dest == "/run/dbus/system_bus_socket") continue
                         // tawcroot hardlink-store object (flatpak resolved a guest /etc file through /proc/self/fd):
                         // the sandbox shares the guest rootfs, so the file is already there; also saves -b slots.
                         if (src.startsWith("${paths.filesDir}/tawcroot/")) continue

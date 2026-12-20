@@ -156,6 +156,16 @@ class BwrapSpawnerSocketServerTest {
         assertFalse(spec.extraBinds.any { it.second.startsWith("/tmp/.X11-unix") })
     }
 
+    @Test fun systemBusProxyNeverReplacesGuestSystemBusSocket() {
+        // T678: the proxy symlink replaced the real guest system bus socket -> Bazaar crashed (malcontent)
+        val sock = File(paths.rootfsDir, "run/dbus/system_bus_socket").apply { parentFile.mkdirs(); createNewFile() }
+        File(paths.runDir, ".dbus-proxy").mkdirs()
+        val spec = req("""{"t":"bind","src":"/run/lodos/.dbus-proxy/system-bus-proxy-X","dest":"/run/dbus/system_bus_socket","try":false}""")
+        assertTrue(sock.isFile)
+        assertFalse(Files.isSymbolicLink(sock.toPath()))
+        assertFalse(spec.extraBinds.any { it.second.startsWith("/run/dbus") })
+    }
+
     @Test fun flatpakWaylandSocketTargetsSessionSocket() {
         assertEquals("/run/lodos/wayland-0", BwrapSpawnerSocketServer.socketLinkTarget("/run/flatpak/wayland-0", "/run/lodos/.flatpak/wl/x"))
         assertEquals("/run/lodos/.dbus-proxy/p", BwrapSpawnerSocketServer.socketLinkTarget("/run/flatpak/bus", "/run/lodos/.dbus-proxy/p"))
