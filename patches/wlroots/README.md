@@ -72,3 +72,10 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 ## Upstreamable
 
 0001: yes (general wlroots capabilities; `LODOS_WLR_NODRM` switch is local). 0002: no (phosh client bug). 0004: partly (v3 global without DRM device). `lodos_ahb`: no (LodOS host protocol). 0005: no (works around a phosh client limit).
+
+## 0006-lodos-touch-follow-output-transform.patch (T676)
+
+- **What changed:** `backend/wayland/seat.c`, `pointer.c`, `include/backend/wayland.h`: new `lodos_wl_output_normalize()` maps host surface (buffer) coords to the output's logical box with `wlr_fbox_transform(wlr_output_transform_invert(transform))`, then normalises by `wlr_output_transformed_resolution`. Touch down/motion and absolute pointer motion use it. `LODOS_WL_TOUCH_INVERT=0` uses the non-inverted transform (flip direction without a rebuild).
+- **Why:** the Android window stays portrait (T292) while phoc rotates its output; upstream normalised by the untransformed mode and ignored the transform, while `wlr_cursor` maps [0,1] onto the rotated layout box, so landscape touches landed at portrait positions.
+- **How tested:** compiles with -Werror against 0.18.2 (PC nodrm build, seat.c/pointer.c objects). Phone check pending (rotate, tap, screencap).
+- **Upstreamable:** yes (upstream has the same TODO; nested wlroots with a rotated output).
