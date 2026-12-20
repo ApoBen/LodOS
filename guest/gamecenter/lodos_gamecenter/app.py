@@ -1264,7 +1264,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             ))
             fex_row = _combo_row(
                 Adw, Gtk, "FEXCore Ön Ayarı", "FEXCore bellek/hız profili",
-                [(x, x.title()) for x in FEXCORE_PRESETS], p.fexcorePreset,
+                [(x, "Otomatik" if x == "AUTO" else x.title()) for x in FEXCORE_PRESETS], p.fexcorePreset,
                 lambda v: update("fexcorePreset", v),
             )
             fex_row.set_visible(p.emulator == "FEXCore")

@@ -59,6 +59,7 @@ WINE_VERSIONS: list[str] = ["proton-11.0-2-arm64ec-13"]
 EMULATORS: list[str] = ["FEXCore", "Box64"]
 
 FEXCORE_PRESETS: list[str] = [
+    "AUTO",  # Android picks: STABILITY for Unity Mono games (T679), else INTERMEDIATE
     "STABILITY",
     "COMPATIBILITY",
     "INTERMEDIATE",
@@ -111,7 +112,7 @@ class GameCenterProfile:
     gpuName: str = "Device"
     wineVersion: str = "proton-11.0-2-arm64ec-13"
     emulator: str = "FEXCore"
-    fexcorePreset: str = "INTERMEDIATE"
+    fexcorePreset: str = "AUTO"
     box64Preset: str = "PERFORMANCE"
     cpuList: str = ""
     showControls: bool = True

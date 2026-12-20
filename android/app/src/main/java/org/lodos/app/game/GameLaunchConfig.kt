@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app.game
 
+import java.io.File
 import org.json.JSONObject
 
 /** Per-game launch configuration understood by GameActivity + vendored GameNative runtime. */
@@ -23,6 +24,8 @@ data class GameLaunchConfig(
     val cpuList: String = "",
     val showControls: Boolean? = null,
     val controlsProfileId: Int = 0,
+    /** True when the profile named fexcorePreset; the Unity rule below then leaves it alone. */
+    val fexcorePresetExplicit: Boolean = false,
 ) {
     val resolution: String get() = "${width}x${height}"
 
@@ -39,6 +42,16 @@ data class GameLaunchConfig(
             parts.add("asyncCache=1")
         }
         return parts.joinToString(",")
+    }
+
+    /**
+     * Unity Mono games (<name>_Data/Managed next to the exe) hit FEX multiblock JIT bugs (T679: Blasphemous
+     * NullRef after the title screen); like Winlator's "Stability (Unity Games)" preset, run them on STABILITY.
+     */
+    fun withEngineDefaults(exe: File?): GameLaunchConfig {
+        if (fexcorePresetExplicit || exe == null) return this
+        val unityMono = exe.parentFile?.listFiles()?.any { it.isDirectory && it.name.endsWith("_Data") && File(it, "Managed").isDirectory } == true
+        return if (unityMono) copy(fexcorePreset = "STABILITY") else this
     }
 
     fun appliedLogLines(): List<String> = listOf(
@@ -83,11 +96,12 @@ data class GameLaunchConfig(
                 gpuName = obj.optString("gpuName", "Device").ifBlank { "Device" },
                 wineVersion = obj.optString("wineVersion", "proton-11.0-2-arm64ec-13").ifBlank { "proton-11.0-2-arm64ec-13" },
                 emulator = obj.optString("emulator", "FEXCore").ifBlank { "FEXCore" },
-                fexcorePreset = obj.optString("fexcorePreset", "INTERMEDIATE").ifBlank { "INTERMEDIATE" },
+                fexcorePreset = obj.optString("fexcorePreset").takeIf { it.isNotBlank() && it != "AUTO" } ?: "INTERMEDIATE",
                 box64Preset = obj.optString("box64Preset", "PERFORMANCE").ifBlank { "PERFORMANCE" },
                 cpuList = obj.optString("cpuList", "").trim(),
                 showControls = showControls,
                 controlsProfileId = obj.optInt("controlsProfileId", 0).coerceIn(0, 5),
+                fexcorePresetExplicit = obj.optString("fexcorePreset").let { it.isNotBlank() && it != "AUTO" },
             )
         }
 

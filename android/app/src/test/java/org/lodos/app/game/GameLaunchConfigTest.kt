@@ -36,4 +36,18 @@ class GameLaunchConfigTest {
         val cfg = GameLaunchConfig.parse("""{"resolution":"invalid"}""")
         assertEquals("1280x720", cfg.resolution)
     }
+
+    @Test fun unityMonoGamesDefaultToStabilityUnlessPresetSet() {
+        val dir = kotlin.io.path.createTempDirectory("unity").toFile()
+        try {
+            val exe = java.io.File(dir, "Game.exe").apply { writeText("") }
+            assertEquals("INTERMEDIATE", GameLaunchConfig.parse(null).withEngineDefaults(exe).fexcorePreset)
+            java.io.File(dir, "Game_Data/Managed").mkdirs()
+            assertEquals("STABILITY", GameLaunchConfig.parse(null).withEngineDefaults(exe).fexcorePreset)
+            assertEquals("STABILITY", GameLaunchConfig.parse("""{"fexcorePreset":"AUTO"}""").withEngineDefaults(exe).fexcorePreset)
+            assertEquals("COMPATIBILITY", GameLaunchConfig.parse("""{"fexcorePreset":"COMPATIBILITY"}""").withEngineDefaults(exe).fexcorePreset)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

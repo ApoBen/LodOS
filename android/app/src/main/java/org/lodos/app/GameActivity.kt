@@ -184,8 +184,9 @@ class GameActivity : ComponentActivity() {
         Os.setenv("EVSHIM_BASE_PATH", applicationContext.filesDir.absolutePath, true)
         val parsedConfig = GameLaunchConfig.parse(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE))
         // GameNative default for Steam games: DXVK (wined3d over zink GL used >5 GB RSS and stayed black/slow).
-        val launchConfig = if (intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0) > 0 && parsedConfig.dxvkVersion == "none")
-            parsedConfig.copy(dxvkVersion = com.winlator.core.DefaultVersion.DXVK) else parsedConfig
+        val launchConfig = (if (intent.getIntExtra(GameLaunchContract.EXTRA_STEAM_APPID, 0) > 0 && parsedConfig.dxvkVersion == "none")
+            parsedConfig.copy(dxvkVersion = com.winlator.core.DefaultVersion.DXVK) else parsedConfig)
+            .withEngineDefaults(intent.getStringExtra(GameLaunchContract.EXTRA_EXE)?.let { File(it) })
         launchConfig.appliedLogLines().forEach { Log.i(TAG, it) }
         PrefManager.init(this)
         val controllerManager = ControllerManager.getInstance()
