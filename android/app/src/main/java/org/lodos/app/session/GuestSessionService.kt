@@ -807,12 +807,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         val bin = File(rootfs, "usr/bin/flatpak.bin")
         val helper = File(rootfs, "usr/libexec/flatpak-session-helper")
         if (!real.isFile || !helper.isFile) return
+        // 12-21: accounts-daemon needs root, so its activation fails (Spawn.PermissionsInvalid) and flatpak's
+        // parental-controls check aborts every install. Without the .service file the bus answers ServiceUnknown,
+        // which flatpak skips. Replaces the old fake DBUS_SYSTEM_BUS_ADDRESS (that made installs fail "Could not connect").
+        val accounts = File(rootfs, "usr/share/dbus-1/system-services/org.freedesktop.Accounts.service")
+        if (accounts.isFile) runCatching { accounts.renameTo(File(accounts.path + ".lodos-disabled")) }
         val wrapperText = "#!/bin/sh\n" +
             "# T667: flatpak needs a setuid session helper or it refuses to run any app\n" +
             "chmod 4755 /usr/libexec/flatpak-session-helper 2>/dev/null\n" +
-            "# 12-11: a guest system bus exists now; flatpak then activates system services through the\n" +
-            "# setuid dbus launch helper, which cannot work rootless -> every app failed. User installs need no system bus.\n" +
-            "export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent-lodos\n" +
             "exec /usr/bin/flatpak.bin \"\$@\"\n"
         // only (re)wrap the real binary; a dpkg upgrade puts the new one back at /usr/bin/flatpak
         // only copy a real ELF binary: an older wrapper text must never overwrite flatpak.bin (exec loop)
