@@ -121,7 +121,7 @@ if [ "${'$'}{LODOS_GPU_DRIVER:-}" = panvk ] && [ -r /opt/lodos-gpu/panvk/panfros
     export LIBGL_KOPPER_DRI2=1 LIBGL_DRIVERS_PATH=/opt/mesa-lodos/lib
     export LD_LIBRARY_PATH="/opt/mesa-lodos/lib:${'$'}{LD_LIBRARY_PATH:-/usr/lib/aarch64-linux-gnu}"
   fi
-  [ -n "${'$'}{LODOS_GSK_RENDERER:-}" ] || export GSK_RENDERER=ngl
+  # GSK stays cairo (set above): 12-20 scroll 57 fps vs ngl/gl/vulkan ~35 fps (full-screen GPU passes on Mali via zink); LODOS_GSK_RENDERER overrides.
 fi
 # Propagate Xwayland DISPLAY from phoc (separate lodos-init unit) before D-Bus activation update.
 if grep -q '^xwayland=true$' /tmp/lodos-desk-phoc.ini 2>/dev/null; then
