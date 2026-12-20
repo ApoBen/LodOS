@@ -5,6 +5,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+const MAX_LOG_BYTES: u64 = 8 << 20;
+
 pub struct Logger {
     path: PathBuf,
     file: Option<File>,
@@ -18,6 +20,10 @@ impl Logger {
             if !parent.as_os_str().is_empty() {
                 fs::create_dir_all(parent)?;
             }
+        }
+        // Keep one previous session: the log is appended by every unit and grew to 389 MB across sessions.
+        if fs::metadata(&path).map(|m| m.len() > MAX_LOG_BYTES).unwrap_or(false) {
+            let _ = fs::rename(&path, path.with_extension("log.1"));
         }
         let file = OpenOptions::new().create(true).append(true).open(&path)?;
         Ok(Self {
@@ -74,6 +80,16 @@ impl Logger {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn oversized_log_rotates_on_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("init.log");
+        std::fs::write(&log, vec![b'x'; (MAX_LOG_BYTES + 1) as usize]).unwrap();
+        let _l = Logger::open(&log, false).unwrap();
+        assert_eq!(std::fs::metadata(&log).unwrap().len(), 0);
+        assert!(dir.path().join("init.log.1").is_file());
+    }
+
     use super::*;
 
     #[test]

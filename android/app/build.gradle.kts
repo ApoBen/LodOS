@@ -380,8 +380,17 @@ val stagePanvkAssets by tasks.registering(Sync::class) {
 }
 
 android.sourceSets.getByName("main").assets.srcDir(panvkAssetsOut)
+// Patched wlroots (scripts/build-wlroots-glibc.sh) -> assets/wlr-lodos/, installed to files/gpu/wlr-lodos/lib.
+val wlrLib: File = rootProject.projectDir.parentFile.resolve("build/wlr-lodos/aarch64/libwlroots-0.18.so")
+val wlrAssetsOut = layout.buildDirectory.dir("generated/lodosWlr")
+val stageWlrAssets by tasks.registering(Sync::class) {
+    into(wlrAssetsOut)
+    if (wlrLib.isFile) from(wlrLib) { into("wlr-lodos") }
+}
+android.sourceSets.getByName("main").assets.srcDir(wlrAssetsOut)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
     dependsOn(stagePanvkAssets)
+    dependsOn(stageWlrAssets)
 }
 
 // T303: bundled systemd-user-shim (GPL-3.0-or-later, built into build/). Absent binary = empty dir = no asset, installer no-ops.

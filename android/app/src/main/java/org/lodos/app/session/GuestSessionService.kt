@@ -591,6 +591,29 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         Log.i(TAG, org.lodos.app.device.BundledDriverInstaller.describe(targetDir))
     }
 
+    /** Copies the APK's patched wlroots (assets/wlr-lodos) to files/gpu/wlr-lodos/lib when its size differs or the APK changed. */
+    private fun installBundledWlroots() {
+        val name = "libwlroots-0.18.so"
+        if (assets.list("wlr-lodos")?.contains(name) != true) return
+        val dir = File(filesDir, "gpu/wlr-lodos/lib")
+        val target = File(dir, name)
+        val stamp = File(dir, ".apk-stamp")
+        val apkTime = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
+        if (target.isFile && stamp.isFile && stamp.readText() == apkTime) return
+        try {
+            dir.mkdirs()
+            val tmp = File(dir, "$name.tmp")
+            assets.open("wlr-lodos/$name").use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            val magic = ByteArray(4).also { b -> tmp.inputStream().use { it.read(b) } }
+            check(magic.contentEquals(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte()))) { "not ELF" }
+            check(tmp.renameTo(target)) { "rename failed" }
+            stamp.writeText(apkTime)
+            Log.i(TAG, "bundled wlroots installed (${target.length()} bytes)")
+        } catch (e: Exception) {
+            Log.w(TAG, "bundled wlroots install failed: ${e.message}")
+        }
+    }
+
     private fun runDesktop(
         sdcardGranted: Boolean,
         debugExternalDisplay: Boolean = false,
@@ -602,6 +625,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             installProgress = InstallProgress(InstallStage.SETUP, StageStatus.ACTIVE, 0)
             InstallProgressStore.write(this, installProgress)
             installBundledDriver()
+            installBundledWlroots()
             val plan = buildPlan(sdcardGranted)
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
             val planText = plan.steps.joinToString("\n") { step ->
