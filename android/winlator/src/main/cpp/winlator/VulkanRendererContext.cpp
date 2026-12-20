@@ -653,7 +653,10 @@ bool VulkanRendererContext::importAHBToWinTex(WinTex& wt, AHardwareBuffer* ahb) 
     AHardwareBuffer_Desc desc{};
     AHardwareBuffer_describe(ahb,&desc);
 
-    VkFormat f = (desc.format == AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM) ? VK_FORMAT_R8G8B8A8_UNORM : VK_FORMAT_B8G8R8A8_UNORM;
+    // Producers (wrapper swapchain, format 44) write BGRA bytes into AHBs labelled R8G8B8A8 (no public BGRA
+    // AHB format); reading by the label swapped R/B in every game (12-20 colortest 0,0,255 for red).
+    VkFormat f = VK_FORMAT_B8G8R8A8_UNORM;
+    (void)desc.format;
     VkExternalFormatANDROID ef{};
     ef.sType=VK_STRUCTURE_TYPE_EXTERNAL_FORMAT_ANDROID;
     ef.externalFormat=f;

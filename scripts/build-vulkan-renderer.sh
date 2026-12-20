@@ -27,4 +27,5 @@ cmake --build "$WORK/build" --target vulkan_renderer -j"$(nproc)" >"$WORK/build.
 SO="$(find "$WORK/build" -name libvulkan_renderer.so -print -quit)"
 [ -n "$SO" ] || { echo "libvulkan_renderer.so not produced"; exit 1; }
 cp "$SO" "$OUT_SO"
+cp "$SO" "$ROOT/android/winlator/src/jniLibs/arm64-v8a/libvulkan_renderer.so"  # CMake IMPORTED path
 file "$OUT_SO"
