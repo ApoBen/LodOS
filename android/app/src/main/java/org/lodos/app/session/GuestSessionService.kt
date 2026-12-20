@@ -73,10 +73,11 @@ class GuestSessionService : Service() {
             if (activeDisplayRef?.get() === activity) activeDisplayRef = null
         }
 
+        // GIO_USE_NETWORK_MONITOR=base: in flatpak sandboxes GIO picks the systemd monitor, which reports offline without systemd-networkd (12-21).
         // T330: skip GTK4 llvmpipe GL init + a11y/gvfs D-Bus waits; GPU mode may set LODOS_GSK_RENDERER=ngl.
-        // Emits: export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}
+        // Emits: export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GIO_USE_NETWORK_MONITOR=base GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=${LODOS_GSK_RENDERER:-cairo}
         internal const val SESSION_GTK_ENV =
-            "export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=\${LODOS_GSK_RENDERER:-cairo}"
+            "export GTK_A11Y=none NO_AT_BRIDGE=1 GIO_USE_VFS=local GIO_USE_NETWORK_MONITOR=base GDK_DEBUG=no-portals GTK_USE_PORTAL=0 GSK_RENDERER=\${LODOS_GSK_RENDERER:-cairo}"
 
         // T356: Firefox ESR (native Wayland + content sandbox off under proot) and LibreOffice (GTK3 Wayland VCL).
         internal const val SESSION_APP_ENV =
