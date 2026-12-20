@@ -1347,6 +1347,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 self._win = GameCenterWindow(self)
             self._win.present()
 
+    _start_hang_watchdog()
     app = GameCenterApp()
     return app.run(None)
 
@@ -1406,6 +1407,49 @@ def run_cli(argv: list[str] | None = None) -> int:
         return 0
 
     return run_gui(store, socket_path=args.socket)
+
+
+def _start_hang_watchdog(limit_s: float = 2.0) -> None:
+    """Log all thread stacks when the GTK main loop stalls (12-20: user saw a 20 s freeze we could not reproduce)."""
+    import time
+    import traceback
+
+    from gi.repository import GLib
+
+    log = Path.home() / ".cache" / "lodos-gamecenter" / "hang.log"
+    main_id = threading.get_ident()
+    last = [time.monotonic()]
+
+    def _tick() -> bool:
+        last[0] = time.monotonic()
+        return True
+
+    def _watch() -> None:
+        dumped_for = 0.0
+        while True:
+            time.sleep(0.5)
+            stalled = time.monotonic() - last[0]
+            if stalled < limit_s or dumped_for == last[0]:
+                continue
+            dumped_for = last[0]
+            frames = sys._current_frames()
+            text = [f"--- {time.strftime('%F %T')} main loop stalled {stalled:.1f}s"]
+            for tid, frame in frames.items():
+                text.append(f"thread {tid}{' (main)' if tid == main_id else ''}:")
+                text.extend(line.rstrip() for line in traceback.format_stack(frame))
+            out = "\n".join(text) + "\n"
+            print(out, file=sys.stderr, flush=True)
+            try:
+                log.parent.mkdir(parents=True, exist_ok=True)
+                if log.exists() and log.stat().st_size > 256 * 1024:
+                    log.unlink()
+                with log.open("a", encoding="utf-8") as f:
+                    f.write(out)
+            except OSError:
+                pass
+
+    GLib.timeout_add(250, _tick)
+    threading.Thread(target=_watch, name="gc-hang-watchdog", daemon=True).start()
 
 
 def main(argv: list[str] | None = None) -> int:
