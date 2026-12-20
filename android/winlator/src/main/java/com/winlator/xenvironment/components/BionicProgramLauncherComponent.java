@@ -176,6 +176,10 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         synchronized (lock) {
             FexCodeCaches.onGuestStarting(environment.getContext(), contentsManager, this, gameStart);
             stop();
+            // A wineserver killed mid-lock (app force-stop) leaves futexes held in the userspace ntsync shm;
+            // the next wineserver then waits forever (12-20: Steam games never started). No wineserver runs here.
+            File[] staleShm = ImageFs.find(environment.getContext()).getTmpDir().listFiles((d, n) -> n.startsWith("ntsync_userspace") && n.endsWith(".shm"));
+            if (staleShm != null) for (File f : staleShm) if (!f.delete()) Log.w("BionicProgramLauncherComponent", "stale ntsync shm not deleted: " + f);
             if (wineInfo.isArm64EC())
                 extractEmulatorsDlls();
             else
