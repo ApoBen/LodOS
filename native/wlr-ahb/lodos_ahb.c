@@ -194,7 +194,8 @@ bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd) {
     struct timespec T387b; clock_gettime(CLOCK_MONOTONIC, &T387b);
     int T387r = wsi_ahb_swap_present(s, b->idx, acquire_fence_fd);
     struct timespec T387c; clock_gettime(CLOCK_MONOTONIC, &T387c);
-    fprintf(stderr, "T387TS present idx=%u ho=%d fence=%d wait_ms=%.2f present_ms=%.2f t=%.3f\n", b->idx, T387ho, acquire_fence_fd,
+    static int plog = -1; if (plog < 0) plog = getenv("LODOS_PRESENT_LOG") != NULL; // per-frame: tests only
+    if (plog) fprintf(stderr, "T387TS present idx=%u ho=%d fence=%d wait_ms=%.2f present_ms=%.2f t=%.3f\n", b->idx, T387ho, acquire_fence_fd,
         (T387b.tv_sec-T387a.tv_sec)*1e3+(T387b.tv_nsec-T387a.tv_nsec)/1e6,
         (T387c.tv_sec-T387b.tv_sec)*1e3+(T387c.tv_nsec-T387b.tv_nsec)/1e6, T387c.tv_sec+T387c.tv_nsec/1e9);
     return T387r == 0;

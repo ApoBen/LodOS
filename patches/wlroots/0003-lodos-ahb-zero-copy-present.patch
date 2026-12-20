@@ -104,8 +104,8 @@ index 0e60bf0..de6fe62 100644
 +				output->lodos_ahb_held[1] = output->lodos_ahb_held[0];
 +				output->lodos_ahb_held[0] = wlr_buffer_lock(wlr_buffer);
 +			}
-+			wlr_log(WLR_ERROR, "ZERO_COPY_PRESENT slot=%d", lodos_slot);
-+			wlr_log(WLR_ERROR, "%s=1", acquire_fence_fd >= 0 ? "AHB_FENCE_PRESENTS" : "AHB_GLFINISH_PRESENTS");
++			static int lodos_plog = -1; if (lodos_plog < 0) lodos_plog = getenv("LODOS_PRESENT_LOG") != NULL; // per-frame logs: tests only
++			if (lodos_plog) { wlr_log(WLR_ERROR, "ZERO_COPY_PRESENT slot=%d", lodos_slot); wlr_log(WLR_ERROR, "%s=1", acquire_fence_fd >= 0 ? "AHB_FENCE_PRESENTS" : "AHB_GLFINISH_PRESENTS"); }
 +		} else {
 +			struct wlr_wl_buffer *buffer =
 +				get_or_create_wl_buffer(output->backend, wlr_buffer);

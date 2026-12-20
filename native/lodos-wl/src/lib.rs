@@ -2561,7 +2561,10 @@ fn run_server_inner(args: ServerRunArgs) -> Result<(), Box<dyn std::error::Error
                 }
                 for _ in 0..sent_done {
                     let count = FRAME_DONE_SENT.fetch_add(1, Ordering::Relaxed) + 1;
-                    log_msg(&format!("FRAME_DONE_SENT count={count}"));
+                    if count == 1 {
+                        // first one marks startup (phone-startup-timeline.sh); per-frame logcat spam cost CPU
+                        log_msg(&format!("FRAME_DONE_SENT count={count}"));
+                    }
                 }
             }
             if let Some(p) = &app.presenter {

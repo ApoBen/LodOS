@@ -79,3 +79,4 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 - **Why:** the Android window stays portrait (T292) while phoc rotates its output; upstream normalised by the untransformed mode and ignored the transform, while `wlr_cursor` maps [0,1] onto the rotated layout box, so landscape touches landed at portrait positions.
 - **How tested:** compiles with -Werror against 0.18.2 (PC nodrm build, seat.c/pointer.c objects). Phone check pending (rotate, tap, screencap).
 - **Upstreamable:** yes (upstream has the same TODO; nested wlroots with a rotated output).
+- 12-20: 0003 per-present logs (`ZERO_COPY_PRESENT`, `AHB_*_PRESENTS`) and lodos_ahb.c `T387TS` now print only with `LODOS_PRESENT_LOG=1` (set by phone-phoc-ahb.sh / phone-gpu-client.sh). Default session wrote ~3 lines/frame at 120 fps into /tmp/lodos-desk/init.log (389 MB) -> desktop stalls.
