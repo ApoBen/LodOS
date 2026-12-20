@@ -1,0 +1,164 @@
+diff --git a/tawcroot/include/sysnr.h b/tawcroot/include/sysnr.h
+index 00dc86f2..3f23a0a6 100644
+--- a/tawcroot/include/sysnr.h
++++ b/tawcroot/include/sysnr.h
+@@ -55,6 +55,8 @@
+ # define TAWC_SYS_symlinkat      36
+ # define TAWC_SYS_fchmodat       53
+ # define TAWC_SYS_fchmod         52
++# define TAWC_SYS_sendfile       71
++# define TAWC_SYS_copy_file_range 285
+ # define TAWC_SYS_fchown         55
+ # define TAWC_SYS_fchownat       54
+ # define TAWC_SYS_renameat       38
+@@ -185,6 +187,8 @@
+ # define TAWC_SYS_symlinkat     266
+ # define TAWC_SYS_fchmodat      268
+ # define TAWC_SYS_fchmod         91
++# define TAWC_SYS_sendfile       40
++# define TAWC_SYS_copy_file_range 326
+ # define TAWC_SYS_fchown         93
+ # define TAWC_SYS_fchownat      260
+ # define TAWC_SYS_renameat      264
+diff --git a/tawcroot/src/syscalls_link.c b/tawcroot/src/syscalls_link.c
+index 9e33d6eb..9b79e2f8 100644
+--- a/tawcroot/src/syscalls_link.c
++++ b/tawcroot/src/syscalls_link.c
+@@ -73,6 +73,59 @@ static long link_fallback_v1(int src_fd, const char *src_suf,
+ 	return orig_rv;
+ }
+ 
++/* LodOS: bind-operand link fallback = independent COPY at the new name
++ * (EEXIST preserved by O_EXCL); the source is never moved. v1's
++ * move-and-symlink-back is only safe for the publish idiom: for the
++ * checkout idiom (ostree: link(repo_object, tmpdir/file), later
++ * rm -r tmpdir) it moved the repo object into the tmp dir and left the
++ * repo with a symlink that dangles once the tmp dir is removed (flatpak
++ * appstream, Bazaar crash). A copy loses shared-inode semantics only. */
++static long link_fallback_copy(int src_fd, const char *src_suf,
++			       int dst_fd, const char *dst_suf, long orig_rv)
++{
++	struct stat st;
++	if (TAWC_RAW(TAWC_SYS_fstatat, src_fd, (long)src_suf, (long)&st,
++		     AT_SYMLINK_NOFOLLOW, 0, 0) != 0)
++		return orig_rv;
++	if (S_ISLNK(st.st_mode)) {
++		TAWCROOT_PATH_SCRATCH_AUTO(scratch);
++		char *tgt = scratch->buf[0];
++		long n = tawc_readlinkat(src_fd, src_suf, tgt,
++					 TAWCROOT_PATH_SCRATCH_SIZE - 1);
++		if (n < 0) return orig_rv;
++		tgt[n] = 0;
++		return TAWC_RAW(TAWC_SYS_symlinkat, (long)tgt, dst_fd,
++				(long)dst_suf, 0, 0, 0);
++	}
++	if (!S_ISREG(st.st_mode)) return orig_rv;
++	long in = tawc_openat(src_fd, src_suf,
++			      O_RDONLY | O_NOFOLLOW | O_CLOEXEC, 0);
++	if (in < 0) return orig_rv;
++	long out = tawc_openat(dst_fd, dst_suf,
++			       O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
++	if (out < 0) { tawc_close((int)in); return out; }
++	long rv = 0;
++	int use_sendfile = 0;
++	for (;;) {
++		long n = use_sendfile
++			? TAWC_RAW(TAWC_SYS_sendfile, out, in, 0, 1L << 30, 0, 0)
++			: TAWC_RAW(TAWC_SYS_copy_file_range, in, 0, out, 0,
++				   1L << 30, 0);
++		if (n > 0) continue;
++		if (n == 0) break;
++		if (!use_sendfile && n != TAWC_EINTR) { use_sendfile = 1; continue; }
++		if (n == TAWC_EINTR) continue;
++		rv = n;
++		break;
++	}
++	if (!rv) rv = TAWC_RAW(TAWC_SYS_fchmod, out, st.st_mode & 07777,
++			       0, 0, 0, 0);
++	tawc_close((int)out);
++	tawc_close((int)in);
++	if (rv) TAWC_RAW(TAWC_SYS_unlinkat, dst_fd, (long)dst_suf, 0, 0, 0, 0);
++	return rv;
++}
++
+ /* True when a translate result landed inside the guest view but NOT
+  * the rootfs — i.e. on a bind src dirfd. Emulated names must not be
+  * planted there: the orchestrator skips the symlink resolver for
+@@ -183,7 +236,7 @@ static long linkat_empty_path(struct tawcroot_path_scratch *scratch,
+ 					  tawcroot_rootfs_host_path,
+ 					  tawcroot_rootfs_host_path_len);
+ 	if (fs_path_in_bind(&tnew) || src_in_bind)
+-		return link_fallback_v1(AT_FDCWD, hostp,
++		return link_fallback_copy(AT_FDCWD, hostp,
+ 					tnew.fd, tnew.path, rv);
+ 
+ 	switch (tawcroot_linkstore_state()) {
+@@ -375,7 +428,7 @@ static long handle_linkat(const tawcroot_syscall_args *args, ucontext_t *uc)
+ 	 * where NEW's token symlinks would be unresolvable (see
+ 	 * fs_path_in_bind). */
+ 	if (fs_path_in_bind(&told) || fs_path_in_bind(&tnew))
+-		return link_fallback_v1(told.fd, told.path,
++		return link_fallback_copy(told.fd, told.path,
+ 					tnew.fd, tnew.path, rv);
+ 
+ 	switch (tawcroot_linkstore_state()) {
+diff --git a/tawcroot/tests/hosted/test_linkstore.c b/tawcroot/tests/hosted/test_linkstore.c
+index a2eaf1e0..ff892789 100644
+--- a/tawcroot/tests/hosted/test_linkstore.c
++++ b/tawcroot/tests/hosted/test_linkstore.c
+@@ -1235,29 +1235,32 @@ test(linkstore_latent_linkat_of_token_name_adds)
+ 	th_teardown(&v);
+ }
+ 
+-test(linkstore_v1_fallback_bind_dst_symlink_target)
++test(linkstore_bind_dst_link_copies)
+ {
+ 	th_view v;
+ 	th_setup(&v, "ls-v1bind");
+-	/* No store configured: pure v1 fallback territory. */
+ 	(void)th_add_bind(&v, "/usr/share/tawc");
+ 
+ 	write_file(test_ctx, "/run/f", "v1b\n");
+ 	install_eperm_linkat();
+ 	test_int_eq(th_sys(TAWC_SYS_linkat, AT_FDCWD, "/run/f",
+ 			   AT_FDCWD, "/usr/share/tawc/copy", 0, 0), 0);
++	/* EEXIST still surfaces (O_EXCL). */
++	test_int_eq(th_sys(TAWC_SYS_linkat, AT_FDCWD, "/run/f",
++			   AT_FDCWD, "/usr/share/tawc/copy", 0, 0),
++		    TAWC_EEXIST);
+ 	tawcroot_test_raw_hook = NULL;
+ 
+-	/* The back-symlink must carry the GUEST-absolute destination —
+-	 * "/" + suffix was bind-RELATIVE for a bind dst ("/copy"), and
+-	 * the original name dangled forever. */
+-	char lnk[128] = {0};
+-	long n = th_sys(TAWC_SYS_readlinkat, AT_FDCWD, "/run/f",
+-			lnk, sizeof lnk, 0, 0);
+-	test_true(n > 0);
+-	test_str_eq(lnk, "/usr/share/tawc/copy");
+-	check_content(test_ctx, "/run/f", "v1b\n");
++	/* LodOS: bind operand -> independent copy; the source is never
++	 * moved, so removing the new name (ostree checkout tmp dir) leaves
++	 * the original intact. */
++	struct stat st;
++	test_int_eq(lstat_guest("/run/f", &st), 0);
++	test_true(S_ISREG(st.st_mode));
+ 	check_content(test_ctx, "/usr/share/tawc/copy", "v1b\n");
++	test_int_eq(th_sys(TAWC_SYS_unlinkat, AT_FDCWD,
++			   "/usr/share/tawc/copy", 0, 0, 0, 0), 0);
++	check_content(test_ctx, "/run/f", "v1b\n");
+ 
+ 	th_teardown(&v);
+ }
+@@ -1279,6 +1282,11 @@ test(linkstore_bind_operands_degrade)
+ 	check_content(test_ctx, "/run/f", "bo\n");
+ 	check_content(test_ctx, "/usr/share/tawc/b", "bo\n");
+ 	test_true(store_link_entries() <= 0);  /* no cluster minted */
++	/* LodOS copy fallback: the source stays a real file (v1 moved it
++	 * and left a symlink that dangled once the new name was removed). */
++	struct stat sst;
++	test_int_eq(lstat_guest("/run/f", &sst), 0);
++	test_true(S_ISREG(sst.st_mode));
+ 
+ 	/* ADD (emulated source) with a bind destination: EXDEV — tools
+ 	 * fall back to copy; a token name in the bind would be a dead
