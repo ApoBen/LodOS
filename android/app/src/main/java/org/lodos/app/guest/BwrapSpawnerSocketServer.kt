@@ -39,6 +39,8 @@ class BwrapSpawnerSocketServer(
     companion object {
         const val TAG = "LodOS.BwrapSpawner"
         const val SOCKET_NAME = "bwrap-spawner.sock"
+        /** Guest path of the lodos-bwrap copy visible inside flatpak sandboxes (guest /etc is shared, /usr is not). */
+        const val SANDBOX_SHIM = "/etc/lodos/lodos-bwrap"
         const val MAX_REQUEST_BYTES = 4 * 1024 * 1024
         private const val SIGTERM = 15
         /** /etc dirs flatpak takes from the runtime (/usr/etc). Allowlist: add `pki` only after verifying SSL_CERT_FILE can go. */
@@ -79,7 +81,9 @@ class BwrapSpawnerSocketServer(
                 if (dst == "/etc" || dst.startsWith("/etc/") || dst == "/.flatpak-info" || dst.startsWith("/run/host")) continue
                 when (val t = op.optString("t")) {
                     "bind" -> {
-                        val src = op.optString("src")
+                        // nested sandbox (Bazaar's flatpak applying extra data) names paths through its own aliases
+                        // (~/.var/app/<id>/data/flatpak -> ~/.local/share/flatpak); tawcroot cannot bind through a guest symlink
+                        val src = map.resolveLinks(op.optString("src"))
                         val dest = op.optString("dest")
                         if (src == "/" && dest == "/") continue
                         // flatpak's system-bus proxy socket: the sandbox shares the guest /run, so linking it would replace the
@@ -110,12 +114,14 @@ class BwrapSpawnerSocketServer(
                         }
                         if (File(hostSrc).canonicalPath == File(map.host(dest)).canonicalPath) continue
                         // :ro = tawcroot resolves hardlink-token symlinks inside this bind (ostree runtimes/apps)
-                        val ro = dest == "/usr" || dest == "/app" || dest.startsWith("/usr/") || dest.startsWith("/app/")
+                        // ...unless flatpak asked for a rw bind (apply_extra unpacks into a rw /app/extra)
+                        val inImage = dest == "/usr" || dest == "/app" || dest.startsWith("/usr/") || dest.startsWith("/app/")
+                        val ro = inImage && op.optBoolean("ro", true)
                         // rw alias of a guest dir (flatpak maps the user install into the app data dir): tawcroot's bind breaks
                         // dirfd lookups of hardlinked repo objects (ENOENT in ostree). The sandbox shares the rootfs, so a symlink
                         // to the guest source is enough. shortcut: only for absent rw dests (existing guest dirs keep the bind); upgrade = private sandbox root.
                         val destPath = Paths.get(map.rootfsPath(dest))
-                        if (!ro && hostSrc.startsWith("${paths.rootfsDir}/") && File(hostSrc).isDirectory &&
+                        if (!inImage && hostSrc.startsWith("${paths.rootfsDir}/") && File(hostSrc).isDirectory &&
                             !Files.exists(destPath, LinkOption.NOFOLLOW_LINKS)) {
                             destPath.parent?.let { Files.createDirectories(it) }
                             Files.createSymbolicLink(destPath, Paths.get(src))
@@ -177,6 +183,8 @@ class BwrapSpawnerSocketServer(
                 cmd = cmd,
                 // no private /etc/ld.so.cache (guest /etc is shared): LD_LIBRARY_PATH carries /app/lib + extension dirs
                 extraEnv = req.env +
+                    // sandbox /usr is the runtime: point nested flatpak (Bazaar applying extra data) at the shim copy in shared /etc
+                    (if (req.env.containsKey("FLATPAK_BWRAP")) mapOf("FLATPAK_BWRAP" to SANDBOX_SHIM) else emptyMap()) +
                     (if (ldDirs.isEmpty() || !req.env["LD_LIBRARY_PATH"].isNullOrEmpty()) emptyMap() else mapOf("LD_LIBRARY_PATH" to ldDirs.joinToString(":"))) +
                     (wayland?.let { mapOf("WAYLAND_DISPLAY" to it) } ?: emptyMap()) +
                     // T667: an X11 flatpak app gets no DISPLAY (flatpak only forwards the session's
@@ -383,6 +391,28 @@ internal class GuestHostMap(private val paths: GuestPaths, extraBinds: List<Pair
         val hit = binds.firstOrNull { (gp, _) -> g == gp || g.startsWith("$gp/") }
             ?: return rootfsPath(g)
         return hit.second + g.substring(hit.first.length)
+    }
+
+    /** Follow absolute guest symlinks in [guest] that live in the rootfs (bind-routed prefixes are left alone). */
+    fun resolveLinks(guest: String): String {
+        var g = checkGuest(guest)
+        repeat(40) {
+            val parts = g.split('/').filter { it.isNotEmpty() }
+            var hop: String? = null
+            for (i in 1..parts.size) {
+                val prefix = "/" + parts.take(i).joinToString("/")
+                if (binds.any { (gp, _) -> prefix == gp || prefix.startsWith("$gp/") }) return g
+                val p = Paths.get(rootfsPath(prefix))
+                if (!Files.isSymbolicLink(p)) continue
+                val t = Files.readSymbolicLink(p).toString()
+                // shortcut: relative links (incl. tawcroot hardlink tokens) stay as they are
+                if (!t.startsWith("/")) return g
+                hop = Paths.get(t, *parts.drop(i).toTypedArray()).normalize().toString()
+                break
+            }
+            g = checkGuest(hop ?: return g)
+        }
+        return g
     }
 
     /** Host path under rootfs, ignoring bind mappings (proot mount points live in the rootfs). */

@@ -1099,6 +1099,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     /** T462: guest lodos-bwrap (DroidDeck client) + socket path read by it; FLATPAK_BWRAP env in GuestLaunch. */
     private fun installBwrapShimIntoRootfs(rootfs: File) {
         copyAssetToRootfs("flatpak/droiddeck-bwrap", File(rootfs, "usr/local/bin/lodos-bwrap"), executable = true)
+        copyAssetToRootfs("flatpak/droiddeck-bwrap", File(rootfs, org.lodos.app.guest.BwrapSpawnerSocketServer.SANDBOX_SHIM.trimStart('/')), executable = true)
         File(rootfs, "etc/lodos/bwrap-spawner.sock").apply {
             parentFile?.mkdirs()
             writeText("${org.lodos.app.guest.GuestLaunch.GUEST_RUN}/${org.lodos.app.guest.BwrapSpawnerSocketServer.SOCKET_NAME}\n")

@@ -54,6 +54,26 @@ class BwrapSpawnerSocketServerTest {
         assertFalse(spec.extraBinds.any { it.second.startsWith("/home/lodos/.var/app/x") })
     }
 
+    @Test fun bindSourceThroughGuestSymlinkIsResolved() {
+        File(paths.rootfsDir, "home/lodos/.local/share/flatpak/runtime/x/files").mkdirs()
+        File(paths.rootfsDir, "home/lodos/.var/app/b/data").mkdirs()
+        Files.createSymbolicLink(File(paths.rootfsDir, "home/lodos/.var/app/b/data/flatpak").toPath(),
+            File("/home/lodos/.local/share/flatpak").toPath())
+        val spec = req("""{"t":"bind","src":"/home/lodos/.var/app/b/data/flatpak/runtime/x/files","dest":"/usr","try":false}""")
+        assertTrue(spec.extraBinds.contains(File(paths.rootfsDir, "home/lodos/.local/share/flatpak/runtime/x/files").path to "/usr:ro"))
+    }
+
+    @Test fun nestedFlatpakGetsSandboxVisibleBwrapShim() {
+        val spec = req(env = """{"FLATPAK_BWRAP":"/usr/local/bin/lodos-bwrap"}""")
+        assertEquals(BwrapSpawnerSocketServer.SANDBOX_SHIM, spec.extraEnv["FLATPAK_BWRAP"])
+    }
+
+    @Test fun explicitRwBindUnderAppStaysWritable() {
+        File(paths.rootfsDir, "home/lodos/extra").mkdirs()
+        val spec = req("""{"t":"bind","src":"/home/lodos/extra","dest":"/app/extra","try":false,"ro":false}""")
+        assertTrue(spec.extraBinds.contains(File(paths.rootfsDir, "home/lodos/extra").path to "/app/extra"))
+    }
+
     @Test fun runtimeEtcFontsBindReplacesGuestEtcFonts() {
         val rt = "/home/lodos/.local/share/flatpak/runtime/org.gnome.Platform/aarch64/51/files"
         File(paths.rootfsDir, "$rt/etc/fonts").mkdirs()
