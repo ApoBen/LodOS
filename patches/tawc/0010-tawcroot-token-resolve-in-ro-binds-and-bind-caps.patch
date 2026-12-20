@@ -92,7 +92,7 @@ diff --git a/tawcroot/src/path_orchestrate.c b/tawcroot/src/path_orchestrate.c
 index 85efd45c..745a1eef 100644
 --- a/tawcroot/src/path_orchestrate.c
 +++ b/tawcroot/src/path_orchestrate.c
-@@ -129,6 +129,39 @@ static const struct tawcroot_bind *route_through_binds(
+@@ -129,6 +129,41 @@ static const struct tawcroot_bind *route_through_binds(
  	return best;
  }
  
@@ -106,7 +106,9 @@ index 85efd45c..745a1eef 100644
 +			     const struct tawcroot_path_translate_ctx *ctx,
 +			     const struct tawcroot_bind *b, char *tmp)
 +{
-+	if (!b || !b->read_only || !ctx->oracle ||
++	/* LodOS 12-21: rw binds too (flatpak user repo bound rw into the Bazaar
++	 * sandbox: ostree objects are tokens -> checkout openat ENOENT). */
++	if (!b || !ctx->oracle ||
 +	    !ctx->oracle->readlink_bind || suf[0] == 0)
 +		return 0;
 +	struct tawcroot_path_oracle o = *ctx->oracle;
