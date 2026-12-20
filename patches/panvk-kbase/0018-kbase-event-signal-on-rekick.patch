@@ -1,0 +1,57 @@
+From: LodOS contributors
+Subject: [PATCH] panvk/kbase: signal a CSF event when re-kicking a stalled wait
+
+What: kbase_kmod_csf_event_signal() (KBASE_IOCTL_CS_EVENT_SIGNAL), called next to the periodic 500 ms re-kick in the queue wait loop.
+Why: T680 - phoc's whole queue group stalled for 30 s inside one submission (all 3 CS active=0, error 0) when a new client window mapped, until PANVK_KBASE_LOST_EXIT restarted the desktop. kbase only re-checks groups suspended on a CQS SYNC_WAIT on a CSF event; queue kicks do not wake them.
+Upstreamable: maybe (kbase backend).
+
+---
+diff --git a/src/panfrost/lib/kmod/kbase_kmod.c b/src/panfrost/lib/kmod/kbase_kmod.c
+--- a/src/panfrost/lib/kmod/kbase_kmod.c
++++ b/src/panfrost/lib/kmod/kbase_kmod.c
+@@ -823,6 +823,22 @@
+    return 0;
+ }
+ 
++/* Ask kbase to re-evaluate groups suspended on a CQS SYNC_WAIT (the
++ * proprietary DDK does this after CPU-side sync updates).  Without it a group
++ * whose wait condition became true while it was being suspended stays parked
++ * until some other CQS event happens. */
++int
++kbase_kmod_csf_event_signal(struct pan_kmod_dev *dev)
++{
++   if (ioctl(dev->fd, KBASE_IOCTL_CS_EVENT_SIGNAL)) {
++      mesa_loge("kbase: KBASE_IOCTL_CS_EVENT_SIGNAL failed: %s",
++                strerror(errno));
++      return -1;
++   }
++
++   return 0;
++}
++
+ int
+ kbase_kmod_csf_wait_event(struct pan_kmod_dev *dev, int64_t timeout_ns)
+ {
+diff --git a/src/panfrost/lib/kmod/kbase_kmod.h b/src/panfrost/lib/kmod/kbase_kmod.h
+--- a/src/panfrost/lib/kmod/kbase_kmod.h
++++ b/src/panfrost/lib/kmod/kbase_kmod.h
+@@ -52,6 +52,7 @@
+ void kbase_kmod_csf_queue_term(struct pan_kmod_dev *dev, uint64_t ringbuf_va,
+                                void *user_io);
+ int kbase_kmod_csf_queue_kick(struct pan_kmod_dev *dev, uint64_t ringbuf_va);
++int kbase_kmod_csf_event_signal(struct pan_kmod_dev *dev);
+ 
+ /* Block (up to timeout_ns) until the kernel has a CSF notification, then
+  * consume one notification with read().  Lets the kernel event/OOM/
+diff --git a/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c b/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
+--- a/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
+@@ -874,6 +874,8 @@
+             kbase_kmod_csf_queue_kick(
+                dev->kmod.dev, queue->subqueues[i].kbase.ringbuf_dev);
+          }
++         /* A kick does not wake a group parked on SYNC_WAIT; an event does. */
++         kbase_kmod_csf_event_signal(dev->kmod.dev);
+          last_kick = now;
+       }
+ 

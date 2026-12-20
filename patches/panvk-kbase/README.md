@@ -182,3 +182,10 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Why**: Zink imports a dma-buf `sync_file` into a temporary semaphore every frame, so `phoc` leaked one `sync_file` fd per presented frame (1384 after ~12 min on POCO X7 Pro); the pinned kbase fences ended in a GPU queue timeout, Zink `DEVICE LOST`, `phoc` GL context lost and a frozen desktop (12-11).
 - **Test**: `bash scripts/build-panvk-kbase-glibc.sh`; on the phone `ls -l /proc/$(pidof phoc)/fd | grep -c sync_file` stays flat while the desktop animates.
 - **Upstreamable**: yes, with the kbase sync series.
+
+### `0018-kbase-event-signal-on-rekick.patch`
+
+- **What**: `kbase_kmod_csf_event_signal()` (`KBASE_IOCTL_CS_EVENT_SIGNAL`), issued next to the 500 ms re-kick in the queue wait loop.
+- **Why**: T680 - phoc's whole group parked inside one submission (all CS `active 0`, `error 0`, stream progress 0) when a client window mapped, until the 30 s watchdog restarted the desktop. kbase re-checks groups suspended on a CQS `SYNC_WAIT` only on a CSF event; a queue kick does not wake them.
+- **Test**: `bash scripts/build-panvk-kbase-glibc.sh`; `scripts/phone-gc-open-loop.sh` (before: 3 stalls / 6 rounds; after: 0 stalls / 23 app opens).
+- **Upstreamable**: maybe (kbase backend).
