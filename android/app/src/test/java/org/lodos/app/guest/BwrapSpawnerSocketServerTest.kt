@@ -4,6 +4,7 @@ package org.lodos.app.guest
 
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.Paths
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,6 +73,32 @@ class BwrapSpawnerSocketServerTest {
         File(paths.rootfsDir, "home/lodos/extra").mkdirs()
         val spec = req("""{"t":"bind","src":"/home/lodos/extra","dest":"/app/extra","try":false,"ro":false}""")
         assertTrue(spec.extraBinds.contains(File(paths.rootfsDir, "home/lodos/extra").path to "/app/extra"))
+    }
+
+    @Test fun relativeLinkEscapingRwBindPointsAtHostPathOfGuestTarget() {
+        val xdg = File(paths.runDir, ".flatpak/a/xdg-run").apply { mkdirs() }
+        Files.createSymbolicLink(File(xdg, "app").toPath(), Paths.get("../../flatpak/app"))
+        Files.createSymbolicLink(File(xdg, "inside").toPath(), Paths.get("../1000/x"))
+        req("""{"t":"bind","src":"${GuestLaunch.GUEST_RUN}/.flatpak/a/xdg-run","dest":"/run/user/1000","try":false}""")
+        assertEquals(File(paths.rootfsDir, "run/flatpak/app").path, Files.readSymbolicLink(File(xdg, "app").toPath()).toString())
+        assertEquals("../1000/x", Files.readSymbolicLink(File(xdg, "inside").toPath()).toString())
+    }
+
+    @Test fun extensionSymlinksUnderRuntimeGoToOverlayBind() {
+        val rt = File(paths.rootfsDir, "home/lodos/rt/files").apply { File(this, "lib/x/GL").mkdirs() }
+        val spec = req(
+            """{"t":"bind","src":"/home/lodos/rt/files","dest":"/usr","try":false,"ro":true}""",
+            """{"t":"symlink","target":"/usr/lib/x/GL/default/glvnd/egl_vendor.d/50_mesa.json","dest":"/usr/lib/x/GL/glvnd/egl_vendor.d/50_mesa.json"}""",
+            env = """{"LIBGL_DRIVERS_PATH":"/opt/mesa-lodos/lib"}""",
+        )
+        val overlay = spec.extraBinds.single { it.second == "/usr/lib/x/GL:ro" }.first
+        val link = File(overlay, "glvnd/egl_vendor.d/50_mesa.json").toPath()
+        assertEquals("/usr/lib/x/GL/default/glvnd/egl_vendor.d/50_mesa.json", Files.readSymbolicLink(link).toString())
+        // never written into the guest rootfs or the runtime itself
+        assertFalse(File(paths.rootfsDir, "usr/lib/x/GL/glvnd").exists())
+        assertFalse(File(rt, "lib/x/GL/glvnd").exists())
+        assertFalse(spec.extraEnv.containsKey("LIBGL_DRIVERS_PATH"))
+        assertEquals("0", spec.extraEnv["ZYPAK_ZYGOTE_STRATEGY_SPAWN"])
     }
 
     @Test fun runtimeEtcFontsBindReplacesGuestEtcFonts() {

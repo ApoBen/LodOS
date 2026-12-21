@@ -81,7 +81,10 @@ class GuestSessionService : Service() {
 
         // T356: Firefox ESR (native Wayland + content sandbox off under proot) and LibreOffice (GTK3 Wayland VCL).
         internal const val SESSION_APP_ENV =
-            "export MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=gtk3"
+            "export MOZ_ENABLE_WAYLAND=1 MOZ_DISABLE_CONTENT_SANDBOX=1 SAL_USE_VCLPLUGIN=gtk3\n" +
+                // phoc's EGL_PLATFORM=wayland must not reach apps: X11 EGL clients (Qt xcb, eglGetDisplay) then hand
+                // Mesa an X Display as a wl_display -> SIGSEGV (Krita). Mesa detects the platform without it.
+                "unset EGL_PLATFORM"
 
         internal fun adwScheme(dark: Boolean) = if (dark) "prefer-dark" else "prefer-light"
 
@@ -996,7 +999,10 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         val favs = wanted.filter { id -> appDirs.any { File(rootfs, "$it/$id.desktop").isFile } }
             .joinToString(", ", "[", "]") { "'$it.desktop'" }
         val tz = java.util.TimeZone.getDefault().id.takeIf { it.matches(Regex("[A-Za-z0-9_+/-]+")) && File(rootfs, "usr/share/zoneinfo/$it").isFile } ?: "UTC"
-        val lang = if (java.util.Locale.getDefault().language == "tr" && File(rootfs, "usr/lib/locale/locale-archive").isFile) "tr_TR.UTF-8" else "C.UTF-8"
+        // locale-archive is a tawcroot hardlink token (symlink to "tawcroot:link:N") on the host side: isFile misses it
+        val archive = File(rootfs, "usr/lib/locale/locale-archive").toPath()
+        val lang = if (java.util.Locale.getDefault().language == "tr" &&
+            java.nio.file.Files.exists(archive, java.nio.file.LinkOption.NOFOLLOW_LINKS)) "tr_TR.UTF-8" else "C.UTF-8"
         // T248: alt session mode (default phosh). Marker file: files/session-mode = gnome-shell
         // (computed earlier for CompositorIni)
         // Terminal opens with a short fastfetch (logo on top for portrait): OS, kernel (Android), WM, CPU, GPU (Vulkan = Mali), RAM, storage

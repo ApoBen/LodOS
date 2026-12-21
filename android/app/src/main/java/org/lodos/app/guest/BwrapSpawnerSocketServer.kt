@@ -62,6 +62,32 @@ class BwrapSpawnerSocketServer(
             var cacheSrc: String? = null // host path of the app's generated ld.so.cache (bind to /etc/ld.so.cache)
             val usrSrc = req.ops.firstOrNull { it.optString("t") == "bind" && it.optString("dest") == "/usr" }?.optString("src")
             val etcFromRuntime = linkedMapOf<String, String>() // /etc/<name> -> host path of the runtime's /usr/etc/<name>
+            // flatpak merges extension files (GL.default's EGL vendor json, Vulkan ICDs, dri drivers) with --dir/--symlink
+            // under the runtime's /usr (e.g. /usr/lib/<arch>/GL/glvnd/egl_vendor.d). The runtime is a read-only bind here,
+            // so those ops go to a per-sandbox overlay dir that is bound at the highest ancestor the runtime lacks.
+            val overlayOps = req.ops.filter { it.optString("t") in setOf("dir", "symlink") }
+                .joinToString("\n") { it.optString("t") + " " + it.optString("dest") + " " + it.optString("target") }
+            val overlayRoot = File(paths.filesDir, "flatpak-overlay/" + Integer.toHexString(overlayOps.hashCode()))
+            val overlayMounts = linkedSetOf<String>()
+            fun imageRoute(dest: String): Pair<String, String>? = binds
+                .map { (h, g) -> h to g.removeSuffix(":ro") }
+                .filter { (_, g) -> (g == "/usr" || g == "/app" || g.startsWith("/usr/") || g.startsWith("/app/")) && dest.startsWith("$g/") }
+                .maxByOrNull { it.second.length }
+            fun overlayPath(dest: String): File? {
+                val (host, g) = imageRoute(dest) ?: return null
+                // highest ancestor below the bind that the image does not have (or has only as an empty dir)
+                var mount: String? = null
+                var a = dest.substringBeforeLast('/')
+                while (a.length > g.length) {
+                    val inImage = File(host + a.removePrefix(g))
+                    if (inImage.exists() && !(inImage.isDirectory && inImage.list().isNullOrEmpty())) break
+                    mount = a
+                    a = a.substringBeforeLast('/')
+                }
+                mount ?: return null
+                overlayMounts += mount
+                return File(overlayRoot, dest.trimStart('/'))
+            }
             for (op in req.ops) {
                 // The sandbox shares the guest rootfs (no private root), so ops that would rewrite the guest's own
                 // /etc (passwd, hosts, resolv.conf, ld.so.conf as symlinks/files/copies) are skipped: flatpak runs
@@ -117,6 +143,7 @@ class BwrapSpawnerSocketServer(
                         // ...unless flatpak asked for a rw bind (apply_extra unpacks into a rw /app/extra)
                         val inImage = dest == "/usr" || dest == "/app" || dest.startsWith("/usr/") || dest.startsWith("/app/")
                         val ro = inImage && op.optBoolean("ro", true)
+                        if (!ro && hf.isDirectory) rehomeEscapingLinks(hf, dest, map)
                         // rw alias of a guest dir (flatpak maps the user install into the app data dir): tawcroot's bind breaks
                         // dirfd lookups of hardlinked repo objects (ENOENT in ostree). The sandbox shares the rootfs, so a symlink
                         // to the guest source is enough. shortcut: only for absent rw dests (existing guest dirs keep the bind); upgrade = private sandbox root.
@@ -137,12 +164,12 @@ class BwrapSpawnerSocketServer(
                     }
                     "dev", "proc" -> Unit // the guest's own /dev and /proc (GuestLaunch binds) are enough
                     "dir" -> {
-                        val target = File(map.host(op.optString("dest")))
+                        val target = overlayPath(op.optString("dest")) ?: File(map.host(op.optString("dest")))
                         target.mkdirs()
                         chmod(target.path, op.optInt("perms", 0x1ed)) // 0755
                     }
                     "symlink" -> {
-                        val link = Paths.get(map.host(op.optString("dest")))
+                        val link = (overlayPath(op.optString("dest")) ?: File(map.host(op.optString("dest")))).toPath()
                         link.parent?.let { Files.createDirectories(it) } ?: throw IllegalArgumentException("invalid symlink")
                         require(!Files.isDirectory(link, LinkOption.NOFOLLOW_LINKS)) { "symlink destination is a directory" }
                         Files.deleteIfExists(link)
@@ -156,6 +183,10 @@ class BwrapSpawnerSocketServer(
                     }
                     else -> throw IllegalArgumentException("unsupported operation: $t")
                 }
+            }
+            overlayMounts.filter { m -> overlayMounts.none { o -> o != m && m.startsWith("$o/") } }.forEach { m ->
+                val src = File(overlayRoot, m.trimStart('/')).apply { mkdirs() }
+                binds += src.absolutePath to "$m:ro"
             }
             // shortcut: only the RUNTIME_ETC_DIRS allowlist is bound from the runtime's /usr/etc; other /etc links stay guest.
             // upgrade = private sandbox /etc per app (flatpak's own composition).
@@ -178,14 +209,33 @@ class BwrapSpawnerSocketServer(
             // tawcroot (not proot): ostree deploys hold hardlinks emulated as token symlinks proot cannot follow.
             // tawcroot has no -w, so a non-root cwd goes through `env -C`.
             val cmd = if (req.cwd == "/") req.argv else listOf("/usr/bin/env", "-C", req.cwd) + req.argv
+            val sandboxed = usrSrc != null
+            // the user's GPU choice reaches the sandbox env; let GuestLaunch apply the same plan (panvk dir bind + ICD env)
+            val gpuSettings = if (sandboxed) req.env.filterKeys { it == "LODOS_GPU_DRIVER" } else emptyMap()
+            val panvk = File(paths.filesDir, "gpu/panvk")
+            if (sandboxed && gpuSettings["LODOS_GPU_DRIVER"] == "panvk") ensurePanvkSandboxDeps(paths, panvk)
+            // the app's own LD_LIBRARY_PATH first, then the ld.so.conf dirs (GL extension libs: libEGL_mesa) that a real
+            // sandbox gets from its private ld.so.cache, then panvk's dir (libdisplay-info.so.2, absent in runtimes)
+            val ldPath = (
+                req.env["LD_LIBRARY_PATH"].orEmpty().split(':').filter { it.isNotEmpty() } + ldDirs +
+                    listOfNotNull(org.lodos.app.device.GuestGpuEnv.PANVK_GUEST_DIR.takeIf { gpuSettings["LODOS_GPU_DRIVER"] == "panvk" })
+                ).distinct().joinToString(":")
+            val sandboxEnv = if (!sandboxed) emptyMap() else mapOf(
+                // Chromium/Electron (zypak) spawn children through the Flatpak portal, which cannot identify our
+                // sandboxes (no /.flatpak-info) -> no renderer, no window. Mimic strategy forks them itself.
+                "ZYPAK_ZYGOTE_STRATEGY_SPAWN" to "0",
+            )
             return GuestLaunch.appSpec(
                 paths = paths,
                 cmd = cmd,
+                settingsEnv = gpuSettings,
                 // no private /etc/ld.so.cache (guest /etc is shared): LD_LIBRARY_PATH carries /app/lib + extension dirs
-                extraEnv = req.env +
+                // LIBGL_DRIVERS_PATH points at the guest's own Mesa build: wrong ABI for the runtime's libEGL
+                extraEnv = (if (sandboxed) req.env - "LIBGL_DRIVERS_PATH" else req.env) + sandboxEnv +
+                    (if (ldPath.isNotEmpty() && sandboxed) mapOf("LD_LIBRARY_PATH" to ldPath) else emptyMap()) +
                     // sandbox /usr is the runtime: point nested flatpak (Bazaar applying extra data) at the shim copy in shared /etc
                     (if (req.env.containsKey("FLATPAK_BWRAP")) mapOf("FLATPAK_BWRAP" to SANDBOX_SHIM) else emptyMap()) +
-                    (if (ldDirs.isEmpty() || !req.env["LD_LIBRARY_PATH"].isNullOrEmpty()) emptyMap() else mapOf("LD_LIBRARY_PATH" to ldDirs.joinToString(":"))) +
+                    (if (sandboxed || ldDirs.isEmpty() || !req.env["LD_LIBRARY_PATH"].isNullOrEmpty()) emptyMap() else mapOf("LD_LIBRARY_PATH" to ldDirs.joinToString(":"))) +
                     (wayland?.let { mapOf("WAYLAND_DISPLAY" to it) } ?: emptyMap()) +
                     // T667: an X11 flatpak app gets no DISPLAY (flatpak only forwards the session's
                     // DISPLAY when the socket lives in its runtime dir) -> point it at the guest's Xwayland
@@ -193,6 +243,34 @@ class BwrapSpawnerSocketServer(
                 extraBinds = baseBinds + binds,
                 workDir = req.cwd,
             ).copy(runner = GuestRunner.TAWCROOT)
+        }
+
+        /** Copies the guest's libdisplay-info.so.2 (panvk dependency missing from flatpak runtimes) next to the driver. */
+        internal fun ensurePanvkSandboxDeps(paths: GuestPaths, panvk: File) {
+            val dst = File(panvk, "libdisplay-info.so.2")
+            if (dst.isFile || !panvk.isDirectory) return
+            runCatching {
+                val src = File(paths.rootfsDir, "usr/lib/aarch64-linux-gnu/libdisplay-info.so.2").toPath()
+                Files.copy(src, dst.toPath()) // follows the guest's relative .so.2 -> .so.0.2.0 link
+                dst.setReadable(true, false)
+            }.onFailure { Log.w(TAG, "libdisplay-info copy for sandbox GPU failed", it) }
+        }
+
+        /**
+         * tawcroot follows a symlink inside a bind on the host side, so `..` past the bind root misses the guest tree.
+         * flatpak's per-app XDG_RUNTIME_DIR (bound at /run/user/<uid>) holds `app -> ../../flatpak/app` etc.: point those
+         * at the host path of their guest target. shortcut: top-level links only; tawcroot fix if deeper ones show up.
+         */
+        internal fun rehomeEscapingLinks(dir: File, dest: String, map: GuestHostMap) {
+            dir.listFiles()?.forEach { f ->
+                val p = f.toPath()
+                if (!Files.isSymbolicLink(p)) return@forEach
+                val t = Files.readSymbolicLink(p).toString()
+                if (!t.startsWith("../")) return@forEach
+                val guest = Paths.get(dest, f.name).parent.resolve(t).normalize().toString()
+                if (guest == dest || guest.startsWith("$dest/")) return@forEach
+                runCatching { Files.delete(p); Files.createSymbolicLink(p, Paths.get(map.host(guest))) }
+            }
         }
 
         internal fun socketLinkTarget(dest: String, src: String) =
