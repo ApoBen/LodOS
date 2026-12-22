@@ -8,7 +8,7 @@ if [ "$(id -u)" -eq 0 ]; then
   exec setpriv --reuid=65534 --regid=65534 --clear-groups /bin/bash "$0" "$@"
 fi
 mkdir -p /run/lodos/pulse
-rm -f /run/lodos/pulse/native.sock /run/lodos/pulse/sink.fifo
+rm -f /run/lodos/pulse/native.sock /run/lodos/pulse/sink.fifo /run/lodos/pulse/mic.fifo
 # In the app a thread reads the FIFO. A separate relay runs only when it is named (PC tests).
 if [ -n "${LODOS_AUDIO_RELAY:-}" ]; then
   (

@@ -107,16 +107,19 @@ Kısmen. Android'in korumalı alanı uygulamalara gerçek Linux ad alanları vey
 
 ### Linux masaüstünde ses çalışıyor mu?
 
-Evet, ama yeni. Misafir PulseAudio sesi `lodos-audio-relay` üzerinden Android tarafına gönderir, orada **AAudio** ile çalınır. Hattın tamamı PC'de doğrulandı (`scripts/pc-session-services-test.sh`); masaüstü oturumuyla birlikte başlayan sürümün telefonda denenmesi gerekiyor. Mikrofon, siz Ayarlar'dan açana kadar kapalıdır.
+Evet, ama yeni. Linux'un sesi uygulamaya gelir, orada **AAudio** ile çalınır. Bir Linux programı kayıt yapana kadar mikrofona dokunulmaz; o an Android izin sorar. Hayır derseniz o program sessizlik duyar, geri kalan her şey çalışır.
 
 ### Dokunmatik giriş, ekran klavyesi ve Türkçe klavye düzeni nasıl çalışıyor?
 
 - **Dokunmatik:** `DisplayActivity` ve `TouchMapper.kt`, çoklu dokunmatik olaylarını doğrudan `lodos-wl` Wayland `wl_touch` koltuğuna iletir; böylece Phosh kaydırma hareketleri doğal olarak çalışır.
 - **Ekran klavyesi:** LodOS kendi Linux klavyesini kullanır (`squeekboard`, İngilizce ve Türkçe düzen). Android klavyesiyle yazma henüz desteklenmiyor.
 
-### Linux içinden Android dosyalarıma (`/sdcard`) erişebilir miyim?
+### Android ile Linux arasında dosya nasıl taşırım?
 
-Evet, isteğe bağlı olarak. `android/app/src/main/java/org/lodos/app/storage/StorageAccess.kt` mantığına göre paylaşımlı depolama erişimi **kullanıcı onayına bağlıdır**: Android 11+ üzerinde tüm dosya erişimi (`MANAGE_EXTERNAL_STORAGE`) veya Android 10'da depolama izni verirseniz LodOS Android depolamasını Linux misafirine bağlar. İzin vermezseniz Linux ortamı yalnızca uygulamanın özel veri klasöründe yalıtılmış kalır.
+LodOS'un depolama izni yoktur, telefonunuzdaki dosyaları göremez. İstediğinizi siz verirsiniz:
+
+- **Android → Linux:** herhangi bir uygulamada *Paylaş → LodOS* seçin; dosyalar `İndirilenler` klasörüne gelir.
+- **İki yönlü:** Android'in Dosyalar uygulamasında *LodOS* ayrı bir yer olarak görünür ve Linux ev klasörünüzü gösterir; oraya dosya ya da klasör kopyalayabilirsiniz. Gizli dosyalar gösterilmez.
 
 ### Tam masaüstünü açmadan yalnızca Linux terminali kullanabilir miyim?
 
@@ -130,14 +133,22 @@ Evet. `android/app/src/main/AndroidManifest.xml` ayrı bir **Linux Terminal** ba
 
 - **Verileriniz nerede:** Linux sisteminiz Android'in özel uygulama depolamasında tutulur (`android:allowBackup="false"`). LodOS'ta analiz veya telemetri yoktur, LodOS hesabı da yoktur.
 - **Steam girişi isteğe bağlıdır:** kullanırsanız giriş bilgileriniz Steam'e gider, oturum anahtarı uygulamanın özel depolamasında tutulur.
-- **Sizi korumayan şeyler:** Linux içinde `sudo` şifre istemez ve Flatpak uygulamaları sandbox içinde değildir. Tek gerçek sınır Android'in uygulama yalıtımıdır: çalıştırdığınız her Linux programı LodOS içindeki her şeyi (Steam anahtarı dahil) ve izin verdiyseniz telefon depolamanızı okuyup değiştirebilir. Yalnızca güvendiğiniz yazılımları kurun.
-- **`android/app/src/main/AndroidManifest.xml` içinde tanımlı izinler:**
-  - `INTERNET` — SHA-256 ile doğrulanan Debian rootfs arşivini indirmek ve Linux uygulamalarının internete çıkmasını sağlamak için.
-  - `RECORD_AUDIO` — **isteğe bağlı**, yalnızca Ayarlar'dan mikrofonu açtığınızda sorulur.
-  - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` — başka Android uygulamalarına geçtiğinizde Linux oturumunu ve oyun indirmelerini ayakta tutmak için.
-  - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Android'in oturumu kapatmasını önlemek için isteğe bağlı pil istisnası.
-  - `MANAGE_EXTERNAL_STORAGE` (API 29'da `READ_EXTERNAL_STORAGE` ve `WRITE_EXTERNAL_STORAGE`) — **isteğe bağlı**, yalnızca misafirde `/sdcard` erişimini açarsanız kullanılır.
+- **Sizi korumayan şeyler:** Linux içinde `sudo` şifre istemez ve Flatpak uygulamaları sandbox içinde değildir. Tek gerçek sınır Android'in uygulama yalıtımıdır: çalıştırdığınız her Linux programı LodOS içindeki her şeyi (Steam anahtarı dahil) okuyup değiştirebilir. Telefonunuzdaki fotoğraf ve dosyalara ulaşamaz. Yalnızca güvendiğiniz yazılımları kurun.
+- **APK'daki bütün izinler (kütüphanelerden gelenler dahil):**
+  - `INTERNET` — Linux sistemini ve oyunları indirir, Linux programlarına internet verir.
+  - `ACCESS_NETWORK_STATE` — Steam ve Wine kodu bağlanmadan önce ağ olup olmadığına bakar.
+  - `FOREGROUND_SERVICE` — başka uygulama öndeyken masaüstünü ve indirmeleri ayakta tutar.
+  - `POST_NOTIFICATIONS` — oturumu, indirme yüzdesini ve Android masaüstünü kapatmadan önceki uyarıyı gösterir; isteğe bağlı.
+  - `RECORD_AUDIO` — yalnızca bir Linux programı ilk kez kayıt yapınca sorulur; isteğe bağlı.
+  - `org.lodos.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` — Google'ın androidx kütüphanesi ekler; LodOS'un kendisine aittir, hiçbir şeye erişim vermez, eski Android'lerde başka uygulamaların iç mesaj göndermesini engeller.
+  - Depolama ve pil izni yoktur.
 - **Hata raporu anonimleştirme:** Uygulamadan hata raporu zip'i dışa aktardığınızda `android/app/src/main/java/org/lodos/app/bugreport/Redactor.kt` e-posta adreslerini, `/sdcard` yollarını, cihaz seri numaralarını ve yerel olmayan IPv4 adreslerini otomatik olarak maskeler.
+
+### LodOS neden eski bir Android sürümünü hedefliyor (`targetSdk 28`)?
+
+Android 10'dan beri, daha yeni bir sürümü hedefleyen uygulama kendi veri klasöründeki programları çalıştıramaz. Linux sisteminin tamamı oradadır: kabuk, `apt` ile kurulan her şey, Flatpak uygulamaları ve Wine. `targetSdk 28` ile Android eski kuralı uygular. Bu bilinen bir ödündür; Winlator da aynısını yapar.
+
+Size bedeli: LodOS Play Store'da yayınlanamaz, Android ya da Play Protect uygulamanın eski bir sürüm için yapıldığı uyarısını gösterebilir, gelecekteki bir Android bu tür uygulamaları kurmayabilir. Android'in uygulama yalıtımı kalkmaz. Hedefin yükseltilmesi ayrı bir iş olarak planlandı.
 
 ### LodOS hangi lisansı kullanıyor ve APK'da hangi GPU sürücüleri var?
 

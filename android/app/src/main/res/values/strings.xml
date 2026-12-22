@@ -27,19 +27,6 @@
     <string name="setup_btn_start">Start LodOS</string>
     <string name="setup_btn_native_info">Device info</string>
     <string name="setup_btn_report">Report a problem</string>
-    <string name="onboarding_title">Keep LodOS running</string>
-    <string name="onboarding_intro">Android may stop background Linux processes or the LodOS session. Review these device settings for a more reliable session.</string>
-    <string name="onboarding_all_clear">No extra background restrictions were detected.</string>
-    <string name="onboarding_phantom_title">Android child-process restrictions</string>
-    <string name="onboarding_phantom_title_modern">Child process restrictions (Android 14+)</string>
-    <string name="onboarding_phantom_detail">Android 12 and newer limit background child processes. On Android 14+, open Developer options and enable “Disable child process restrictions” if available. This can increase battery and memory use.</string>
-    <string name="onboarding_phantom_disabled_detail">Android\'s background limit looks switched off. If Linux is still stopped, review Developer options.</string>
-    <string name="onboarding_battery_title">Battery optimization is active</string>
-    <string name="onboarding_battery_detail">Allow LodOS to ignore battery optimization so Android is less likely to stop its foreground session. You can change this later in system settings.</string>
-    <string name="onboarding_oem_title">Xiaomi / POCO / Redmi background settings</string>
-    <string name="onboarding_oem_detail">In Security or Battery settings, enable Autostart for LodOS and set its battery use to “No restrictions” when available. Names vary by MIUI / HyperOS version.</string>
-    <string name="onboarding_open_settings">Open relevant settings</string>
-    <string name="onboarding_advanced_tip">You can also switch it off from a computer: adb shell settings put global settings_enable_monitor_phantom_procs 0. This setting affects the whole phone; use it only if you know the effects.</string>
     <string name="onboarding_done">Done</string>
     <string name="onboarding_open_guide">Background reliability guide</string>
     <string name="gpu_import_button">Load another graphics driver</string>
@@ -182,12 +169,12 @@
     <string name="wizard_info_games_desc">Windows games run right on the phone; the first game downloads some extra files.</string>
     <string name="wizard_info_data_title">Your data stays on the phone</string>
     <string name="wizard_info_data_desc">Nothing is uploaded unless you choose to send a report.</string>
-    <string name="wizard_perm_title">Permissions and battery</string>
+    <string name="wizard_perm_title">Permissions</string>
     <string name="wizard_perm_notifications">Allow notifications</string>
     <string name="wizard_perm_notif_title">Notifications</string>
     <string name="wizard_perm_notif_desc">Shows download and session status. Optional.</string>
-    <string name="wizard_perm_storage_title">Storage</string>
-    <string name="wizard_perm_storage_desc">Only folders you pick are shared with Linux apps. Requested when you use that feature.</string>
+    <string name="wizard_perm_storage_title">Files</string>
+    <string name="wizard_perm_storage_desc">LodOS asks for no storage permission. Your Linux files appear in Android\'s Files app; send files here with Share → LodOS.</string>
     <string name="wizard_privacy_title">Privacy and feedback</string>
     <string name="wizard_rerun_title">Setup wizard</string>
     <string name="wizard_rerun_desc">Run the first-run steps again.</string>
@@ -222,9 +209,9 @@
     <string name="settings_about_desc">Version, licenses and project links.</string>
     <string name="settings_about_links">Project page and licenses</string>
     <string name="wizard_welcome_body">Rootless Linux and games on Android. LodOS runs a full Linux desktop and Windows games without root, on your phone.</string>
-    <string name="settings_microphone_switch">Enable microphone</string>
+    <string name="settings_microphone_switch">Apps may ask for the microphone</string>
     <string name="settings_microphone_title">Microphone</string>
-    <string name="settings_microphone_desc">Linux applications open the microphone only while they use it.</string>
+    <string name="settings_microphone_desc">Android asks for permission when a Linux app records for the first time. If you say no, everything else keeps working.</string>
     <string name="settings_about_licenses">Open-source components (license):
 GameNative (GPL-3.0-or-later), Winlator (LGPL-2.1), Box64 (MIT), Wine (LGPL-2.1+), DXVK (zlib), Mesa (MIT), JavaSteam (MIT), MangoHud (MIT), Debian (various, DFSG).
 LodOS is GPL-3.0-or-later. Source code: https://github.com/ApoBen/LodOS</string>
@@ -267,7 +254,6 @@ LodOS is GPL-3.0-or-later. Source code: https://github.com/ApoBen/LodOS</string>
     <string name="session_start">Start Linux</string>
     <string name="session_stop">Stop Linux</string>
     <string name="session_channel">Linux session</string>
-    <string name="setup_allow_storage">Allow phone storage</string>
     <string name="setup_error_generic">The installation could not be completed. Check the internet connection and free space, then try again.</string>
     <string name="bug_report_collecting">Preparing the report…</string>
     <string name="bug_report_ready">Report ready</string>
@@ -305,4 +291,15 @@ LodOS is GPL-3.0-or-later. Source code: https://github.com/ApoBen/LodOS</string>
     <string name="limit_warning_title">Opening another app may close the desktop</string>
     <string name="limit_warning">%1$d programs are running, Android\'s limit is %2$d. Close apps you do not use. Tap to remove the limit.</string>
     <string name="wizard_step_limit">Step 5 of 6 · Program limit</string>
+    <string name="files_root_summary">Your Linux files</string>
+    <string name="share_title">Send to LodOS</string>
+    <string name="share_running">Copying… %1$d MB</string>
+    <string name="share_done">Saved in the İndirilenler (Downloads) folder of LodOS:\n%1$s</string>
+    <string name="share_failed">The file could not be copied. Is there enough free space?</string>
+    <string name="share_nothing">This share contains no file.</string>
+    <string name="share_no_desktop">Set up LodOS first, then share again.</string>
+    <string name="share_cancel">Cancel</string>
+    <string name="background_title">Does your phone close LodOS in the background?</string>
+    <string name="background_desc">Then open the app page, choose Battery and allow use without restrictions. Not needed otherwise.</string>
+    <string name="background_open">Open the app page</string>
 </resources>

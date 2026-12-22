@@ -86,7 +86,7 @@ The Android app (`android/app/build.gradle.kts`, `android/app/src/main/AndroidMa
   - Android 12+ (`sdkInt >= 31`) phantom process killer warning (`ACTION_APPLICATION_DEVELOPMENT_SETTINGS` / developer options).
   - Battery optimization exemption check (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`).
   - OEM background limit checks (e.g. Xiaomi/POCO/Redmi autostart).
-- `android/app/src/main/java/org/lodos/app/storage/StorageAccess.kt` handles optional `/sdcard` bind eligibility (`MANAGE_EXTERNAL_STORAGE` on SDK >= 30, `READ`/`WRITE_EXTERNAL_STORAGE` on SDK < 30).
+- `android/app/src/main/java/org/lodos/app/storage/`: `HomeDocumentsProvider.kt` shows the Linux home folder in Android's Files app, `ShareActivity.kt` receives "Share → LodOS". The app has no storage permission.
 - `TerminalActivity` (`android/app/src/main/java/org/lodos/app/terminal/TerminalActivity.kt`, exported launcher entry `"Linux Terminal"`) provides a standalone shell using Termux's `terminal-view` and `terminal-emulator` AARs (`TerminalLaunchSpec.kt`), checking `<filesDir>/rootfs/etc/debian_version`.
 - `ProbeActivity` (`android/app/src/main/java/org/lodos/app/ProbeActivity.kt`) and `BlackActivity` (`android/app/src/main/java/org/lodos/app/BlackActivity.kt`) are exported diagnostic/test activities; `ProbeActivity` invokes `probeDmaHeapNative()` in `android/app/src/main/cpp/lodos_native.c` to test `/dev/dma_heap/system` open + `DMA_HEAP_IOCTL_ALLOC`.
 
@@ -117,7 +117,7 @@ The Android app (`android/app/build.gradle.kts`, `android/app/src/main/AndroidMa
 - `scripts/build-proot.sh` cross-compiles Termux's `proot` + static `talloc` for Android API 29 (`libproot.so`, `libproot-loader.so`).
 - `android/app/src/main/java/org/lodos/app/guest/GuestLaunch.kt` constructs the host-side `PROOT_LOADER` / `PROOT_TMP_DIR` env and sanitized `/usr/bin/env -i` guest argv:
   - Runs `libproot.so -0 -r <filesDir>/rootfs --link2symlink --sysvipc --kill-on-exit`.
-  - Binds `/dev`, `<shmDir>:/dev/shm`, `/proc`, `/sys`, `<filesDir>/run:/run/lodos`, optional `/sdcard` (`StorageAccess.kt`), GPU device node + driver dir, `<filesDir>/display/wayland-0:/run/lodos-host/wayland-0`, and optional `lodos-ime` binary (`/usr/local/bin/lodos-ime` via `android/app/src/main/java/org/lodos/app/session/ImeBinds.kt`).
+  - Binds `/dev`, `<shmDir>:/dev/shm`, `/proc`, `/sys`, `<filesDir>/run:/run/lodos`, GPU device node + driver dir, `<filesDir>/display/wayland-0:/run/lodos-host/wayland-0`, and optional `lodos-ime` binary (`/usr/local/bin/lodos-ime` via `android/app/src/main/java/org/lodos/app/session/ImeBinds.kt`).
   - Note: For `adb` shell-uid spikes (`scripts/phone-run.sh`), `native/unix2abstract/unix2abstract.c` rewrites `AF_UNIX` paths under `/tmp/xdg` to abstract `@` sockets because shell uid lacks SELinux permission to bind path sockets in `/data/local/tmp`. App-uid processes bind normal path sockets in `<filesDir>/run` and `<filesDir>/display`.
 
 ### Systemd-free init (`lodos-init`)

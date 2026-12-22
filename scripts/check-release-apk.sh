@@ -11,7 +11,7 @@ list=$(unzip -Z1 "$apk")
 missing=0
 need() { grep -qx "$1" <<<"$list" || { echo "MISSING $1  ($2)"; missing=1; }; }
 for l in proot proot_loader tawcroot lodos_wl lodos_wl_bin lodos_rootfs lodos_init lodos_systemctl lodos_elogind_shim \
-         lodos_audio lodos_audio_relay shmfill evshim gndownload termux; do
+         lodos_audio_jni shmfill evshim gndownload termux; do
   need "lib/arm64-v8a/lib$l.so" "scripts/stage-jnilibs.sh or Gradle"
 done
 need lib/arm64-v8a/libvulkan_freedreno.so "Turnip: scripts/build-turnip-android.sh"

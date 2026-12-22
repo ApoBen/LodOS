@@ -10,14 +10,13 @@ import android.os.Bundle
 import dagger.hilt.android.HiltAndroidApp
 import java.io.File
 import org.lodos.app.session.ClipboardBridge
-import org.lodos.app.session.JvmProcessRunner
-import org.lodos.app.session.MicBridge
 import org.lodos.steam.SteamLib
 
 @HiltAndroidApp
 class LodosApp : Application() {
-    private val mic by lazy { MicBridge(JvmProcessRunner(), File(filesDir, "logs"), File(filesDir, "run"), applicationInfo.nativeLibraryDir) }
     private var resumedActivities = 0
+    private var front: android.app.Activity? = null
+    private var recording = false
     private var micAskedThisRun = false
 
     override fun onCreate() {
@@ -33,14 +32,17 @@ class LodosApp : Application() {
                 ClipboardBridge.sync(a, rootfs)
                 resumedActivities++
                 org.lodos.app.setup.GameFiles.resumeIfWanted(a)
-                micForeground(a)
+                front = a
+                updateMicrophone()
             }
             override fun onActivityCreated(a: android.app.Activity, b: Bundle?) {}
             override fun onActivityStarted(a: android.app.Activity) {}
             // Mic is muted once no LodOS activity is in front; counting avoids flapping on A->B transitions.
             override fun onActivityPaused(a: android.app.Activity) {
                 resumedActivities--
-                if (resumedActivities == 0) { mic.stop(); ClipboardBridge.fetchFromLinux(this@LodosApp, rootfs) }
+                if (front === a) front = null
+                updateMicrophone()
+                if (resumedActivities == 0) { ClipboardBridge.fetchFromLinux(this@LodosApp, rootfs) }
             }
             override fun onActivityStopped(a: android.app.Activity) {}
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: Bundle) {}
@@ -48,13 +50,18 @@ class LodosApp : Application() {
         })
     }
 
-    /** Mic runs only in the foreground, only when the setting is ON, and only with RECORD_AUDIO granted; asks once per process. */
-    private fun micForeground(a: android.app.Activity) {
-        val micEnabled = org.lodos.app.settings.LodosSettingsStore(this).read().microphoneEnabled
-        if (!micEnabled) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            mic.start()
-        } else if (!micAskedThisRun) {
+    /** Called with every session start; the threads start once. */
+    fun startMicrophone() = org.lodos.app.session.Microphone.start(File(filesDir, "run/pulse/mic.fifo")) { on ->
+        android.os.Handler(mainLooper).post { recording = on; updateMicrophone() }
+    }
+
+    /** Asks only while a Linux program records, once per app run; a "no" means silence for that program. */
+    private fun updateMicrophone() {
+        val a = front
+        val enabled = org.lodos.app.settings.LodosSettingsStore(this).read().microphoneEnabled
+        val granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        org.lodos.app.session.Microphone.setAllowed(enabled && granted && a != null)
+        if (recording && enabled && !granted && a != null && !micAskedThisRun) {
             micAskedThisRun = true
             a.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 0x4d1c)
         }

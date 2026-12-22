@@ -51,6 +51,10 @@ LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb
 
 - Bazı Windows oyunlarının ara videoları oynamayabilir: gereken video çözücüler lisans nedeniyle pakete konmadı.
 
+## Neden targetSdk 28?
+
+Bilerek. Android 10'dan beri, daha yeni sürümü hedefleyen uygulamalar kendi veri klasöründeki programları çalıştıramaz. Linux sisteminin tamamı, `apt` ve Wine ise orada durur. Bedeli: LodOS Play Store'da yer alamaz ve Android, uygulamanın eski bir sürüm için yapıldığını söyleyebilir. [Ayrıntı](docs/FAQ.tr.md#lodos-neden-eski-bir-android-sürümünü-hedefliyor-targetsdk-28).
+
 ## Mimari
 
 Ayrıntılı teknik mimari belgesi: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

@@ -27,13 +27,15 @@ done
 LODOS_AUDIO_SOCK=$W/run/audio.sock LODOS_AUDIO_BACKEND=wav LODOS_AUDIO_WAV=$W/out.wav LODOS_AUDIO_WAV_TRIM=1 \
   native/lodos-audio/target/release/lodos-audio 2>"$W/audio.log" &
 HOST_AUDIO=$!
+LODOS_AUDIO_MODE=mic LODOS_AUDIO_ALLOW=1 LODOS_AUDIO_FIFO=$W/run/pulse/mic.fifo native/lodos-audio/target/release/lodos-audio 2>"$W/mic.log" &
+HOST_MIC=$!
 GUEST=
 cleanup() {
   # tawcroot does not kill its guest tree: signal exactly the processes that carry this run's marker.
   for e in /proc/[0-9]*/environ; do
     if grep -qzxF "LODOS_SST=$W" "$e" 2>/dev/null; then p=${e#/proc/}; kill -9 "${p%/environ}" 2>/dev/null || true; fi
   done
-  kill "$HOST_AUDIO" 2>/dev/null || true
+  kill "$HOST_AUDIO" "$HOST_MIC" 2>/dev/null || true
   rm -rf "$W"
 }
 trap cleanup EXIT
@@ -67,6 +69,11 @@ r=$(printf s3cret | timeout 10 secret-tool store --label=t app sst 2>&1; timeout
 for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/pulse/native.sock" ] && break; sleep .1; done
 sox -q -n -r 48000 -c 2 -b 16 t.wav synth 2 sine 440 vol 0.5
 r=$(timeout 15 paplay t.wav 2>&1) && ok paplay || bad paplay "$r"
+grep -q recording=true /tmp/lodos-sst-run/mic.log && bad mic-idle "opened before anyone recorded" || ok mic-idle
+timeout 3 parec --raw --format=s16le --rate=48000 --channels=1 >rec.raw 2>/dev/null
+r=$(python3 -I -c 'import array,sys; a=array.array("h",open("rec.raw","rb").read()); print(len(a), max(a or [0]))')
+set -- $r; [ "$1" -gt 90000 ] && [ "$1" -lt 160000 ] && [ "$2" -gt 7000 ] && ok mic-record "samples=$1 peak=$2" || bad mic-record "samples=$1 peak=$2"
+sleep 2; [ "$(grep -c '\[mic\] close' /tmp/lodos-sst-run/mic.log)" = 1 ] && ok mic-closed || bad mic-closed "$(tr '\n' ' ' </tmp/lodos-sst-run/mic.log)"
 LODOS_SERVICES_LOG=$HOME/again.log /bin/bash /tmp/lodos-sst/lodos-session-services; sleep 1
 grep -qE '^start (audio|autostart-a)$' again.log && bad single-instance "$(tr '\n' ' ' <again.log)" || ok single-instance
 [ "$(cat auto 2>/dev/null)" = "100%" ] && [ ! -e hidden ] && ok autostart || bad autostart "$(cat auto 2>&1)"
@@ -82,7 +89,7 @@ env -i LODOS_SST="$W" LODOS_SST_VERBOSE="${LODOS_SST_VERBOSE:-}" HOME=/tmp/lodos
   LODOS_AUDIO_START=/tmp/lodos-sst/audio-start.sh LODOS_PULSE_CONFIG=/tmp/lodos-sst/pulse-lodos.pa \
   LODOS_SERVICES_LOG=/tmp/lodos-sst-home/services.log \
   "$TAWC" -i 1000:1000 -r "$RFS" -b /dev:/dev -b "$W/shm:/dev/shm" -b /proc:/proc -b /sys:/sys -b "$W/run:/run/lodos" \
-  -b "$W/services:/usr/share/dbus-1/services" -b "$W/share:/tmp/lodos-sst" -b "$W/home:/tmp/lodos-sst-home" -b "$ROOT/build/audio-relay/x86_64:/tmp/lodos-sst-relay" \
+  -b "$W:/tmp/lodos-sst-run" -b "$W/services:/usr/share/dbus-1/services" -b "$W/share:/tmp/lodos-sst" -b "$W/home:/tmp/lodos-sst-home" -b "$ROOT/build/audio-relay/x86_64:/tmp/lodos-sst-relay" \
   -- /bin/bash /tmp/lodos-sst/check.sh >"$W/guest.log" 2>&1 &
 GUEST=$!
 for _ in $(seq 100); do grep -q '^guest-done' "$W/guest.log" 2>/dev/null && break; kill -0 "$GUEST" 2>/dev/null || break; sleep .5; done

@@ -12,7 +12,6 @@ bash scripts/build-rs.sh native/lodos-rootfs --features jni
 bash scripts/build-rs.sh native/lodos-wl
 bash scripts/build-rs.sh native/lodos-audio --features android
 bash scripts/build-rs.sh android/winlator/src/main/cpp/gn-download/rust
-bash scripts/build-audio-relay.sh
 bash scripts/build-lodos-ime.sh aarch64
 bash scripts/build-init.sh aarch64
 ARCH=aarch64 bash scripts/build-tawcroot.sh >/dev/null
@@ -28,9 +27,7 @@ declare -A M=(
   [build/lodos-wl/arm64/shm_fill]=libshmfill.so
   [build/rs/arm64/liblodos_rootfs.so]=liblodos_rootfs.so
   [build/rs/arm64/libgndownload.so]=libgndownload.so
-  [build/rs/arm64/lodos-audio]=liblodos_audio.so
   [build/rs/arm64/liblodos_audio.so]=liblodos_audio_jni.so
-  [build/audio-relay/aarch64/lodos-audio-relay]=liblodos_audio_relay.so
   [build/lodos-ime/aarch64/lodos-ime]=liblodos_ime.so
   [build/init/aarch64/lodos-init]=liblodos_init.so
   [build/init/aarch64/systemctl]=liblodos_systemctl.so

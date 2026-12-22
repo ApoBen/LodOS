@@ -8,6 +8,9 @@ fn env_or<T: std::str::FromStr>(k: &str, d: T) -> T {
 }
 
 fn main() {
+    if std::env::var("LODOS_AUDIO_MODE").as_deref() == Ok("mic") {
+        return run_mic();
+    }
     // env: LODOS_AUDIO_SOCK (required), LODOS_AUDIO_RATE=48000, LODOS_AUDIO_CH=2,
     //      LODOS_AUDIO_BACKEND=wav|aaudio, LODOS_AUDIO_WAV=out.wav, LODOS_AUDIO_WAV_TRIM=1,
     //      LODOS_AUDIO_MAX_CLIENTS (default: unlimited)
@@ -34,10 +37,6 @@ fn main() {
             std::process::exit(2);
         }
     };
-    if std::env::var("LODOS_AUDIO_MODE").as_deref() == Ok("capture") {
-        run_capture(&sock, rate, ch);
-        return;
-    }
     let srv = Server::bind(&sock, rate, ch).unwrap_or_else(|e| {
         eprintln!("lodos-audio: bind {}: {e}", sock.display());
         std::process::exit(1);
@@ -49,24 +48,24 @@ fn main() {
     }
 }
 
-/// Microphone mode (LODOS_AUDIO_MODE=capture): AAudio input -> clients connected to LODOS_AUDIO_SOCK.
-#[cfg(feature = "android")]
-fn run_capture(sock: &std::path::Path, rate: u32, ch: u16) {
-    let listener = std::os::unix::net::UnixListener::bind(sock).unwrap_or_else(|e| {
-        eprintln!("lodos-audio: bind {}: {e}", sock.display());
-        std::process::exit(1);
-    });
-    let mut src = lodos_audio::aaudio::AAudioInput::default();
-    if let Err(e) = lodos_audio::capture::run(&listener, &mut src, rate, ch, None) {
-        eprintln!("lodos-audio: capture: {e}");
-        std::process::exit(1);
+/// Test mode (LODOS_AUDIO_MODE=mic): a tone as microphone for LODOS_AUDIO_FIFO; LODOS_AUDIO_ALLOW=1 = permission given.
+fn run_mic() {
+    struct Tone(u32);
+    impl lodos_audio::capture::Source for Tone {
+        fn open(&mut self, _: u32, _: u16) -> std::io::Result<()> { eprintln!("[mic] open"); Ok(()) }
+        fn read(&mut self, out: &mut [i16]) -> std::io::Result<usize> {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            for s in out.iter_mut() { *s = (8000.0 * (self.0 as f32 * 0.0576).sin()) as i16; self.0 += 1; }
+            Ok(out.len())
+        }
+        fn close(&mut self) -> std::io::Result<()> { eprintln!("[mic] close"); Ok(()) }
     }
-}
-
-#[cfg(not(feature = "android"))]
-fn run_capture(_sock: &std::path::Path, _rate: u32, _ch: u16) {
-    eprintln!("lodos-audio: capture mode needs the android feature");
-    std::process::exit(2);
+    let fifo = std::env::var("LODOS_AUDIO_FIFO").unwrap_or_default();
+    let allowed = std::sync::atomic::AtomicBool::new(env_or("LODOS_AUDIO_ALLOW", 0u8) == 1);
+    loop {
+        let _ = lodos_audio::capture::serve(&fifo, &mut Tone(0), &allowed, &|on| eprintln!("[mic] recording={on}"));
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
 }
 
 fn default_backend() -> &'static str {

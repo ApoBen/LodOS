@@ -896,8 +896,9 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             filters.append(flt)
             dialog.set_filters(filters)
             dialog.set_default_filter(flt)
-            if Path("/sdcard").is_dir():
-                dialog.set_initial_folder(Gio.File.new_for_path("/sdcard"))
+            downloads = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+            if downloads and Path(downloads).is_dir():
+                dialog.set_initial_folder(Gio.File.new_for_path(downloads))
             dialog.open(self, None, self._on_exe_picked)
 
         def _on_exe_picked(self, dialog: Any, result: Any) -> None:

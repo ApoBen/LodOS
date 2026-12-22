@@ -103,16 +103,19 @@ Partly. Android's sandbox gives apps no real Linux namespaces or kernel privileg
 
 ### Does audio work inside the Linux desktop?
 
-Yes, but it is new. Guest PulseAudio streams through `lodos-audio-relay` to the Android side, which plays it with **AAudio**; the whole path is verified on a PC (`scripts/pc-session-services-test.sh`), and the version that starts with the desktop session still needs a check on a phone. The microphone is off until you enable it in Settings.
+Yes, but it is new. Guest PulseAudio streams into the app, which plays it with **AAudio**. The microphone is not touched until a Linux program records; Android then asks for permission. If you say no, that program hears silence and everything else keeps working.
 
 ### How do touch input, on-screen keyboards, and Turkish or other layouts work?
 
 - **Touch:** `DisplayActivity` and `TouchMapper.kt` forward multi-touch events directly into `lodos-wl`'s Wayland `wl_touch` seat, so Phosh swipe gestures work natively.
 - **On-screen keyboard:** LodOS uses its own Linux keyboard (`squeekboard`, English and Turkish layouts). Typing with the Android keyboard is not supported yet.
 
-### Can I access my Android files (`/sdcard`) from Linux?
+### How do I move files between Android and Linux?
 
-Yes, optionally. In `android/app/src/main/java/org/lodos/app/storage/StorageAccess.kt`, shared storage access is **opt-in**: if you grant all-files access (`MANAGE_EXTERNAL_STORAGE` on Android 11+, or legacy storage permissions on Android 10), LodOS binds your Android shared storage into the Linux guest. If you do not grant it, the Linux guest stays isolated inside the app's private data directory.
+LodOS has no storage permission and cannot see your phone's files. You hand over what you want:
+
+- **Android → Linux:** choose *Share → LodOS* in any app; the files land in the `İndirilenler` (Downloads) folder.
+- **Both ways:** in Android's Files app, *LodOS* appears as a place of its own with your Linux home folder; copy files or whole folders there. Hidden files are not shown.
 
 ### Can I open just a Linux terminal without starting the full desktop?
 
@@ -126,14 +129,22 @@ Yes. `android/app/src/main/AndroidManifest.xml` exposes a dedicated **Linux Term
 
 - **Where your data is:** Your Linux system lives inside Android's private app storage (`android:allowBackup="false"`). LodOS has no analytics or telemetry and no LodOS account.
 - **Steam sign-in is optional:** if you use it, your sign-in goes to Steam, and the login token is kept in the app's private storage.
-- **What does not protect you:** inside Linux, `sudo` needs no password and Flatpak apps are not sandboxed. The only real boundary is Android's app sandbox: any Linux program you run can read and change everything in LodOS, including the Steam token, and your phone storage if you granted access. Install only software you trust.
-- **Permissions declared in `android/app/src/main/AndroidManifest.xml`:**
-  - `INTERNET` — downloading the Debian rootfs (verified by SHA-256) and letting your Linux apps use the network.
-  - `RECORD_AUDIO` — **optional**, asked only when you enable the microphone in Settings.
-  - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `FOREGROUND_SERVICE_DATA_SYNC` / `POST_NOTIFICATIONS` — keeping the Linux session and game downloads alive while you switch Android apps.
-  - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — optional prompt to prevent Android from killing the session.
-  - `MANAGE_EXTERNAL_STORAGE` (or `READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE` on API 29) — **optional**, only used if you enable `/sdcard` access in the guest.
+- **What does not protect you:** inside Linux, `sudo` needs no password and Flatpak apps are not sandboxed. The only real boundary is Android's app sandbox: any Linux program you run can read and change everything in LodOS, including the Steam token. It cannot reach your phone's photos and files. Install only software you trust.
+- **All permissions in the APK, including those from libraries:**
+  - `INTERNET` — downloads the Linux system and games, and gives Linux programs the network.
+  - `ACCESS_NETWORK_STATE` — the Steam and Wine code checks whether there is a network before it connects.
+  - `FOREGROUND_SERVICE` — keeps the desktop and downloads running while another app is in front.
+  - `POST_NOTIFICATIONS` — shows the session, download progress and the warning before Android closes the desktop; optional.
+  - `RECORD_AUDIO` — asked only when a Linux program records for the first time; optional.
+  - `org.lodos.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` — added by Google's androidx library; it belongs to LodOS itself, gives access to nothing, and keeps other apps from sending it internal messages on older Android versions.
+  - There is no storage and no battery permission.
 - **Bug report redaction:** When you export a bug report zip from the app, `android/app/src/main/java/org/lodos/app/bugreport/Redactor.kt` automatically strips email addresses, `/sdcard` paths, device serial numbers, and non-loopback IPv4 addresses.
+
+### Why does LodOS target an old Android version (`targetSdk 28`)?
+
+Since Android 10, an app that targets a newer version may not run programs from its own data folder. The whole Linux system lives there: the shell, everything `apt` installs, Flatpak apps and Wine. With `targetSdk 28` Android keeps the older rule. It is a known trade-off; Winlator does the same.
+
+What it costs you: LodOS cannot be published on the Play Store, Android or Play Protect may warn that the app was built for an older version, and a future Android may refuse to install such apps. It does not remove Android's app sandbox. Raising the target is planned as separate work.
 
 ### What license does LodOS use, and which GPU drivers are in the APK?
 

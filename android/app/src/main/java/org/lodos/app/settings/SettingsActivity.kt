@@ -153,6 +153,15 @@ class SettingsActivity : Activity() {
         parent.addView(SettingsCards.card(this, android.R.drawable.ic_lock_idle_lock, getString(R.string.settings_microphone_title), getString(R.string.settings_microphone_desc), micSwitch))
         micSwitch.setOnCheckedChangeListener { _, on -> store.write(store.read().copy(microphoneEnabled = on)) }
 
+        // Only for people whose phone closes LodOS; the setup does not ask for it.
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_lock_power_off, getString(R.string.background_title), getString(R.string.background_desc),
+            android.widget.Button(this).apply {
+                setText(R.string.background_open)
+                setOnClickListener {
+                    startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+                }
+            }))
+
         val flatpak = Switch(this).apply { isChecked = cur.flatpakEnabled; text = getString(R.string.settings_flatpak_switch) }
         flatpak.setOnCheckedChangeListener { _, on ->
             if (!on) { store.write(store.read().copy(flatpakEnabled = false)); org.lodos.app.session.GuestSessionService.setStoreWanted(this, false); return@setOnCheckedChangeListener }

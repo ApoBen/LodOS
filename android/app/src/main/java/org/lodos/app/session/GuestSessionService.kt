@@ -15,7 +15,6 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Process
-import android.os.Environment
 import android.system.Os
 import android.util.Log
 import java.io.File
@@ -39,7 +38,6 @@ import org.lodos.app.setup.InstallProgress
 import org.lodos.app.setup.InstallProgressStore
 import org.lodos.app.setup.InstallStage
 import org.lodos.app.setup.StageStatus
-import org.lodos.app.storage.StorageAccess
 import org.lodos.app.game.AndroidThermalSource
 import org.lodos.app.game.FpsAutoController
 import org.lodos.app.game.ThermalFpsGovernor
@@ -60,7 +58,6 @@ class GuestSessionService : Service() {
         private const val STORE_NOTIF_ID = 0x10D1
         private const val LIMIT_NOTIF_ID = 4311
         private const val LIMIT_CHANNEL = "limit"
-        private const val EXTRA_SDCARD_GRANTED = "sdcard_granted"
         private const val EXTRA_DISPLAY_HOST_STARTED = "display_host_started"
         private const val EXTRA_DEBUG_AUDIO = "debug_audio_test"
         private const val EXTRA_DEBUG_EXTERNAL_DISPLAY = "debug_external_display"
@@ -245,17 +242,14 @@ for n in $(seq 100); do [ -S /tmp/.X11-unix/X7 ] && break; sleep 0.1; done
 exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-shell --nested --wayland --no-x11 --wayland-display=gs-0 >/tmp/lodos-gnome-shell.log 2>&1
 """
 
-        fun start(ctx: Context, sdcardGranted: Boolean = false) {
+        fun start(ctx: Context) {
             val i = Intent(ctx, GuestSessionService::class.java).setAction(ACTION_START)
-                .putExtra(EXTRA_SDCARD_GRANTED, sdcardGranted)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 
         /** Start a desktop session when DisplayActivity is already the visible host. */
         fun startForDisplay(ctx: Context) {
-            // sdcard flag: buildPlan still binds /sdcard only when the storage permission is really held
             val i = Intent(ctx, GuestSessionService::class.java).setAction(ACTION_START)
-                .putExtra(EXTRA_SDCARD_GRANTED, true)
                 .putExtra(EXTRA_DISPLAY_HOST_STARTED, true)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
@@ -474,17 +468,12 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         return null
     }
     private val guestPathsProvider: () -> org.lodos.app.guest.GuestPaths = {
-        val sdcard = StorageAccess.sdcardPathOrNull(
-            if (hasExternalStorageAccess()) StorageAccess.State.GRANTED else StorageAccess.State.NONE,
-            Environment.getExternalStorageDirectory().absolutePath,
-        )
         org.lodos.app.guest.GuestPaths(
             nativeLibDir = applicationInfo.nativeLibraryDir,
             filesDir = filesDir.absolutePath,
             rootfsDir = File(filesDir, "rootfs").absolutePath,
             runDir = File(filesDir, "run").apply { mkdirs() }.absolutePath,
             tmpDir = File(cacheDir, "proot-tmp").apply { mkdirs() }.absolutePath,
-            sdcard = sdcard,
             shmDir = File(filesDir, "shm").apply { mkdirs() }.absolutePath,
         )
     }
@@ -570,7 +559,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     if (controller.state is SessionState.Running) {
                         Log.w(TAG, "DISPLAY_STALL: black display on a running session; restarting session")
                         controller.stop()
-                        runDesktop(sdcardGranted = true, debugExternalDisplay = false, displayHostStarted = true)
+                        runDesktop(debugExternalDisplay = false, displayHostStarted = true)
                     }
                 }
             }
@@ -586,7 +575,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     if (controller.state is SessionState.Running && !live) {
                         Log.w(TAG, "compositor dead in running session; restarting session")
                         controller.stop()
-                        runDesktop(sdcardGranted = true, debugExternalDisplay = false, displayHostStarted = true)
+                        runDesktop(debugExternalDisplay = false, displayHostStarted = true)
                     }
                 }
             }
@@ -599,7 +588,6 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 provisionStopped = false
                 worker.execute {
                     if (debugAudioTest) runAudioTest() else runDesktop(
-                        intent?.getBooleanExtra(EXTRA_SDCARD_GRANTED, false) == true,
                         debugExternalDisplay,
                         intent?.getBooleanExtra(EXTRA_DISPLAY_HOST_STARTED, false) == true,
                     )
@@ -624,16 +612,12 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         Thread({ GuestTree(p).stopAll(5000) }, "provision-stop").start()
     }
 
-    fun buildSpec(sdcardGranted: Boolean = false): GuestSpec {
-        return (buildPlan(sdcardGranted).steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
+    fun buildSpec(): GuestSpec {
+        return (buildPlan().steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
     }
 
-    private fun buildPlan(sdcardGranted: Boolean): DesktopLaunchPlan {
+    private fun buildPlan(): DesktopLaunchPlan {
         val tmp = File(cacheDir, "proot-tmp").apply { mkdirs() }
-        val sdcard = StorageAccess.sdcardPathOrNull(
-                if (sdcardGranted && hasExternalStorageAccess()) StorageAccess.State.GRANTED else StorageAccess.State.NONE,
-                Environment.getExternalStorageDirectory().absolutePath,
-            )
         val settings = LodosSettingsStore(this).read()
         val tier = LiteMode.classify(AndroidDeviceSpec.read(this))
         val lite = SettingsEnv.liteProfile(settings, tier)
@@ -650,7 +634,6 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             lite = lite,
             fgPreset = settings.fgPreset,
             fgSharpness = settings.fgSharpness,
-            sdcardGrant = sdcard,
             tmpDir = tmp.absolutePath,
             deviceEnv = deviceEnv,
             extraBinds = imeBinds(applicationInfo.nativeLibraryDir, deviceEnv),
@@ -707,7 +690,6 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     }
 
     private fun runDesktop(
-        sdcardGranted: Boolean,
         debugExternalDisplay: Boolean = false,
         displayHostStarted: Boolean = false,
     ) {
@@ -719,7 +701,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             installBundledDriver()
             installBundledWlroots()
             installBundledMesa()
-            val plan = buildPlan(sdcardGranted)
+            val plan = buildPlan()
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
             val planText = plan.steps.joinToString("\n") { step ->
                 when (step) {
@@ -780,9 +762,9 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     linkFlatpakWaylandSocket(File(spec.paths.rootfsDir))
                     installFlatpakHelperWrapper(File(spec.paths.rootfsDir))
                     runCatching {
-                        SessionServices.install(File(spec.paths.rootfsDir), File(applicationInfo.nativeLibraryDir, "liblodos_audio_relay.so"), assets::open)
+                        SessionServices.install(File(spec.paths.rootfsDir), assets::open)
                     }.onFailure { Log.w(TAG, "session services install failed", it) }
-                    configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
+                    configureUnlockedPhosh(spec.paths.rootfsDir)
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
                         Log.w(TAG, "compositor missing in active session; restarting cleanly")
                         controller.stop()
@@ -819,6 +801,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     /** Host side of sound, game launches, sudo and flatpak. Stopping a session closes them; each start is a no-op while open. */
     private fun startBridges() {
         audioBridge.start()
+        runCatching { (application as org.lodos.app.LodosApp).startMicrophone() }.onFailure { Log.w(TAG, "microphone start failed", it) }
         runCatching { gameLaunchServer.start() }.onFailure { Log.w(TAG, "game launch bridge start failed: ${it.message}") }
         runCatching { rootExecServer.start() }.onFailure { Log.w(TAG, "root-exec bridge start failed: ${it.message}") }
         runCatching { bwrapSpawnerServer.start() }.onFailure { Log.w(TAG, "bwrap spawner start failed: ${it.message}") }
@@ -1091,7 +1074,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     }
 
     /** Android already provides the device lock screen; keep the guest shell directly usable. */
-    private fun configureUnlockedPhosh(rootfsPath: String, storage: File?) {
+    private fun configureUnlockedPhosh(rootfsPath: String) {
         val rootfs = File(rootfsPath)
         runCatching {
             org.lodos.app.guest.SystemctlShim.install(rootfs) { assets.open(org.lodos.app.guest.SystemctlShim.ASSET) }
@@ -1141,8 +1124,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             .onFailure { Log.w(TAG, "sudo shim install failed", it) }
         runCatching { installBwrapShimIntoRootfs(rootfs) }
             .onFailure { Log.w(TAG, "bwrap shim install failed", it) }
-        // T254/T347: Turkish XDG dirs in /home/lodos, linked to /sdcard when bound; Files sidebar gets "Telefon"
-        runCatching { HomeLinks.apply(File(rootfs, "home/lodos"), storage) }
+        // T254/T347: Turkish XDG dirs in /home/lodos; Android sees them through HomeDocumentsProvider
+        runCatching { HomeLinks.apply(File(rootfs, "home/lodos")); org.lodos.app.storage.HomeDocumentsProvider.rootsChanged(this) }
             .onFailure { Log.w(TAG, "home dirs setup failed", it) }
         // T500: Linux<->Android text clipboard helper (wl-clipboard in guest, autostart entry)
         runCatching { ClipboardBridge.installGuest(rootfs) }
@@ -1365,11 +1348,6 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             audioBridge.stop()
         }
     }
-
-    private fun hasExternalStorageAccess(): Boolean =
-        if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
-        else checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     private fun onState(s: SessionState) {
         Log.i(TAG, "state=$s pid=${Process.myPid()}")

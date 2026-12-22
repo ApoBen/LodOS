@@ -13,21 +13,19 @@ import org.junit.Test
 class SessionServicesTest {
     private val dir: File = Files.createTempDirectory("session-services").toFile()
     private val rootfs = File(dir, "rootfs").apply { mkdirs() }
-    private val relay = File(dir, "liblodos_audio_relay.so").apply { writeText("relay") }
     private val portal = File(rootfs, "usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service")
 
     @After fun cleanup() { dir.deleteRecursively() }
 
-    private fun install() = SessionServices.install(rootfs, relay) { "asset:$it".byteInputStream() }
+    private fun install() = SessionServices.install(rootfs) { "asset:$it".byteInputStream() }
 
-    @Test fun installsExecutableScriptsAndRelayAndCanRunAgain() {
+    @Test fun installsExecutableScriptsAndCanRunAgain() {
         repeat(2) { install() }
         val script = File(rootfs, "usr/local/bin/lodos-session-services")
         assertEquals("asset:lodos-session-services", script.readText())
         assertTrue(script.canExecute())
         assertEquals("asset:audio-start.sh", File(rootfs, "usr/share/lodos/audio-start.sh").readText())
         assertEquals("asset:pulse-lodos.pa", File(rootfs, "usr/share/lodos/pulse-lodos.pa").readText())
-        assertTrue(File(rootfs, "usr/lib/lodos/lodos-audio-relay").canExecute())
     }
 
     /** Expectation changed 2026-12-22: portals and secrets start on demand (Android's limit), no longer with the session. */
@@ -38,7 +36,7 @@ class SessionServicesTest {
             val portal = File(dir, "org.freedesktop.portal.Desktop.service")
             repeat(2) {
                 portal.writeText("[D-BUS Service]\nExec=/usr/libexec/xdg-desktop-portal\n") // the package's own file
-                SessionServices.install(root, File(root, "none")) { "x".byteInputStream() }
+                SessionServices.install(root) { "x".byteInputStream() }
                 assertTrue(portal.readText().endsWith("Exec=/bin/bash ${SessionServices.GUEST_SCRIPT} portals\n"))
                 assertTrue(File(dir, "org.freedesktop.secrets.service").readText().endsWith(" keyring\n"))
             }

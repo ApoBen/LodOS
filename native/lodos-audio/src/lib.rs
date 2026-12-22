@@ -251,9 +251,17 @@ pub mod aaudio {
 
 /// Microphone capture: pull frames from a Source and fan them out to connected socket clients.
 pub mod capture {
-    use std::io::{self, ErrorKind, Write};
-    use std::os::unix::net::{UnixListener, UnixStream};
+    //! Microphone for the guest. PulseAudio's pipe source reads run/pulse/mic.fifo only while a program records,
+    //! so a FIFO that drains is the request: no process waits for it and nothing is opened before.
+    use lodos_audio_relay::{replaced, wait};
+    use std::ffi::CString;
+    use std::io;
+    use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::{Duration, Instant};
+
+    pub const RATE: u32 = 48000;
+    const FRAMES: usize = 480; // 10 ms, mono
+    const PIPE_BYTES: libc::c_int = 4096; // 43 ms; the default of 64 KiB would delay speech by 0.7 s
 
     pub trait Source {
         fn open(&mut self, rate: u32, channels: u16) -> io::Result<()>;
@@ -262,132 +270,172 @@ pub mod capture {
         fn close(&mut self) -> io::Result<()>;
     }
 
-    /// Run until `max_frames` (None = forever). Clients that fail a non-blocking write are dropped.
-    /// shortcut: a slow client loses data by being dropped; upgrade to per-client queues when needed.
-    pub fn run(
-        listener: &UnixListener,
-        src: &mut dyn Source,
-        rate: u32,
-        channels: u16,
-        max_frames: Option<u64>,
-    ) -> io::Result<()> {
-        listener.set_nonblocking(true)?;
-        let ch = channels.max(1) as usize;
-        let mut buf = vec![0i16; (rate as usize / 100) * ch]; // 10 ms per read
-        let mut clients: Vec<UnixStream> = Vec::new();
-        let mut opened = false;
-        let (mut frames, mut bytes, mut peak) = (0u64, 0u64, 0u16);
-        let mut last = Instant::now();
-        while max_frames.is_none_or(|m| frames < m) {
+    enum Put { Done, Full, Failed }
+
+    fn put(fd: libc::c_int, bytes: &[u8]) -> Put {
+        // Chunks are smaller than PIPE_BUF: all or nothing.
+        if unsafe { libc::write(fd, bytes.as_ptr().cast(), bytes.len()) } == bytes.len() as isize {
+            return Put::Done;
+        }
+        match io::Error::last_os_error().raw_os_error() {
+            Some(libc::EAGAIN) | Some(libc::EINTR) => Put::Full,
+            _ => Put::Failed,
+        }
+    }
+
+    /// Serves one FIFO until it is replaced (Ok) or gone (Err). `allowed` = permission, setting and app in front; without
+    /// it the program gets silence. `recording` is told when a program starts and stops recording.
+    pub fn serve(path: &str, src: &mut dyn Source, allowed: &AtomicBool, recording: &dyn Fn(bool)) -> io::Result<()> {
+        let name = CString::new(path).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        let fd = unsafe { libc::open(name.as_ptr(), libc::O_WRONLY | libc::O_NONBLOCK | libc::O_CLOEXEC) };
+        if fd < 0 {
+            return Err(io::Error::last_os_error());
+        }
+        unsafe { libc::fcntl(fd, libc::F_SETPIPE_SZ, PIPE_BYTES) };
+        let r = pump(fd, &name, src, allowed, recording);
+        unsafe { libc::close(fd) };
+        r
+    }
+
+    fn pump(fd: libc::c_int, name: &CString, src: &mut dyn Source, allowed: &AtomicBool, recording: &dyn Fn(bool)) -> io::Result<()> {
+        let silence = [0u8; FRAMES * 2];
+        // The server reads for a moment when it loads the source; only a drain after a quiet time is a program.
+        let mut armed = false;
+        loop {
             loop {
-                match listener.accept() {
-                    Ok((s, _)) => {
-                        s.set_nonblocking(true)?;
-                        clients.push(s);
-                        if !opened {
-                            src.open(rate, channels)?;
-                            opened = true;
-                        }
-                    }
-                    Err(e) if e.kind() == ErrorKind::WouldBlock => break,
-                    Err(e) => return Err(e),
+                match put(fd, &silence) {
+                    Put::Done => continue,
+                    Put::Full => break,
+                    Put::Failed => return Err(io::Error::last_os_error()),
                 }
             }
-            if !opened {
-                // No clients yet: sleep briefly and re-check listener to avoid busy-spinning on mic hardware.
+            if wait(fd, libc::POLLOUT, if armed { 2000 } else { 500 }) & libc::POLLOUT == 0 {
+                if replaced(fd, name) {
+                    return Ok(());
+                }
+                armed = true;
+                continue;
+            }
+            if !armed {
                 std::thread::sleep(Duration::from_millis(10));
                 continue;
             }
-            let n = src.read(&mut buf)?;
+            recording(true);
+            let r = record(fd, src, allowed);
+            recording(false);
+            r?;
+        }
+    }
+
+    /// Feeds one recording; returns when nothing was read for a second.
+    fn record(fd: libc::c_int, src: &mut dyn Source, allowed: &AtomicBool) -> io::Result<()> {
+        let mut buf = [0i16; FRAMES];
+        let mut open = false;
+        let mut retry = Instant::now();
+        let mut due = Instant::now();
+        let mut last = Instant::now();
+        let r = loop {
+            let want = allowed.load(Ordering::Relaxed);
+            if open && !want {
+                let _ = src.close();
+                open = false;
+            } else if want && !open && Instant::now() >= retry {
+                open = src.open(RATE, 1).is_ok();
+                retry = Instant::now() + Duration::from_secs(1); // busy microphone: silence, then again
+            }
+            let mut n = 0;
+            if open {
+                match src.read(&mut buf) {
+                    Ok(k) => n = k,
+                    Err(_) => {
+                        let _ = src.close();
+                        open = false;
+                    }
+                }
+                if n == 0 && open {
+                    if last.elapsed() > Duration::from_secs(1) && wait(fd, libc::POLLOUT, 0) & libc::POLLOUT == 0 {
+                        break Ok(());
+                    }
+                    continue;
+                }
+                due = Instant::now();
+            }
             if n == 0 {
-                continue;
+                // Silence in real time: the reader has no clock of its own.
+                buf = [0; FRAMES];
+                n = FRAMES;
+                due = (due + Duration::from_millis(10)).max(Instant::now());
+                std::thread::sleep(due - Instant::now());
             }
-            let samples = &buf[..n * ch];
-            peak = samples.iter().fold(peak, |p, s| p.max(s.unsigned_abs()));
-            let raw: Vec<u8> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-            clients.retain_mut(|c| c.write_all(&raw).is_ok());
-            if clients.is_empty() && opened {
-                src.close()?;
-                opened = false;
+            let raw: Vec<u8> = buf[..n].iter().flat_map(|s| s.to_le_bytes()).collect();
+            match put(fd, &raw) {
+                Put::Done => last = Instant::now(),
+                Put::Full if last.elapsed() > Duration::from_secs(1) => break Ok(()),
+                Put::Full => {
+                    wait(fd, libc::POLLOUT, 20); // late reader: this chunk is dropped, the delay stays short
+                }
+                Put::Failed => break Err(io::Error::last_os_error()),
             }
-            frames += n as u64;
-            bytes += raw.len() as u64;
-            if last.elapsed() >= Duration::from_secs(1) {
-                eprintln!("[lodos-mic] bytes={bytes} peak={peak} clients={}", clients.len());
-                peak = 0;
-                last = Instant::now();
-            }
+        };
+        if open {
+            let _ = src.close();
         }
-        if opened {
-            src.close()?;
-        }
-        eprintln!("[lodos-mic] done frames={frames} bytes={bytes}");
-        Ok(())
+        r
     }
 
     #[cfg(test)]
     mod tests {
         use super::*;
+        use std::io::Read;
+        use std::os::fd::AsRawFd;
+        use std::sync::{Arc, Mutex};
 
-        struct Ramp(i16);
-        impl Source for Ramp {
-            fn open(&mut self, _rate: u32, _channels: u16) -> io::Result<()> { Ok(()) }
+        struct Fives(Arc<Mutex<(u32, u32)>>);
+        impl Source for Fives {
+            fn open(&mut self, _: u32, _: u16) -> io::Result<()> { self.0.lock().unwrap().0 += 1; Ok(()) }
             fn read(&mut self, out: &mut [i16]) -> io::Result<usize> {
-                for s in out.iter_mut() {
-                    *s = self.0;
-                    self.0 = self.0.wrapping_add(1);
-                }
-                Ok(out.len() / 2)
+                std::thread::sleep(Duration::from_millis(10));
+                out.fill(5);
+                Ok(out.len())
             }
-            fn close(&mut self) -> io::Result<()> { Ok(()) }
+            fn close(&mut self) -> io::Result<()> { self.0.lock().unwrap().1 += 1; Ok(()) }
         }
 
         #[test]
-        fn client_receives_exact_le_pcm_then_eof() {
-            let dir = std::env::temp_dir().join(format!("lodos-mic-unit-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
-            let path = dir.join("mic.sock");
-            let listener = UnixListener::bind(&path).unwrap();
-            let mut client = UnixStream::connect(&path).unwrap(); // queued in backlog until run() accepts
-            run(&listener, &mut Ramp(-2), 48000, 2, Some(480)).unwrap(); // 480 stereo frames
-            let mut got = Vec::new();
-            io::Read::read_to_end(&mut client, &mut got).unwrap();
-            let want: Vec<u8> = (-2i16..(-2 + 960)).flat_map(|s| s.to_le_bytes()).collect();
-            assert_eq!(got, want);
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-
-        struct CountedRamp(i16, u32, u32);
-        impl Source for CountedRamp {
-            fn open(&mut self, _rate: u32, _channels: u16) -> io::Result<()> { self.1 += 1; Ok(()) }
-            fn read(&mut self, out: &mut [i16]) -> io::Result<usize> {
-                for s in out.iter_mut() {
-                    *s = self.0;
-                    self.0 = self.0.wrapping_add(1);
+        fn opens_the_microphone_only_while_a_program_records_and_is_allowed() {
+            let path = std::env::temp_dir().join(format!("lodos-mic-{}", std::process::id()));
+            let c = CString::new(path.to_str().unwrap()).unwrap();
+            assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+            let mut fifo = std::fs::OpenOptions::new().read(true).write(true).open(&path).unwrap(); // like PulseAudio
+            unsafe { libc::fcntl(fifo.as_raw_fd(), libc::F_SETFL, libc::O_NONBLOCK) };
+            let opens = Arc::new(Mutex::new((0, 0)));
+            let events = Arc::new(Mutex::new(Vec::new()));
+            static ALLOWED: AtomicBool = AtomicBool::new(false);
+            let (o, e, p) = (opens.clone(), events.clone(), path.to_str().unwrap().to_string());
+            let t = std::thread::spawn(move || serve(&p, &mut Fives(o), &ALLOWED, &|on| e.lock().unwrap().push(on)));
+            let mut read_for = |ms: u64| {
+                let (mut all, end) = (Vec::new(), Instant::now() + Duration::from_millis(ms));
+                let mut b = [0u8; 4096];
+                while Instant::now() < end {
+                    if let Ok(n) = fifo.read(&mut b) { all.extend_from_slice(&b[..n]); }
+                    std::thread::sleep(Duration::from_millis(5));
                 }
-                Ok(out.len() / 2)
-            }
-            fn close(&mut self) -> io::Result<()> { self.2 += 1; Ok(()) }
-        }
-
-        #[test]
-        fn on_demand_open_close_tracks_client_count() {
-            let dir = std::env::temp_dir().join(format!("lodos-mic-ondemand-{}", std::process::id()));
-            let _ = std::fs::remove_dir_all(&dir);
-            std::fs::create_dir_all(&dir).unwrap();
-            let path = dir.join("mic.sock");
-            let listener = UnixListener::bind(&path).unwrap();
-            let mut src = CountedRamp(0, 0, 0);
-            // No client yet: run(…, max_frames=Some(3)) must not open; but max_frames counts output frames,
-            // and with no client there's no output. Test by using a tiny max_frames and one late client.
-            let c1 = UnixStream::connect(&path).unwrap();
-            run(&listener, &mut src, 48000, 2, Some(3)).unwrap();
-            // After run, src.close() was called once, and src.open() was called once when client connected.
-            assert_eq!(src.1, 1, "open count");
-            assert_eq!(src.2, 1, "close count");
-            drop(c1);
-            let _ = std::fs::remove_dir_all(&dir);
+                all
+            };
+            std::thread::sleep(Duration::from_millis(1200));
+            assert!(events.lock().unwrap().is_empty(), "nobody records yet");
+            let denied = read_for(600);
+            assert!(denied.iter().all(|b| *b == 0), "silence without permission");
+            assert!((40_000..90_000).contains(&denied.len()), "real time, got {}", denied.len()); // 57 600 + the filled pipe
+            assert_eq!(*opens.lock().unwrap(), (0, 0));
+            ALLOWED.store(true, Ordering::Relaxed);
+            let speech = read_for(600);
+            assert!(speech.chunks(2).filter(|s| s == &[5, 0]).count() > 15_000);
+            std::thread::sleep(Duration::from_millis(1600));
+            assert_eq!(*opens.lock().unwrap(), (1, 1), "closed again after the recording");
+            assert_eq!(*events.lock().unwrap(), vec![true, false]);
+            std::fs::remove_file(&path).unwrap();
+            assert!(t.join().unwrap().is_ok());
         }
     }
 }
@@ -427,6 +475,8 @@ mod in_app {
     use super::{aaudio::AAudioBackend, Server};
     use std::os::fd::IntoRawFd;
     use std::os::unix::net::UnixStream;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Condvar, Mutex};
 
     /// `AudioPlayer.run()`: plays the FIFO named in LODOS_APP_AUDIO_FIFO for the life of the app; never returns.
     /// The path comes as a variable so that no JNI string calls are needed.
@@ -444,6 +494,35 @@ mod in_app {
             });
             std::thread::sleep(std::time::Duration::from_millis(500)); // no session yet, or a new one is starting
         }
+    }
+
+    static MIC_ALLOWED: AtomicBool = AtomicBool::new(false);
+    static RECORDING: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
+
+    /// `Microphone.run()`: serves the FIFO named in LODOS_APP_MIC_FIFO for the life of the app; never returns.
+    #[no_mangle]
+    pub extern "C" fn Java_org_lodos_app_session_Microphone_run(_env: *mut std::ffi::c_void, _cls: *mut std::ffi::c_void) {
+        let Ok(fifo) = std::env::var("LODOS_APP_MIC_FIFO") else { return };
+        let mut src = super::aaudio::AAudioInput::default();
+        loop {
+            let _ = super::capture::serve(&fifo, &mut src, &MIC_ALLOWED, &|on| {
+                *RECORDING.0.lock().unwrap() = on;
+                RECORDING.1.notify_all();
+            });
+            std::thread::sleep(std::time::Duration::from_secs(1)); // no session yet, or a new one is starting
+        }
+    }
+
+    /// `Microphone.waitChange(last)`: blocks until a program starts or stops recording; returns the new state.
+    #[no_mangle]
+    pub extern "C" fn Java_org_lodos_app_session_Microphone_waitChange(_env: *mut std::ffi::c_void, _cls: *mut std::ffi::c_void, last: u8) -> u8 {
+        let g = RECORDING.0.lock().unwrap();
+        u8::from(*RECORDING.1.wait_while(g, |on| u8::from(*on) == last).unwrap())
+    }
+
+    #[no_mangle]
+    pub extern "C" fn Java_org_lodos_app_session_Microphone_allow(_env: *mut std::ffi::c_void, _cls: *mut std::ffi::c_void, on: u8) {
+        MIC_ALLOWED.store(on != 0, Ordering::Relaxed);
     }
 }
 

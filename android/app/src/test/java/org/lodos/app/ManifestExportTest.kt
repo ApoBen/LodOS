@@ -27,6 +27,8 @@ class ManifestExportTest {
         val unprotected = exportedTags()
             .filter { !it.contains("MainActivity") }
             .filterNot { it.contains("android.permission.DUMP") }
+            // Added 2026-12-22 with "Share → LodOS": must be open to other apps; it only copies content they hand over.
+            .filterNot { it.contains("\".storage.ShareActivity\"") }
             .map { Regex("""name="([^"]+)"""").find(it)?.groupValues?.get(1) ?: it }
         assertTrue("unprotected exported components: $unprotected", unprotected.isEmpty())
     }
@@ -35,5 +37,19 @@ class ManifestExportTest {
         val main = exportedTags().first { it.contains("MainActivity") }
         assertTrue(main.contains("""exported="true""""))
         assertTrue("launcher must not be permission-gated", !main.contains("android.permission.DUMP"))
+    }
+
+    /** The Linux home folder: only the system's Files app may talk to the provider. */
+    @Test fun exportedProvidersNeedTheDocumentsPermission() {
+        val open = Regex("""<provider[^>]*>""", RegexOption.DOT_MATCHES_ALL).findAll(manifests()).map { it.value }
+            .filter { it.contains("""exported="true"""") }.toList()
+        assertTrue(open.size == 1 && open.all { it.contains("""android:permission="android.permission.MANAGE_DOCUMENTS"""") })
+    }
+
+    /** Every permission has a reason in docs/FAQ.md; storage and battery permissions must not come back. */
+    @Test fun onlyTheDocumentedPermissions() {
+        val names = Regex("""uses-permission android:name="android\.permission\.([A-Z_]+)"""").findAll(manifests()).map { it.groupValues[1] }.toSet()
+        org.junit.Assert.assertEquals(
+            setOf("INTERNET", "RECORD_AUDIO", "FOREGROUND_SERVICE", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS"), names)
     }
 }

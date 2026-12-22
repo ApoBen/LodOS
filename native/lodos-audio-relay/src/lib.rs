@@ -110,7 +110,7 @@ fn reconnect_at(now: Instant) -> Instant {
 }
 
 /// Waits for `events` on `fd`; returns the ready events (0 = timeout or interrupted). `timeout_ms` < 0 blocks.
-fn wait(fd: libc::c_int, events: libc::c_short, timeout_ms: libc::c_int) -> libc::c_short {
+pub fn wait(fd: libc::c_int, events: libc::c_short, timeout_ms: libc::c_int) -> libc::c_short {
     let mut pfd = libc::pollfd {
         fd,
         events,
@@ -170,7 +170,7 @@ pub fn run(args: &Args) -> io::Result<()> {
 }
 
 /// True when `path` no longer names the open FIFO: a new session made a new one.
-fn replaced(input: libc::c_int, path: &CString) -> bool {
+pub fn replaced(input: libc::c_int, path: &CString) -> bool {
     let mut old: libc::stat = unsafe { std::mem::zeroed() };
     let mut new: libc::stat = unsafe { std::mem::zeroed() };
     unsafe {

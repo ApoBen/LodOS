@@ -21,11 +21,6 @@ object AudioPlayer {
 
 /** Prepares the guest's sound folder and starts the player; the player waits for the sound of the next session by itself. */
 class AudioBridge(private val runDir: File, private val play: (File) -> Unit = AudioPlayer::start) {
-    companion object {
-        /** Also the microphone recorder (MicBridge). */
-        const val EXECUTABLE = "liblodos_audio.so"
-    }
-
     @Synchronized fun start() {
         runDir.mkdirs()
         runDir.setReadable(false, false)

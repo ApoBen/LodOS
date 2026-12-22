@@ -99,10 +99,6 @@ class OnboardingActivity : Activity() {
             getString(R.string.wizard_info_root_title), getString(R.string.wizard_info_root_desc)))
         content.addView(SettingsCards.card(this, android.R.drawable.ic_media_play,
             getString(R.string.wizard_info_games_title), getString(R.string.wizard_info_games_desc)))
-        val micSwitch = android.widget.Switch(this).apply { text = getString(R.string.settings_microphone_switch); isChecked = store.read().microphoneEnabled }
-        micSwitch.setOnCheckedChangeListener { _, on -> store.write(store.read().copy(microphoneEnabled = on)) }
-        content.addView(SettingsCards.card(this, android.R.drawable.ic_lock_idle_lock,
-            getString(R.string.settings_microphone_title), getString(R.string.settings_microphone_desc), micSwitch))
         content.addView(SettingsCards.card(this, android.R.drawable.ic_menu_save,
             getString(R.string.wizard_info_data_title), getString(R.string.wizard_info_data_desc)))
     }
@@ -119,20 +115,8 @@ class OnboardingActivity : Activity() {
             getString(R.string.wizard_perm_notif_title), getString(R.string.wizard_perm_notif_desc), notif))
         content.addView(SettingsCards.card(this, android.R.drawable.ic_menu_save,
             getString(R.string.wizard_perm_storage_title), getString(R.string.wizard_perm_storage_desc)))
-        val checks = OnboardingChecks.evaluate(
-            sdkInt = Build.VERSION.SDK_INT,
-            isIgnoringBatteryOptimizations = Build.VERSION.SDK_INT < 23 ||
-                getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
-            manufacturer = Build.MANUFACTURER,
-        ).filter { it.id != "phantom_processes" }  // has its own step
-        if (checks.isEmpty()) content.addView(TextView(this).apply { setText(R.string.onboarding_all_clear); textSize = 16f })
-        checks.forEach { check ->
-            content.addView(SettingsCards.card(this, android.R.drawable.ic_lock_power_off,
-                getString(check.titleRes), getString(check.detailRes), Button(this).apply {
-                    setText(R.string.onboarding_open_settings)
-                    setOnClickListener { openAction(check.actionIntent) }
-                }))
-        }
+        content.addView(SettingsCards.card(this, android.R.drawable.ic_lock_idle_lock,
+            getString(R.string.settings_microphone_title), getString(R.string.settings_microphone_desc)))
     }
 
     private fun stepPrivacy() {
@@ -174,21 +158,6 @@ class OnboardingActivity : Activity() {
         finish()
     }
 
-    private fun openAction(kind: ActionIntentKind) {
-        val requested = when (kind) {
-            ActionIntentKind.REQUEST_BATTERY_OPTIMIZATION -> if (Build.VERSION.SDK_INT >= 23) {
-                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
-            } else appDetailsIntent()
-            ActionIntentKind.DEVELOPER_OPTIONS -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-            ActionIntentKind.OEM_AUTOSTART -> Intent("miui.intent.action.OP_AUTO_START").setClassName(
-                "com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"
-            )
-        }
-        val intent = if (requested.resolveActivity(packageManager) != null) requested else appDetailsIntent()
-        runCatching { startActivity(intent) }.onFailure { startActivity(appDetailsIntent()) }
-    }
-
-    private fun appDetailsIntent() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {

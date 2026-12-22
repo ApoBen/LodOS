@@ -8,13 +8,14 @@ license = "GPL-3.0-or-later"
 description = "LodOS host audio daemon: raw S16LE PCM over unix socket -> backend (WAV on PC, AAudio on Android)"
 
 [features]
-android = ["dep:ndk", "dep:lodos-audio-relay"]
+android = ["dep:ndk"]
 
 [lib]
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
-lodos-audio-relay = { path = "../lodos-audio-relay", optional = true }
+lodos-audio-relay = { path = "../lodos-audio-relay" }
+libc = "0.2"
 ndk = { version = "0.9", default-features = false, features = ["audio"], optional = true }
 
 [profile.release]

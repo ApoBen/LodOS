@@ -4,60 +4,37 @@ package org.lodos.app.session
 
 import java.io.File
 import java.nio.file.Files
-import java.nio.file.Paths
 
-/** T254/T500: Turkish XDG dirs under guest ~/Android; linked into phone storage when /sdcard is bound. */
+/** T254/T500: Turkish XDG folders in the Linux home. Android's Files app shows them (HomeDocumentsProvider). */
 object HomeLinks {
-    /** guest dir (Turkish name) -> /sdcard subdir. */
-    private val SDCARD_DIRS = linkedMapOf(
-        "İndirilenler" to "Download", "Resimler" to "Pictures", "Müzik" to "Music",
-        "Videolar" to "Movies", "Belgeler" to "Documents",
+    const val DOWNLOADS = "İndirilenler"
+    private val DIRS = linkedMapOf(
+        "DESKTOP" to "Masaüstü", "DOWNLOAD" to DOWNLOADS, "PICTURES" to "Resimler", "MUSIC" to "Müzik",
+        "VIDEOS" to "Videolar", "DOCUMENTS" to "Belgeler",
     )
-    private const val PLAIN_DIR = "Masaüstü"
-    private const val ANDROID_DIR = "Android"
 
-    /**
-     * Idempotent; runs on every start. [storage] = host path of phone storage when the
-     * /sdcard bind is active, null otherwise (dirs stay plain). Returns the count of visible dirs.
-     */
-    fun apply(home: File, storage: File?): Int {
-        File(home, PLAIN_DIR).mkdirs()
-        val base = File(home, ANDROID_DIR).apply { mkdirs() }
-        for ((name, sub) in SDCARD_DIRS) {
-            val dir = File(base, name)
-            if (storage == null) { if (!dir.isDirectory) dir.mkdirs(); continue }
-            // shortcut: non-empty real dir is left unlinked (never clobber data), upgrade = migrate on request
-            val path = dir.toPath()
-            if (Files.isSymbolicLink(path)) Files.delete(path)
-            else if (dir.isDirectory && dir.list().isNullOrEmpty()) dir.delete()
-            File(storage, sub).mkdirs()
-            if (!Files.exists(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-                Files.createSymbolicLink(path, Paths.get("/sdcard/$sub"))
-            }
-        }
-        if (storage != null) writeTelefonBookmark(home)
-        writeUserDirs(home)
-        return SDCARD_DIRS.keys.count { File(base, it).isDirectory } + (if (File(home, PLAIN_DIR).isDirectory) 1 else 0)
-    }
-
-    private fun writeTelefonBookmark(home: File) {
-        val f = File(home, ".config/gtk-3.0/bookmarks")
-        val text = f.takeIf { it.isFile }?.readText().orEmpty()
-        if (!text.lines().any { it == "file:///sdcard Telefon" }) {
-            f.parentFile?.mkdirs()
-            f.writeText(text.trimEnd('\n').let { if (it.isEmpty()) it else "$it\n" } + "file:///sdcard Telefon\n")
-        }
-    }
-
-    private fun writeUserDirs(home: File) {
+    /** Idempotent; runs on every start. */
+    fun apply(home: File) {
+        migrate(home)
+        DIRS.values.forEach { File(home, it).mkdirs() }
         File(home, ".config").mkdirs()
-        File(home, ".config/user-dirs.dirs").writeText(
-            """XDG_DESKTOP_DIR="${'$'}HOME/$PLAIN_DIR"
-XDG_DOWNLOAD_DIR="${'$'}HOME/Android/İndirilenler"
-XDG_PICTURES_DIR="${'$'}HOME/Android/Resimler"
-XDG_MUSIC_DIR="${'$'}HOME/Android/Müzik"
-XDG_VIDEOS_DIR="${'$'}HOME/Android/Videolar"
-XDG_DOCUMENTS_DIR="${'$'}HOME/Android/Belgeler"
-""")
+        File(home, ".config/user-dirs.dirs").writeText(DIRS.entries.joinToString("") { (k, v) -> "XDG_${k}_DIR=\"${'$'}HOME/$v\"\n" })
     }
+
+    /** Until 2026-12-22 the folders were in ~/Android, as links into the phone storage when that permission was given. */
+    private fun migrate(home: File) {
+        val old = File(home, "Android")
+        for (name in DIRS.values) {
+            val from = File(old, name)
+            if (Files.isSymbolicLink(from.toPath())) { Files.delete(from.toPath()); continue }
+            val to = File(home, name)
+            if (from.isDirectory && to.list().isNullOrEmpty()) { to.delete(); from.renameTo(to) }
+        }
+        if (old.list()?.isEmpty() == true) old.delete()
+        val bookmarks = File(home, ".config/gtk-3.0/bookmarks")
+        val lines = bookmarks.takeIf { it.isFile }?.readLines() ?: return
+        if (PHONE in lines) bookmarks.writeText((lines - PHONE).joinToString("") { "$it\n" })
+    }
+
+    private const val PHONE = "file:///sdcard Telefon"
 }

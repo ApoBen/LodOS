@@ -164,8 +164,6 @@ android {
                 "**/liblodos_wl.so",
                 "**/liblodos_wl_bin.so",
                 "**/libshmfill.so",
-                "**/liblodos_audio.so",
-                "**/liblodos_audio_relay.so",
                 "**/liblodos_ime.so"
             )
             // The pinned Termux AAR ships a 4 KB aligned PTY JNI library. Our
@@ -190,28 +188,14 @@ val stageAudioDaemon by tasks.registering(Exec::class) {
     workingDir(root)
     commandLine("bash", "scripts/build-rs.sh", "native/lodos-audio", "--features", "android")
     doLast {
-        val source = root.resolve("build/rs/arm64/lodos-audio")
-        check(source.isFile) { "lodos-audio build did not produce $source" }
-        val destination = project.file("src/main/jniLibs/arm64-v8a/liblodos_audio.so")
-        destination.parentFile.mkdirs()
-        source.copyTo(destination, overwrite = true)
-        destination.setExecutable(true, false)
-        root.resolve("build/rs/arm64/liblodos_audio.so").copyTo(project.file("src/main/jniLibs/arm64-v8a/liblodos_audio_jni.so"), overwrite = true)
-        val relay = root.resolve("build/audio-relay/aarch64/lodos-audio-relay")
-        check(relay.isFile) { "audio relay build did not produce $relay" }
-        val relayDestination = project.file("src/main/jniLibs/arm64-v8a/liblodos_audio_relay.so")
-        relay.copyTo(relayDestination, overwrite = true)
-        relayDestination.setExecutable(true, false)
+        val library = root.resolve("build/rs/arm64/liblodos_audio.so")
+        check(library.isFile) { "lodos-audio build did not produce $library" }
+        library.copyTo(project.file("src/main/jniLibs/arm64-v8a/liblodos_audio_jni.so"), overwrite = true)
     }
 }
 
-val buildAudioRelay by tasks.registering(Exec::class) {
-    workingDir(rootProject.projectDir.parentFile)
-    commandLine("bash", "scripts/build-audio-relay.sh")
-}
-
 if (!skipNative) {
-    tasks.named("preBuild").configure { dependsOn(stageAudioDaemon, buildAudioRelay) }
+    tasks.named("preBuild").configure { dependsOn(stageAudioDaemon) }
 }
 
 // T432: keep the staged Wayland JNI library in step with its Rust sources.

@@ -3,16 +3,16 @@
 <!-- Copyright (C) 2026 LodOS contributors -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Linux and game downloads, and every network program inside the desktop. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Asked when a Linux program records for the first time; without it the program gets silence. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Keeps the desktop session and downloads alive while another app is in front. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Library code (Steam, Wine) checks whether there is a network before it connects. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Session, download progress and the warning before Android closes the desktop. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <application
         android:name=".LodosApp"
@@ -77,6 +77,30 @@
             android:theme="@style/Theme.LodOS.Fullscreen"
             android:documentLaunchMode="intoExisting"
             android:autoRemoveFromRecents="true" />
+        <!-- The Linux home folder in Android's Files app; only the system may talk to it directly. -->
+        <provider
+            android:name=".storage.HomeDocumentsProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+        <activity
+            android:name=".storage.ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@style/Theme.LodOS.Dialog">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
         <!-- T040: read-only FileProvider for bug report zips -->
         <provider
             android:name=".bugreport.BugReportFileProvider"

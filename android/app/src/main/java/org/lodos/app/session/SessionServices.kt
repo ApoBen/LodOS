@@ -11,7 +11,6 @@ import java.io.InputStream
  */
 object SessionServices {
     const val GUEST_SCRIPT = "/usr/local/bin/lodos-session-services"
-    const val GUEST_RELAY = "/usr/lib/lodos/lodos-audio-relay"
     const val PACKAGES_STAMP = "var/lib/lodos/session-services.v2"
 
     const val STORE_SCRIPT = "/usr/local/bin/lodos-store-install"
@@ -64,10 +63,9 @@ object SessionServices {
     /** Session script line. Delayed so the services do not compete with the shell for the first frame. */
     const val START_LINE = "if [ -x $GUEST_SCRIPT ]; then ( (sleep 3; exec $GUEST_SCRIPT) & ) fi"
 
-    /** Installs scripts and relay, sets up activation on demand. Idempotent, runs on every session start. */
-    fun install(rootfs: File, relay: File, openAsset: (String) -> InputStream) {
+    /** Installs the scripts, sets up activation on demand. Idempotent, runs on every session start. */
+    fun install(rootfs: File, openAsset: (String) -> InputStream) {
         for ((asset, guest) in ASSETS) openAsset(asset).use { put(rootfs, guest, it) }
-        if (relay.isFile) relay.inputStream().use { put(rootfs, GUEST_RELAY, it) }
         if (File(rootfs, SERVICES_DIR).isDirectory) for ((name, what) in ACTIVATED) {
             val f = File(rootfs, "$SERVICES_DIR/$name.service")
             File(f.path + DISABLED).delete()

@@ -21,7 +21,7 @@ data class LodosSettings(
     val displayScale: String = SCALE_AUTO,
     val mangohud: Boolean = false,
     val fpsCap: String = FPS_OFF,
-    val microphoneEnabled: Boolean = false,
+    val microphoneEnabled: Boolean = true,
 ) {
     companion object {
         const val LITE_AUTO = "auto"
@@ -70,7 +70,7 @@ class LodosSettingsStore(context: Context) {
         displayScale = prefs.getString(KEY_SCALE, LodosSettings.SCALE_AUTO) ?: LodosSettings.SCALE_AUTO,
         mangohud = prefs.getBoolean(KEY_MANGOHUD, false),
         fpsCap = prefs.getString(KEY_FPS_CAP, LodosSettings.FPS_OFF) ?: LodosSettings.FPS_OFF,
-        microphoneEnabled = prefs.getBoolean(KEY_MICROPHONE, false),
+        microphoneEnabled = prefs.getBoolean(KEY_MICROPHONE, true),
     )
 
     fun write(settings: LodosSettings) {
@@ -112,7 +112,7 @@ class LodosSettingsStore(context: Context) {
         const val KEY_SCALE = "display_scale"
         const val KEY_MANGOHUD = "mangohud"
         const val KEY_FPS_CAP = "fps_cap"
-        const val KEY_MICROPHONE = "microphone_enabled"
+        const val KEY_MICROPHONE = "microphone_on_request"
     }
 }
 

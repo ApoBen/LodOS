@@ -78,7 +78,7 @@ scripts/stage-jnilibs.sh
 cd android && ./gradlew :app:assembleDebug
 ```
 
-LodOS currently ships as one sideloadable app (`org.lodos.app`) with targetSdk 28 for Wine's executable memory requirements. For a Play Store release, apply the Wine compatibility patch tracked by T290 and restore targetSdk 35.
+LodOS is one sideloadable app (`org.lodos.app`) with **targetSdk 28**, on purpose. Since Android 10, apps with a newer target may not run programs from their own data folder, and that is where the whole Linux system, `apt` and Wine live. The cost: it cannot be on the Play Store, and Android may say that the app was built for an older version. [Details](docs/FAQ.md#why-does-lodos-target-an-old-android-version-targetsdk-28).
 
 ## Try on a PC
 

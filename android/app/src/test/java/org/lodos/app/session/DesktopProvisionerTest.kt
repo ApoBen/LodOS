@@ -96,7 +96,7 @@ class DesktopProvisionerTest {
     /** What GuestSessionService.configureUnlockedPhosh adds at every start, as far as it does not need Android. */
     private fun writeSession(rootfs: File) {
         val repo = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "scripts/guest").isDirectory }
-        SessionServices.install(rootfs, File(repo, "build/audio-relay/x86_64/lodos-audio-relay")) { File(repo, "scripts/guest/$it").inputStream() }
+        SessionServices.install(rootfs) { File(repo, "scripts/guest/$it").inputStream() }
         for ((theme, target) in listOf("dark" to Wallpapers.DEFAULT, "light" to Wallpapers.DEFAULT_LIGHT)) {
             File(repo, "android/app/src/main/assets/wallpapers/${Wallpapers.assetName("portrait", theme)}").copyTo(File(rootfs, target), overwrite = true)
         }
