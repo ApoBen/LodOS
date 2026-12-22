@@ -53,6 +53,12 @@ class GameFilesService : Service() {
         return START_STICKY
     }
 
+    /** targetSdk 35+: Android allows 6 hours of dataSync a day and kills the app if the service does not stop. [GameFiles.wanted] stays, so it goes on later. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        installer?.cancel()
+        finishWork()
+    }
+
     private fun publish(s: GameFiles.State) {
         val before = GameFiles.stateFlow.value
         GameFiles.stateFlow.value = s

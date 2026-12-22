@@ -50,6 +50,6 @@ class ManifestExportTest {
     @Test fun onlyTheDocumentedPermissions() {
         val names = Regex("""uses-permission android:name="android\.permission\.([A-Z_]+)"""").findAll(manifests()).map { it.groupValues[1] }.toSet()
         org.junit.Assert.assertEquals(
-            setOf("INTERNET", "RECORD_AUDIO", "FOREGROUND_SERVICE", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS"), names)
+            setOf("INTERNET", "RECORD_AUDIO", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_SPECIAL_USE", "FOREGROUND_SERVICE_DATA_SYNC", "ACCESS_NETWORK_STATE", "POST_NOTIFICATIONS"), names)
     }
 }

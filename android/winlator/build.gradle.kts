@@ -19,7 +19,7 @@ android {
     ndkVersion = System.getenv("ANDROID_NDK")?.takeIf { it.isNotBlank() }?.let { File(it).name } ?: "30.0.16248370"
     defaultConfig {
         minSdk = 29
-        buildConfigField("boolean", "MODERN_ANDROID", "false")
+        buildConfigField("boolean", "MODERN_ANDROID", "true")
         buildConfigField("boolean", "XR_BUILD", "false")
         buildConfigField("String", "STEAMGRIDDB_API_KEY", "\"\"")
         ndk { abiFilters += "arm64-v8a" }
