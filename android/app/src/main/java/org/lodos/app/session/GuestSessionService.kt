@@ -67,6 +67,10 @@ class GuestSessionService : Service() {
             activeDisplayRef = java.lang.ref.WeakReference(activity)
         }
 
+        /** The user ended the session: its display screen must close, nothing will draw on it again. */
+        @Volatile var stoppedByUser = false
+            private set
+
         fun clearActiveDisplayActivity(activity: DisplayActivity) {
             if (activeDisplayRef?.get() === activity) activeDisplayRef = null
         }
@@ -482,7 +486,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> { stopProvisioning(); worker.execute {
+            ACTION_STOP -> { stoppedByUser = true; stopProvisioning(); worker.execute {
                 audioTestProcess?.terminate()
                 audioTestProcess?.waitFor(2_000)
                 audioTestProcess = null
@@ -493,6 +497,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 bwrapSpawnerServer.close()
                 gameLaunchServer.close()
                 audioBridge.stop()
+                activeDisplayRef?.get()?.let { it.runOnUiThread { it.closeIfSessionStopped() } }
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             } }
@@ -536,6 +541,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 val debugExternalDisplay = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
                     intent?.getBooleanExtra(EXTRA_DEBUG_EXTERNAL_DISPLAY, false) == true
                 goForeground(controller.state)
+                stoppedByUser = false
                 provisionStopped = false
                 worker.execute {
                     if (debugAudioTest) runAudioTest() else runDesktop(

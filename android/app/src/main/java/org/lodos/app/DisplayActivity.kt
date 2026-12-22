@@ -289,10 +289,19 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
         super.onPause()
     }
 
+    /** Back to the LodOS menu after a session stop; staying would show a black screen that nothing can wake up. */
+    fun closeIfSessionStopped(): Boolean {
+        if (!sessionStartRequested || !GuestSessionService.stoppedByUser || isFinishing) return false
+        Log.i(TAG, "session stopped by the user; closing the display")
+        finish()
+        return true
+    }
+
     override fun onResume() {
         super.onResume()
         GuestSessionService.setActiveDisplayActivity(this)
         if (performanceHud != null) hudHandler.post(hudRefresh)
+        if (closeIfSessionStopped()) return
         if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT) {
             startGpuWatchdog()
             uiHandler.removeCallbacks(stallProbe)
