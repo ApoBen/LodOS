@@ -3,6 +3,8 @@
 <!-- Copyright (C) 2026 LodOS contributors -->
 <resources>
     <string name="app_name">LodOS</string>
+    <string name="settings_fast_runner_warning">Apps installed from the store will not open while this is off. They come back when you turn it on again. Turn it off only if a program does not work.</string>
+    <string name="settings_fast_runner_turn_off">Turn off</string>
     <string name="settings_fast_runner">Run apps the fast way</string>
     <string name="setup_step_welcome">Step 1 of 3 · Welcome</string>
     <string name="setup_step_rootfs">Step 2 of 3 · Linux system</string>
@@ -237,6 +239,7 @@ LodOS is GPL-3.0-or-later. Source code: https://github.com/ApoBen/LodOS</string>
     <string name="game_not_installed">The game is not installed</string>
     <string name="game_continue">Continue</string>
     <string name="game_ended_early">The program closed before it showed a picture. Try again; if it happens again, this game may not work yet.</string>
+    <string name="game_keyboard">Keyboard</string>
     <string name="game_exit">Exit game</string>
     <string name="game_exit_warning">Unsaved progress may be lost.</string>
     <string name="game_exit_yes">Exit</string>

@@ -44,7 +44,8 @@ fi
 # 3. Start DisplayActivity, wait 5s, screencap
 $A shell am force-stop "$PKG" || true
 bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" $A
-$A shell am start -W -n "$PKG/.DisplayActivity"
+# "client" must be named: without extras the activity opens the desktop (Android restores it like that after an update)
+$A shell am start -W -n "$PKG/.DisplayActivity" --es client shmfill
 sleep 5
 rm -f "$PNG"
 scripts/lodos-screencap.sh "$PNG"

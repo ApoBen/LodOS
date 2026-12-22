@@ -99,7 +99,15 @@ class SettingsActivity : Activity() {
         layoutSpinner.onItemSelected = { save() }
         zeroCopy.onItemSelected = { save() }
         prootFastFstat.onItemSelected = { save() }
-        fastRunner.setOnCheckedChangeListener { _, _ -> save() }
+        fastRunner.setOnCheckedChangeListener { _, on ->
+            if (on) save()
+            else android.app.AlertDialog.Builder(this)
+                .setMessage(R.string.settings_fast_runner_warning)
+                .setPositiveButton(R.string.settings_fast_runner_turn_off) { _, _ -> save() }
+                .setNegativeButton(R.string.launcher_cancel) { _, _ -> fastRunner.isChecked = true }
+                .setOnCancelListener { fastRunner.isChecked = true }
+                .show()
+        }
         sharpness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
                 sharpnessLabel.text = getString(R.string.settings_sharpness, (value / 100f).toString())

@@ -129,6 +129,7 @@ class GameActivity : ComponentActivity() {
     private var loadingBlackSamples = 0
     private var loadingHidden = false
     private lateinit var keyboard: Keyboard
+    private lateinit var gameKeyboard: org.lodos.app.game.GameKeyboardView
     private lateinit var launcher: BionicProgramLauncherComponent
     private lateinit var performanceHud: PerformanceHudView
     private lateinit var frameRating: FrameRating
@@ -217,6 +218,8 @@ class GameActivity : ComponentActivity() {
         frameRating = FrameRating(this)
         xServerView.renderer.setFrameRating(frameRating)
         root.addView(xServerView, FrameLayout.LayoutParams(-1, -1))
+        gameKeyboard = org.lodos.app.game.GameKeyboardView(this)
+        root.addView(gameKeyboard, FrameLayout.LayoutParams(1, 1))
 
         touchpadView = TouchpadView(this, xServer, true).apply {
             setMoveCursorToTouchpoint(PrefManager.getBoolean("move_cursor_to_touchpoint", false))
@@ -475,6 +478,8 @@ class GameActivity : ComponentActivity() {
                 }
                 put("WINEPREFIX", prefix.path)
                 put("DISPLAY", ":0")
+                // libX11 has another app's path built in; without its locale files it turns ç, ö and ü into nothing
+                put("XLOCALEDIR", File(imageFs.rootDir, "usr/share/X11/locale").path)
                 put("WINEESYNC", "1")
                 // Proton's touch keyboard helper is of no use here and counts against Android's process limit
                 put("WINEDLLOVERRIDES", listOfNotNull(extraEnv?.get("WINEDLLOVERRIDES")?.takeIf { it.isNotBlank() }, "tabtip.exe=d").joinToString(";"))
@@ -1000,6 +1005,7 @@ class GameActivity : ComponentActivity() {
         pauseGame()
         val items = buildList {
             add(R.string.game_continue)
+            add(R.string.game_keyboard)
             if (steamAppId > 0) add(R.string.main_btn_steam)
             add(R.string.main_btn_settings)
             add(R.string.game_exit)
@@ -1008,6 +1014,7 @@ class GameActivity : ComponentActivity() {
             .setTitle(currentGameName)
             .setItems(items.map { getString(it) }.toTypedArray()) { _, which ->
                 when (items[which]) {
+                    R.string.game_keyboard -> { resumeGame(); gameKeyboard.showKeyboard() }
                     R.string.main_btn_steam -> { resumeGame(); setSteamOverlayOpen(true) }
                     R.string.main_btn_settings -> {
                         resumeGame()

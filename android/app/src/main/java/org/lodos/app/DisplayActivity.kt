@@ -155,6 +155,8 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
     @SuppressLint("UnspecifiedRegisterReceiverFlag") // pre-33 branch: the export flag does not exist there
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android reopens this screen by itself after an app update, without our extras: that is the desktop, not the test client.
+        if (intent?.extras == null) intent = Intent(this, DisplayActivity::class.java).putExtra("client", DesktopLaunchPlan.SESSION_CLIENT)
         displayActivityStartedAtMs = android.os.SystemClock.elapsedRealtime()
         Log.i(TAG, "DisplayActivity onCreate")
         lastNightMode = isNightMode(resources.configuration)

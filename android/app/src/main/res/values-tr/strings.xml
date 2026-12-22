@@ -3,6 +3,8 @@
 <!-- Copyright (C) 2026 LodOS contributors -->
 <resources>
     <string name="app_name">LodOS</string>
+    <string name="settings_fast_runner_warning">Bu kapalıyken mağazadan kurduğun uygulamalar açılmaz. Yeniden açınca geri gelirler. Yalnız bir program çalışmıyorsa kapat.</string>
+    <string name="settings_fast_runner_turn_off">Kapat</string>
     <string name="settings_fast_runner">Uygulamaları hızlı çalıştır</string>
     <string name="setup_step_welcome">Adım 1 / 3 · Hoş Geldiniz</string>
     <string name="setup_step_rootfs">Adım 2 / 3 · Linux sistemi</string>
@@ -237,6 +239,7 @@ LodOS GPL-3.0-or-later lisanslıdır. Kaynak kod: https://github.com/ApoBen/LodO
     <string name="game_not_installed">Oyun kurulu değil</string>
     <string name="game_continue">Devam</string>
     <string name="game_ended_early">Program görüntü vermeden kapandı. Yeniden dene; yine olursa bu oyun henüz çalışmıyor olabilir.</string>
+    <string name="game_keyboard">Klavye</string>
     <string name="game_exit">Oyundan çık</string>
     <string name="game_exit_warning">Kaydedilmemiş ilerleme kaybolabilir.</string>
     <string name="game_exit_yes">Çık</string>
