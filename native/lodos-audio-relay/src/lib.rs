@@ -197,19 +197,19 @@ pub fn relay(path: &str, mut connect: impl FnMut() -> io::Result<libc::c_int>) -
     let mut retry_at = Instant::now();
     let mut buf = [0u8; 8192];
     loop {
-        // The relay lives as long as the desktop session: block while nothing plays instead of polling.
-        let ready = wait(input, libc::POLLIN, -1);
+        // Wakes every 2 s while nothing plays: a FIFO that was deleted before anyone wrote to it gives no event at all.
+        let ready = wait(input, libc::POLLIN, 2000);
         if ready & libc::POLLIN == 0 {
-            if ready != 0 {
-                if replaced(input, &fifo) {
-                    unsafe {
-                        libc::close(input);
-                        if socket >= 0 {
-                            libc::close(socket);
-                        }
+            if replaced(input, &fifo) {
+                unsafe {
+                    libc::close(input);
+                    if socket >= 0 {
+                        libc::close(socket);
                     }
-                    return Ok(());
                 }
+                return Ok(());
+            }
+            if ready != 0 {
                 // POLLHUP without data: no writer yet (or pulse is restarting); poll would return at once.
                 thread::sleep(Duration::from_millis(200));
             }
@@ -245,6 +245,24 @@ pub fn relay(path: &str, mut connect: impl FnMut() -> io::Result<libc::c_int>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A FIFO left by the last session is replaced before anything was written to it (no sound on the phone, 2026-12-22).
+    #[test]
+    fn notices_a_fifo_replaced_without_any_writer() {
+        let path = std::env::temp_dir().join(format!("lodos-relay-{}", std::process::id()));
+        let c = CString::new(path.to_str().unwrap()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let (tx, rx) = std::sync::mpsc::channel();
+        let p = path.to_str().unwrap().to_string();
+        thread::spawn(move || tx.send(relay(&p, || Err(io::Error::other("unused"))).is_ok()));
+        thread::sleep(Duration::from_millis(300));
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        let ended = rx.recv_timeout(Duration::from_secs(5));
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(ended, Ok(true));
+    }
+
     #[test]
     fn parses_required_arguments() {
         assert_eq!(
