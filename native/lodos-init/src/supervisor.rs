@@ -1183,6 +1183,12 @@ impl Supervisor {
         }
 
         self.shutdown_all();
+        // What the units started in the background (sound, helper loops, apps) is ours too: we are its subreaper.
+        let left = end_descendants(std::process::id(), Duration::from_millis(1500));
+        if left > 0 {
+            self.logger.info(&format!("ended {} background process(es)", left));
+        }
+        self.reap_zombies();
         let _ = fs::remove_file(&self.config.socket_path);
         self.logger.info("lodos-init exited cleanly");
         Ok(())
@@ -1442,6 +1448,57 @@ fn decode_wait_status(status: libc::c_int) -> (Option<i32>, Option<i32>) {
     }
 }
 
+/// Live (not zombie) processes below `root`, from /proc.
+fn descendants(root: u32) -> Vec<u32> {
+    let mut procs: Vec<(u32, u32)> = Vec::new();
+    for entry in fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
+        let Ok(stat) = fs::read_to_string(entry.path().join("stat")) else { continue };
+        // pid (name, may hold spaces and brackets) state ppid ...
+        let Some((_, rest)) = stat.rsplit_once(") ") else { continue };
+        let mut fields = rest.split(' ');
+        let state = fields.next().unwrap_or("");
+        let Some(ppid) = fields.next().and_then(|p| p.parse::<u32>().ok()) else { continue };
+        if state != "Z" {
+            procs.push((pid, ppid));
+        }
+    }
+    let mut found = vec![root];
+    let mut i = 0;
+    while i < found.len() {
+        let parent = found[i];
+        found.extend(procs.iter().filter(|(_, pp)| *pp == parent).map(|(p, _)| *p));
+        i += 1;
+    }
+    found.split_off(1)
+}
+
+/// SIGTERM to everything below `root`, SIGKILL to what is left after `timeout`. Returns how many got a signal.
+fn end_descendants(root: u32, timeout: Duration) -> usize {
+    let first = descendants(root);
+    let send = |pids: &[u32], sig| {
+        for p in pids {
+            unsafe { libc::kill(*p as libc::pid_t, sig) };
+        }
+    };
+    send(&first, libc::SIGTERM);
+    let end = Instant::now() + timeout;
+    loop {
+        let left = descendants(root);
+        if left.is_empty() {
+            return first.len();
+        }
+        if Instant::now() >= end {
+            // twice: a process may have started another one between the scan and the signal
+            send(&left, libc::SIGKILL);
+            thread::sleep(Duration::from_millis(20));
+            send(&descendants(root), libc::SIGKILL);
+            return first.len();
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
 fn pid_alive(pid: u32) -> bool {
     let rc = unsafe { libc::kill(pid as libc::pid_t, 0) };
     if rc == 0 {
@@ -1514,6 +1571,34 @@ fn unit_dependencies_ready(
 #[cfg(test)]
 mod restart_tests {
     use super::*;
+
+    #[test]
+    fn end_descendants_ends_the_willing_and_the_stubborn() {
+        // bash stands for init: it stays, everything below it goes, also what left its process group
+        let mut root = Command::new("bash")
+            .args(["-c", "setsid sleep 60 & bash -c 'trap \"\" TERM; while :; do sleep 0.05; done' stubborn & while :; do read -t 0.05 < <(:); done"])
+            .spawn()
+            .unwrap();
+        let cmdlines = |root: u32| -> Vec<String> {
+            descendants(root)
+                .iter()
+                .filter_map(|p| fs::read_to_string(format!("/proc/{p}/cmdline")).ok())
+                .filter(|c| c.contains("stubborn") || c == "sleep\u{0}60\u{0}")
+                .collect()
+        };
+        let end = Instant::now() + Duration::from_secs(5);
+        while cmdlines(root.id()).len() < 2 && Instant::now() < end {
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(cmdlines(root.id()).len(), 2);
+        assert!(end_descendants(root.id(), Duration::from_millis(400)) >= 2);
+        thread::sleep(Duration::from_millis(30));
+        assert_eq!(cmdlines(root.id()), Vec::<String>::new());
+        assert!(root.try_wait().unwrap().is_none());
+        root.kill().unwrap();
+        root.wait().unwrap();
+    }
+
     use crate::unit::UnitSection;
 
     fn make_unit(name: &str, requires: &[&str], after: &[&str]) -> UnitFile {

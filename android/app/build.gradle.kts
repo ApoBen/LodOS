@@ -390,6 +390,8 @@ val wlrAssetsOut = layout.buildDirectory.dir("generated/lodosWlr")
 val stageWlrAssets by tasks.registering(Sync::class) {
     into(wlrAssetsOut)
     if (wlrLib.isFile) from(wlrLib) { into("wlr-lodos") }
+    // Patched Mesa EGL/Zink (scripts/build-mesa-lodos-glibc.sh), installed to the guest's /opt/mesa-lodos/lib.
+    from(rootProject.projectDir.parentFile.resolve("build/mesa-lodos/aarch64")) { into("mesa-lodos") }
 }
 android.sourceSets.getByName("main").assets.srcDir(wlrAssetsOut)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {

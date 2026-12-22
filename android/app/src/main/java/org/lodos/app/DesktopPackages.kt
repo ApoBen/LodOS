@@ -31,7 +31,7 @@ internal fun guestSetupScript(): String = """
 
 internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
 internal const val DESKTOP_APPS_STAMP = "/var/lib/lodos/desktop-apps.stamp"
-internal const val DESKTOP_APPS_STAMP_VERSION = "9"
+internal const val DESKTOP_APPS_STAMP_VERSION = "10"
 
 internal val DESKTOP_APPS_PACKAGES = listOf(
     "nautilus",
@@ -50,6 +50,7 @@ internal val DESKTOP_APPS_PACKAGES = listOf(
     "python3-gi",
     "gir1.2-gtk-4.0",
     "gir1.2-adw-1",
+    "xwayland",  // X11 apps; the session switches it on when the binary exists
     "x11-utils",  // T454: xwininfo for the app smoke test (X11 apps such as Krita run via XWayland)
 )
 
@@ -114,6 +115,8 @@ internal fun desktopPackagesScript(): String = """
         systemd- systemd-sysv- dbus-user-session- libpam-systemd-
       apt-get clean
     fi
+    # a prebuilt archive carries no machine id: every install gets its own
+    if ! grep -qE '^[0-9a-f]{32}${'$'}' /etc/machine-id 2>/dev/null; then rm -f /etc/machine-id /var/lib/dbus/machine-id; dbus-uuidgen > /etc/machine-id; fi
 """.trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT + "\n" + GuestUserSetup.ENSURE_USER_SHELL_SCRIPT
 
 internal fun gnomeShellPackagesScript(): String = """

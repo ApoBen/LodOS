@@ -34,11 +34,9 @@ import org.lodos.app.lite.LiteMode
 import org.lodos.app.device.AndroidDeviceFacts
 import org.lodos.app.settings.LodosSettingsStore
 import org.lodos.app.settings.SettingsEnv
-import org.lodos.app.setup.AptStatus
 import org.lodos.app.setup.InstallProgress
 import org.lodos.app.setup.InstallProgressStore
 import org.lodos.app.setup.InstallStage
-import org.lodos.app.setup.InstallStages
 import org.lodos.app.setup.StageStatus
 import org.lodos.app.storage.StorageAccess
 import org.lodos.app.game.AndroidThermalSource
@@ -622,25 +620,31 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     }
 
     /** Copies the APK's patched wlroots (assets/wlr-lodos) to files/gpu/wlr-lodos/lib when its size differs or the APK changed. */
-    private fun installBundledWlroots() {
-        val name = "libwlroots-0.18.so"
-        if (assets.list("wlr-lodos")?.contains(name) != true) return
-        val dir = File(filesDir, "gpu/wlr-lodos/lib")
-        val target = File(dir, name)
+    private fun installBundledWlroots() = installBundledLibs("wlr-lodos", File(filesDir, "gpu/wlr-lodos/lib"))
+
+    /** Without it GTK windows stay empty on PanVK: Debian's Mesa has no Zink EGL without a render node. */
+    private fun installBundledMesa() = installBundledLibs("mesa-lodos", File(filesDir, "rootfs/opt/mesa-lodos/lib"))
+
+    /** Copies the libraries of an asset directory once per APK update. An APK built without them installs nothing. */
+    private fun installBundledLibs(assetDir: String, dir: File) {
+        val names = assets.list(assetDir).orEmpty()
+        if (names.isEmpty()) return
         val stamp = File(dir, ".apk-stamp")
         val apkTime = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
-        if (target.isFile && stamp.isFile && stamp.readText() == apkTime) return
+        if (names.all { File(dir, it).isFile } && stamp.isFile && stamp.readText() == apkTime) return
         try {
             dir.mkdirs()
-            val tmp = File(dir, "$name.tmp")
-            assets.open("wlr-lodos/$name").use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            val magic = ByteArray(4).also { b -> tmp.inputStream().use { it.read(b) } }
-            check(magic.contentEquals(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte()))) { "not ELF" }
-            check(tmp.renameTo(target)) { "rename failed" }
+            for (name in names) {
+                val tmp = File(dir, "$name.tmp")
+                assets.open("$assetDir/$name").use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                val magic = ByteArray(4).also { b -> tmp.inputStream().use { it.read(b) } }
+                check(magic.contentEquals(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte()))) { "$name is not ELF" }
+                check(tmp.renameTo(File(dir, name))) { "rename failed: $name" }
+            }
             stamp.writeText(apkTime)
-            Log.i(TAG, "bundled wlroots installed (${target.length()} bytes)")
+            Log.i(TAG, "bundled $assetDir installed (${names.size} files)")
         } catch (e: Exception) {
-            Log.w(TAG, "bundled wlroots install failed: ${e.message}")
+            Log.w(TAG, "bundled $assetDir install failed: ${e.message}")
         }
     }
 
@@ -656,6 +660,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             InstallProgressStore.write(this, installProgress)
             installBundledDriver()
             installBundledWlroots()
+            installBundledMesa()
             val plan = buildPlan(sdcardGranted)
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
             val planText = plan.steps.joinToString("\n") { step ->
@@ -739,8 +744,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                         ).also { it.start() }
                     }
                     controller.start(step.spec)
-                    publishInstall(installProgress.advance(InstallStage.DESKTOP, 0))
-                    startInstallMonitor()
+                    // provisionDesktop() has finished all package work: only the first frame is left
+                    publishInstall(installProgress.advance(InstallStage.FIRST_BOOT, 0))
                     installRetiredAppsReplacements(spec.paths)
                     installSessionServicePackages(spec.paths)
                 }
@@ -794,71 +799,6 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     private fun publishInstall(progress: InstallProgress) {
         installProgress = progress
         InstallProgressStore.write(this, progress)
-    }
-
-    /**
-     * T283: follows the guest log for apt `APT::Status-Fd` `pmstatus:` lines (desktop package install),
-     * then advances to FIRST_BOOT once the package work settles.
-     * shortcut: only sees apt output that reaches the guest log; a guest that installs packages
-     * through another status fd keeps the stage indeterminate until the idle timeout.
-     */
-    private fun startInstallMonitor() {
-        val thread = Thread({
-            val startMs = System.currentTimeMillis()
-            var logFile: File? = null
-            var offset = 0L
-            var sawApt = false
-            var lastAptMs = 0L
-            while (!Thread.currentThread().isInterrupted) {
-                val state = controller.state
-                if (state !is SessionState.Starting && state !is SessionState.Running) return@Thread
-                val log = controller.currentLog
-                if (log != null) {
-                    if (log != logFile) {
-                        logFile = log
-                        offset = 0L
-                    }
-                    offset = readAptProgress(log, offset) { apt ->
-                        sawApt = true
-                        lastAptMs = System.currentTimeMillis()
-                        publishInstall(installProgress.advance(
-                            InstallStage.DESKTOP, apt.percent, "${apt.packageName}: ${apt.description}"))
-                    }
-                }
-                val now = System.currentTimeMillis()
-                val settled = sawApt && now - lastAptMs > 4_000L
-                val idle = !sawApt && now - startMs > 20_000L
-                if (settled || idle) {
-                    publishInstall(installProgress.advance(InstallStage.FIRST_BOOT, 0))
-                    return@Thread
-                }
-                try {
-                    Thread.sleep(500L)
-                } catch (e: InterruptedException) {
-                    return@Thread
-                }
-            }
-        }, "lodos-install-monitor").apply { isDaemon = true }
-        thread.start()
-    }
-
-    /** Reads newly appended log bytes, reporting apt pmstatus lines; returns the new read offset. */
-    private fun readAptProgress(log: File, from: Long, onApt: (AptStatus) -> Unit): Long {
-        if (!log.isFile) return from
-        return try {
-            java.io.RandomAccessFile(log, "r").use { raf ->
-                if (raf.length() <= from) return from
-                raf.seek(from)
-                val buf = ByteArray((raf.length() - from).coerceAtMost(256L * 1024L).toInt())
-                val n = raf.read(buf)
-                buf.copyOf(n).toString(Charsets.UTF_8).lineSequence().forEach { line ->
-                    InstallStages.parseAptStatus(line)?.let(onApt)
-                }
-                from + n
-            }
-        } catch (e: Exception) {
-            from
-        }
     }
 
     /**

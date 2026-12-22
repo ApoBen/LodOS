@@ -16,7 +16,7 @@
     <string name="setup_status_missing">Durum: Kurulu değil</string>
     <string name="setup_status_downloading">Durum: İndiriliyor (%%%1$d)</string>
     <string name="setup_status_extracting">Durum: Çıkarılıyor (%%%1$d)</string>
-    <string name="setup_status_ready">Durum: Hazır (%%100)</string>
+    <string name="setup_status_ready">Durum: Hazır (%100)</string>
     <string name="setup_status_error">Durum: Hata</string>
     <string name="setup_status_space_error">Linux kurulumu için yeterli depolama alanı yok. Uygulama önbelleğinde ve depolamasında yer açıp yeniden deneyin.</string>
     <string name="setup_btn_back">Geri</string>

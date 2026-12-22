@@ -18,12 +18,29 @@ need lib/arm64-v8a/libvulkan_freedreno.so "Turnip: scripts/build-turnip-android.
 need assets/panvk/libvulkan_panfrost.so "PanVK: scripts/build-panvk-kbase-glibc.sh"
 need assets/panvk/manifest.txt "PanVK: scripts/build-panvk-kbase-glibc.sh"
 need assets/wlr-lodos/libwlroots-0.18.so "scripts/build-wlroots-glibc.sh"
+need assets/mesa-lodos/libEGL.so.1 "scripts/build-mesa-lodos-glibc.sh"
+need assets/mesa-lodos/libGLESv2.so.2 "scripts/build-mesa-lodos-glibc.sh"
+need assets/mesa-lodos/libgallium-26.2.5.so "scripts/build-mesa-lodos-glibc.sh"
 need assets/systemd-user-shim "build/systemd-user-shim-aarch64"
 need assets/lodos-session-services "scripts/guest"
 need assets/rootfs-manifest.json "android/app/src/main/assets"
 need assets/licenses/LGPL-3.0.txt "LICENSES"
 need assets/licenses/gbe_fork-NOTICE.md "LICENSES"
 need assets/licenses/panvk-kbase-NOTICE.md "LICENSES"
+# Android shows its own "page size" warning over the app when a library is not aligned to 16 KB
+python3 - "$apk" <<'PY' || missing=1
+import struct, sys, zipfile
+bad = 0
+with zipfile.ZipFile(sys.argv[1]) as z:
+    for name in z.namelist():
+        if not (name.startswith("lib/arm64-v8a/") and name.endswith(".so")): continue
+        d = z.read(name)
+        if d[:5] != b"\x7fELF\x02": continue
+        off, size, count = struct.unpack_from("<Q", d, 32)[0], *struct.unpack_from("<HH", d, 54)
+        aligns = [struct.unpack_from("<Q", d, off + i * size + 48)[0] for i in range(count) if struct.unpack_from("<I", d, off + i * size)[0] == 1]
+        if aligns and min(aligns) < 16384: print(f"NOT 16 KB ALIGNED {name}"); bad = 1
+sys.exit(bad)
+PY
 if [[ "${2:-}" == --rootfs ]]; then
   while read -r arch file sha; do
     [[ -f "$3/$file" ]] || { echo "MISSING rootfs archive $file"; missing=1; continue; }

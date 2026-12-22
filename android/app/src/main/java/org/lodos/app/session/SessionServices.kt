@@ -43,6 +43,7 @@ object SessionServices {
 
     /** Needs network; the stamp is written only on success, so an offline start retries on the next one. */
     fun packagesScript(): String = """
+        if [ -f /$PACKAGES_STAMP ]; then exit 0; fi
         export DEBIAN_FRONTEND=noninteractive
         apt-get update -q && apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends ${PACKAGES.joinToString(" ")} \
           systemd- systemd-sysv- dbus-user-session- libpam-systemd- || exit 1
