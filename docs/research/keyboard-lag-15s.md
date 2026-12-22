@@ -44,7 +44,7 @@ Süreç birleştirmesi `7e91c26f`; ardından `2fa15fbb`, `27cb3628`, `c060eca7`.
 Elenmeyenler: süreç birleştirmesi, phoc/GPU beklemesi, D-Bus (yalnız sonraki bir açılışta iyiydi, olay anında ölçülmedi), bellek baskısı (`LowMemDetector` kaydı 49.472'de, olaydan sonra), tawcroot. 42.49-48.80 arasında her ~1,25 s'de bir `busctl` çalışıyor; kimin çağırdığına bakılmadı.
 
 ## Nerede bekliyor (c060eca7, soğuk 2/4/7; adresler `nm` ile çözüldü)
-Seride 7 soğuk açılışın 3'ünde gecikme: soğuk-2 18,1 s, soğuk-4 16,4 s, soğuk-7 12,8 s.
+Seri sürüyor; ilk 8 soğuk açılışın 4'ünde takılma: soğuk-2 18,1 s, soğuk-4 16,4 s, soğuk-7 12,8 s, soğuk-8 12,3 s (klavye daha açılmamıştı; 15 dokunuşun hiçbiri harf olmadı, yani bu kez harfler KAYBOLDU).
 - phoc ana iş parçacığı futex'te, libgallium (zink) içinde: gönderme iş parçacığını bekliyor.
 - phoc:zfq0 (soğuk-4): `panvk_v12_gpu_queue_submit` -> `vk_sync_wait` -> `kbase_cpu_sync_wait_many` -> `kbase_sync_file_wait_func+0x5c` -> `poll(1 fd)`. Yani phoc işi GPU'ya vermeden önce bir "iş bitti" işaretini (sync_file) bekliyor.
 - phoc'un kendi eventfd işçisi (`kbase_eventfd_worker+0xcc`) boşta. Beklenen işaret bu yüzden büyük olasılıkla başka bir programdan geliyor. Hangi program: KAYDEDİLMEDİ.
@@ -53,6 +53,12 @@ Seride 7 soğuk açılışın 3'ünde gecikme: soğuk-2 18,1 s, soğuk-4 16,4 s,
 Güçlü aday (henüz kanıt DEĞİL): uygulamalar işareti çekirdeğin KCPU kuyruğundan veriyor (patch 0008). Patch 0015'in notu bu yolda phoc için 12,29-18,4 s'lik takılma yazıyor; çözüm yalnız phoc'a uygulanmış, uygulamalar 0008'de kalmış. Ölçtüğümüz 12,8-18,1 s aynı aralık. `CS_EVENT_SIGNAL`'in yalnız çağıran programın kendi GPU bağlamını uyandırdığı da doğrulanmalı.
 
 Patch 0018: kurduğum APK'nın sürücüsünde var (`CS_EVENT_SIGNAL failed` dizgisi, sha256 542c46f5..). Telefondaki dosyanın kendisi seri bitince kontrol edilecek.
+
+## Eski sürüm uyumu (kod karşılaştırması, telefonda denenmedi)
+Ayarlar uyumlu (tek fark mikrofon anahtarının adı). `HomeLinks` eski klasörleri yeniden kurar, veri silmez. Uyumsuz: yeni sürümün yazdığı üç D-Bus dosyası (`org.freedesktop.impl.portal.desktop.gtk`, `org.freedesktop.secrets`, `org.freedesktop.impl.portal.Secret`) eski betiği yanlış çağırır; eski sürüm ölçülmeden önce paketteki asıl içerikleri geri konmalı. Yeni sürüm her açılışta kendi içeriğini yeniden yazar.
+
+## Ölçüm sürücüsü
+`build/lag/diag/` (`patch.py`, `build.sh`). Yalnız ölçüm için, yayına girmez. 1 s geciken işarette `FENCEDIAG` satırları yazar: beklenen işaretin adı, veren programın üç alt kuyruğu, sonra rastgele yarısında 3. saniyede tek `CS_EVENT_SIGNAL` (nudge), yarısında hiçbir şey (control). SYNC_WAIT doğrudan okunamıyor; "active 0 + iş bitmemiş" ile dolaylı görülür.
 
 ## Ölçüm aracı
 `build/lag/tool/` (git dışında): `series.sh <sürüm>` = 10 soğuk + 10 sıcak tur, `round.sh` = tek tur, `sampler.py` = phoc/klavye/düzenleyici nerede bekliyor, `report.py` = özet. Sonuçlar `build/lag/runs/<sürüm>.txt` ve `runs/<sürüm>/<tur>/`.
