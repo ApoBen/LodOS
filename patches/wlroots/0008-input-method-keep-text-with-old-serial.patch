@@ -1,0 +1,24 @@
+From: LodOS contributors
+Subject: [PATCH] input-method-v2: keep text committed with an old serial
+
+A letter typed while the application scrolled was lost: the application had just
+sent a new cursor rectangle, so the serial of the keyboard was one behind.
+
+--- a/types/wlr_input_method_v2.c	2026-12-22 22:57:04.990899502 +0300
++++ b/types/wlr_input_method_v2.c	2026-12-22 22:57:05.002141781 +0300
+@@ -81,9 +81,13 @@
+ 	if (!input_method) {
+ 		return;
+ 	}
++	// An old serial only says that the application sent a new state (such as a
++	// cursor rectangle while it scrolls) before the input method saw it. The
++	// protocol wants such a commit handled as normal; dropping it here lost the
++	// letter the user had just typed.
+ 	if (serial != input_method->current_serial) {
+-		input_state_reset(&input_method->pending);
+-		return;
++		wlr_log(WLR_DEBUG, "input method commit with old serial %u (now %u)",
++			serial, input_method->current_serial);
+ 	}
+ 	input_state_reset(&input_method->current);
+ 

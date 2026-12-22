@@ -201,3 +201,8 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Why**: a client's parked group kept phoc waiting for its fence, screen and keyboard froze for 12.3 or 18.4 s in 6 of 20 app starts (`docs/research/keyboard-lag-15s.md`). 0018 only runs while the process waits for its own queue.
 - **Known limit**: recovers from the missed wake-up, does not remove it; where it gets lost (kernel r49 or firmware) is not known.
 - **Upstreamable**: maybe (kbase backend).
+
+## 0020-kbase-system-scope-queue-signals.patch
+- **What changed:** `csf/panvk_vX_cmd_{buffer,dispatch,draw,event,query}.c`: 15 signals use SYSTEM instead of CSG scope.
+- **Why:** on kbase each subqueue is its own CSG; a CSG-scope signal can miss a suspended sibling (12-18 s desktop freeze, `docs/research/keyboard-lag-15s.md`).
+- **Origin:** idea from zenithblue-oss/panvk-kbase-android `csf-v11/077`; no code copied. 0019 stays as a safety net (one watcher per process, per-device list, library kept loaded with `-z nodelete`).

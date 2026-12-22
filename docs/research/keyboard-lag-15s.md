@@ -102,6 +102,20 @@ Eski sürüm: worktree `build/lag/wt-5c1ad95b`. Veri silmeden üstüne kurulabil
 5. Eski sürüm `5c1ad95b` (derlendi, `build/lag/old-5c1ad95b.apk`; sürücü, tawcroot ve lodos-wl aynı): ayar/veri uyumuna bak, uyumsuzsa kurma, sor. Ölçüm bitince güncel sürümü geri kur ve doğrula.
 6. Sebebe göre düzeltme.
 
+## 0019 maliyeti ve ana test (22:12-22:40, cihazda)
+- Ana test, dört uygulama her turda açık (4/4): 15 turda 0 takılma, en uzun phoc beklemesi 0,90 s, phoc aynı.
+- glmark2, 0018'li ve 0019'lu sürücü dönüşümlü, 4'er çalıştırma: build 154-165 / 157-165 FPS, terrain 45-46 / 45-46 FPS; fark yok. Oyunda ölçülmedi.
+- Boştaki 30 saniyede izleyici iş parçacığı hiç uyanmıyor.
+- Açık soru: ilk iki dönüşümlü seride (22:25-22:28) ikinci sahne İKİ sürücüde de birkaç kez 1-2 FPS'ye düştü; sonra aynı düzende 8, yeni sürücüyle ayrıca 9 çalıştırmada görülmedi. Nedeni bilinmiyor.
+
+## Kök neden adayı: işaretlerin kapsamı (0020 denemesi)
+Bizde üç alt kuyruk üç AYRI CSG (`panvk_vX_gpu_queue.c` `kbase_create_group`), ama birbirlerine CSG kapsamlı işaret gönderiyorlar. Fikir: zenithblue-oss/panvk-kbase-android `csf-v11/077` (kod kopyalanmadı). Deneme: işaretler SYSTEM kapsamında, 0019 YOK. 20 açılışta takılma çıkarsa aday düşer, 0019 kalır.
+
+Sonuç (cihazda, 0019 YOK, yalnız SYSTEM kapsamı, sürücü 85fbf06ac212d566): 10 soğuk + 10 sıcak açılış 0 takılma, en uzun phoc beklemesi 0,3 s'nin altında (0019 ile 0,64 s). Ana test 16 tur (15'inde 4/4 uygulama): 0 takılma, en uzun 0,54 s. Öncesi 6/20 takılma. Kök neden için güçlü kanıt; askıdaki grubun kaçırdığı işaret doğrudan okunamıyor. Yayın: 0020 + emniyet olarak 0019 (sürücü 8e32c32c59bf9153).
+
+## Ayrı hata: kayıp harf
+sys-0020 sıcak 3'te "flatpak" -> "latpak" (300 harfte 1; diğer serilerde 1335 harfte 0). Klavye dokunmayı aldı (22:51:07.704), uygulamaya gelmedi. Düzenleyici satır atladığı için kayarken 07.523-07.697 arası ~60/s imleç bildirimi gönderiyordu; wlroots eski sıra numaralı commit'i atıyor (`wlr_input_method_v2.c` im_commit), protokol "normal devam et" diyor. Düzeltme: `patches/wlroots/0008`. Satır kayarken hızlı yazma (`build/lag/tool2/scroll.sh`, cihazda): düzeltmesiz 150 harfte 2 kayıp, düzeltmeli 450 harfte 0.
+
 ## Kullanıcının test listesi
 0. (21:15 eki) ASIL TEST, iki sürümde de en az 15 tur: `scripts/phone-gc-open-loop.sh` gibi Console+Bazaar+Files+Game Center art arda, sonra düzenleyicide harf yaz. Temiz seri "sorun yok" sayılmaz (T680'de 40/40 temiz döngü yanıltmıştı). `WATCHDOG_S`'yi düşürmek çözüm değil.
 1. Birleştirmeden önceki ve sonraki sürüm, aynı telefon: **her sürümde 10 soğuk açılış (uygulama ve servisleri tamamen kapalıyken) + 10 sıcak açılış**. Kaçında gecikme çıktığını ve süreleri yaz. (İlk istek en az 5'ti, 10+10 oldu.)

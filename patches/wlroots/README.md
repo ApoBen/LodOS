@@ -84,3 +84,8 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 
 ## 0007-lodos-exit-on-host-display-loss.patch
 12-20: phoc lost its lodos-wl connection ("Failed to dispatch remote Wayland display", lodos-wl logged no disconnect) and kept running without output -> frozen desktop, no restart. Now logs errno/display/protocol error and `_exit(75)` so lodos-init restarts phoc.
+
+## 0008-input-method-keep-text-with-old-serial.patch
+- **What changed:** `types/wlr_input_method_v2.c` `im_commit()`: a commit with an old serial is applied, not dropped.
+- **Why:** 12-22 phone, 1 letter of 300 lost ("latpak"): the editor was scrolling and sent a cursor rectangle within milliseconds of the key press. The protocol says "it must proceed as normal".
+- **How tested:** see `docs/research/keyboard-lag-15s.md`. **Upstreamable:** yes.
