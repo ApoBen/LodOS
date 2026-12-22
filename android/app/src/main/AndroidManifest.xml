@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Keeps the desktop session and downloads alive while another app is in front. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Types of the two services above; required from targetSdk 34 on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Library code (Steam, Wine) checks whether there is a network before it connects. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Session, download progress and the warning before Android closes the desktop. -->
@@ -17,10 +20,13 @@
     <application
         android:name=".LodosApp"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="false"
         android:extractNativeLibs="true"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.LodOS">
+        <!-- targetSdk 36 ignores requestedOrientation on tablets; ends with targetSdk 37. -->
+        <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true">

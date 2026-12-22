@@ -7,6 +7,7 @@ import org.json.JSONObject
 /** Per-game choices. [id] is matched against the executable basename and may contain glob wildcards. */
 data class GameProfile(
     val id: String,
+    /** null = not chosen, 0 = unlimited. */
     val fpsCap: Int? = null,
     val fgPreset: String = FG_OFF,
     val thermalAuto: Boolean = false,
@@ -15,6 +16,8 @@ data class GameProfile(
     val upscaleMode: String = UPSCALE_FSR,
     val frameGen: Boolean = false,
     val autoFps: Boolean = false,
+    /** "1920x1080"; null = the default. */
+    val resolution: String? = null,
 ) {
     init {
         require(fgPreset in setOf(FG_OFF, FG_QUALITY, FG_BALANCED, FG_PERFORMANCE)) { "Unknown frame generation preset: $fgPreset" }
@@ -32,6 +35,7 @@ data class GameProfile(
         put("upscaleMode", upscaleMode)
         put("frameGen", frameGen)
         put("autoFps", autoFps)
+        put("resolution", resolution ?: JSONObject.NULL)
     }
 
     companion object {
@@ -52,6 +56,7 @@ data class GameProfile(
             upscaleMode = json.optString("upscaleMode", UPSCALE_FSR),
             frameGen = json.optBoolean("frameGen", false),
             autoFps = json.optBoolean("autoFps", false),
+            resolution = if (json.isNull("resolution")) null else json.getString("resolution"),
         )
 
         val DEFAULT = GameProfile(id = "*")

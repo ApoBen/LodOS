@@ -105,13 +105,9 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         if (container != null) FEXCoreManager.deleteContainerConfig(container.getRootDir());
     }
 
-    // The full shim is preloaded only while the external-storage fast path is active.
-    // Otherwise modern preloads the minimal one and legacy preloads none.
+    // LodOS: own open library (cpp/lodos_exec.c) in place of GameNative's proprietary libredirect.
     private String resolveLibredirectPreload(ImageFs imageFs) {
-        if (fastExternalLoadingActive()) {
-            return imageFs.getLibDir() + (BuildConfig.MODERN_ANDROID ? "/libredirect-bionic-wx.so" : "/libredirect-bionic.so");
-        }
-        return BuildConfig.MODERN_ANDROID ? imageFs.getLibDir() + "/libredirect-bionic-wx-minimal.so" : null;
+        return BuildConfig.MODERN_ANDROID ? environment.getContext().getApplicationInfo().nativeLibraryDir + "/liblodos_exec.so" : null;
     }
 
     private boolean fastExternalLoadingActive() {
@@ -362,7 +358,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
 
         envVars.put("PATH", winePath + ":" +
                 rootDir.getPath() + "/usr/bin");
-        if (BuildConfig.MODERN_ANDROID) envVars.put("REDIRECT_EXEC__PROC_SELF_EXE", winePath + "/wine");
 
         String ldLibraryPath = rootDir.getPath() + "/usr/lib" + ":" + "/system/lib64";
         if (BuildConfig.MODERN_ANDROID) ldLibraryPath += ":" + imageFs.getWinePath() + "/lib";
@@ -1199,7 +1194,6 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         Log.d("BionicProgramLauncherComponent", "WinePath is " + winePath);
 
         envVars.put("PATH", winePath + ":" + rootDir.getPath() + "/usr/bin");
-        if (BuildConfig.MODERN_ANDROID) envVars.put("REDIRECT_EXEC__PROC_SELF_EXE", winePath + "/wine");
 
         String ldLibraryPath = rootDir.getPath() + "/usr/lib" + ":" + "/system/lib64";
         if (BuildConfig.MODERN_ANDROID) ldLibraryPath += ":" + imageFs.getWinePath() + "/lib";

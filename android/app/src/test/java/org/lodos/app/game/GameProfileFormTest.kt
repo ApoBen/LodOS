@@ -14,6 +14,7 @@ class GameProfileFormTest {
     @Test fun rejectsBlankId() { assertTrue(GameProfileForm(id = "  ").toProfile().isFailure) }
     @Test fun rejectsBadFps() { assertTrue(GameProfileForm("game", fpsCap = "x").toProfile().isFailure) }
     @Test fun rejectsFpsOutOfRange() { assertTrue(GameProfileForm("game", fpsCap = "241").toProfile().isFailure) }
+    @Test fun zeroFpsMeansUnlimited() { assertEquals(0, GameProfileForm("game", fpsCap = "0", resolution = "1920x1080").toProfile().getOrThrow().fpsCap) }
     @Test fun rejectsBadSharpness() { assertTrue(GameProfileForm("game", sharpness = "2.1").toProfile().isFailure) }
     @Test fun rejectsInvalidModes() { assertTrue(GameProfileForm("game", fgPreset = "invalid").toProfile().isFailure) }
     @Test fun defaultProfileWildcardIsAccepted() {

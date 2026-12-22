@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 LodOS contributors -->
+<resources>
+    <string name="game_settings_fps_limit">Frame limit</string>
+    <string name="game_settings_unlimited">Unlimited (gets hotter)</string>
+    <string name="game_settings_resolution">Resolution (from the next start)</string>
+</resources>

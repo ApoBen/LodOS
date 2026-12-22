@@ -497,7 +497,7 @@ class GameLauncherActivity : Activity() {
             return getString(R.string.launcher_profile_default_summary)
         }
         val parts = mutableListOf<String>()
-        p.fpsCap?.let { parts.add("$it FPS") }
+        p.fpsCap?.takeIf { it > 0 }?.let { parts.add("$it FPS") }
         parts.add(p.upscaleMode.uppercase(Locale.ROOT))
         if (p.fgPreset != GameProfile.FG_OFF) parts.add(p.fgPreset)
         if (p.frameGen) parts.add("FG")

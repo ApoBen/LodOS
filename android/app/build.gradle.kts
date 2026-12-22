@@ -79,7 +79,8 @@ android {
     defaultConfig {
         applicationId = "org.lodos.app"
         minSdk = 29
-        targetSdk = 28
+        // -Plodos.targetSdk=28: same package with the old rules, to compare on one device
+        targetSdk = (providers.gradleProperty("lodos.targetSdk").orNull ?: "36").toInt()
         versionCode = lodosVersionCode
         versionName = lodosVersionName
         // Bug reports need the exact build; "unknown" keeps non-git builds working.
@@ -114,7 +115,7 @@ android {
             // -Plodos.idSuffix=.test: installs next to the user's app, for clean-install tests that must not touch its data
             val suffix = providers.gradleProperty("lodos.idSuffix").orNull
             if (suffix != null) applicationIdSuffix = suffix
-            manifestPlaceholders["appLabel"] = if (suffix != null) "LodOS Test" else "@string/app_name"
+            manifestPlaceholders["appLabel"] = if (suffix != null) "LodOS SDK36" else "@string/app_name"
         }
         release {
             isMinifyEnabled = false
@@ -136,8 +137,6 @@ android {
     // T294: pre-existing MissingTranslation errors (en locale lacks default strings); new errors still fail lint.
     lint {
         baseline = file("lint-baseline.xml")
-        // T503: targetSdk 28 is deliberate (W^X on the games launcher, sideload only); Play's minimum doesn't apply.
-        disable += "ExpiredTargetSdkVersion"
     }
 
     compileOptions {

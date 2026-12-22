@@ -13,3 +13,8 @@ target_link_libraries(
     lodos_native
     ${log-lib}
 )
+
+# Preloaded into the games' Wine: exec through linker64 and execmod fallback (targetSdk 29+).
+add_library(lodos_exec SHARED lodos_exec.c)
+target_compile_options(lodos_exec PRIVATE -fvisibility=hidden)
+target_link_libraries(lodos_exec dl)
