@@ -151,12 +151,12 @@ class SettingsActivity : Activity() {
 
         val flatpak = Switch(this).apply { isChecked = cur.flatpakEnabled; text = getString(R.string.settings_flatpak_switch) }
         flatpak.setOnCheckedChangeListener { _, on ->
-            if (!on) { store.write(store.read().copy(flatpakEnabled = false)); return@setOnCheckedChangeListener }
+            if (!on) { store.write(store.read().copy(flatpakEnabled = false)); org.lodos.app.session.GuestSessionService.setStoreWanted(this, false); return@setOnCheckedChangeListener }
             // Flatpak apps run WITHOUT sandbox isolation: explicit confirmation, revert on cancel.
             android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.flatpak_warning_title)
                 .setMessage(R.string.flatpak_warning_body)
-                .setPositiveButton(R.string.flatpak_warning_ok) { _, _ -> store.write(store.read().copy(flatpakEnabled = true)) }
+                .setPositiveButton(R.string.flatpak_warning_ok) { _, _ -> store.write(store.read().copy(flatpakEnabled = true)); org.lodos.app.session.GuestSessionService.setStoreWanted(this, true) }
                 .setNegativeButton(android.R.string.cancel) { _, _ -> flatpak.isChecked = false }
                 .setOnCancelListener { flatpak.isChecked = false }
                 .show()

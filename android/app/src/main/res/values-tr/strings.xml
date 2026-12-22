@@ -229,4 +229,10 @@
     <string name="settings_about_licenses">Açık kaynak bileşenler (lisans):
 GameNative (GPL-3.0-or-later), Winlator (LGPL-2.1), Box64 (MIT), Wine (LGPL-2.1+), DXVK (zlib), Mesa (MIT), JavaSteam (MIT), MangoHud (MIT), Debian (çeşitli, DFSG).
 LodOS GPL-3.0-or-later lisanslıdır. Kaynak kod: https://github.com/ApoBen/LodOS</string>
+    <string name="store_title">Uygulama mağazası</string>
+    <string name="store_progress_running">Kuruluyor: %%%1$d</string>
+    <string name="store_progress_waiting">İnternet bekleniyor (%%%1$d). Kaldığı yerden devam edecek.</string>
+    <string name="store_progress_done">Hazır. Mağazadan kurulan uygulamalar yalıtımsız (sandbox olmadan) çalışır: yalnızca güvendiklerini kur.</string>
+    <string name="setup_store_check">Uygulama mağazasını kur (+%1$d MB)</string>
+    <string name="setup_store_note">Flathub\'dan Bazaar. Sen masaüstünü kullanırken arka planda kurulur, %1$s GB yer kaplar.\n\nBu kurulumda sandbox (yalıtım) yok: mağazadan kurulan uygulamalar LodOS\'un erişebildiği her şeyi okuyup değiştirebilir. Yalnızca güvendiklerini kur.</string>
 </resources>

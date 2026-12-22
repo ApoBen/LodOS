@@ -229,4 +229,10 @@
     <string name="settings_about_licenses">Open-source components (license):
 GameNative (GPL-3.0-or-later), Winlator (LGPL-2.1), Box64 (MIT), Wine (LGPL-2.1+), DXVK (zlib), Mesa (MIT), JavaSteam (MIT), MangoHud (MIT), Debian (various, DFSG).
 LodOS is GPL-3.0-or-later. Source code: https://github.com/ApoBen/LodOS</string>
+    <string name="store_title">App store</string>
+    <string name="store_progress_running">Installing: %1$d%%</string>
+    <string name="store_progress_waiting">Waiting for the internet (%1$d%%). It goes on where it stopped.</string>
+    <string name="store_progress_done">Ready. Apps from the store run without a sandbox: install only what you trust.</string>
+    <string name="setup_store_check">Install the app store (+%1$d MB)</string>
+    <string name="setup_store_note">Bazaar with Flathub. It installs in the background while you use the desktop and needs %1$s GB of storage.\n\nThere is no sandbox in this installation: apps from the store can read and change everything LodOS can. Install only what you trust.</string>
 </resources>

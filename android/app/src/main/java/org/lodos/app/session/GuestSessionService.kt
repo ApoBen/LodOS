@@ -56,6 +56,7 @@ class GuestSessionService : Service() {
         const val ACTION_RESTART_SESSION = "org.lodos.app.session.RESTART_SESSION"
         const val CHANNEL = "guest_session"
         const val NOTIF_ID = 0x10D0
+        private const val STORE_NOTIF_ID = 0x10D1
         private const val EXTRA_SDCARD_GRANTED = "sdcard_granted"
         private const val EXTRA_DISPLAY_HOST_STARTED = "display_host_started"
         private const val EXTRA_DEBUG_AUDIO = "debug_audio_test"
@@ -160,13 +161,12 @@ gsettings set sm.puri.phoc scale-to-fit true || true
 mkdir -p /run/lodos
 rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
 ( last=x; while :; do v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) || v=""; case "${'$'}v" in *true) n=1;; *) n=0;; esac; if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi; sleep 0.4; done ) &
-( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; theme-dark) ${themeCommands(true).lines().joinToString("; ")} ;; theme-light) ${themeCommands(false).lines().joinToString("; ")} ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
+( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; store-install) (${SessionServices.STORE_SCRIPT} >>/tmp/lodos-store-install.log 2>&1 &) ;; theme-dark) ${themeCommands(true).lines().joinToString("; ")} ;; theme-light) ${themeCommands(false).lines().joinToString("; ")} ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
 if command -v lodos-gamecenter >/dev/null 2>&1; then (lodos-gamecenter --list >/tmp/lodos-gc-preseed.log 2>&1 || true) & fi
 ${PhoshTopBar.SCRIPT}
 if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
 ${SessionServices.START_LINE}
-# T630: Fedora-like default: Flathub remote on first boot (retries until the network is up)
-if command -v flatpak >/dev/null; then (for i in $(seq 12); do flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >>/tmp/lodos-flathub-remote.log 2>&1 && { echo "lodos-flathub: ok" >>/tmp/lodos-flathub-remote.log; break; }; sleep 10; done) & fi
+${SessionServices.STORE_LINE}
 # T659: flatpak icon export links vanish (grey "?" in the grid); re-export when an installed app has no icon link
 if command -v flatpak >/dev/null; then (flatpak --user list --app --columns=application 2>/dev/null | while read -r a; do ls ${'$'}HOME/.local/share/flatpak/exports/share/icons/hicolor/*/apps/${'$'}a.* >/dev/null 2>&1 || { echo missing; break; }; done | grep -q missing && flatpak --user repair >>/tmp/lodos-flatpak-repair.log 2>&1) & fi
 exec /usr/libexec/phosh --unlocked
@@ -253,6 +253,19 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         /** T463: DisplayActivity saw black for too long while the compositor is alive -> full session restart. */
         fun restartSession(ctx: Context) {
             ctx.startService(Intent(ctx, GuestSessionService::class.java).setAction(ACTION_RESTART_SESSION))
+        }
+
+        /** Settings switch while a session runs: start (or stop wanting) the store without a session restart. */
+        fun setStoreWanted(ctx: Context, wanted: Boolean) {
+            val rootfs = File(ctx.filesDir, "rootfs")
+            if (!File(rootfs, "etc/debian_version").isFile) return
+            SessionServices.setStoreWanted(rootfs, wanted)
+            if (wanted) Thread({
+                runCatching {
+                    val fd = android.system.Os.open(File(ctx.filesDir, "run/cmd").path, android.system.OsConstants.O_WRONLY or android.system.OsConstants.O_NONBLOCK, 0)
+                    java.io.FileOutputStream(fd).use { it.write("store-install\n".toByteArray()) }
+                }
+            }, "store-cmd").start()
         }
 
         fun abortGpuClients(ctx: Context) {
@@ -720,13 +733,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                         audioBridge.stop()
                         return
                     }
-                    audioBridge.start()
-                    runCatching { gameLaunchServer.start() }
-                        .onFailure { Log.w(TAG, "game launch bridge start failed: ${it.message}") }
-                    runCatching { rootExecServer.start() }
-                        .onFailure { Log.w(TAG, "root-exec bridge start failed: ${it.message}") }
-                    runCatching { bwrapSpawnerServer.start() }
-                        .onFailure { Log.w(TAG, "bwrap spawner start failed: ${it.message}") }
+                    startBridges()
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
                     if (!provisionDesktop(spec.paths)) return
@@ -740,6 +747,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
                         Log.w(TAG, "compositor missing in active session; restarting cleanly")
                         controller.stop()
+                        startBridges() // the stop closed them
                     }
                     if (org.lodos.app.guest.GuestLaunch.guestEnv(step.spec)["LODOS_FPS_AUTO"] == "1") {
                         fpsAutoController?.stop()
@@ -749,11 +757,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                             File(filesDir, "run/fps_target"),
                         ).also { it.start() }
                     }
+                    SessionServices.setStoreWanted(File(spec.paths.rootfsDir), org.lodos.app.settings.LodosSettingsStore(this).read().flatpakEnabled)
+                    File(filesDir, "run/store-progress").delete()
                     controller.start(step.spec)
                     // provisionDesktop() has finished all package work: only the first frame is left
                     publishInstall(installProgress.advance(InstallStage.FIRST_BOOT, 0))
                     installRetiredAppsReplacements(spec.paths)
                     installSessionServicePackages(spec.paths)
+                    watchStoreInstall()
                 }
             }
         } catch (t: Throwable) {
@@ -763,6 +774,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             gameLaunchServer.close()
             audioBridge.stop()
         }
+    }
+
+    /** Host side of sound, game launches, sudo and flatpak. Stopping a session closes them; each start is a no-op while open. */
+    private fun startBridges() {
+        audioBridge.start()
+        runCatching { gameLaunchServer.start() }.onFailure { Log.w(TAG, "game launch bridge start failed: ${it.message}") }
+        runCatching { rootExecServer.start() }.onFailure { Log.w(TAG, "root-exec bridge start failed: ${it.message}") }
+        runCatching { bwrapSpawnerServer.start() }.onFailure { Log.w(TAG, "bwrap spawner start failed: ${it.message}") }
     }
 
     /** First install: packages, init and units of the desktop. False = failed or stopped; the session must not start. */
@@ -945,6 +964,38 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             }.onFailure { Log.w(TAG, "retired apps install start failed", it) }
         }
     }
+
+    @Volatile private var storeWatch: Thread? = null
+
+    /** Android notification with the store's progress, from the file the guest installer writes. Ends with the session. */
+    private fun watchStoreInstall() {
+        if (storeWatch?.isAlive == true) return
+        storeWatch = Thread({
+            val nm = getSystemService(NotificationManager::class.java)
+            val file = File(filesDir, "run/store-progress")
+            var shown: Pair<String, Int>? = null
+            while (controller.state.isActive) {
+                val now = runCatching { SessionServices.parseStoreProgress(file.readText()) }.getOrNull()
+                if (now != null && now != shown) {
+                    val first = shown == null
+                    shown = now
+                    when (now.first) {
+                        "running" -> nm.notify(STORE_NOTIF_ID, storeNotification(getString(R.string.store_progress_running, now.second), now.second))
+                        "waiting" -> nm.notify(STORE_NOTIF_ID, storeNotification(getString(R.string.store_progress_waiting, now.second), now.second))
+                        "done" -> if (first) nm.cancel(STORE_NOTIF_ID) else nm.notify(STORE_NOTIF_ID, storeNotification(getString(R.string.store_progress_done), null))
+                        else -> nm.cancel(STORE_NOTIF_ID)
+                    }
+                }
+                Thread.sleep(2000)
+            }
+            if (shown?.first != "done") nm.cancel(STORE_NOTIF_ID)
+        }, "store-progress").apply { isDaemon = true; start() }
+    }
+
+    private fun storeNotification(text: String, percent: Int?): Notification =
+        Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher).setContentTitle(getString(R.string.store_title))
+            .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setOnlyAlertOnce(true).setOngoing(percent != null)
+            .apply { if (percent != null) setProgress(100, percent, false) }.build()
 
     /** Sound/keyring/portal packages for rootfs trees without them, in the background; used from the next session start. */
     private fun installSessionServicePackages(paths: org.lodos.app.guest.GuestPaths) {
@@ -1166,6 +1217,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }
         copyAssetToRootfs("gamecenter/lodos-gamecenter", File(rootfs, "usr/local/bin/lodos-gamecenter"), executable = true)
         copyAssetToRootfs("gamecenter/lodos-launch-game", File(rootfs, "usr/local/bin/lodos-launch-game"), executable = true)
+        copyAssetToRootfs("gamecenter/lodos-pin-android", File(rootfs, "usr/local/bin/lodos-pin-android"), executable = true)
         copyAssetToRootfs(
             "gamecenter/data/org.lodos.GameCenter.desktop",
             File(rootfs, "usr/share/applications/org.lodos.GameCenter.desktop"),

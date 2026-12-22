@@ -23,6 +23,7 @@ import org.lodos.app.MainActivity
 import org.lodos.app.R
 import org.lodos.app.bugreport.BugReportCollector
 import org.lodos.app.session.GuestSessionService
+import org.lodos.app.session.SessionServices
 import org.lodos.app.session.SessionController
 import org.lodos.app.session.SessionState
 import org.lodos.app.session.SessionUiModel
@@ -58,6 +59,7 @@ class SetupActivity : Activity() {
 
     private var bound = false
     private var pendingSessionStart = false
+    private lateinit var storeCheck: android.widget.CheckBox
     private var sessionController: SessionController? = null
     private val sessionListener: (SessionState) -> Unit = { state ->
         runOnUiThread { if (!isFinishing && !isDestroyed) renderSession(state) }
@@ -158,6 +160,15 @@ class SetupActivity : Activity() {
         sessionStopButton.setOnClickListener { GuestSessionService.stop(this) }
         allowSdcardButton.setOnClickListener { requestSdcardAccess() }
 
+        storeCheck = findViewById(R.id.setup_store_check)
+        storeCheck.text = getString(R.string.setup_store_check, SessionServices.STORE_DOWNLOAD_MB)
+        val storeDone = SessionServices.storeInstalled(File(filesDir, "rootfs"))
+        storeCheck.visibility = if (storeDone) View.GONE else View.VISIBLE
+        findViewById<TextView>(R.id.setup_store_note).apply {
+            text = getString(R.string.setup_store_note, SessionServices.STORE_DISK_GB)
+            visibility = storeCheck.visibility
+        }
+
         machine.addListener(stateListener)
     }
 
@@ -184,7 +195,15 @@ class SetupActivity : Activity() {
         super.onStop()
     }
 
+    /** The store is optional and comes after the desktop, in the background; the box is on unless the user clears it. */
+    private fun saveStoreChoice() {
+        if (storeCheck.visibility != View.VISIBLE) return
+        val settings = org.lodos.app.settings.LodosSettingsStore(this)
+        settings.write(settings.read().copy(flatpakEnabled = storeCheck.isChecked))
+    }
+
     private fun startGuestSession() {
+        saveStoreChoice()
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -192,8 +211,12 @@ class SetupActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
             return
         }
-        GuestSessionService.start(this, hasSdcardAccess())
+        openDesktop()
     }
+
+    /** The display starts the session itself. Starting the service here as well started the session twice. */
+    private fun openDesktop() = startActivity(
+        Intent(this, DisplayActivity::class.java).putExtra("client", org.lodos.app.session.DesktopLaunchPlan.SESSION_CLIENT))
 
     private fun hasSdcardAccess(): Boolean = storageState() == StorageAccess.State.GRANTED
 
@@ -227,7 +250,7 @@ class SetupActivity : Activity() {
         if (requestCode == REQUEST_NOTIFICATIONS && pendingSessionStart) {
             pendingSessionStart = false
             // Start either way: Android permits foreground services when this permission is denied.
-            GuestSessionService.start(this, hasSdcardAccess())
+            openDesktop()
         }
         if (requestCode == REQUEST_STORAGE) renderStorageAccess()
     }

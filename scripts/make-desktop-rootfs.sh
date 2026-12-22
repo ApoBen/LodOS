@@ -34,7 +34,11 @@ for s in "$W"/steps/*.sh; do
   timeout 1800 bash -c "$(declare -f guest); $(declare -p Q PROOT R W); guest /bin/sh -c \"\$(cat '$s')\"" > "$LOGS/$n.log" 2>&1 || { tail -n 20 "$LOGS/$n.log" >&2; echo "step $n failed" >&2; exit 1; }
   echo "step $n $((SECONDS - t0))s"
 done
-for f in usr/bin/phoc usr/libexec/phosh usr/bin/squeekboard usr/bin/nautilus usr/share/X11/xkb var/lib/lodos/session-services.v1 var/lib/lodos/desktop-apps.stamp var/lib/lodos/replacement-apps.v1; do
+# Flathub is a default remote of the desktop user
+install -Dm644 scripts/guest/flathub.flatpakrepo "$R/usr/share/lodos/flathub.flatpakrepo"
+guest HOME=/home/lodos USER=lodos flatpak --user remote-add --if-not-exists flathub /usr/share/lodos/flathub.flatpakrepo > "$LOGS/flathub.log" 2>&1 || { cat "$LOGS/flathub.log" >&2; exit 1; }
+grep -q 'dl.flathub.org' "$R/home/lodos/.local/share/flatpak/repo/config" || { echo "flathub remote missing" >&2; exit 1; }
+for f in usr/bin/phoc usr/bin/flatpak usr/libexec/phosh usr/bin/squeekboard usr/bin/nautilus usr/share/X11/xkb var/lib/lodos/session-services.v2 var/lib/lodos/desktop-apps.stamp var/lib/lodos/replacement-apps.v1; do
   [[ -e $R/$f || -L $R/$f ]] || { echo "missing /$f" >&2; exit 1; }
 done
 [[ -z "$(guest dpkg --audit)" ]] || { echo "dpkg --audit reports broken packages" >&2; exit 1; }

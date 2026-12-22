@@ -1,0 +1,136 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+"""Installs the app store (Bazaar) from Flathub in the background, while the desktop is already in use.
+Usage: lodos-store-install   (session start script; started again on request through /run/lodos/cmd)
+Runs only while /var/lib/lodos/store.wanted exists (the app's setup checkbox / Settings switch). Safe to start twice.
+An interrupted download goes on where it stopped: flatpak keeps every finished object. Progress for the Android
+notification: $XDG_RUNTIME_DIR/store-progress (JSON, replaced atomically); the desktop gets one notification that is updated."""
+import fcntl, json, os, subprocess, sys, time
+
+APP = "io.github.kolunmi.Bazaar"
+WANTED = os.environ.get("LODOS_STORE_WANTED", "/var/lib/lodos/store.wanted")
+REPO_FILE = os.environ.get("LODOS_FLATHUB_REPO", "/usr/share/lodos/flathub.flatpakrepo")
+RUN = os.environ.get("XDG_RUNTIME_DIR", "/run/lodos")
+TR = os.environ.get("LANG", "").startswith("tr") or (os.path.exists("/etc/default/locale") and "tr_TR" in open("/etc/default/locale").read())
+TEXT = {
+    "title": ("App store", "Uygulama mağazası"),
+    "run": ("Installing: {p}%", "Kuruluyor: %{p}"),
+    "wait": ("Waiting for the internet, it goes on where it stopped ({p}%)", "İnternet bekleniyor, kaldığı yerden devam edecek (%{p})"),
+    "done": ("Ready. Apps from the store run WITHOUT a sandbox here: install only what you trust.",
+             "Hazır. Mağazadan kurulan uygulamalar burada yalıtımsız (sandbox olmadan) çalışır: yalnızca güvendiklerini kur."),
+}
+
+
+def text(key, **kw):
+    return TEXT[key][1 if TR else 0].format(**kw)
+
+
+class Progress:
+    def __init__(self):
+        self.percent, self.done, self.total, self.shown, self.note = 0, 0, 0, None, 0
+
+    def write(self, state, error=""):
+        path = os.path.join(RUN, "store-progress")
+        with open(path + ".tmp", "w") as f:
+            json.dump({"state": state, "percent": self.percent, "error": error[:300]}, f)
+        os.replace(path + ".tmp", path)
+
+    def notify(self, key, urgent=False):
+        """Quiet entry in the notification list, updated in place; only the end result pops up."""
+        body = text(key, p=self.percent)
+        if (key, self.percent // 5) == self.shown:
+            return
+        self.shown = (key, self.percent // 5)
+        try:
+            from gi.repository import Gio, GLib
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+            hints = {"urgency": GLib.Variant("y", 1 if urgent else 0), "desktop-entry": GLib.Variant("s", APP)}
+            r = bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
+                              GLib.Variant("(susssasa{sv}i)", ("LodOS", self.note, "system-software-install", text("title"), body, [], hints, 0)),
+                              None, Gio.DBusCallFlags.NONE, 5000, None)
+            self.note = r.unpack()[0]
+        except Exception as e:  # no notification daemon: the Android side still shows the progress
+            print("notify:", e, flush=True)
+
+
+def installed(inst):
+    return any(r.get_name() == APP for r in inst.list_installed_refs(None))
+
+
+def install(Flatpak, progress):
+    inst = Flatpak.Installation.new_user(None)
+    if installed(inst):
+        return
+    t = Flatpak.Transaction.new_for_installation(inst, None)
+    t.add_install("flathub", f"app/{APP}/{Flatpak.get_default_arch()}/stable", None)
+    finished = [0]
+
+    def ready(tr):
+        # languages the user does not have are listed at full size but not downloaded: count by share, not by bytes
+        progress.total = sum(o.get_download_size() for o in tr.get_operations() if ".Locale/" not in o.get_ref())
+        return True
+
+    def new_operation(tr, op, p):
+        size = 0 if ".Locale/" in op.get_ref() else op.get_download_size()
+
+        def changed(p):
+            progress.done = finished[0] + size * p.get_progress() // 100
+            progress.percent = min(99, progress.done * 100 // max(1, progress.total))
+            progress.write("running")
+            progress.notify("run")
+        p.set_update_frequency(1000)
+        p.connect("changed", changed)
+        print("op", op.get_ref(), op.get_download_size(), flush=True)
+
+    def operation_done(tr, op, commit, result):
+        finished[0] += 0 if ".Locale/" in op.get_ref() else op.get_download_size()
+    t.connect("ready", ready)
+    t.connect("new-operation", new_operation)
+    t.connect("operation-done", operation_done)
+    t.run(None)
+
+
+def main():
+    if not os.path.exists(WANTED):
+        return 0
+    lock = open(os.path.join(RUN, "lodos-store-install.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return 0
+    import gi
+    gi.require_version("Flatpak", "1.0")
+    from gi.repository import Flatpak
+    progress = Progress()
+    if installed(Flatpak.Installation.new_user(None)):
+        progress.percent = 100
+        progress.write("done")
+        return 0
+    delay = 5
+    while os.path.exists(WANTED):
+        progress.write("running")
+        try:
+            subprocess.run(["flatpak", "--user", "remote-add", "--if-not-exists", "flathub", REPO_FILE], check=False, timeout=60)
+            before = progress.done
+            install(Flatpak, progress)
+            progress.percent = 100
+            progress.write("done")
+            progress.notify("done", urgent=True)
+            print("store installed", flush=True)
+            return 0
+        except Exception as e:
+            print(time.strftime("%T"), "attempt failed:", e, flush=True)
+            progress.write("waiting", str(e))
+            progress.notify("wait")
+            if "content object" in str(e) or "No such file" in str(e):
+                # objects lost by a kill in the middle of a write; repair drops them, the next try fetches them again
+                subprocess.run(["flatpak", "--user", "repair"], check=False)
+            delay = 5 if progress.done > before else min(60, delay * 2)
+            time.sleep(delay)
+    progress.write("off")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

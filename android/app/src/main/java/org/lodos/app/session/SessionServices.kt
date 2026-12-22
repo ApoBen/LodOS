@@ -12,18 +12,47 @@ import java.io.InputStream
 object SessionServices {
     const val GUEST_SCRIPT = "/usr/local/bin/lodos-session-services"
     const val GUEST_RELAY = "/usr/lib/lodos/lodos-audio-relay"
-    const val PACKAGES_STAMP = "var/lib/lodos/session-services.v1"
+    const val PACKAGES_STAMP = "var/lib/lodos/session-services.v2"
+
+    const val STORE_SCRIPT = "/usr/local/bin/lodos-store-install"
+    const val FLATHUB_REPO = "/usr/share/lodos/flathub.flatpakrepo"
+    /** Exists while the user wants the app store; the guest script installs it in the background and resumes. */
+    const val STORE_WANTED = "var/lib/lodos/store.wanted"
+    /** Measured 2026-12-22 on Flathub: Bazaar + its GNOME runtime, one language. */
+    const val STORE_DOWNLOAD_MB = 565
+    const val STORE_DISK_GB = "1.7"
+
+    /** Session script line: Flathub is a default remote (works offline), then the store when it is wanted. */
+    const val STORE_LINE = "if command -v flatpak >/dev/null; then (flatpak --user remote-add --if-not-exists flathub $FLATHUB_REPO >/tmp/lodos-flathub-remote.log 2>&1; sleep 8; exec $STORE_SCRIPT >>/tmp/lodos-store-install.log 2>&1) & fi"
+
+    fun setStoreWanted(rootfs: File, wanted: Boolean) {
+        val f = File(rootfs, STORE_WANTED)
+        if (wanted) f.apply { parentFile?.mkdirs() }.writeText("") else f.delete()
+    }
+
+    fun storeInstalled(rootfs: File): Boolean =
+        java.nio.file.Files.exists(File(rootfs, "home/lodos/.local/share/flatpak/app/io.github.kolunmi.Bazaar/current").toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
+
+    /** Percent and state from the guest's store-progress file; null = nothing to show. */
+    fun parseStoreProgress(json: String): Pair<String, Int>? {
+        val state = Regex("\"state\": *\"([a-z]+)\"").find(json)?.groupValues?.get(1) ?: return null
+        val percent = Regex("\"percent\": *(\\d+)").find(json)?.groupValues?.get(1)?.toInt() ?: 0
+        return state to percent.coerceIn(0, 100)
+    }
 
     /** D-Bus activation of the portal deadlocks with its GTK backend for 25 s; the script starts both in order. */
     private const val PORTAL_SERVICE = "usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service"
     private const val DISABLED = ".lodos-disabled"
 
-    val PACKAGES = listOf("pulseaudio", "pulseaudio-utils", "gnome-keyring", "xdg-desktop-portal", "xdg-desktop-portal-gtk")
+    val PACKAGES = listOf("pulseaudio", "pulseaudio-utils", "gnome-keyring", "xdg-desktop-portal", "xdg-desktop-portal-gtk",
+        "flatpak", "gir1.2-flatpak-1.0")  // the store installer (lodos-store-install) drives libflatpak
 
     private val ASSETS = mapOf(
         "lodos-session-services" to GUEST_SCRIPT,
         "audio-start.sh" to "/usr/share/lodos/audio-start.sh",
         "pulse-lodos.pa" to "/usr/share/lodos/pulse-lodos.pa",
+        "lodos-store-install" to STORE_SCRIPT,
+        "flathub.flatpakrepo" to FLATHUB_REPO,
     )
 
     /** Session script line. Delayed so the services do not compete with the shell for the first frame. */

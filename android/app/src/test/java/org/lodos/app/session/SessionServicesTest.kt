@@ -61,4 +61,19 @@ class SessionServicesTest {
         assertTrue(start > script.indexOf("dbus-update-activation-environment --all"))
         assertTrue(start < script.indexOf("exec /usr/libexec/phosh"))
     }
+
+    @Test fun storeProgressFileIsParsed() {
+        assertEquals("running" to 42, SessionServices.parseStoreProgress("""{"state": "running", "percent": 42, "error": ""}"""))
+        assertEquals("waiting" to 7, SessionServices.parseStoreProgress("""{"state": "waiting", "percent": 7, "error": "a \\"percent\\": 99"}"""))
+        assertEquals(null, SessionServices.parseStoreProgress(""))
+    }
+
+    @Test fun storeIsWantedOnlyWhileTheMarkerExists() {
+        val rootfs = Files.createTempDirectory("store").toFile().apply { deleteOnExit() }
+        SessionServices.setStoreWanted(rootfs, true)
+        assertTrue(File(rootfs, SessionServices.STORE_WANTED).isFile)
+        SessionServices.setStoreWanted(rootfs, false)
+        assertFalse(File(rootfs, SessionServices.STORE_WANTED).exists())
+        assertFalse(SessionServices.storeInstalled(rootfs))
+    }
 }
