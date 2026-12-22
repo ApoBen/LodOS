@@ -222,6 +222,14 @@ def steam_progress(appid: int, socket_path: str | Path = DEFAULT_SOCKET_PATH) ->
     return steam_request({"cmd": "steam-progress", "appid": int(appid)}, socket_path)
 
 
+def steam_poll_delay(unchanged: int) -> int:
+    """Seconds until the owned list is read again, 0 = stop.
+
+    Steam delivers a library in parts after a login, so a list is only final once it stayed the same for a while.
+    """
+    return 3 if unchanged < 10 else 30 if unchanged < 20 else 0
+
+
 def steam_records(items: list[dict[str, Any]], default_installed: bool = True) -> list[GameRecord]:
     out = []
     for g in items:

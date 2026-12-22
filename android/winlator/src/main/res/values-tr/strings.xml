@@ -1590,6 +1590,7 @@
     <string name="login_username">Kullanıcı adı</string>
     <string name="login_username_hint">Steam kullanıcı adınızı girin</string>
     <string name="login_password">Parola</string>
+    <string name="login_password_too_long">Steam uzun şifreleri kabul etmeyebilir, QR dene ya da kısalt.</string>
     <string name="login_password_hint">Parolanızı girin</string>
     <string name="login_password_show">Parolayı göster</string>
     <string name="login_password_hide">Parolayı gizle</string>

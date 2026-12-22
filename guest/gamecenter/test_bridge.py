@@ -166,5 +166,15 @@ class SteamRecordsTests(unittest.TestCase):
         self.assertTrue(records[1].installed)
 
 
+class SteamPollDelayTest(unittest.TestCase):
+    def test_reads_again_until_the_list_stayed_the_same(self) -> None:
+        from lodos_gamecenter.bridge import steam_poll_delay
+
+        delays = [steam_poll_delay(n) for n in range(25)]
+        self.assertEqual(delays[0], 3)
+        self.assertEqual(delays[-1], 0)
+        self.assertGreater(sum(delays), 300)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

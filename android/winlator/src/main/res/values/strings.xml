@@ -1808,6 +1808,7 @@
     <string name="login_username">Username</string>
     <string name="login_username_hint">Enter your Steam username</string>
     <string name="login_password">Password</string>
+    <string name="login_password_too_long">Steam may not accept long passwords. Try the QR code or shorten it.</string>
     <string name="login_password_hint">Enter your password</string>
     <string name="login_password_show">Show password</string>
     <string name="login_password_hide">Hide password</string>

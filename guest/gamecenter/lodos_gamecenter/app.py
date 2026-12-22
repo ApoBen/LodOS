@@ -21,6 +21,7 @@ from .bridge import (
     send_pin_request,
     steam_app_info,
     steam_install,
+    steam_poll_delay,
     steam_login,
     steam_progress,
     steam_records,
@@ -313,6 +314,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             self._steam_avatar_url: str = ""
             self._steam_owned: list[GameRecord] = []
             self._last_owned_logged: int = -1
+            self._owned_unchanged: int = 0
             self._search_query: str = ""
             self._filter_mode: str = "all"
             self._sort_mode: str = "recent"
@@ -601,11 +603,11 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
 
             threading.Thread(target=_worker, daemon=True).start()
 
-        def _schedule_steam_poll(self, fast: bool = False) -> None:
+        def _schedule_steam_poll(self, fast: bool = False, delay_s: int = 0) -> None:
             if self._poll_scheduled:
                 return
             self._poll_scheduled = True
-            delay_s = 2 if fast else 3
+            delay_s = delay_s or (2 if fast else 3)
 
             def _tick() -> bool:
                 self._poll_scheduled = False
@@ -642,6 +644,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             avatar: str,
             reported_owned: int = 0,
         ) -> bool:
+            before = (self._steam_logged_in, self._steam_owned, self._steam_avatar_url)
             self._steam_logged_in = logged
             self._steam_persona = persona
             self._steam_avatar_url = avatar
@@ -658,9 +661,15 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                         [avatar],
                         lambda p, k=key: GLib.idle_add(self._apply_avatar, k, p),
                     )
-                # Keep polling briefly while PICS sync is still populating rows
-                if len(self._steam_owned) == 0 or (reported_owned > len(self._steam_owned)):
+                # reported_owned counts the same partly filled table, so it cannot tell that the sync is done
+                same = before[0] is True and len(before[1]) == len(self._steam_owned)
+                self._owned_unchanged = self._owned_unchanged + 1 if same else 0
+                if not self._steam_owned or reported_owned > len(self._steam_owned):
                     self._schedule_steam_poll(fast=False)
+                elif delay := steam_poll_delay(self._owned_unchanged):
+                    self._schedule_steam_poll(delay_s=delay)
+                if before == (logged, self._steam_owned, avatar) and self._owned_unchanged:
+                    return False  # nothing new: do not rebuild the grid under the user's finger
             elif logged is False:
                 self._steam_owned = []
                 self._steam_login_card.set_visible(True)

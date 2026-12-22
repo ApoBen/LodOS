@@ -765,6 +765,12 @@ private fun CredentialsForm(
             value = password,
             onValueChange = onPassword,
             singleLine = true,
+            // LodOS: Steam may refuse longer passwords although they are right
+            supportingText = if (password.length > 64) {
+                { Text(stringResource(R.string.login_password_too_long), color = MaterialTheme.colorScheme.error) }
+            } else {
+                null
+            },
             label = { Text(stringResource(R.string.login_password_hint)) },
             modifier = Modifier
                 .fillMaxWidth()
