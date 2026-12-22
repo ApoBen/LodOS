@@ -25,7 +25,7 @@ class ApplySettingTests(unittest.TestCase):
         d = p.to_dict()
         self.assertEqual(d["resolution"], "1280x720")
         self.assertEqual(d["mangohud"], True)
-        self.assertEqual(d["fpsCap"], 0)
+        self.assertEqual(d["fpsCap"], 60)  # frame limit is on unless the player turns it off
 
         p2 = schema.apply_setting(p, "resolution", "1920x1080")
         self.assertEqual(p2.resolution, "1920x1080")
@@ -104,7 +104,9 @@ class LaunchArgsAndSummaryTests(unittest.TestCase):
         env = out["env"]
         self.assertEqual(env["HODLL"], "libwow64fex.dll")
         self.assertEqual(env["MANGOHUD"], "1")
-        self.assertNotIn("DXVK_FRAME_RATE", env)
+        self.assertEqual(env["DXVK_FRAME_RATE"], "60")
+        unlimited = schema.profile_to_launch_args(schema.apply_setting(p, "fpsCap", 0))["env"]
+        self.assertNotIn("DXVK_FRAME_RATE", unlimited)
         self.assertNotIn("WRAPPER_VMEM_MAX_SIZE", env)
         self.assertEqual(out["profile"]["resolution"], "1280x720")
 
@@ -121,7 +123,7 @@ class LaunchArgsAndSummaryTests(unittest.TestCase):
 
     def test_summarize_profile(self) -> None:
         p = schema.GameCenterProfile()
-        self.assertEqual(schema.summarize_profile(p), "1280x720 · FEXCore · DXVK 2.6.1-gplasync · MangoHud")
+        self.assertEqual(schema.summarize_profile(p), "1280x720 · FEXCore · DXVK 2.6.1-gplasync · MangoHud · 60 FPS")
         q = schema.apply_setting(p, "dxvkVersion", "2.4.1-gplasync")
         q = schema.apply_setting(q, "fpsCap", 30)
         s = schema.summarize_profile(q)
