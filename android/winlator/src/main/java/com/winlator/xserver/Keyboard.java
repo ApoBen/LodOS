@@ -167,7 +167,9 @@ public class Keyboard {
             if (action == KeyEvent.ACTION_DOWN) {
                 boolean shiftPressed = event.isShiftPressed() || keyCode == KeyEvent.KEYCODE_AT || keyCode == KeyEvent.KEYCODE_STAR || keyCode == KeyEvent.KEYCODE_POUND || keyCode == KeyEvent.KEYCODE_PLUS;
                 if (shiftPressed) xServer.injectKeyPress(XKeycode.KEY_SHIFT_L);
-                xServer.injectKeyPress(xKeycode, xKeycode != XKeycode.KEY_ENTER ? event.getUnicodeChar() : 0);
+                // The keysym, not the bare character: Tab (9) or ş (0x15f) are no keysyms, and the wrong one stays on
+                // the keymap, so Wine then saw VK_OEM_8 instead of VK_TAB.
+                xServer.injectKeyPress(xKeycode, keysymForCodePoint(event.getUnicodeChar()));
             }
             else if (action == KeyEvent.ACTION_UP) {
                 xServer.injectKeyRelease(XKeycode.KEY_SHIFT_L);

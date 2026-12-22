@@ -43,4 +43,17 @@ class SoftKeyboardTextTest {
         assertNotEquals(space, pe)
         assertEquals(listOf(0x0100043f, 0x0100043f), x.keysyms(pe))
     }
+
+    /** Tab's character (9) is no keysym: Wine reads a key that has it as VK_OEM_8. */
+    @Test
+    fun `Tab keeps its keysym on the keymap`() {
+        val tab = XKeycode.KEY_TAB.id.toInt()
+
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertTrue(x.server.keyboard.onVirtualKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_TAB)))
+        }
+
+        assertEquals(0xff09, x.keysyms(tab)[0])
+        assertTrue(Received("KeyPress", tab) in x.take())
+    }
 }

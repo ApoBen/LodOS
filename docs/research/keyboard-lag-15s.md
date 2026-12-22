@@ -123,6 +123,9 @@ Son paket (0020+0019+wlroots 0008), cihazda: 20 açılış + 5 ana tur 0 takılm
 - Uçbirimde gelen baytlarla doğrulandı: Tab, Ctrl+C, Alt, oklar (Ctrl+Alt ile de), Esc, Del, F1, PgDn, Home, Backspace, Enter. Ctrl/Alt ikinci basışa kadar açık kalır.
 - Küçük kusur: uçbirim klavyesinin üst sırasındaki "Shift" + a -> "a"; soldaki ok tuşu büyük harf yapıyor.
 - Siyah ekran: DisplayActivity açıkken ana ekran onu kapatarak yeniden açılırsa (CLEAR_TASK), kapanan ekran yeninin sunucusunu durduruyordu; 10 s sonra "display socket timeout", toparlanma yok. Aynı test: önce 5'te 3, `serverOwner` düzeltmesiyle 10'da 0. (İlk deneme yalnız releaseWindow'u koruyordu, yetmedi; asıl durduran onDestroy/stop.)
+- Wine penceresi (cihazda, 23 Aralık 00:05-00:20, `tests/wine/keys_probe.c`, `input keyevent` ile): harf, rakam, noktalama, Shift, Ctrl+C, Alt, Esc, Enter, Backspace, oklar, F tuşları doğru geldi. Tab YANLIŞTI: Wine VK_TAB (09) yerine VK_OEM_8 (DF) görüyordu, çünkü sanal klavye yolu tuş haritasına keysym yerine karakteri (9) yazıyordu. Düzeltildi (`Keyboard.onVirtualKeyEvent`), aynı testte 09 geldi. Birim testi yazıldı ama ÇALIŞTIRILMADI (winlator test kütüphaneleri PC'de eksik).
+- Açık: oyun ekranında ekran klavyesi açma yolu YOK (menü: Devam, Ayarlar, Oyundan çık). Fiziksel klavyesiz Windows programına yazı yazılamıyor; Türkçe harf bu yüzden Wine'da denenmedi.
+- Açık: LodOS önde açıkken paket güncellenince Android ekranı ek bilgi olmadan geri açıyor, masaüstü yerine yeşil test istemcisi başlıyor (bir kez görüldü, 00:07:53). LodOS'u kapatıp açınca düzeliyor.
 
 ## Kullanıcının test listesi
 0. (21:15 eki) ASIL TEST, iki sürümde de en az 15 tur: `scripts/phone-gc-open-loop.sh` gibi Console+Bazaar+Files+Game Center art arda, sonra düzenleyicide harf yaz. Temiz seri "sorun yok" sayılmaz (T680'de 40/40 temiz döngü yanıltmıştı). `WATCHDOG_S`'yi düşürmek çözüm değil.
