@@ -739,32 +739,37 @@ public class ControlsProfile implements Comparable<ControlsProfile> {
         }
     }
 
+    /** How far [from, to] has to move to lie inside [min, max]. */
+    static int fitShift(int from, int to, int min, int max) {
+        return from < min ? min - from : (to > max ? max - to : 0);
+    }
+
     private void fitElementsToBounds(
             InputControlsView inputControlsView,
             IdentityHashMap<ControlElement, AutoFitLayout> sourceLayouts
     ) {
-        int maxWidth = inputControlsView.getMaxWidth();
-        int maxHeight = inputControlsView.getMaxHeight();
-        if (maxWidth <= 0 || maxHeight <= 0) return;
+        // The real view size: getMaxWidth/Height are rounded up to the grid and can lie outside the screen.
+        int margin = inputControlsView.getEdgeMargin();
+        android.graphics.Rect safe = new android.graphics.Rect(margin, margin,
+                inputControlsView.getWidth() - margin, inputControlsView.getHeight() - margin);
+        if (safe.isEmpty()) return;
 
         for (ControlElement element : elements) {
             int originalX = element.getX();
             int originalY = element.getY();
             float originalScale = element.getScale();
             android.graphics.Rect bounds = element.getBoundingBox();
-            if (bounds.width() > maxWidth || bounds.height() > maxHeight) {
+            if (bounds.width() > safe.width() || bounds.height() > safe.height()) {
                 float fitScale = Math.min(
-                        (float)maxWidth / Math.max(1, bounds.width()),
-                        (float)maxHeight / Math.max(1, bounds.height())
+                        (float)safe.width() / Math.max(1, bounds.width()),
+                        (float)safe.height() / Math.max(1, bounds.height())
                 );
                 element.setScale(Math.max(0.1f, element.getScale() * fitScale));
                 bounds = element.getBoundingBox();
             }
 
-            int dx = bounds.left < 0 ? -bounds.left :
-                    (bounds.right > maxWidth ? maxWidth - bounds.right : 0);
-            int dy = bounds.top < 0 ? -bounds.top :
-                    (bounds.bottom > maxHeight ? maxHeight - bounds.bottom : 0);
+            int dx = fitShift(bounds.left, bounds.right, safe.left, safe.right);
+            int dy = fitShift(bounds.top, bounds.bottom, safe.top, safe.bottom);
             if (dx != 0) element.setX(element.getX() + dx);
             if (dy != 0) element.setY(element.getY() + dy);
             if (element.getX() != originalX || element.getY() != originalY ||

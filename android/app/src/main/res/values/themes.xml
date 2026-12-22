@@ -2,8 +2,33 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 LodOS contributors -->
 <resources>
+    <color name="lodos_accent">#66C0F4</color>
+    <color name="lodos_surface">#1E1F24</color>
+
     <style name="Theme.LodOS" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorBackground">#121212</item>
         <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:colorAccent">@color/lodos_accent</item>
+        <item name="android:alertDialogTheme">@style/Theme.LodOS.Alert</item>
+    </style>
+
+    <!-- Desktop and games: black, no bars, picture under the camera cutout is decided by the activities. -->
+    <style name="Theme.LodOS.Fullscreen">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+    </style>
+
+    <style name="Theme.LodOS.Alert" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/lodos_accent</item>
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+    </style>
+
+    <style name="Theme.LodOS.Dialog" parent="android:Theme.Material.Dialog.NoActionBar">
+        <item name="android:colorAccent">@color/lodos_accent</item>
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:windowCloseOnTouchOutside">false</item>
     </style>
 </resources>

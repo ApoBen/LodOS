@@ -216,7 +216,11 @@ class BwrapSpawnerSocketServer(
             if (sandboxed && gpuSettings["LODOS_GPU_DRIVER"] == "panvk") ensurePanvkSandboxDeps(paths, panvk)
             // the app's own LD_LIBRARY_PATH first, then the ld.so.conf dirs (GL extension libs: libEGL_mesa) that a real
             // sandbox gets from its private ld.so.cache, then panvk's dir (libdisplay-info.so.2, absent in runtimes)
+            // The runtime's own Mesa shows empty windows here (no render node), so apps get ours, already visible under /opt.
+            val ownMesa = gpuSettings["LODOS_GPU_DRIVER"] == "panvk" && File(paths.rootfsDir, "opt/mesa-lodos/lib/libEGL.so.1").isFile &&
+                runtimeRunsOurMesa(usrSrc.orEmpty())
             val ldPath = (
+                listOfNotNull("/opt/mesa-lodos/lib".takeIf { ownMesa }) +
                 req.env["LD_LIBRARY_PATH"].orEmpty().split(':').filter { it.isNotEmpty() } + ldDirs +
                     listOfNotNull(org.lodos.app.device.GuestGpuEnv.PANVK_GUEST_DIR.takeIf { gpuSettings["LODOS_GPU_DRIVER"] == "panvk" })
                 ).distinct().joinToString(":")
@@ -243,6 +247,18 @@ class BwrapSpawnerSocketServer(
                 extraBinds = baseBinds + binds,
                 workDir = req.cwd,
             ).copy(runner = GuestRunner.TAWCROOT)
+        }
+
+        /** Our Mesa needs glibc 2.38: Freedesktop runtime 23.08 and what is built on it. [usrSrc] = .../runtime/<id>/<arch>/<branch>/<commit>/files */
+        internal fun runtimeRunsOurMesa(usrSrc: String): Boolean {
+            val (id, branch) = Regex("/runtime/([^/]+)/[^/]+/([^/]+)/").find(usrSrc)?.destructured ?: return false
+            val v = branch.substringAfterLast('-').split('.').mapNotNull { it.toIntOrNull() }.let { (it.getOrNull(0) ?: 0) * 100 + (it.getOrNull(1) ?: 0) }
+            return when {
+                id.startsWith("org.freedesktop.") -> v >= 2308
+                id.startsWith("org.gnome.") -> v >= 4500
+                id.startsWith("org.kde.") -> if ('-' in branch) v >= 2308 else v >= 606
+                else -> false
+            }
         }
 
         /** Copies the guest's libdisplay-info.so.2 (panvk dependency missing from flatpak runtimes) next to the driver. */

@@ -244,6 +244,19 @@ public class InputControlsView extends View {
         return overlayOpacity;
     }
 
+    /** Free space kept around the controls: half a grid step, or what the rounded screen corners cut off a rectangle. */
+    public int getEdgeMargin() {
+        int radius = 0;
+        android.view.WindowInsets insets = getRootWindowInsets();
+        if (android.os.Build.VERSION.SDK_INT >= 31 && insets != null) {
+            for (int position = 0; position < 4; position++) {
+                android.view.RoundedCorner corner = insets.getRoundedCorner(position);
+                if (corner != null) radius = Math.max(radius, corner.getRadius());
+            }
+        }
+        return Math.max(snappingSize / 2, (int)Math.ceil(radius * (1 - Math.sqrt(0.5))));
+    }
+
     public int getSnappingSize() {
         return snappingSize;
     }

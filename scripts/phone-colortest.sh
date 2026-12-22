@@ -11,7 +11,7 @@ export LC_ALL=C
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; cd "$ROOT" || exit 1
 source orch/env.sh
 ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=( -s "$ANDROID_SERIAL" )
-tools/colortest/build.sh || exit 1
+if command -v x86_64-w64-mingw32-gcc >/dev/null; then tools/colortest/build.sh || exit 1; else test -f build/colortest/colortest.exe || exit 1; fi
 T=$(mktemp -d); trap 'rm -rf "$T"; "${ADB[@]}" shell am force-stop org.lodos.app >/dev/null 2>&1' EXIT
 "${ADB[@]}" shell am force-stop org.lodos.app; sleep 2
 "${ADB[@]}" shell "run-as org.lodos.app mkdir -p files/colortest"

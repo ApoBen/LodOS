@@ -41,6 +41,8 @@ class SessionController(
     val backoffBaseMs: Long = 1000,
     val stopTimeoutMs: Long = 5000,
     val stableMs: Long = 60_000,
+    /** Runs before an automatic restart: what the dead session left behind must be gone first. */
+    private val beforeRestart: () -> Unit = {},
 ) {
     var state: SessionState = SessionState.Stopped
         private set
@@ -120,7 +122,7 @@ class SessionController(
     }
 
     @Synchronized private fun restartIfPending(gen: Int) {
-        if (gen == generation && state is SessionState.Crashed) launch()
+        if (gen == generation && state is SessionState.Crashed) { beforeRestart(); launch() }
     }
 
     /** Blocking: SIGTERM, wait [stopTimeoutMs], SIGKILL. Cancels pending restarts. */

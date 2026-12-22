@@ -30,7 +30,7 @@ object GameLaunchContract {
 
     sealed class Outcome {
         data object Started : Outcome()
-        data class BackendNotReady(val plan: GameLaunchPlan?, val error: String? = null) : Outcome()
+        data class FileMissing(val exe: String) : Outcome()
     }
 
     fun isGameNativeBackendReady(filesDir: File): Boolean {
@@ -69,8 +69,7 @@ object GameLaunchContract {
             .apply { if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
     /**
-     * Dispatch [game] through `org.lodos.app.game.LAUNCH`, or directly through [GameActivity]
-     * when the staged GameNative backend is present.
+     * Dispatch [game] through `org.lodos.app.game.LAUNCH`, or directly through [GameActivity].
      */
     fun launch(
         context: Context,
@@ -87,7 +86,7 @@ object GameLaunchContract {
             val exe = File(game.exe)
             if (exe.exists() == false && exe.parentFile?.exists() != true) {
                 Log.w(LOG_TAG, "Launch rejected for '${game.name}': exe missing (${game.exe})")
-                return Outcome.BackendNotReady(null, "Executable is not readable: ${game.exe}")
+                return Outcome.FileMissing(game.exe)
             }
             context.startActivity(intent)
             return Outcome.Started
@@ -103,21 +102,9 @@ object GameLaunchContract {
         }
         val plan = resolved.getOrNull()
         val err = resolved.exceptionOrNull()?.message
-        if (isGameNativeBackendReady(context.filesDir)) {
-            context.startActivity(buildGameActivityIntent(context, game, plan?.env.orEmpty()))
-            return Outcome.Started
-        }
-        if (plan != null) {
-            Log.i(
-                LOG_TAG,
-                "Game mode not ready for '${game.name}' (${game.exe}); resolved command=${plan.command} env=${plan.env}"
-            )
-        } else {
-            Log.i(
-                LOG_TAG,
-                "Game mode not ready for '${game.name}' (${game.exe}); failed to resolve launch plan: $err"
-            )
-        }
-        return Outcome.BackendNotReady(plan, err)
+        if (err != null) Log.w(LOG_TAG, "launch plan of '${game.name}': $err")
+        // Without the game files GameActivity offers to download them.
+        context.startActivity(buildGameActivityIntent(context, game, plan?.env.orEmpty()))
+        return Outcome.Started
     }
 }

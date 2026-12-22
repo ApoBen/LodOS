@@ -84,9 +84,9 @@ class MainActivity : Activity() {
         menu.add(Menu.NONE, MENU_LAUNCHER, Menu.NONE, getString(R.string.launcher_open_button))
         menu.add(Menu.NONE, MENU_SETTINGS, Menu.NONE, getString(R.string.main_btn_settings))
         BugReportCollector.addMenuItem(menu)
-        menu.add(Menu.NONE, MENU_TERMINAL, Menu.NONE, "Linux Terminal")
+        menu.add(Menu.NONE, MENU_TERMINAL, Menu.NONE, getString(R.string.terminal_title))
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            menu.add(Menu.NONE, MENU_DEBUG, Menu.NONE, "Native debug info")
+            menu.add(Menu.NONE, MENU_DEBUG, Menu.NONE, getString(R.string.main_debug_info))
         }
         return true
     }

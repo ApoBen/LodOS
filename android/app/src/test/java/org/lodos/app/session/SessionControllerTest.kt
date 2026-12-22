@@ -80,6 +80,18 @@ class SessionControllerTest {
         assertEquals(1, runner.procs[0].kills)
     }
 
+    @Test fun leftoversAreClearedBeforeAnAutomaticRestartOnly() {
+        val order = mutableListOf<String>()
+        val c = SessionController(runner, clock, LogRotator(java.nio.file.Files.createTempDirectory("logs").toFile()),
+            beforeRestart = { order += "clear after ${runner.procs.size}" })
+        c.start(spec())
+        assertEquals(emptyList<String>(), order)
+        runner.crash(137)
+        clock.fire()
+        assertEquals(listOf("clear after 1"), order)
+        assertEquals(2, runner.procs.size)
+    }
+
     @Test fun exitAfterStopIgnored() {
         val c = ctl(); c.start(spec())
         c.stop()

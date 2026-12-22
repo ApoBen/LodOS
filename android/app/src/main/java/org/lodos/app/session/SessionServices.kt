@@ -23,7 +23,7 @@ object SessionServices {
     const val STORE_DISK_GB = "1.7"
 
     /** Session script line: Flathub is a default remote (works offline), then the store when it is wanted. */
-    const val STORE_LINE = "if command -v flatpak >/dev/null; then (flatpak --user remote-add --if-not-exists flathub $FLATHUB_REPO >/tmp/lodos-flathub-remote.log 2>&1; sleep 8; exec $STORE_SCRIPT >>/tmp/lodos-store-install.log 2>&1) & fi"
+    const val STORE_LINE = "if command -v flatpak >/dev/null; then ( (flatpak --user remote-add --if-not-exists flathub $FLATHUB_REPO >/tmp/lodos-flathub-remote.log 2>&1; sleep 8; exec $STORE_SCRIPT >>/tmp/lodos-store-install.log 2>&1) & ) fi"
 
     fun setStoreWanted(rootfs: File, wanted: Boolean) {
         val f = File(rootfs, STORE_WANTED)
@@ -56,7 +56,7 @@ object SessionServices {
     )
 
     /** Session script line. Delayed so the services do not compete with the shell for the first frame. */
-    const val START_LINE = "if [ -x $GUEST_SCRIPT ]; then (sleep 3; exec $GUEST_SCRIPT) & fi"
+    const val START_LINE = "if [ -x $GUEST_SCRIPT ]; then ( (sleep 3; exec $GUEST_SCRIPT) & ) fi"
 
     /** Installs scripts and relay, disables portal activation. Idempotent, runs on every session start. */
     fun install(rootfs: File, relay: File, openAsset: (String) -> InputStream) {
@@ -64,6 +64,9 @@ object SessionServices {
         if (relay.isFile) relay.inputStream().use { put(rootfs, GUEST_RELAY, it) }
         val portal = File(rootfs, PORTAL_SERVICE)
         if (portal.isFile) portal.renameTo(File(portal.path + DISABLED))
+        // MTP/camera/iPhone/online-account monitors: six idle processes for devices an Android app cannot reach.
+        File(rootfs, "usr/share/gvfs/remote-volume-monitors").listFiles().orEmpty()
+            .filter { it.name.endsWith(".monitor") }.forEach { f -> f.renameTo(File(f.path + DISABLED)) }
         // A sandbox marker in the shared root makes the portal take every app for that flatpak and refuse it.
         File(rootfs, ".flatpak-info").delete()
     }

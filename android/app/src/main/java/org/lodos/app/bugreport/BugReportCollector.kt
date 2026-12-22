@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app.bugreport
 
+import org.lodos.app.R
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -147,7 +148,7 @@ object BugReportCollector {
 
     /** One-button flow: collect on a worker, then share zip and offer the prefilled issue. */
     fun reportProblem(activity: android.app.Activity, setupState: String) {
-        Toast.makeText(activity, "Collecting logs…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, R.string.bug_report_collecting, Toast.LENGTH_SHORT).show()
         val ex = Executors.newSingleThreadExecutor()
         ex.execute {
             val result = runCatching { collect(activity.applicationContext, setupState) }
@@ -155,14 +156,14 @@ object BugReportCollector {
                 if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 result.onSuccess { zip ->
                     android.app.AlertDialog.Builder(activity)
-                        .setTitle("Bug report ready")
-                        .setMessage("${zip.name}\n\nShare the zip, then open a GitHub issue (prefilled; attach the zip there).")
-                        .setPositiveButton("Share zip") { _, _ -> safeStart(activity, shareIntent(activity, zip)) }
-                        .setNeutralButton("Open issue") { _, _ -> safeStart(activity, issueIntent(zip)) }
-                        .setNegativeButton("Close", null)
+                        .setTitle(R.string.bug_report_ready)
+                        .setMessage(activity.getString(R.string.bug_report_ready_body, zip.name))
+                        .setPositiveButton(R.string.bug_report_share) { _, _ -> safeStart(activity, shareIntent(activity, zip)) }
+                        .setNeutralButton(R.string.bug_report_issue) { _, _ -> safeStart(activity, issueIntent(zip)) }
+                        .setNegativeButton(R.string.bug_report_close, null)
                         .show()
                 }.onFailure {
-                    Toast.makeText(activity, "Bug report failed: ${it.message}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(activity, activity.getString(R.string.bug_report_failed, it.message.orEmpty()), Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -173,7 +174,7 @@ object BugReportCollector {
         try {
             activity.startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(activity, "No app to handle this", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, R.string.bug_report_no_app, Toast.LENGTH_LONG).show()
         }
     }
 

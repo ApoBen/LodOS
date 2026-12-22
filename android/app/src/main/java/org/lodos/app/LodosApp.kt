@@ -32,6 +32,7 @@ class LodosApp : Application() {
             override fun onActivityResumed(a: android.app.Activity) {
                 ClipboardBridge.sync(a, rootfs)
                 resumedActivities++
+                org.lodos.app.setup.GameFiles.resumeIfWanted(a)
                 micForeground(a)
             }
             override fun onActivityCreated(a: android.app.Activity, b: Bundle?) {}

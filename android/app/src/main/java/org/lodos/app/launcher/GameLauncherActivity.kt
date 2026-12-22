@@ -523,10 +523,10 @@ class GameLauncherActivity : Activity() {
                 }
                 if (liteMode) overridePendingTransition(0, 0)
             }
-            is GameLaunchContract.Outcome.BackendNotReady -> {
+            is GameLaunchContract.Outcome.FileMissing -> {
                 Toast.makeText(
                     this,
-                    getString(R.string.launcher_game_mode_not_ready),
+                    getString(R.string.launcher_file_missing),
                     Toast.LENGTH_LONG
                 ).show()
             }

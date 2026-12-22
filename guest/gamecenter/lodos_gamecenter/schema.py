@@ -106,7 +106,7 @@ class GameCenterProfile:
     fpsCap: int = 0
     upscaleMode: str = "blit"
     graphicsDriver: str = "Wrapper-gamenative"
-    dxvkVersion: str = "none"
+    dxvkVersion: str = "2.6.1-gplasync"  # as in GameLaunchConfig.kt
     vkd3dVersion: str = "none"
     videoMemorySize: str = "0"
     gpuName: str = "Device"

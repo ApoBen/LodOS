@@ -11,7 +11,7 @@ import java.io.File
  * T500: shared text clipboard between Android and the Linux guest.
  *
  * Exchange files live in guest ~/.lodos-clip (host: rootfs/home/lodos/.lodos-clip):
- *  - android.txt: written here (Android -> Linux); guest helper [GUEST_SCRIPT] runs wl-copy on change.
+ *  - android.txt: written here (Android -> Linux); the session script's helper loop runs wl-copy on change.
  *  - linux.txt: written by the guest helper via `wl-paste --watch` (Linux -> Android); read here.
  * Sync happens only while LodOS is in front (Android 10+ limits clipboard access in background).
  * shortcut: plain text only, no images; upgrade = add image/png MIME via a file in the same dir.
@@ -68,14 +68,8 @@ object ClipboardBridge {
     }
 
     private val GUEST_SCRIPT_TEXT = """#!/bin/sh
-# T500: Linux side of the LodOS clipboard bridge (Android side: ClipboardBridge.kt).
-D="${'$'}HOME/.lodos-clip"; mkdir -p "${'$'}D"
-wl-paste --no-newline --watch sh -c 'cat > "${'$'}0.tmp" && mv "${'$'}0.tmp" "${'$'}0"' "${'$'}D/linux.txt" &
-last=""
-while sleep 1; do
-  [ -f "${'$'}D/android.txt" ] || continue
-  c=${'$'}(cat "${'$'}D/android.txt")
-  if [ "${'$'}c" != "${'$'}last" ]; then last=${'$'}c; printf '%s' "${'$'}c" | wl-copy; fi
-done
+# Linux -> Android side of the LodOS clipboard bridge (ClipboardBridge.kt). The other direction is in the session script's helper loop.
+mkdir -p "${'$'}HOME/.lodos-clip"
+exec wl-paste --no-newline --watch sh -c 'cat > "${'$'}0.tmp" && mv "${'$'}0.tmp" "${'$'}0"' "${'$'}HOME/.lodos-clip/linux.txt"
 """
 }

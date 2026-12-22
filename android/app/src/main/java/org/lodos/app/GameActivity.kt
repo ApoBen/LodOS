@@ -110,6 +110,7 @@ class GameActivity : ComponentActivity() {
     private var currentExtraArgs: List<String> = emptyList()
     private var steamContainer: Container? = null
     private var steamOverlayOpen by mutableStateOf(false)
+    private var openDialogs = 0
     private var gameMenu: AlertDialog? = null
     private var gamePaused = false
     private var steamOverlayInitialTab by mutableIntStateOf(0)
@@ -175,6 +176,11 @@ class GameActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!GameLaunchContract.isGameNativeBackendReady(filesDir)) {
+            startActivity(org.lodos.app.setup.GameFilesActivity.intentFor(this, intent))
+            finish()
+            return
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (GameBackPolicy.onBack(gameMenu?.isShowing == true) == GameBackPolicy.Action.OPEN_MENU) showGameMenu()
@@ -252,7 +258,7 @@ class GameActivity : ComponentActivity() {
         currentExtraArgs = extraArgs
 
         vpadToggleButton = Button(this).apply {
-            text = "PAD"
+            setText(R.string.game_gamepad_button)
             textSize = 11f
             setTextColor(Color.WHITE)
             setBackgroundColor(0x88222222.toInt())
@@ -368,7 +374,7 @@ class GameActivity : ComponentActivity() {
             setPadding(0, (12 * ld).toInt(), 0, 0)
             loadingElapsed = this
         })
-        loading.addView(column, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        loading.addView(column, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         loadingOverlay = loading
         root.addView(loading, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
@@ -384,7 +390,6 @@ class GameActivity : ComponentActivity() {
             setControlsVisible(showControls)
         }
 
-        // T472 O-2: no uncaught check() here — a missing/unreadable exe shows an error dialog and finishes.
         // Library entries are guest absolute paths (possibly on mounted sdcardfs/FUSE); a path that
         // simply fails to stat here is not fatal — fall back to the explorer/winecfg session.
         val game = exePath?.let { runCatching { File(it).takeIf { f -> f.isFile && f.canRead() } }.getOrNull() }
@@ -406,14 +411,6 @@ class GameActivity : ComponentActivity() {
         val imageFs = ImageFs.find(context)
         val prefix = File(imageFs.home_path, ".wine")
         val wineRoot = File(filesDir, "gn/wine")
-        runCatching {
-            check(File(imageFs.winePath, "bin/wine").canExecute()) { "T440 Proton runtime is not staged" }
-            check(File(imageFs.rootDir, "usr/share/vulkan/icd.d/wrapper_icd.aarch64.json").isFile) { "GameNative system Vulkan wrapper is not staged" }
-        }.onFailure {
-            showLaunchError(it.message ?: "Oyun arka planı hazır değil")
-            return
-        }
-
         val manager = ContentsManager(context)
         val profile = manager.getProfileByEntryName(launchConfig.wineVersion)
             ?: manager.getProfileByEntryName("proton-11.0-2-arm64ec-13")
@@ -599,7 +596,7 @@ class GameActivity : ComponentActivity() {
             SteamLib.exeOf(resolvedAppId)
         }
         if (targetExe.isBlank()) {
-            android.widget.Toast.makeText(this, "Oyun kurulu değil", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(this, R.string.game_not_installed, android.widget.Toast.LENGTH_SHORT).show()
             return
         }
         val baseArgs = if (resolvedAppId == steamAppId) currentExtraArgs else emptyList()
@@ -792,6 +789,24 @@ class GameActivity : ComponentActivity() {
         Log.i(TAG, "LOADING_OVERLAY_HIDDEN=1 after_s=${(System.currentTimeMillis() - loadingStartMs) / 1000}")
     }
 
+    /** Shows a dialog without the gamepad under it; the gamepad comes back with the last dialog. */
+    private fun AlertDialog.Builder.showOverGame(): AlertDialog {
+        openDialogs++
+        applyDialogState()
+        return create().apply {
+            setOnDismissListener { openDialogs--; applyDialogState() }
+            show()
+        }
+    }
+
+    private fun applyDialogState() {
+        if (!::inputControlsView.isInitialized) return
+        val free = openDialogs == 0
+        inputControlsView.visibility = if (free && controlsVisible) View.VISIBLE else View.GONE
+        vpadToggleButton.visibility = if (free) View.VISIBLE else View.GONE
+        steamOverlayButton?.visibility = if (free) View.VISIBLE else View.GONE
+    }
+
     private fun setControlsVisible(visible: Boolean) {
         controlsVisible = visible
         val profile = defaultProfile
@@ -822,6 +837,7 @@ class GameActivity : ComponentActivity() {
             inputControlsView.invalidate()
         }
         vpadToggleButton.alpha = if (visible) 0.9f else 0.55f
+        applyDialogState()
     }
 
     private fun registerInputDeviceListeners(controllerManager: ControllerManager) {
@@ -965,53 +981,42 @@ class GameActivity : ComponentActivity() {
         Log.i(TAG, "IN_GAME_MENU=1")
         pauseGame()
         val items = buildList {
-            add("Devam")
-            if (steamAppId > 0) add("Steam")
-            add("Ayarlar")
-            add("Oyundan çık")
+            add(R.string.game_continue)
+            if (steamAppId > 0) add(R.string.main_btn_steam)
+            add(R.string.main_btn_settings)
+            add(R.string.game_exit)
         }
         gameMenu = AlertDialog.Builder(this)
             .setTitle(currentGameName)
-            .setItems(items.toTypedArray()) { _, which ->
+            .setItems(items.map { getString(it) }.toTypedArray()) { _, which ->
                 when (items[which]) {
-                    "Steam" -> { resumeGame(); setSteamOverlayOpen(true) }
-                    "Ayarlar" -> {
+                    R.string.main_btn_steam -> { resumeGame(); setSteamOverlayOpen(true) }
+                    R.string.main_btn_settings -> {
                         resumeGame()
                         startActivity(Intent(this, GameSettingsActivity::class.java)
                             .putExtra(GameSettingsActivity.EXTRA_GAME_NAME, currentGameName)
                             .putExtra(GameSettingsActivity.EXTRA_GAME_EXE, currentExePath))
                     }
-                    "Oyundan çık" -> confirmExitGame()
+                    R.string.game_exit -> confirmExitGame()
                     else -> resumeGame()
                 }
             }
             .setOnCancelListener { resumeGame() }
-            .show()
+            .showOverGame()
     }
 
     private fun confirmExitGame() {
         pauseGame()
         AlertDialog.Builder(this)
-            .setTitle("Oyundan çık")
-            .setMessage("Kaydedilmemiş ilerleme kaybolabilir")
-            .setPositiveButton("Çık") { _, _ ->
+            .setTitle(R.string.game_exit)
+            .setMessage(R.string.game_exit_warning)
+            .setPositiveButton(R.string.game_exit_yes) { _, _ ->
                 Log.i(TAG, "GAME_EXIT_CONFIRMED=1")
                 finish()
             }
-            .setNegativeButton("İptal") { _, _ -> resumeGame() }
+            .setNegativeButton(R.string.launcher_cancel) { _, _ -> resumeGame() }
             .setOnCancelListener { resumeGame() }
-            .show()
-    }
-
-    /** T472 O-2: launch validation failed (missing exe / unstaged runtime) — inform, log, finish. */
-    private fun showLaunchError(message: String) {
-        Log.e(TAG, "GAME_LAUNCH_ERROR=0 $message")
-        AlertDialog.Builder(this)
-            .setTitle("Oyun başlatılamadı")
-            .setMessage(message)
-            .setPositiveButton("Tamam") { _, _ -> finish() }
-            .setOnCancelListener { finish() }
-            .show()
+            .showOverGame()
     }
 
     override fun onDestroy() {

@@ -38,7 +38,7 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = "Settings"
+        title = getString(R.string.main_btn_settings)
         pendingLib = DriverImportState.fromBundleValue(savedInstanceState?.getString(DriverImportState.KEY))?.let { Uri.parse(it) }
         val padding = (20 * resources.displayMetrics.density).toInt()
         val layout = LinearLayout(this).apply {
@@ -54,23 +54,23 @@ class SettingsActivity : Activity() {
         val current = store.read()
         val liteChoices = listOf("auto", "on", "off")
         val presetChoices = listOf("off", "quality", "balanced", "performance")
-        val lite = addSpinner(layout, "Lite mode", liteChoices, current.liteMode)
-        val preset = addSpinner(layout, "Graphics upscale preset", presetChoices, current.fgPreset)
+        val lite = addSpinner(layout, getString(R.string.settings_lite_mode), texts(R.string.settings_auto, R.string.settings_on, R.string.settings_off), liteChoices.indexOf(current.liteMode))
+        val preset = addSpinner(layout, getString(R.string.settings_upscale_quality), texts(R.string.game_settings_fg_off, R.string.game_settings_fg_quality, R.string.game_settings_fg_balanced, R.string.game_settings_fg_performance), presetChoices.indexOf(current.fgPreset))
         // KeyboardMode.values() order: GUEST_OSK (squeekboard), ANDROID_IME (android). Stored value = KeyboardMode.pref.
         val keyboardChoices = KeyboardMode.values().map { it.pref }
-        val keyboard = addSpinner(layout, "Keyboard (squeekboard = guest OSK, android = Android IME)", keyboardChoices, KeyboardMode.fromPref(current.keyboard).pref)
+        val keyboard = addSpinner(layout, getString(R.string.settings_keyboard), KeyboardMode.values().map { getString(if (it == KeyboardMode.ANDROID_IME) R.string.settings_keyboard_android else R.string.settings_keyboard_linux) }, keyboardChoices.indexOf(KeyboardMode.fromPref(current.keyboard).pref))
         // Hardware keyboard layout: first entry "auto" = locale-derived; values are KeyboardLayout.pref.
         val layoutValues = listOf(KeyboardLayout.AUTO_PREF) + KeyboardLayout.values().map { it.pref }
-        val layoutLabels = listOf("Auto (from device language)") + KeyboardLayout.values().map { it.displayName }
-        val layoutSpinner = addSpinner(layout, "Hardware keyboard layout", layoutLabels, layoutValues.indexOf(current.keyboardLayout).coerceAtLeast(0))
-        val zeroCopy = addSpinner(layout, "Zero-copy GPU present", listOf("off", "on"), if (current.zeroCopy) "on" else "off")
-        val prootFastFstat = addSpinner(layout, "Proot fast fstat (faster apps; disable if hidden .l2s files appear)", listOf("off", "on"), if (current.prootFastFstat) "on" else "off")
+        val layoutLabels = listOf(getString(R.string.settings_keyboard_layout_auto)) + KeyboardLayout.values().map { it.displayName }
+        val layoutSpinner = addSpinner(layout, getString(R.string.settings_keyboard_layout), layoutLabels, layoutValues.indexOf(current.keyboardLayout).coerceAtLeast(0))
+        val zeroCopy = addSpinner(layout, getString(R.string.settings_direct_picture), texts(R.string.settings_off, R.string.settings_on), if (current.zeroCopy) 1 else 0)
+        val prootFastFstat = addSpinner(layout, getString(R.string.settings_fast_files), texts(R.string.settings_off, R.string.settings_on), if (current.prootFastFstat) 1 else 0)
         val fastRunner = Switch(this).apply {
             text = getString(R.string.settings_fast_runner)
             isChecked = current.fastRunner
         }
         layout.addView(fastRunner)
-        val sharpnessLabel = TextView(this).apply { text = "Upscale sharpness: ${current.fgSharpness}" }
+        val sharpnessLabel = TextView(this).apply { text = getString(R.string.settings_sharpness, current.fgSharpness.toString()) }
         layout.addView(sharpnessLabel)
         val sharpness = SeekBar(this).apply {
             max = 100
@@ -79,13 +79,13 @@ class SettingsActivity : Activity() {
         layout.addView(sharpness, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         fun save() {
             store.write(store.read().copy(
-                liteMode = lite.selectedItem.toString(),
-                fgPreset = preset.selectedItem.toString(),
+                liteMode = liteChoices[lite.selectedItemPosition.coerceAtLeast(0)],
+                fgPreset = presetChoices[preset.selectedItemPosition.coerceAtLeast(0)],
                 fgSharpness = sharpness.progress / 100f,
-                keyboard = keyboard.selectedItem.toString(),
+                keyboard = keyboardChoices[keyboard.selectedItemPosition.coerceAtLeast(0)],
                 keyboardLayout = layoutValues[layoutSpinner.selectedItemPosition.coerceIn(0, layoutValues.size - 1)],
-                zeroCopy = zeroCopy.selectedItem.toString() == "on",
-                prootFastFstat = prootFastFstat.selectedItem.toString() == "on",
+                zeroCopy = zeroCopy.selectedItemPosition == 1,
+                prootFastFstat = prootFastFstat.selectedItemPosition == 1,
                 fastRunner = fastRunner.isChecked,
             ))
         }
@@ -98,7 +98,7 @@ class SettingsActivity : Activity() {
         fastRunner.setOnCheckedChangeListener { _, _ -> save() }
         sharpness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) {
-                sharpnessLabel.text = "Upscale sharpness: ${value / 100f}"
+                sharpnessLabel.text = getString(R.string.settings_sharpness, (value / 100f).toString())
                 if (fromUser) save()
             }
             override fun onStartTrackingTouch(bar: SeekBar?) = Unit
@@ -449,6 +449,8 @@ class SettingsActivity : Activity() {
         private const val REQ_PICK_ICD = 2
         private const val MAX_ICD_BYTES = 256 * 1024
     }
+
+    private fun texts(vararg ids: Int): List<String> = ids.map { getString(it) }
 
     private fun addSpinner(parent: LinearLayout, label: String, choices: List<String>, selected: String): Spinner =
         addSpinner(parent, label, choices, choices.indexOf(selected).takeIf { it >= 0 } ?: 0)

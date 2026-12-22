@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 from .bridge import (
     BridgeError,
+    user_message,
     DEFAULT_SOCKET_PATH,
     launch_game,
     list_steam_owned,
@@ -585,7 +586,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 try:
                     steam_login(self._socket_path)
                 except BridgeError as exc:
-                    err = str(exc)
+                    err = user_message(exc)
 
                 def _done() -> bool:
                     if self._steam_login_btn is not None:
@@ -875,7 +876,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                                          icon_png=png, socket_path=self._socket_path)
                         msg = f"{game.name} Android ana ekranına eklendi"
                 except Exception as exc:
-                    msg = str(exc) or "işlem başarısız"
+                    msg = user_message(exc)
                 GLib.idle_add(self._toast, msg)
 
             threading.Thread(target=_worker, daemon=True).start()
@@ -888,7 +889,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
         def _pick_exe(self) -> None:
             dialog = Gtk.FileDialog(title="Windows .exe Seç")
             flt = Gtk.FileFilter()
-            flt.set_name("Windows Executables (*.exe)")
+            flt.set_name("Windows oyunları (*.exe)")
             flt.add_pattern("*.exe")
             flt.add_pattern("*.EXE")
             filters = Gio.ListStore.new(Gtk.FileFilter)
@@ -914,7 +915,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 clean = validate_exe_path(path)
                 game = self._store.add_game(clean)
             except Exception as exc:
-                self._toast(str(exc))
+                self._toast(user_message(exc))
                 return
             self._refresh_library()
             self._open_game_page(game)
@@ -1131,7 +1132,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                     r = steam_progress(appid, self._socket_path)
                     err = None
                 except BridgeError as exc:
-                    r, err = {}, str(exc)
+                    r, err = {}, user_message(exc)
                 GLib.idle_add(_poll_done, r, err)
 
             def _poll_done(r: dict[str, Any], err: str | None) -> bool:
@@ -1166,7 +1167,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                     steam_install(appid, self._socket_path)
                     err = None
                 except BridgeError as exc:
-                    err = str(exc)
+                    err = user_message(exc)
                 GLib.idle_add(_started, err)
 
             def _started(err: str | None) -> bool:
@@ -1190,7 +1191,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 try:
                     launch_game(game, prof, socket_path=self._socket_path)
                 except Exception as exc:
-                    err = str(exc)
+                    err = user_message(exc)
 
                 def _done() -> bool:
                     button.set_sensitive(True)
@@ -1314,7 +1315,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             ))
             prefs.add(compat)
 
-            inp = Adw.PreferencesGroup(title="Input")
+            inp = Adw.PreferencesGroup(title="Kontroller")
             inp.add(_switch_row(
                 Adw, "Sanal Kontrolcü (VPad)", "Dokunmatik oyun kumandası katmanı",
                 p.showControls, lambda v: update("showControls", v),

@@ -257,10 +257,8 @@ class SetupActivity : Activity() {
 
     private fun renderSession(state: SessionState) {
         val ui = SessionUiModel.from(state)
-        sessionStatusView.text = "Session: ${ui.status}"
-        sessionStartButton.text = ui.startLabel
+        sessionStatusView.setText(ui.statusRes)
         sessionStartButton.isEnabled = ui.startEnabled
-        sessionStopButton.text = ui.stopLabel
         sessionStopButton.isEnabled = ui.stopEnabled
         renderStorageAccess()
     }
@@ -354,7 +352,8 @@ class SetupActivity : Activity() {
                     rootfsErrorView.text = ""
                 } else {
                     rootfsErrorView.visibility = View.VISIBLE
-                    rootfsErrorView.text = state.errorMessage
+                    android.util.Log.w("LodOS.Setup", "SETUP_ERROR=${state.errorMessage}")
+                    rootfsErrorView.setText(if (state.errorMessage.startsWith("Not enough")) R.string.setup_status_space_error else R.string.setup_error_generic)
                 }
             }
 

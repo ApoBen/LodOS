@@ -13,7 +13,8 @@ data class GameLaunchConfig(
     val fpsCap: Int = 0,
     val upscaleMode: String = GameProfile.UPSCALE_BLIT,
     val graphicsDriver: String = "Wrapper-gamenative",
-    val dxvkVersion: String = "none",
+    /** Without DXVK a DirectX 11 program crashed at its first frame (phone, 2026-12-22): on unless switched off. */
+    val dxvkVersion: String = "2.6.1-gplasync",
     val vkd3dVersion: String = "none",
     val videoMemorySize: String = "0",
     val gpuName: String = "Device",
@@ -90,7 +91,7 @@ data class GameLaunchConfig(
                 fpsCap = obj.optInt("fpsCap", 0).coerceAtLeast(0),
                 upscaleMode = upscale,
                 graphicsDriver = obj.optString("graphicsDriver", "Wrapper-gamenative").ifBlank { "Wrapper-gamenative" },
-                dxvkVersion = obj.optString("dxvkVersion", "none").ifBlank { "none" },
+                dxvkVersion = obj.optString("dxvkVersion").ifBlank { "2.6.1-gplasync" },
                 vkd3dVersion = obj.optString("vkd3dVersion", "none").ifBlank { "none" },
                 videoMemorySize = obj.optString("videoMemorySize", "0").ifBlank { "0" },
                 gpuName = obj.optString("gpuName", "Device").ifBlank { "Device" },

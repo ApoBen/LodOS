@@ -217,4 +217,13 @@ class BwrapSpawnerSocketServerTest {
         assertEquals("/run/lodos/wayland-0", BwrapSpawnerSocketServer.socketLinkTarget("/run/flatpak/wayland-0", "/run/lodos/.flatpak/wl/x"))
         assertEquals("/run/lodos/.dbus-proxy/p", BwrapSpawnerSocketServer.socketLinkTarget("/run/flatpak/bus", "/run/lodos/.dbus-proxy/p"))
     }
+
+    @Test fun ownMesaOnlyForRuntimesWithANewEnoughGlibc() {
+        fun ok(id: String, branch: String) = BwrapSpawnerSocketServer.runtimeRunsOurMesa("/home/lodos/.local/share/flatpak/runtime/$id/aarch64/$branch/abc/files")
+        assertTrue(ok("org.gnome.Platform", "49")); assertTrue(ok("org.freedesktop.Platform", "23.08"))
+        assertTrue(ok("org.kde.Platform", "6.8")); assertTrue(ok("org.kde.Platform", "5.15-23.08"))
+        assertFalse(ok("org.freedesktop.Platform", "22.08")); assertFalse(ok("org.gnome.Platform", "44"))
+        assertFalse(ok("org.kde.Platform", "5.15-22.08")); assertFalse(ok("org.example.Other", "1"))
+        assertFalse(BwrapSpawnerSocketServer.runtimeRunsOurMesa(""))
+    }
 }

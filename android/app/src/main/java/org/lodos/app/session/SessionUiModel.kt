@@ -2,24 +2,18 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app.session
 
+import org.lodos.app.R
+
 /** Text and control state presented for a guest lifecycle state. */
-data class SessionUiModel(
-    val status: String,
-    val startEnabled: Boolean,
-    val stopEnabled: Boolean,
-    val startLabel: String = "Start session",
-    val stopLabel: String = "Stop session",
-) {
+data class SessionUiModel(val statusRes: Int, val startEnabled: Boolean, val stopEnabled: Boolean) {
     companion object {
         fun from(state: SessionState): SessionUiModel = when (state) {
-            SessionState.Stopped -> SessionUiModel("Stopped", true, false)
-            SessionState.Starting -> SessionUiModel("Starting…", false, true)
-            SessionState.Running -> SessionUiModel("Running", false, true)
-            SessionState.Stopping -> SessionUiModel("Stopping…", false, false)
-            is SessionState.Crashed -> SessionUiModel(
-                "Crashed (exit ${state.code}); restarting${state.restartInMs?.let { " in ${it}ms" } ?: ""}", false, true
-            )
-            is SessionState.Failed -> SessionUiModel("Failed: ${state.reason}", true, false)
+            SessionState.Stopped -> SessionUiModel(R.string.session_stopped, true, false)
+            SessionState.Starting -> SessionUiModel(R.string.session_starting, false, true)
+            SessionState.Running -> SessionUiModel(R.string.session_running, false, true)
+            SessionState.Stopping -> SessionUiModel(R.string.session_stopping, false, false)
+            is SessionState.Crashed -> SessionUiModel(R.string.session_crashed, false, true)
+            is SessionState.Failed -> SessionUiModel(R.string.session_failed, true, false)
         }
     }
 }

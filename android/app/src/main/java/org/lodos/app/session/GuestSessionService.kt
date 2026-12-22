@@ -159,12 +159,30 @@ gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true |
 gsettings set sm.puri.phoc scale-to-fit true || true
 # Android back (DisplayActivity) -> OSK hide: state file + command FIFO in /run/lodos (= app filesDir/run)
 mkdir -p /run/lodos
-rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
-( last=x; while :; do v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) || v=""; case "${'$'}v" in *true) n=1;; *) n=0;; esac; if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi; sleep 0.4; done ) &
-( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; store-install) (${SessionServices.STORE_SCRIPT} >>/tmp/lodos-store-install.log 2>&1 &) ;; theme-dark) ${themeCommands(true).lines().joinToString("; ")} ;; theme-light) ${themeCommands(false).lines().joinToString("; ")} ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
-if command -v lodos-gamecenter >/dev/null 2>&1; then (lodos-gamecenter --list >/tmp/lodos-gc-preseed.log 2>&1 || true) & fi
+rm -f /run/lodos/cmd /run/lodos/clip-seen; mkfifo /run/lodos/cmd || true
+cat > /tmp/lodos-theme-dark.sh <<'LODOS_THEME'
+${themeCommands(true)}
+LODOS_THEME
+cat > /tmp/lodos-theme-light.sh <<'LODOS_THEME'
+${themeCommands(false)}
+LODOS_THEME
+# One bash for both jobs. Android kills an app's child processes above 32, so every idle helper counts.
+( exec bash -c 'exec 3<>/run/lodos/cmd; last=x; while :; do
+  if IFS= read -r -t 0.4 line <&3; then case "${'$'}line" in
+    osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false ;;
+    osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true ;;
+    store-install) (${SessionServices.STORE_SCRIPT} >>/tmp/lodos-store-install.log 2>&1 &) ;;
+    theme-dark|theme-light) . "/tmp/lodos-${'$'}line.sh" ;;
+  esac; fi
+  c="${'$'}HOME/.lodos-clip/android.txt"
+  if [ "${'$'}c" -nt /run/lodos/clip-seen ]; then touch /run/lodos/clip-seen; wl-copy <"${'$'}c" 3<&-; fi
+  v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null)
+  case "${'$'}v" in *true) n=1;; *) n=0;; esac
+  if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi
+done' & )
+if command -v lodos-gamecenter >/dev/null 2>&1; then ( (lodos-gamecenter --list >/tmp/lodos-gc-preseed.log 2>&1 || true) & ) fi
 ${PhoshTopBar.SCRIPT}
-if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
+if command -v squeekboard >/dev/null; then ( (sleep 4; exec squeekboard) & ) fi
 ${SessionServices.START_LINE}
 ${SessionServices.STORE_LINE}
 # T659: flatpak icon export links vanish (grey "?" in the grid); re-export when an installed app has no icon link
@@ -329,6 +347,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     }
 
     internal object GuestProcessGuard {
+        /** Only the desktop session has this guest path; the terminal and Windows games do not and are left alone. */
+        private const val SESSION_MARK = "LODOS_AHB_WSI_SOCK=${DesktopLaunchPlan.GUEST_AHB_WSI_SOCKET}"
         private val GPU_WORKLOAD_TOKENS = listOf(
             "glmark2", "krita", "vkcube", "gtk4-demo", "gimp", "blender",
             "kicad", "wine", "firefox", "libreoffice", "ptyxis", "nautilus",
@@ -369,6 +389,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             }
             return false
         }
+
+        /** Everything of the guest session, also what lost its lodos-init parent: the session environment marks it. */
+        fun findSessionPids(procDir: File = File("/proc"), selfPid: Int = Process.myPid()): List<Int> =
+            procDir.listFiles().orEmpty().filter { d ->
+                val pid = d.name.toIntOrNull() ?: return@filter false
+                pid > 1 && pid != selfPid && runCatching { String(File(d, "environ").readBytes(), Charsets.UTF_8) }.getOrDefault("")
+                    .split('\u0000').any { it.startsWith(SESSION_MARK) }
+            }.map { it.name.toInt() }
 
         fun findGuestGpuClientPids(procDir: File = File("/proc"), selfPid: Int = Process.myPid()): List<Int> {
             val dirs = procDir.listFiles() ?: return emptyList()
@@ -489,10 +517,17 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     override fun onCreate() {
         super.onCreate()
-        controller = SessionController(JvmProcessRunner(), SystemClock(), LogRotator(File(filesDir, "logs")))
+        controller = SessionController(JvmProcessRunner(), SystemClock(), LogRotator(File(filesDir, "logs")), beforeRestart = {
+            // lodos-init was killed from outside (Android's child process limit): its compositor and apps live on,
+            // keep the old picture on the screen and count against the limit of the new session.
+            val left = GuestProcessGuard.findSessionPids()
+            left.forEach { runCatching { Process.sendSignal(it, 9) } }
+            if (left.isNotEmpty()) Log.w(TAG, "SESSION_LEFTOVERS=${left.size} stopped before the restart")
+            startBridges()
+        })
         controller.addListener(listener)
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Guest session", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.session_channel), NotificationManager.IMPORTANCE_LOW))
     }
 
     override fun onBind(intent: Intent?): IBinder = LocalBinder()
@@ -1341,10 +1376,10 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("LodOS guest")
-            .setContentText(s.toString())
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(SessionUiModel.from(s).statusRes))
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop", stopPi).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.session_stop), stopPi).build())
             .build()
     }
 }

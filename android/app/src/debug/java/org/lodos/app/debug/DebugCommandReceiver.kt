@@ -119,8 +119,8 @@ class DebugCommandReceiver : BroadcastReceiver() {
         )
         return when (outcome) {
             is GameLaunchContract.Outcome.Started -> JSONObject().put("ok", true)
-            is GameLaunchContract.Outcome.BackendNotReady ->
-                JSONObject().put("ok", false).put("error", outcome.error ?: "backend not ready")
+            is GameLaunchContract.Outcome.FileMissing ->
+                JSONObject().put("ok", false).put("error", "file missing: ${outcome.exe}")
         }
     }
 

@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import posixpath
 import socket
+import sys
 from typing import Any
 
 from .schema import GameCenterProfile, profile_to_launch_args
@@ -29,6 +30,25 @@ ALLOWED_EXE_PREFIXES = (
 
 class BridgeError(RuntimeError):
     """Raised when exe validation fails or the Android bridge rejects a launch."""
+
+
+def user_message(exc: BaseException) -> str:
+    """What the person sees; the technical reason goes to the log."""
+    detail = str(exc)
+    print(f"lodos-gamecenter: {detail}", file=sys.stderr)
+    turkish = (os.environ.get("LC_ALL") or os.environ.get("LANG") or "tr").startswith(("tr", "C"))
+    for keys, tr, en in (
+        (("not found", "is not installed"), "Oyunun dosyası bulunamadı.", "The game file was not found."),
+        (("not logged in",), "Önce Steam'e giriş yapın.", "Sign in to Steam first."),
+        (("not enough space",), "Telefonda yeterli boş yer yok.", "Not enough free space on the phone."),
+        (("outside allowed", "path", "filename"), "Bu konumdaki dosya açılamıyor. Oyunu telefonun depolamasına koyun.",
+         "A file in this place cannot be opened. Put the game in the phone's storage."),
+        (("socket missing", "connection failed", "empty response"), "LodOS uygulamasına ulaşılamadı. LodOS'u kapatıp yeniden açın.",
+         "The LodOS app did not answer. Close LodOS and open it again."),
+    ):
+        if any(k in detail for k in keys):
+            return tr if turkish else en
+    return "İşlem tamamlanamadı. Yeniden deneyin." if turkish else "That did not work. Try again."
 
 
 def validate_exe_path(exe: str) -> str:

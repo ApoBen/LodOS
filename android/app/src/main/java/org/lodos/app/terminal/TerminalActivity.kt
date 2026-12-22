@@ -2,6 +2,7 @@
 // Copyright (C) 2026 LodOS contributors
 package org.lodos.app.terminal
 
+import org.lodos.app.R
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -59,16 +60,17 @@ class TerminalActivity : Activity() {
             val prootArgs = argv.drop(1).toTypedArray()
             val client = SessionClient()
             session = TerminalSession(argv.first(), "/", prootArgs, env.map { "${it.key}=${it.value}" }.toTypedArray(), 2000, client)
-            session!!.mSessionName = "Linux Terminal"
+            session!!.mSessionName = getString(R.string.terminal_title)
         } catch (t: Throwable) {
-            showError("Could not start Debian shell: ${t.message ?: t.javaClass.simpleName}")
+            android.util.Log.e("LodOS.Terminal", "shell start failed", t)
+            showError(getString(R.string.terminal_failed))
         }
     }
 
     private fun showSetupRequired() {
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(28, 28, 28, 28) }
-        layout.addView(TextView(this).apply { text = "Setup not done → open LodOS"; textSize = 20f; gravity = Gravity.CENTER })
-        layout.addView(Button(this).apply { text = "Open LodOS setup"; setOnClickListener { startActivity(android.content.Intent(this@TerminalActivity, SetupActivity::class.java)); finish() } })
+        layout.addView(TextView(this).apply { setText(R.string.terminal_needs_setup); textSize = 20f; gravity = Gravity.CENTER })
+        layout.addView(Button(this).apply { setText(R.string.terminal_open_setup); setOnClickListener { startActivity(android.content.Intent(this@TerminalActivity, SetupActivity::class.java)); finish() } })
         setContentView(layout)
     }
 

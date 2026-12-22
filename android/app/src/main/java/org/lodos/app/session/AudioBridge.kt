@@ -45,7 +45,7 @@ class AudioBridge(
         }
         val socket = File(socketPath(runDir))
         socket.delete()
-        process = runner.start(argv(nativeLibDir), env(socket.absolutePath), File(logsDir, "audio.log")) { }
+        process = runner.start(argv(nativeLibDir), env(socket.absolutePath), File(logsDir, "audio.log")) { synchronized(this) { process = null } }  // killed from outside: start() may start it again
         // Don't launch proot until the host has bound the path it will receive as a bind source.
         repeat(50) {
             if (socket.exists()) {

@@ -121,7 +121,7 @@ class LaunchArgsAndSummaryTests(unittest.TestCase):
 
     def test_summarize_profile(self) -> None:
         p = schema.GameCenterProfile()
-        self.assertEqual(schema.summarize_profile(p), "1280x720 · FEXCore · MangoHud")
+        self.assertEqual(schema.summarize_profile(p), "1280x720 · FEXCore · DXVK 2.6.1-gplasync · MangoHud")
         q = schema.apply_setting(p, "dxvkVersion", "2.4.1-gplasync")
         q = schema.apply_setting(q, "fpsCap", 30)
         s = schema.summarize_profile(q)

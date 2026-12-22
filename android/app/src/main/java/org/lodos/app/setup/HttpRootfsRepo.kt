@@ -24,7 +24,11 @@ class HttpRootfsRepo(
     private val spec: RootfsSpec,
     private val extractor: RootfsExtractor,
     private val connectTimeoutMs: Int = 15_000,
-    private val readTimeoutMs: Int = 30_000
+    private val readTimeoutMs: Int = 30_000,
+    /** Must exist in the unpacked tree. */
+    private val marker: String = "etc/debian_version",
+    /** Directory of the old tree that belongs to the user (saved games) and moves into the new one. */
+    private val keep: String? = null,
 ) : RootfsRepo {
     @Volatile private var cancelled = false
     @Volatile private var connection: HttpURLConnection? = null
@@ -37,7 +41,7 @@ class HttpRootfsRepo(
         }
     )
 
-    override fun isInstalled() = File(rootfsDir, ".lodos-complete").isFile || File(rootfsDir, "etc/debian_version").isFile
+    override fun isInstalled() = File(rootfsDir, ".lodos-complete").isFile || File(rootfsDir, marker).exists()
 
     override fun download(url: String, onProgress: (Int) -> Unit): Result<String> = runCatching {
         cancelled = false
@@ -61,7 +65,7 @@ class HttpRootfsRepo(
                 existingSha = lines.getOrNull(1)
             }
         }
-        if (existingUrl != null && existingSha != null && existingUrl != url && existingSha != spec.sha256) {
+        if (existingUrl != null && existingSha != null && existingSha != spec.sha256) {
             part.delete()
             meta.delete()
         }
@@ -105,6 +109,8 @@ class HttpRootfsRepo(
                     output.write(buf, 0, n); count += n
                     RootfsSpace.progressPercent(count, total.takeIf { it > 0 }, spec.sizeBytes)?.let(onProgress)
                 }
+                // A connection that just closes can look like the end of the file.
+                if (total > 0 && count < total) throw java.io.IOException("Connection closed at $count of $total")
             } }
             if (cancelled) throw java.io.IOException("Download cancelled")
             if (target.exists()) target.delete()
@@ -129,21 +135,29 @@ class HttpRootfsRepo(
         onProgress(0)
         val parentDir = rootfsDir.parentFile ?: throw java.io.IOException("rootfsDir has no parent directory")
         val tmpDir = File(parentDir, "${rootfsDir.name}.tmp")
-        if (tmpDir.exists()) tmpDir.deleteRecursively()
+        val complete = File(tmpDir, ".lodos-complete")
+        val kept = File(parentDir, "${rootfsDir.name}.keep")
         try {
-            extractor.extract(File(archivePath), tmpDir)
-            check(File(tmpDir, "etc/debian_version").isFile) { "Extracted rootfs is missing etc/debian_version" }
-            File(tmpDir, ".lodos-complete").createNewFile()
+            // Killed after unpacking: the finished tree only has to be put in place.
+            if (!complete.isFile || complete.readText() != spec.sha256) {
+                if (tmpDir.exists()) tmpDir.deleteRecursively()
+                extractor.extract(File(archivePath), tmpDir)
+                check(File(tmpDir, marker).exists()) { "Extracted archive is missing $marker" }
+                complete.writeText(spec.sha256)
+            }
+            // The user's directory moves by renames only, and every state in between is picked up by the next run.
+            keep?.let { k ->
+                val old = File(rootfsDir, k)
+                if (!kept.exists() && !old.list().isNullOrEmpty()) check(old.renameTo(kept)) { "Cannot keep $k" }
+                if (kept.exists()) {
+                    File(tmpDir, k).deleteRecursively()
+                    check(kept.renameTo(File(tmpDir, k))) { "Cannot keep $k" }
+                }
+            }
             if (rootfsDir.exists()) rootfsDir.deleteRecursively()
             if (!tmpDir.renameTo(rootfsDir)) throw java.io.IOException("Cannot replace rootfs dir with tmp")
             File(archivePath).delete()
             onProgress(100)
-        } catch (e: Exception) {
-            // Delete tmpDir only if it exists and extraction partially succeeded
-            if (tmpDir.exists() && File(tmpDir, ".lodos-complete").exists()) {
-                tmpDir.deleteRecursively()
-            }
-            throw e
         } finally {
             // Delete archive in all cases (both success and failure) to avoid orphaned files
             File(archivePath).delete()

@@ -9,31 +9,21 @@ if [ "$(id -u)" -eq 0 ]; then
 fi
 mkdir -p /run/lodos/pulse
 rm -f /run/lodos/pulse/native.sock /run/lodos/pulse/sink.fifo
-pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no --realtime=no \
+# The relay waits for the sink in a helper, so PulseAudio itself replaces this shell (Android limits child processes).
+(
+  for i in $(seq 1 100); do
+    [ -S /run/lodos/pulse/native.sock ] && [ -p /run/lodos/pulse/sink.fifo ] && break
+    sleep 0.1
+  done
+  [ -p /run/lodos/pulse/sink.fifo ] || exit 1
+  if [ -n "${LODOS_AUDIO_RELAY:-}" ] && [ -x "$LODOS_AUDIO_RELAY" ]; then
+    RELAY=$LODOS_AUDIO_RELAY
+  else
+    RELAY=/usr/lib/lodos/lodos-audio-relay
+  fi
+  if [ -x "$RELAY" ]; then exec "$RELAY" --fifo /run/lodos/pulse/sink.fifo --sock /run/lodos/audio.sock; fi
+  exec socat -u OPEN:/run/lodos/pulse/sink.fifo,rdonly UNIX-CONNECT:/run/lodos/audio.sock
+) &
+exec pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no --realtime=no \
   --high-priority=no --disable-shm=yes --log-target=stderr --log-level=warn \
-  -F "${LODOS_PULSE_CONFIG:-/usr/share/lodos/pulse-lodos.pa}" &
-PA_PID=$!
-for i in $(seq 1 100); do
-  [ -S /run/lodos/pulse/native.sock ] && [ -p /run/lodos/pulse/sink.fifo ] && break
-  sleep 0.1
-done
-[ -S /run/lodos/pulse/native.sock ] && [ -p /run/lodos/pulse/sink.fifo ] || exit 1
-if [ -n "${LODOS_AUDIO_RELAY:-}" ] && [ -x "$LODOS_AUDIO_RELAY" ]; then
-  RELAY=$LODOS_AUDIO_RELAY
-elif [ -x /usr/lib/lodos/lodos-audio-relay ]; then
-  RELAY=/usr/lib/lodos/lodos-audio-relay
-else
-  RELAY=
-fi
-if [ -n "$RELAY" ]; then
-  "$RELAY" --fifo /run/lodos/pulse/sink.fifo --sock /run/lodos/audio.sock &
-else
-  socat -u OPEN:/run/lodos/pulse/sink.fifo,rdonly UNIX-CONNECT:/run/lodos/audio.sock &
-fi
-RELAY_PID=$!
-cleanup() {
-  kill "$RELAY_PID" "$PA_PID" 2>/dev/null || true
-  wait "$RELAY_PID" "$PA_PID" 2>/dev/null || true
-}
-trap cleanup EXIT INT TERM
-wait "$PA_PID"
+  -F "${LODOS_PULSE_CONFIG:-/usr/share/lodos/pulse-lodos.pa}"

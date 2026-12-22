@@ -69,7 +69,9 @@ class SessionEnvTest {
     @Test fun mobileShellUsesLightSchemeAndLiveThemeSwitchWhenNotDark() {
         val script = GuestSessionService.mobileShellScript("[]", false)
         assertTrue(script.contains("export ADW_DEBUG_COLOR_SCHEME=prefer-light"))
-        assertTrue(script.contains("theme-dark) "))
-        assertTrue(script.contains("theme-light) "))
+        assertTrue(script.contains("theme-dark|theme-light) "))
+        // one helper process serves all commands; the theme commands are files it sources
+        assertTrue(script.contains(GuestSessionService.themeCommands(true)))
+        assertTrue(script.contains(GuestSessionService.themeCommands(false)))
     }
 }
