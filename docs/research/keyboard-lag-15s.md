@@ -43,6 +43,14 @@ Süreç birleştirmesi `7e91c26f`; ardından `2fa15fbb`, `27cb3628`, `c060eca7`.
 
 Elenmeyenler: süreç birleştirmesi, phoc/GPU beklemesi, D-Bus (yalnız sonraki bir açılışta iyiydi, olay anında ölçülmedi), bellek baskısı (`LowMemDetector` kaydı 49.472'de, olaydan sonra), tawcroot. 42.49-48.80 arasında her ~1,25 s'de bir `busctl` çalışıyor; kimin çağırdığına bakılmadı.
 
+## Aday (kanıt DEĞİL)
+phoc grafik işini `kbase_subqueue_wait_seqno` içinde bekler; sınır phoc için bilerek 30 s (`PANVK_KBASE_WATCHDOG_S=30`, patch 0017, `GuestSessionService.kt`). Sınır dolmadan kurtulursa log yazmaz; ilk olayda log olmaması bununla uyumlu. Aynı belirti birleştirmeden önce de vardı: ai.md 12-11 18:30, 12-20 20:25 (T680; patch 0018 düzeltme adayıydı). Kanıt için takılma anında phoc'un yığını gerekiyor. 15 s'lik sabit bir sınır yamalarda ve `lodos-wl`'de bulunmadı.
+
+## Ölçüm aracı
+`build/lag/tool/` (git dışında): `series.sh <sürüm>` = 10 soğuk + 10 sıcak tur, `round.sh` = tek tur, `sampler.py` = phoc/klavye/düzenleyici nerede bekliyor, `report.py` = özet. Sonuçlar `build/lag/runs/<sürüm>.txt` ve `runs/<sürüm>/<tur>/`.
+Soğuk = LodOS tamamen durdurulur, yeniden açılır, Bazaar + terminal + düzenleyici açılır. Sıcak = aynı oturumda düzenleyici kapatılıp açılır. Fark: düzenleyici simgeden değil `flatpak run --env=WAYLAND_DEBUG=1` ile açılıyor (harfin uygulamaya geliş saati için).
+Eski sürüm: worktree `build/lag/wt-5c1ad95b`. Veri silmeden üstüne kurulabilir (sürüm numarası aynı).
+
 ## Sıradaki adımlar
 1. `patches/panvk-kbase` ile `lodos-wl` içinde 15 s'lik zaman aşımını ara (arama başlatılmıştı, sonucu alınmadı).
 2. Ölçüm betiği: her tuş için `lodos-wl`, klavye, uygulama ve ekrana çizim zamanı; duraklama sürerken phoc'un bütün iş parçacıklarının `wchan`/yığın kaydı. Her bekleme döngüsünde zaman sınırı olsun.
