@@ -163,11 +163,11 @@
     <string name="wizard_back">Geri</string>
     <string name="wizard_next">İleri</string>
     <string name="wizard_skip">Atla</string>
-    <string name="wizard_step_welcome">1/5 · Hoş geldin</string>
-    <string name="wizard_step_username">2/5 · Kullanıcı adı</string>
-    <string name="wizard_step_info">3/5 · Bilmen gerekenler</string>
-    <string name="wizard_step_permissions">4/5 · İzinler</string>
-    <string name="wizard_step_privacy">5/5 · Gizlilik ve katkı</string>
+    <string name="wizard_step_welcome">1/6 · Hoş geldin</string>
+    <string name="wizard_step_username">2/6 · Kullanıcı adı</string>
+    <string name="wizard_step_info">3/6 · Bilmen gerekenler</string>
+    <string name="wizard_step_permissions">4/6 · İzinler</string>
+    <string name="wizard_step_privacy">6/6 · Gizlilik ve katkı</string>
     <string name="wizard_welcome_title">LodOS\'a hoş geldin</string>
     <string name="wizard_username_title">Kullanıcı adını seç</string>
     <string name="wizard_username_desc">Linux kabuğunda ve masaüstünde görünen giriş adı. Küçük harf, rakam, _ ve -.</string>
@@ -289,4 +289,20 @@ LodOS GPL-3.0-or-later lisanslıdır. Kaynak kod: https://github.com/ApoBen/LodO
     <string name="settings_fast_files">Hızlı dosya bilgisi (gizli .l2s dosyaları görürseniz kapatın)</string>
     <string name="settings_sharpness">Görüntü keskinliği: %1$s</string>
     <string name="main_debug_info">Teknik bilgi</string>
+    <string name="limit_title">Android\'in program sınırı</string>
+    <string name="limit_ok">Tamam, bu telefonda program sınırı kapalı. Yapman gereken bir şey yok.</string>
+    <string name="limit_why">Android bütün uygulamalara toplam 32 yardımcı program hakkı veriyor. LodOS\'ta çok uygulama açarsan sınır aşılır, Android masaüstünü kapatır ve kaydedilmemiş işlerin kaybolur. Sınırı şöyle kaldırabilirsin:</string>
+    <string name="limit_no_switch">Bu Android sürümünde telefonda bunun düğmesi yok. Aynı anda az uygulama aç; sınıra yaklaşınca LodOS uyarır.</string>
+    <string name="limit_step_developer">• Geliştirici seçenekleri kapalı. Önce “Telefon hakkında” ekranında “Derleme numarası”na 7 kez dokun.</string>
+    <string name="limit_step_developer_xiaomi">• Geliştirici seçenekleri kapalı. Önce “Telefon hakkında” ekranında “OS sürümü”ne 7 kez dokun.</string>
+    <string name="limit_open_about">Telefon hakkında ekranını aç</string>
+    <string name="limit_step_open">1. Geliştirici seçeneklerini aç.</string>
+    <string name="limit_open_developer">Geliştirici seçeneklerini aç</string>
+    <string name="limit_step_switch">2. En altlara doğru “Alt işlem kısıtlamalarını devre dışı bırak” satırını bul ve aç.</string>
+    <string name="limit_step_back">3. Buraya geri dön. Doğru yaptıysan bu ekranda “Tamam” yazar.</string>
+    <string name="limit_note">Bu ayar bütün telefonu etkiler; pil ve bellek kullanımı biraz artabilir. Aynı yerden istediğin zaman geri alabilirsin. Atlarsan LodOS yine çalışır.</string>
+    <string name="limit_channel">Program sınırı uyarısı</string>
+    <string name="limit_warning_title">Yeni uygulama açarsan masaüstü kapanabilir</string>
+    <string name="limit_warning">Şu an %1$d program çalışıyor, Android\'in sınırı %2$d. Kullanmadığın uygulamaları kapat. Sınırı kaldırmak için dokun.</string>
+    <string name="wizard_step_limit">5/6 · Program sınırı</string>
 </resources>

@@ -40,7 +40,7 @@ class LodosApp : Application() {
             // Mic is muted once no LodOS activity is in front; counting avoids flapping on A->B transitions.
             override fun onActivityPaused(a: android.app.Activity) {
                 resumedActivities--
-                if (resumedActivities == 0) mic.stop()
+                if (resumedActivities == 0) { mic.stop(); ClipboardBridge.fetchFromLinux(this@LodosApp, rootfs) }
             }
             override fun onActivityStopped(a: android.app.Activity) {}
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: Bundle) {}

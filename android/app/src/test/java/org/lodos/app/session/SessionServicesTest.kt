@@ -30,13 +30,19 @@ class SessionServicesTest {
         assertTrue(File(rootfs, "usr/lib/lodos/lodos-audio-relay").canExecute())
     }
 
-    @Test fun disablesPortalActivationAlsoAfterAPackageUpgradeRestoresIt() {
-        repeat(2) {
-            portal.apply { parentFile.mkdirs(); writeText("v$it") }
-            install()
-            assertFalse(portal.exists())
-            assertEquals("v$it", File(portal.path + ".lodos-disabled").readText())
-        }
+    /** Expectation changed 2026-12-22: portals and secrets start on demand (Android's limit), no longer with the session. */
+    @Test fun portalsAndSecretsStartOnDemandAlsoAfterAPackageUpgrade() {
+        val root = java.nio.file.Files.createTempDirectory("svc").toFile()
+        try {
+            val dir = File(root, "usr/share/dbus-1/services").apply { mkdirs() }
+            val portal = File(dir, "org.freedesktop.portal.Desktop.service")
+            repeat(2) {
+                portal.writeText("[D-BUS Service]\nExec=/usr/libexec/xdg-desktop-portal\n") // the package's own file
+                SessionServices.install(root, File(root, "none")) { "x".byteInputStream() }
+                assertTrue(portal.readText().endsWith("Exec=/bin/bash ${SessionServices.GUEST_SCRIPT} portals\n"))
+                assertTrue(File(dir, "org.freedesktop.secrets.service").readText().endsWith(" keyring\n"))
+            }
+        } finally { root.deleteRecursively() }
     }
 
     @Test fun removesSandboxMarkerFromTheSharedRoot() {

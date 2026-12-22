@@ -37,6 +37,12 @@ class OnboardingActivity : Activity() {
         render()
     }
 
+    /** Back from the phone's settings: show the new state. */
+    override fun onResume() {
+        super.onResume()
+        if (step == LIMIT_STEP) render()
+    }
+
     private fun render() {
         content.removeAllViews()
         content.addView(TextView(this).apply { text = getString(STEP_TITLES[step]); textSize = 13f })
@@ -45,6 +51,7 @@ class OnboardingActivity : Activity() {
             1 -> stepUsername()
             2 -> stepInfo()
             3 -> stepPermissions()
+            LIMIT_STEP -> ProcessLimit.fillGuide(this, content)
             else -> stepPrivacy()
         }
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(20), 0, 0) }
@@ -117,10 +124,7 @@ class OnboardingActivity : Activity() {
             isIgnoringBatteryOptimizations = Build.VERSION.SDK_INT < 23 ||
                 getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName),
             manufacturer = Build.MANUFACTURER,
-            phantomProcessMonitorValue = runCatching {
-                Settings.Global.getInt(contentResolver, "settings_enable_monitor_phantom_procs")
-            }.getOrNull(),
-        )
+        ).filter { it.id != "phantom_processes" }  // has its own step
         if (checks.isEmpty()) content.addView(TextView(this).apply { setText(R.string.onboarding_all_clear); textSize = 16f })
         checks.forEach { check ->
             content.addView(SettingsCards.card(this, android.R.drawable.ic_lock_power_off,
@@ -188,9 +192,10 @@ class OnboardingActivity : Activity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
+        const val LIMIT_STEP = 4
         val STEP_TITLES = intArrayOf(
             R.string.wizard_step_welcome, R.string.wizard_step_username, R.string.wizard_step_info,
-            R.string.wizard_step_permissions, R.string.wizard_step_privacy,
+            R.string.wizard_step_permissions, R.string.wizard_step_limit, R.string.wizard_step_privacy,
         )
     }
 }

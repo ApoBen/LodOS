@@ -12,12 +12,11 @@ import java.io.File
  *
  * Exchange files live in guest ~/.lodos-clip (host: rootfs/home/lodos/.lodos-clip):
  *  - android.txt: written here (Android -> Linux); the session script's helper loop runs wl-copy on change.
- *  - linux.txt: written by the guest helper via `wl-paste --watch` (Linux -> Android); read here.
+ *  - linux.txt: written by the session script's helper loop when LodOS leaves the front (Linux -> Android); read here.
  * Sync happens only while LodOS is in front (Android 10+ limits clipboard access in background).
  * shortcut: plain text only, no images; upgrade = add image/png MIME via a file in the same dir.
  */
 object ClipboardBridge {
-    const val GUEST_SCRIPT = "/usr/local/bin/lodos-clip-sync"
     private const val DIR = ".lodos-clip"
     private const val ANDROID_FILE = "android.txt"
     private const val LINUX_FILE = "linux.txt"
@@ -42,16 +41,27 @@ object ClipboardBridge {
 
     fun guestDir(rootfs: File) = File(rootfs, "home/lodos/$DIR")
 
-    /** Installs the guest helper and its XDG autostart entry (idempotent, runs on every session start). */
+    /** Creates the exchange folder and removes the watcher process of older versions. */
     fun installGuest(rootfs: File) {
-        val bin = File(rootfs, GUEST_SCRIPT.removePrefix("/")).apply { parentFile.mkdirs() }
-        bin.writeText(GUEST_SCRIPT_TEXT)
-        bin.setExecutable(true, false)
-        File(rootfs, "home/lodos/.config/autostart/lodos-clip.desktop").apply {
-            parentFile.mkdirs()
-            writeText("[Desktop Entry]\nType=Application\nName=LodOS clipboard\nExec=$GUEST_SCRIPT\nNoDisplay=true\n")
-        }
+        File(rootfs, "usr/local/bin/lodos-clip-sync").delete()
+        File(rootfs, "home/lodos/.config/autostart/lodos-clip.desktop").delete()
         guestDir(rootfs).mkdirs()
+    }
+
+    /** LodOS leaves the front: fetch what was copied in Linux so that it can be pasted in Android apps. */
+    fun fetchFromLinux(ctx: Context, rootfs: File) {
+        val file = File(guestDir(rootfs), LINUX_FILE)
+        val fifo = File(ctx.filesDir, "run/cmd")
+        if (!fifo.exists()) return
+        Thread({
+            runCatching {
+                val before = file.lastModified()
+                val fd = android.system.Os.open(fifo.path, android.system.OsConstants.O_WRONLY or android.system.OsConstants.O_NONBLOCK, 0)
+                java.io.FileOutputStream(fd).use { it.write("clip-out\n".toByteArray()) }
+                for (i in 0 until 30) { if (file.lastModified() != before) break; Thread.sleep(100) }
+                if (file.lastModified() != before) android.os.Handler(ctx.mainLooper).post { sync(ctx, rootfs) }
+            }
+        }, "clip-out").start()
     }
 
     /** Called on Activity resume (LodOS in front) and when Android's clipboard changes while in front. */
@@ -67,9 +77,4 @@ object ClipboardBridge {
         }
     }
 
-    private val GUEST_SCRIPT_TEXT = """#!/bin/sh
-# Linux -> Android side of the LodOS clipboard bridge (ClipboardBridge.kt). The other direction is in the session script's helper loop.
-mkdir -p "${'$'}HOME/.lodos-clip"
-exec wl-paste --no-newline --watch sh -c 'cat > "${'$'}0.tmp" && mv "${'$'}0.tmp" "${'$'}0"' "${'$'}HOME/.lodos-clip/linux.txt"
-"""
 }

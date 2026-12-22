@@ -29,6 +29,7 @@ declare -A M=(
   [build/rs/arm64/liblodos_rootfs.so]=liblodos_rootfs.so
   [build/rs/arm64/libgndownload.so]=libgndownload.so
   [build/rs/arm64/lodos-audio]=liblodos_audio.so
+  [build/rs/arm64/liblodos_audio.so]=liblodos_audio_jni.so
   [build/audio-relay/aarch64/lodos-audio-relay]=liblodos_audio_relay.so
   [build/lodos-ime/aarch64/lodos-ime]=liblodos_ime.so
   [build/init/aarch64/lodos-init]=liblodos_init.so

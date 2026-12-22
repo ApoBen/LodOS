@@ -40,8 +40,14 @@ object SessionServices {
         return state to percent.coerceIn(0, 100)
     }
 
-    /** D-Bus activation of the portal deadlocks with its GTK backend for 25 s; the script starts both in order. */
-    private const val PORTAL_SERVICE = "usr/share/dbus-1/services/org.freedesktop.portal.Desktop.service"
+    /** D-Bus names served by the script on demand; idle helpers would use up Android's limit of 32 child processes. */
+    private val ACTIVATED = mapOf(
+        "org.freedesktop.portal.Desktop" to "portals",
+        "org.freedesktop.impl.portal.desktop.gtk" to "backend",
+        "org.freedesktop.secrets" to "keyring",
+        "org.freedesktop.impl.portal.Secret" to "keyring",
+    )
+    private const val SERVICES_DIR = "usr/share/dbus-1/services"
     private const val DISABLED = ".lodos-disabled"
 
     val PACKAGES = listOf("pulseaudio", "pulseaudio-utils", "gnome-keyring", "xdg-desktop-portal", "xdg-desktop-portal-gtk",
@@ -58,12 +64,15 @@ object SessionServices {
     /** Session script line. Delayed so the services do not compete with the shell for the first frame. */
     const val START_LINE = "if [ -x $GUEST_SCRIPT ]; then ( (sleep 3; exec $GUEST_SCRIPT) & ) fi"
 
-    /** Installs scripts and relay, disables portal activation. Idempotent, runs on every session start. */
+    /** Installs scripts and relay, sets up activation on demand. Idempotent, runs on every session start. */
     fun install(rootfs: File, relay: File, openAsset: (String) -> InputStream) {
         for ((asset, guest) in ASSETS) openAsset(asset).use { put(rootfs, guest, it) }
         if (relay.isFile) relay.inputStream().use { put(rootfs, GUEST_RELAY, it) }
-        val portal = File(rootfs, PORTAL_SERVICE)
-        if (portal.isFile) portal.renameTo(File(portal.path + DISABLED))
+        if (File(rootfs, SERVICES_DIR).isDirectory) for ((name, what) in ACTIVATED) {
+            val f = File(rootfs, "$SERVICES_DIR/$name.service")
+            File(f.path + DISABLED).delete()
+            f.writeText("[D-BUS Service]\nName=$name\nExec=/bin/bash $GUEST_SCRIPT $what\n")
+        }
         // MTP/camera/iPhone/online-account monitors: six idle processes for devices an Android app cannot reach.
         File(rootfs, "usr/share/gvfs/remote-volume-monitors").listFiles().orEmpty()
             .filter { it.name.endsWith(".monitor") }.forEach { f -> f.renameTo(File(f.path + DISABLED)) }
@@ -79,7 +88,6 @@ object SessionServices {
         export DEBIAN_FRONTEND=noninteractive
         apt-get update -q && apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends ${PACKAGES.joinToString(" ")} \
           systemd- systemd-sysv- dbus-user-session- libpam-systemd- || exit 1
-        if [ -f /$PORTAL_SERVICE ]; then mv -f /$PORTAL_SERVICE /$PORTAL_SERVICE$DISABLED; fi
         apt-get clean
         mkdir -p /var/lib/lodos && touch /$PACKAGES_STAMP
     """.trimIndent()

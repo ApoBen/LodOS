@@ -23,6 +23,7 @@ import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.concurrent.Executors
 import org.lodos.app.R
+import org.lodos.app.onboarding.ProcessLimit
 import org.lodos.app.DisplayActivity
 import org.lodos.app.GameActivity
 import org.lodos.app.guest.GuestSpec
@@ -57,6 +58,8 @@ class GuestSessionService : Service() {
         const val CHANNEL = "guest_session"
         const val NOTIF_ID = 0x10D0
         private const val STORE_NOTIF_ID = 0x10D1
+        private const val LIMIT_NOTIF_ID = 4311
+        private const val LIMIT_CHANNEL = "limit"
         private const val EXTRA_SDCARD_GRANTED = "sdcard_granted"
         private const val EXTRA_DISPLAY_HOST_STARTED = "display_host_started"
         private const val EXTRA_DEBUG_AUDIO = "debug_audio_test"
@@ -96,7 +99,7 @@ class GuestSessionService : Service() {
         internal fun themeCommands(dark: Boolean): String = listOf(
             "gsettings set org.gnome.desktop.interface color-scheme '${if (dark) "prefer-dark" else "default"}' || true",
             "gsettings set org.gnome.desktop.interface gtk-theme '${if (dark) "Adwaita-dark" else "Adwaita"}' || true",
-            "command -v flatpak >/dev/null && flatpak --user override --unset-env=GTK_THEME --env=ADW_DEBUG_COLOR_SCHEME=${adwScheme(dark)} || true",
+            "command -v flatpak >/dev/null && flatpak --user override --unset-env=GTK_THEME --unset-env=ADW_DISABLE_PORTAL --unset-env=HDY_DISABLE_PORTAL --env=ADW_DEBUG_COLOR_SCHEME=${adwScheme(dark)} || true",
         ).joinToString("\n")
 
         internal fun mobileShellScript(favs: String, dark: Boolean = true): String = """#!/bin/sh
@@ -110,6 +113,8 @@ gsettings set org.gnome.desktop.background picture-options 'zoom' || true
 # D-Bus-activated apps (Nautilus, Console...) inherit the bus env, not ours -> export display/TZ/LANG
 # libadwaita reads dark mode from the settings portal (absent here); force it via its env knob
 export ADW_DEBUG_COLOR_SCHEME=${adwScheme(dark)}
+# desktop apps read their settings directly; asking the portal would start three helper processes for every session
+export ADW_DISABLE_PORTAL=1 HDY_DISABLE_PORTAL=1
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 $SESSION_GTK_ENV
 $SESSION_APP_ENV
@@ -172,6 +177,7 @@ LODOS_THEME
     osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false ;;
     osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true ;;
     store-install) (${SessionServices.STORE_SCRIPT} >>/tmp/lodos-store-install.log 2>&1 &) ;;
+    clip-out) f="${'$'}HOME/.lodos-clip/linux.txt"; timeout 2 wl-paste --no-newline -t text >"${'$'}f.tmp" 2>/dev/null </dev/null 3<&- && mv -f "${'$'}f.tmp" "${'$'}f" ;;
     theme-dark|theme-light) . "/tmp/lodos-${'$'}line.sh" ;;
   esac; fi
   c="${'$'}HOME/.lodos-clip/android.txt"
@@ -423,7 +429,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     private val worker = Executors.newSingleThreadExecutor()
     private val audioBridge by lazy {
-        AudioBridge(JvmProcessRunner(), File(filesDir, "logs"), File(filesDir, "run"), applicationInfo.nativeLibraryDir)
+        AudioBridge(File(filesDir, "run"))
     }
     private val gameLaunchServer by lazy {
         GameLaunchSocketServer(
@@ -638,7 +644,6 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         if (deviceEnv["LODOS_GPU_DRIVER"] == "turnip") {
             org.lodos.app.device.TurnipIcd.write(filesDir, applicationInfo.nativeLibraryDir)
         }
-        val audioSocket = File(filesDir, "run/${AudioBridge.SOCKET_NAME}")
         return DesktopLaunchPlan.create(
             filesDir = filesDir.absolutePath,
             nativeLibDir = applicationInfo.nativeLibraryDir,
@@ -647,7 +652,6 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             fgSharpness = settings.fgSharpness,
             sdcardGrant = sdcard,
             tmpDir = tmp.absolutePath,
-            audioSocket = audioSocket.absolutePath,
             deviceEnv = deviceEnv,
             extraBinds = imeBinds(applicationInfo.nativeLibraryDir, deviceEnv),
             extraEnvOverride = imeGuestEnv(deviceEnv),
@@ -800,6 +804,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     installRetiredAppsReplacements(spec.paths)
                     installSessionServicePackages(spec.paths)
                     watchStoreInstall()
+                    watchProcessLimit()
                 }
             }
         } catch (t: Throwable) {
@@ -1025,6 +1030,40 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             }
             if (shown?.first != "done") nm.cancel(STORE_NOTIF_ID)
         }, "store-progress").apply { isDaemon = true; start() }
+    }
+
+    @Volatile private var limitWatch: Thread? = null
+
+    /** Warns before Android starts to kill programs of the desktop (see [ProcessLimit]). Ends with the session. */
+    private fun watchProcessLimit() {
+        if (limitWatch?.isAlive == true) return
+        limitWatch = Thread({
+            val nm = getSystemService(NotificationManager::class.java)
+            var shown = false
+            var last = -1
+            while (controller.state.isActive) {
+                val limited = ProcessLimit.state(this) != ProcessLimit.State.NO_LIMIT
+                val n = if (limited) ProcessLimit.count(packageName) else 0
+                if (limited && n != last) { last = n; Log.i(TAG, "CHILD_PROCESSES=$n") }
+                when (ProcessLimit.warning(n, shown)) {
+                    true -> { shown = true; nm.notify(LIMIT_NOTIF_ID, limitNotification(n)) }
+                    false -> { shown = false; nm.cancel(LIMIT_NOTIF_ID) }
+                    null -> Unit
+                }
+                Thread.sleep(3000)
+            }
+            nm.cancel(LIMIT_NOTIF_ID)
+        }, "process-limit").apply { isDaemon = true; start() }
+    }
+
+    private fun limitNotification(count: Int): Notification {
+        val text = getString(R.string.limit_warning, count, ProcessLimit.LIMIT)
+        if (Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(LIMIT_CHANNEL, getString(R.string.limit_channel), NotificationManager.IMPORTANCE_HIGH))
+        val open = android.app.PendingIntent.getActivity(this, 0, Intent(this, org.lodos.app.onboarding.ProcessLimitActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), android.app.PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, LIMIT_CHANNEL).setSmallIcon(R.drawable.ic_launcher).setContentTitle(getString(R.string.limit_warning_title))
+            .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
     }
 
     private fun storeNotification(text: String, percent: Int?): Notification =
@@ -1308,27 +1347,15 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             val spec = GuestSpec(
                 paths = paths,
                 cmd = listOf("/bin/bash", "-lc", testCommand),
-                extraBinds = listOf(applicationInfo.nativeLibraryDir + "/liblodos_audio_relay.so" to "/run/lodos-audio-relay"),
-                extraEnv = mapOf("LODOS_AUDIO_RELAY" to "/run/lodos-audio-relay"),
                 prootFastFstat = false,
                 identity = org.lodos.app.guest.GuestIdentity.ROOT,
             )
             val argv = org.lodos.app.guest.GuestLaunch.buildArgv(spec)
             val env = org.lodos.app.guest.GuestLaunch.buildEnv(spec)
-            val daemonLog = File(filesDir, "logs/audio.log")
             val guestLog = File(filesDir, "logs/T087-audio-guest.log")
-            daemonLog.writeText("")
             guestLog.writeText("")
             audioTestProcess = JvmProcessRunner().start(argv, env, guestLog) { code ->
                 Log.i(TAG, "audio test guest exited code=$code")
-                // The guest can exit just before the relay has closed its socket and
-                // the daemon has flushed the completed-client byte count.
-                for (i in 0 until 200) {
-                    if (daemonLog.takeIf { file -> file.isFile }?.readText()?.contains("client done bytes=") == true) break
-                    Thread.sleep(100)
-                }
-                val daemonOutput = daemonLog.takeIf { it.isFile }?.readText()?.takeLast(2000).orEmpty()
-                if (daemonOutput.isNotBlank()) Log.i(TAG, "audio daemon: ${daemonOutput.replace('\n', '|')}")
                 val pulseLog = File(rootfs, "tmp/T087-pulse.log").takeIf { it.isFile }?.readText()?.takeLast(1000).orEmpty()
                 if (pulseLog.isNotBlank()) Log.i(TAG, "audio guest pulse: ${pulseLog.replace('\n', '|')}")
                 audioBridge.stop()

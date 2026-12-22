@@ -3,11 +3,10 @@
 # Copyright (C) 2026 LodOS contributors
 # Background services a desktop session normally gets from systemd --user / gnome-session, which LodOS does not run:
 # sound, secret storage, desktop portals and the user's autostart entries.
-# Usage: lodos-session-services   (started by the phosh start script; safe to run again, running services are kept)
+# Usage: lodos-session-services [keyring|portals|backend]   (started by the phosh start script; safe to run again, running services are kept)
 # Needs: session bus, WAYLAND_DISPLAY, XDG_RUNTIME_DIR. A service whose package is missing is skipped.
 RUN=${XDG_RUNTIME_DIR:-/run/lodos}
 LOG=${LODOS_SERVICES_LOG:-/tmp/lodos-session-services.log}
-: >"$LOG"
 
 # Every service ends in exec: a waiting shell would count against the 32 child processes Android allows.
 # Runs a command in the background unless the previous instance still holds its lock (phosh can be restarted alone).
@@ -16,19 +15,24 @@ svc() {
   ( flock -n 9 || exit 0; echo "start $name"; "$@" ) 9>"$RUN/lodos-svc-$name.lock" >>"$LOG" 2>&1 </dev/null &
 }
 
+[ -n "${1:-}" ] || : >"$LOG"
+
 audio() { exec /bin/bash "${LODOS_AUDIO_START:-/usr/share/lodos/audio-start.sh}"; }
 
+# Secret storage and the portals start when an app asks for them (D-Bus activation runs this script with their name).
 # The keyring password is empty: nothing asks for a login password here, and the files are in app-private storage.
 keyring() { exec gnome-keyring-daemon --foreground --unlock --components=secrets <<<""; }
 
-# The GTK backend asks the Settings portal while it starts and the portal waits for its backend: with D-Bus activation
-# both hang until the 25 s timeout. So the portal's activation file is disabled (GuestSessionService) and the backend
-# starts first; its query then fails at once and it reads gsettings.
+# The backend must not ask the Settings portal while it starts: the portal waits for its backend (25 s deadlock).
 portals() {
-  /usr/libexec/xdg-desktop-portal-gtk &
-  gdbus wait --session --timeout 20 org.freedesktop.impl.portal.desktop.gtk
+  export GTK_USE_PORTAL=0 GDK_DEBUG=no-portals ADW_DISABLE_PORTAL=1 HDY_DISABLE_PORTAL=1
   exec /usr/libexec/xdg-desktop-portal
 }
+backend() {
+  export GTK_USE_PORTAL=0 GDK_DEBUG=no-portals ADW_DISABLE_PORTAL=1 HDY_DISABLE_PORTAL=1
+  exec /usr/libexec/xdg-desktop-portal-gtk
+}
+case "${1:-}" in keyring|portals|backend) "$1" ;; esac
 
 # Exec quoting of desktop entries is a subset of sh double quoting; field codes (%u ...) are dropped, %% is a percent sign.
 autostart() {
@@ -39,9 +43,9 @@ autostart() {
 }
 
 command -v pulseaudio >/dev/null && svc audio audio
-command -v gnome-keyring-daemon >/dev/null && svc keyring keyring
-[ -x /usr/libexec/xdg-desktop-portal ] && [ -x /usr/libexec/xdg-desktop-portal-gtk ] && svc portals portals
 for f in "$HOME"/.config/autostart/*.desktop; do
   [ -f "$f" ] && svc "autostart-$(basename "$f" .desktop)" autostart "$f"
 done
+# The start woke these for a moment; they come back by themselves when an app needs them.
+( (sleep 15; pkill -x dconf-service; pgrep -x nautilus >/dev/null || pkill -x gvfsd) >/dev/null 2>&1 </dev/null & )
 exit 0

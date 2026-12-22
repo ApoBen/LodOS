@@ -476,6 +476,8 @@ class GameActivity : ComponentActivity() {
                 put("WINEPREFIX", prefix.path)
                 put("DISPLAY", ":0")
                 put("WINEESYNC", "1")
+                // Proton's touch keyboard helper is of no use here and counts against Android's process limit
+                put("WINEDLLOVERRIDES", listOfNotNull(extraEnv?.get("WINEDLLOVERRIDES")?.takeIf { it.isNotBlank() }, "tabtip.exe=d").joinToString(";"))
                 put("EVSHIM_BASE_PATH", applicationContext.filesDir.absolutePath)
                 put("SDL_XINPUT_ENABLED", "1")
                 put("SDL_DIRECTINPUT_ENABLED", "1")

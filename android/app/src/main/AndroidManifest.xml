@@ -99,6 +99,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.LodOS.Dialog" />
+        <activity android:name=".onboarding.ProcessLimitActivity" android:exported="false" android:theme="@style/Theme.LodOS" />
         <service android:name=".setup.GameFilesService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="app.gamenative.service.SteamService" android:enabled="true" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity

@@ -421,6 +421,32 @@ impl FrameAssembler {
     }
 }
 
+/// Sound inside the app process. As two child processes it used two of the 32 that Android allows for all apps.
+#[cfg(feature = "android")]
+mod in_app {
+    use super::{aaudio::AAudioBackend, Server};
+    use std::os::fd::IntoRawFd;
+    use std::os::unix::net::UnixStream;
+
+    /// `AudioPlayer.run()`: plays the FIFO named in LODOS_APP_AUDIO_FIFO for the life of the app; never returns.
+    /// The path comes as a variable so that no JNI string calls are needed.
+    #[no_mangle]
+    pub extern "C" fn Java_org_lodos_app_session_AudioPlayer_run(_env: *mut std::ffi::c_void, _cls: *mut std::ffi::c_void) {
+        let Ok(fifo) = std::env::var("LODOS_APP_AUDIO_FIFO") else { return };
+        loop {
+            // A new stream (and AAudio output) after every error, e.g. when headphones were unplugged.
+            let _ = lodos_audio_relay::relay(&fifo, || {
+                let (tx, rx) = UnixStream::pair()?;
+                std::thread::Builder::new().name("lodos-audio".into()).spawn(move || {
+                    let _ = Server::play(rx, 48000, 2, &mut AAudioBackend::default());
+                })?;
+                Ok(tx.into_raw_fd())
+            });
+            std::thread::sleep(std::time::Duration::from_millis(500)); // no session yet, or a new one is starting
+        }
+    }
+}
+
 pub struct Server {
     listener: UnixListener,
     pub rate: u32,
@@ -439,9 +465,13 @@ impl Server {
     }
 
     /// Serve one client until EOF; returns bytes received. Partial trailing frame is dropped.
-    pub fn serve_client(&self, mut s: UnixStream, be: &mut dyn Backend) -> io::Result<u64> {
-        be.open(self.rate, self.channels)?;
-        let mut asm = FrameAssembler::new(self.channels);
+    pub fn serve_client(&self, s: UnixStream, be: &mut dyn Backend) -> io::Result<u64> {
+        Self::play(s, self.rate, self.channels, be)
+    }
+
+    pub fn play(mut s: UnixStream, rate: u32, channels: u16, be: &mut dyn Backend) -> io::Result<u64> {
+        be.open(rate, channels)?;
+        let mut asm = FrameAssembler::new(channels);
         let mut buf = vec![0u8; 16384];
         let mut total = 0u64;
         loop {

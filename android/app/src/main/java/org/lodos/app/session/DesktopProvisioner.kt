@@ -114,7 +114,7 @@ object DesktopProvisioner {
         File(units, "lodos-phosh.target").writeText("""
             [Unit]
             Description=LodOS Phosh desktop
-            Wants=dbus.service elogind.service lodos-sessbus.service lodos-phoc.service lodos-phosh.service
+            Wants=dbus.service elogind.service lodos-phoc.service lodos-phosh.service
         """.trimIndent() + "\n")
         File(rootfs, "usr/local/lib/lodos").mkdirs()
         File(rootfs, "usr/local/lib/lodos/wait-for").apply {
@@ -137,24 +137,16 @@ object DesktopProvisioner {
             parentFile?.mkdirs()
             writeText("auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n")
         }
-        File(units, "lodos-sessbus.service").writeText("""
-            [Unit]
-            Description=LodOS session D-Bus
-            After=dbus.service
-            Requires=dbus.service
-            [Service]
-            Type=simple
-            ExecStart=/usr/bin/dbus-daemon --session --address=unix:path=/run/lodos/session_bus --nofork --nopidfile
-            [Install]
-            WantedBy=lodos-phosh.target
-        """.trimIndent() + "\n")
+        // One bus daemon serves both addresses: it runs as the user anyway, and Android limits an app's child processes.
+        File(units, "lodos-sessbus.service").delete()
+        File(targetWants, "lodos-sessbus.service").delete()
         File(units, "dbus.service").writeText("""
             [Unit]
-            Description=D-Bus system bus (LodOS)
+            Description=D-Bus session and system bus (LodOS)
             [Service]
             Type=simple
-            ExecStartPre=/bin/rm -f /run/dbus/system_bus_socket /run/dbus/pid
-            ExecStart=/usr/bin/dbus-daemon --system --nofork --nopidfile
+            ExecStartPre=/bin/rm -f /run/dbus/system_bus_socket /run/dbus/pid /run/lodos/session_bus
+            ExecStart=/usr/bin/dbus-daemon --session --address=unix:path=/run/lodos/session_bus;unix:path=/run/dbus/system_bus_socket --nofork --nopidfile
             [Install]
             WantedBy=lodos-phosh.target
         """.trimIndent() + "\n")
@@ -175,8 +167,8 @@ object DesktopProvisioner {
         File(units, "lodos-phoc.service").writeText("""
             [Unit]
             Description=Phoc nested on the Android display
-            After=lodos-sessbus.service
-            Requires=lodos-sessbus.service
+            After=dbus.service
+            Requires=dbus.service
             [Service]
             Type=simple
             Restart=always
@@ -217,7 +209,7 @@ object DesktopProvisioner {
             [Install]
             WantedBy=lodos-phosh.target
         """.trimIndent() + "\n")
-        for (unit in listOf("dbus", "elogind", "lodos-sessbus", "lodos-phoc", "lodos-phosh")) {
+        for (unit in listOf("dbus", "elogind", "lodos-phoc", "lodos-phosh")) {
             val link = File(targetWants, "$unit.service")
             link.delete()
             Files.createSymbolicLink(link.toPath(), Paths.get("/etc/systemd/system/$unit.service"))

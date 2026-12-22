@@ -163,11 +163,11 @@
     <string name="wizard_back">Back</string>
     <string name="wizard_next">Next</string>
     <string name="wizard_skip">Skip</string>
-    <string name="wizard_step_welcome">Step 1 of 5 · Welcome</string>
-    <string name="wizard_step_username">Step 2 of 5 · Username</string>
-    <string name="wizard_step_info">Step 3 of 5 · What to know</string>
-    <string name="wizard_step_permissions">Step 4 of 5 · Permissions</string>
-    <string name="wizard_step_privacy">Step 5 of 5 · Privacy and feedback</string>
+    <string name="wizard_step_welcome">Step 1 of 6 · Welcome</string>
+    <string name="wizard_step_username">Step 2 of 6 · Username</string>
+    <string name="wizard_step_info">Step 3 of 6 · What to know</string>
+    <string name="wizard_step_permissions">Step 4 of 6 · Permissions</string>
+    <string name="wizard_step_privacy">Step 6 of 6 · Privacy and feedback</string>
     <string name="wizard_welcome_title">Welcome to LodOS</string>
     <string name="wizard_username_title">Choose a username</string>
     <string name="wizard_username_desc">The login name shown in the Linux shell and desktop. Lowercase letters, digits, _ and -.</string>
@@ -289,4 +289,20 @@ LodOS is GPL-3.0-or-later. Source code: https://github.com/ApoBen/LodOS</string>
     <string name="settings_fast_files">Fast file information (switch off if hidden .l2s files appear)</string>
     <string name="settings_sharpness">Picture sharpness: %1$s</string>
     <string name="main_debug_info">Technical info</string>
+    <string name="limit_title">Android\'s program limit</string>
+    <string name="limit_ok">Done, the program limit is off on this phone. There is nothing to do.</string>
+    <string name="limit_why">Android lets all apps together run 32 helper programs. If you open many apps in LodOS, Android goes over that limit, closes the desktop and unsaved work is lost. You can remove the limit like this:</string>
+    <string name="limit_no_switch">This Android version has no switch for it on the phone. Open fewer apps at the same time; LodOS warns you near the limit.</string>
+    <string name="limit_step_developer">• Developer options are off. First tap “Build number” 7 times on the “About phone” screen.</string>
+    <string name="limit_step_developer_xiaomi">• Developer options are off. First tap “OS version” 7 times on the “About phone” screen.</string>
+    <string name="limit_open_about">Open About phone</string>
+    <string name="limit_step_open">1. Open Developer options.</string>
+    <string name="limit_open_developer">Open Developer options</string>
+    <string name="limit_step_switch">2. Near the bottom, find “Disable child process restrictions” and turn it on.</string>
+    <string name="limit_step_back">3. Come back here. If it worked, this screen says “Done”.</string>
+    <string name="limit_note">This setting affects the whole phone; battery and memory use may rise a little. You can undo it in the same place at any time. LodOS also works if you skip it.</string>
+    <string name="limit_channel">Program limit warning</string>
+    <string name="limit_warning_title">Opening another app may close the desktop</string>
+    <string name="limit_warning">%1$d programs are running, Android\'s limit is %2$d. Close apps you do not use. Tap to remove the limit.</string>
+    <string name="wizard_step_limit">Step 5 of 6 · Program limit</string>
 </resources>

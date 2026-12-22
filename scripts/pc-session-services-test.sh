@@ -18,6 +18,12 @@ mkdir -p "$W"/{run/pulse,shm,home/.config/autostart,share}; chmod 700 "$W/run"
 [ -x build/audio-relay/x86_64/lodos-audio-relay ] || bash scripts/build-audio-relay.sh >/dev/null
 cp scripts/guest/{lodos-session-services,audio-start.sh,pulse-lodos.pa} "$W/share/"
 
+# As SessionServices.kt writes them: secrets and portals start on demand (Android limits an app's child processes).
+cp -r "$RFS/usr/share/dbus-1/services" "$W/services"
+for x in org.freedesktop.portal.Desktop=portals org.freedesktop.impl.portal.desktop.gtk=backend org.freedesktop.secrets=keyring org.freedesktop.impl.portal.Secret=keyring; do
+  printf '[D-BUS Service]\nName=%s\nExec=/bin/bash /tmp/lodos-sst/lodos-session-services %s\n' "${x%=*}" "${x#*=}" > "$W/services/${x%=*}.service"
+done
+
 LODOS_AUDIO_SOCK=$W/run/audio.sock LODOS_AUDIO_BACKEND=wav LODOS_AUDIO_WAV=$W/out.wav LODOS_AUDIO_WAV_TRIM=1 \
   native/lodos-audio/target/release/lodos-audio 2>"$W/audio.log" &
 HOST_AUDIO=$!
@@ -44,12 +50,14 @@ dbus-update-activation-environment --all
 printf '[Desktop Entry]\nType=Application\nExec=/bin/sh -c "echo 100%%%% >> $HOME/auto; exec sleep 60" %%u\n' > .config/autostart/a.desktop
 printf '[Desktop Entry]\nHidden=true\nExec=/usr/bin/touch %s/hidden\n' "$HOME" > .config/autostart/b.desktop
 gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+/bin/bash /tmp/lodos-sst/lodos-session-services; sleep 4
+names=$(busctl --user --no-legend --acquired list | awk '{print $1}')
+grep -qE 'portal|secrets|keyring' <<<"$names" && bad idle-helpers "$(tr '\n' ' ' <<<"$names")" || ok idle-helpers "none running"
 T0=$(date +%s%N)
-/bin/bash /tmp/lodos-sst/lodos-session-services
 scheme() { timeout 10 gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop \
   --method org.freedesktop.portal.Settings.ReadOne org.freedesktop.appearance color-scheme 2>&1; }
-if gdbus wait --session --timeout 15 org.freedesktop.portal.Desktop; then ok portal-start "$(ms)ms"; else bad portal-start; fi
-r=$(scheme); case "$r" in *"uint32 1"*) ok portal-dark;; *) bad portal-dark "$r";; esac
+r=$(scheme); t=$(ms); [ "$t" -lt 5000 ] && ok portal-start "${t}ms" || bad portal-start "${t}ms"
+case "$r" in *"uint32 1"*) ok portal-dark;; *) bad portal-dark "$r";; esac
 gsettings set org.gnome.desktop.interface color-scheme default; sleep .5
 r=$(scheme); case "$r" in *"uint32 0"*) ok portal-light;; *) bad portal-light "$r";; esac
 i=$(timeout 10 gdbus introspect --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop)
@@ -60,7 +68,7 @@ for _ in $(seq 50); do [ -S "$XDG_RUNTIME_DIR/pulse/native.sock" ] && break; sle
 sox -q -n -r 48000 -c 2 -b 16 t.wav synth 2 sine 440 vol 0.5
 r=$(timeout 15 paplay t.wav 2>&1) && ok paplay || bad paplay "$r"
 LODOS_SERVICES_LOG=$HOME/again.log /bin/bash /tmp/lodos-sst/lodos-session-services; sleep 1
-grep -qE '^start (audio|keyring|portals|autostart-a)$' again.log && bad single-instance "$(tr '\n' ' ' <again.log)" || ok single-instance
+grep -qE '^start (audio|autostart-a)$' again.log && bad single-instance "$(tr '\n' ' ' <again.log)" || ok single-instance
 [ "$(cat auto 2>/dev/null)" = "100%" ] && [ ! -e hidden ] && ok autostart || bad autostart "$(cat auto 2>&1)"
 [ -n "${LODOS_SST_VERBOSE:-}" ] && { cat services.log bus.log; }
 echo guest-done
@@ -74,7 +82,7 @@ env -i LODOS_SST="$W" LODOS_SST_VERBOSE="${LODOS_SST_VERBOSE:-}" HOME=/tmp/lodos
   LODOS_AUDIO_START=/tmp/lodos-sst/audio-start.sh LODOS_PULSE_CONFIG=/tmp/lodos-sst/pulse-lodos.pa \
   LODOS_SERVICES_LOG=/tmp/lodos-sst-home/services.log \
   "$TAWC" -i 1000:1000 -r "$RFS" -b /dev:/dev -b "$W/shm:/dev/shm" -b /proc:/proc -b /sys:/sys -b "$W/run:/run/lodos" \
-  -b "$W/share:/tmp/lodos-sst" -b "$W/home:/tmp/lodos-sst-home" -b "$ROOT/build/audio-relay/x86_64:/tmp/lodos-sst-relay" \
+  -b "$W/services:/usr/share/dbus-1/services" -b "$W/share:/tmp/lodos-sst" -b "$W/home:/tmp/lodos-sst-home" -b "$ROOT/build/audio-relay/x86_64:/tmp/lodos-sst-relay" \
   -- /bin/bash /tmp/lodos-sst/check.sh >"$W/guest.log" 2>&1 &
 GUEST=$!
 for _ in $(seq 100); do grep -q '^guest-done' "$W/guest.log" 2>/dev/null && break; kill -0 "$GUEST" 2>/dev/null || break; sleep .5; done
