@@ -160,6 +160,7 @@ rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
 ( last=x; while :; do v=${'$'}(busctl --user get-property sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 Visible 2>/dev/null) || v=""; case "${'$'}v" in *true) n=1;; *) n=0;; esac; if [ "${'$'}n" != "${'$'}last" ]; then echo "${'$'}n" > /run/lodos/osk-visible.tmp && mv -f /run/lodos/osk-visible.tmp /run/lodos/osk-visible; last="${'$'}n"; fi; sleep 0.4; done ) &
 ( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; theme-dark) ${themeCommands(true).lines().joinToString("; ")} ;; theme-light) ${themeCommands(false).lines().joinToString("; ")} ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
 if command -v lodos-gamecenter >/dev/null 2>&1; then (lodos-gamecenter --list >/tmp/lodos-gc-preseed.log 2>&1 || true) & fi
+${PhoshTopBar.SCRIPT}
 if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
 ${SessionServices.START_LINE}
 # T630: Fedora-like default: Flathub remote on first boot (retries until the network is up)
@@ -300,6 +301,15 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 cleaned.replace("[Service]\n", "[Service]\nRestart=always\nRestartSec=1\n")
             }
             return phoc to phosh
+        }
+
+        /** The installed unit starts phosh directly; the session needs [mobileShellScript] around it (settings, OSK, sound). */
+        internal fun sessionPhoshUnit(installed: String, tz: String, lang: String): String {
+            val text = installed.replace("Environment=GSETTINGS_BACKEND=memory\n", "")
+                .replace("ExecStart=/usr/libexec/phosh", "ExecStart=/tmp/lodos-phosh-start.sh")
+                .lines().filterNot { it.startsWith("Environment=TZ=") || it.startsWith("Environment=LANG=") }.joinToString("\n")
+                .replace("[Service]\n", "[Service]\nEnvironment=TZ=$tz\nEnvironment=LANG=$lang\n")
+            return patchCompositorUnits("", text, false).second!!
         }
     }
 
@@ -552,7 +562,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     /** The install runs on [worker] for minutes; a stop must end it from outside, not queue behind it. */
     private fun stopProvisioning() {
         provisionStopped = true
-        provisionProcess?.destroy()
+        val p = provisionProcess ?: return
+        Thread({ GuestTree(p).stopAll(5000) }, "provision-stop").start()
     }
 
     fun buildSpec(sdcardGranted: Boolean = false): GuestSpec {
@@ -758,7 +769,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 pb.environment().putAll(org.lodos.app.guest.GuestLaunch.hostEnv(spec))
                 val p = pb.start()
                 provisionProcess = p
-                if (provisionStopped) p.destroy()
+                if (provisionStopped) GuestTree(p).stopAll(5000)
                 java.io.FileOutputStream(log, true).bufferedWriter().use { out ->
                     out.appendLine("== ${step.name}")
                     p.inputStream.bufferedReader().forEachLine { out.appendLine(it); onLine(it) }
@@ -945,7 +956,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             pb.environment().putAll(org.lodos.app.guest.GuestLaunch.hostEnv(spec))
             val p = pb.start()
             if (!p.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
-                p.destroyForcibly()
+                GuestTree(p).stopAll(5000)
                 Log.w(TAG, "retired apps purge timed out; retrying next start")
             } else {
                 Log.i(TAG, "retired apps purge rc=${p.exitValue()}")
@@ -1125,12 +1136,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         script.setExecutable(true, false)
         script.setReadable(true, false)
         if (phoshUnit.isFile) {
-            var text = phoshUnit.readText().replace("Environment=GSETTINGS_BACKEND=memory\n", "")
-            text = text.replace("ExecStart=/usr/libexec/phosh", "ExecStart=/tmp/lodos-phosh-start.sh")
-            text = text.lines().filterNot { it.startsWith("Environment=TZ=") || it.startsWith("Environment=LANG=") }.joinToString("\n")
-            text = text.replace("[Service]\n", "[Service]\nEnvironment=TZ=$tz\nEnvironment=LANG=$lang\n")
-            val (_, patchedPhosh) = patchCompositorUnits("", text, false)
-            if (patchedPhosh != null) phoshUnit.writeText(patchedPhosh)
+            phoshUnit.writeText(sessionPhoshUnit(phoshUnit.readText(), tz, lang))
         }
     }
 

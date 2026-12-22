@@ -24,6 +24,8 @@ internal fun guestSetupScript(): String = """
     fi
     printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
     chmod 755 /usr/sbin/policy-rc.d
+    # an install that was stopped or killed halfway leaves dpkg waiting for this
+    dpkg --configure -a || true
     echo cfg-ok
 """.trimIndent() + "\n" + GuestUserSetup.ENSURE_USER_SHELL_SCRIPT
 

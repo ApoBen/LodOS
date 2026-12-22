@@ -52,7 +52,7 @@ sed -i 's#"library_path".*#"library_path": "/opt/lodos-gpu/panvk/libvulkan_panfr
 if [[ "$PROFILE" = 1 ]]; then
   unit=files/rootfs/etc/systemd/system/lodos-phoc.service
   "${ADB[@]}" shell "run-as $PKG sh -c 'grep -q \"^Environment=WAYLAND_DEBUG=1\$\" $unit || sed -i \"/^\\[Service\\]/a Environment=WAYLAND_DEBUG=1\" $unit'" >/dev/null
-  "${ADB[@]}" shell run-as "$PKG" rm -f files/rootfs/tmp/lodos-desk/init.log
+  "${ADB[@]}" shell "run-as $PKG mv -f files/rootfs/tmp/lodos-desk/init.log files/rootfs/tmp/lodos-desk/init.log.1 2>/dev/null || true"
 fi
 bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \

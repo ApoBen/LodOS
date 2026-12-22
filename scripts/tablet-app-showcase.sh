@@ -110,7 +110,7 @@ ensure_app_runtime
 "${ADB[@]}" shell am force-stop $PKG
 bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 # T281: drop the previous run's init.log, else the ready check can match a stale session
-guest_sh "rm -f files/rootfs/tmp/lodos-desk/init.log" >/dev/null
+guest_sh "mv -f files/rootfs/tmp/lodos-desk/init.log files/rootfs/tmp/lodos-desk/init.log.1 2>/dev/null || true" >/dev/null
 "${ADB[@]}" shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 
 ready=0; R=

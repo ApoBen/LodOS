@@ -68,6 +68,15 @@ impl Logger {
             level,
             msg
         );
+        // The log lives in the guest's /tmp, where anything may delete it: start a new file instead of writing to a lost one.
+        if self.file.is_some() && !self.path.exists() {
+            if let Some(parent) = self.path.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            if let Ok(f) = OpenOptions::new().create(true).append(true).open(&self.path) {
+                self.file = Some(f);
+            }
+        }
         if let Some(ref mut f) = self.file {
             let _ = f.write_all(line.as_bytes());
             let _ = f.flush();
@@ -134,6 +143,18 @@ mod tests {
         assert!(content.contains("first"));
         assert!(content.contains("second"));
         assert_eq!(content.lines().count(), 2);
+    }
+
+    #[test]
+    fn deleted_log_is_created_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("desk/init.log");
+        let mut logger = Logger::open(&log, false).unwrap();
+        logger.info("before");
+        fs::remove_dir_all(log.parent().unwrap()).unwrap();
+        logger.info("after");
+        let content = fs::read_to_string(&log).unwrap();
+        assert!(content.contains("after"));
     }
 
     #[test]

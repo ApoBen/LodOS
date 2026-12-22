@@ -50,33 +50,68 @@ LODOS_PROVISION_OUT="$W/steps" LODOS_PROVISION_ROOTFS="$RFS" LODOS_PROVISION_LIB
 }
 if ((BOOT_ONLY)); then [[ -d "$RFS" ]] || fail "no kept rootfs in $W"; else install_all; fi
 
-# 4. init brings up the desktop target
+# 4. init brings up the desktop target with the app's own session script
 #    (uid 1000 as on the phone; weston from build/pc-rootfs stands in for the Android display)
-H=$W/host-xdg; rm -f "$RFS/tmp/lodos-desk/init.log"; mkdir -p "$H" "$RFS/run/lodos" "$RFS/run/lodos-host" "$RFS/run/dbus" "$RFS/tmp/lodos-desk"; chmod 700 "$H" "$RFS/run/lodos"
-[[ -x build/pc-rootfs/usr/bin/weston ]] || fail "build/pc-rootfs has no weston (scripts/pc-guest.sh setup)"
-XDG_RUNTIME_DIR=$H PC_GUEST_ROOTFS=$PWD/build/pc-rootfs bash scripts/pc-guest.sh run \
-  weston --backend=headless --width=720 --height=1440 --socket=wayland-0 --idle-time=0 > "$W/weston.log" 2>&1 & HOST=$!
-INIT=
-cleanup_boot() {
-  [[ -n "$INIT" ]] && kill "$INIT" 2>/dev/null
-  for _ in $(seq 40); do [[ -d "/proc/${INIT:-none}" ]] || break; sleep 0.1; done
-  kill "$HOST" 2>/dev/null || true
-  ((BOOT_ONLY)) || cleanup
+H=$W/host-xdg; LOG=$RFS/tmp/lodos-desk/init.log; SHOT=$W/desktop.png
+[[ -x build/pc-rootfs/usr/bin/weston-screenshooter ]] || fail "build/pc-rootfs has no weston (scripts/pc-guest.sh setup)"
+rm -rf "$H"; mkdir -p "$H" "$RFS/run/lodos" "$RFS/run/lodos-host" "$RFS/run/dbus" "$RFS/tmp/lodos-desk"; chmod 700 "$H" "$RFS/run/lodos"
+[[ -f "$LOG" ]] && mv -f "$LOG" "$LOG.1"
+INIT=; HOST=
+
+# wait_for <seconds> <what> <command...>: polls the command; after the limit prints the logs and fails
+wait_for() {
+  local limit=$1 what=$2 end=$((SECONDS + $1)); shift 2
+  until "$@" >/dev/null 2>&1; do
+    if ((SECONDS >= end)); then
+      for l in "$LOG" "$W/boot.log" "$W/weston.log"; do echo "== last lines of $l"; tail -n 25 "$l" 2>&1; done >&2
+      fail "$what: not within $limit s"
+    fi
+    sleep 0.3
+  done
 }
+# proot ignores SIGTERM: stop its guest process, then wait for proot; SIGKILL to proot also ends the guest (--kill-on-exit)
+stop_guest() {
+  local proot=$1; [[ -n "$proot" && -d "/proc/$proot" ]] || return 0
+  pkill -TERM -P "$proot" || true
+  for _ in $(seq 60); do [[ -d "/proc/$proot" ]] || return 0; sleep 0.1; done
+  echo "guest of $proot ignored SIGTERM for 6 s, killing it" >&2
+  pkill -KILL -P "$proot" || true; kill -KILL "$proot" 2>/dev/null || true
+}
+cleanup_boot() { local rc=$?; set +e; stop_guest "$INIT"; stop_guest "$HOST"; ((BOOT_ONLY)) || cleanup; exit "$rc"; }
 trap cleanup_boot EXIT
-for _ in $(seq 100); do [[ -S "$H/wayland-0" ]] && break; sleep 0.1; done
-[[ -S "$H/wayland-0" ]] || fail "weston did not start, see $W/weston.log"
+
+export XDG_RUNTIME_DIR=$H
+PC_GUEST_ROOTFS=$PWD/build/pc-rootfs bash scripts/pc-guest.sh run \
+  weston --backend=headless --renderer=pixman --debug --width=720 --height=1440 --socket=wayland-0 --idle-time=0 > "$W/weston.log" 2>&1 & HOST=$!
+wait_for 15 "weston" test -S "$H/wayland-0"
 printf '[core]\nxwayland=false\n[output:WL-1]\nmode=720x1440\nscale=2\n' > "$RFS/tmp/lodos-desk-phoc.ini"
-XDG_RUNTIME_DIR=$H GUEST_UID=1000 EXTRA_BINDS="-b $H:/run/lodos-host" bash scripts/pc-guest.sh run \
+GUEST_UID=1000 EXTRA_BINDS="-b $H:/run/lodos-host" bash scripts/pc-guest.sh run \
   env XDG_RUNTIME_DIR=/run/lodos WAYLAND_DISPLAY=/run/lodos-host/wayland-0 WLR_BACKENDS=wayland WLR_RENDERER=pixman \
-  /sbin/lodos-init --target=lodos-phosh.target --log=/tmp/lodos-desk/init.log --stop-timeout-ms=3000 > "$W/boot.log" 2>&1 & INIT=$!
-LOG=$RFS/tmp/lodos-desk/init.log
+  GSK_RENDERER=cairo /sbin/lodos-init --target=lodos-phosh.target --log=/tmp/lodos-desk/init.log --stop-timeout-ms=3000 > "$W/boot.log" 2>&1 & INIT=$!
 started() { sed -nE "s/.*started $1 .*pid=(Some\()?([0-9]+).*/\2/p" "$LOG" 2>/dev/null | tail -n 1; }
-for _ in $(seq 60); do [[ -n "$(started lodos-phosh.service)" ]] && break; sleep 0.5; done
-P=$(started lodos-phosh.service); [[ -n "$P" ]] || { tail -n 30 "$LOG"; fail "phosh did not start"; }
+running() { [[ -n "$(started "$1")" && -d "/proc/$(started "$1")" ]]; }
+# a process of this guest: its tracer is our proot
+guest_has() { local p; for p in $(pgrep -x "$1"); do grep -qx "TracerPid:	$INIT" "/proc/$p/status" 2>/dev/null && return 0; done; return 1; }
+wait_for 30 "phosh" running lodos-phosh.service
+wait_for 30 "squeekboard (on-screen keyboard)" guest_has squeekboard
 sleep 15
-grep -E 'unit lodos-(phoc|phosh).service .*exited' "$LOG" && fail "the desktop restarted within 15 s"
-for u in lodos-phoc lodos-phosh; do [[ -d "/proc/$(started $u.service)" ]] || fail "$u is not running"; done
-[[ -S "$RFS/run/lodos/wayland-0" ]] || fail "phoc has no socket"
-echo "desktop up: phoc and phosh stable for 15 s"
+[[ -f "$LOG" ]] || fail "init.log disappeared while the desktop runs"
+if grep -E 'unit lodos-(phoc|phosh).service .*exited' "$LOG"; then fail "the desktop restarted"; fi
+for u in lodos-phoc lodos-phosh; do running $u.service || fail "$u is not running"; done
+
+# what is on the screen, not only which processes live
+shot() {
+  rm -f "$1" build/pc-rootfs/root/wayland-screenshot-*.png
+  WAYLAND_DISPLAY=wayland-0 PC_GUEST_ROOTFS=$PWD/build/pc-rootfs timeout 20 bash scripts/pc-guest.sh run weston-screenshooter > "$W/shot.log" 2>&1 || true
+  mv build/pc-rootfs/root/wayland-screenshot-*.png "$1" 2>/dev/null || { tail -n 5 "$W/shot.log" >&2; fail "no screenshot"; }
+}
+shot "$SHOT"
+colors=$(magick identify -format %k "$SHOT")
+((colors > 200)) || fail "the screen is nearly empty ($colors colours), see $SHOT"
+# the top bar shows nothing (PhoshTopBar.kt), but a tap on it still opens the quick settings
+python3 scripts/wl-click.py "$RFS/run/lodos/wayland-0" 360 16 720 1440 || fail "tap on the top bar"
+sleep 2; shot "$W/desktop-panel.png"
+changed=$(magick "$SHOT" "$W/desktop-panel.png" -compose difference -composite -colorspace gray -threshold 5% -format '%[fx:int(mean*100)]' info:-)
+((changed >= 15)) || fail "the top bar does not open the quick settings ($changed % of the screen changed)"
+echo "desktop up: phoc, phosh, squeekboard; $colors colours on screen, $SHOT"
 echo "CLEAN_INSTALL_OK size=$(du -sm "$RFS" 2>/dev/null | cut -f1)MB"

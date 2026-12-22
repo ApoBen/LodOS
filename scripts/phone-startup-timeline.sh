@@ -17,7 +17,7 @@ mkdir -p "$OUT"
 # the session extra asks the normal service path to start/resume the desktop.
 START_EPOCH=$("${ADB[@]}" shell date +%s.%3N | tr -d '\r')
 START_CLOCK=$("${ADB[@]}" shell date -u +%H:%M:%S.%3N | tr -d '\r')
-"${ADB[@]}" shell run-as "$PKG" rm -f files/rootfs/tmp/lodos-desk/init.log
+"${ADB[@]}" shell "run-as $PKG mv -f files/rootfs/tmp/lodos-desk/init.log files/rootfs/tmp/lodos-desk/init.log.1 2>/dev/null || true"
 "${ADB[@]}" logcat -v epoch -T "${START_EPOCH%.*}" >"$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 trap 'kill "$LOGCAT_PID" 2>/dev/null || true; wait "$LOGCAT_PID" 2>/dev/null || true' EXIT

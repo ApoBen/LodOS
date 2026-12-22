@@ -79,5 +79,22 @@ class DesktopProvisionerTest {
         val rootfs = System.getenv("LODOS_PROVISION_ROOTFS") ?: return
         DesktopProvisioner.installRuntime(File(rootfs), File(System.getenv("LODOS_PROVISION_LIBS")!!))
         assertFalse(DesktopProvisioner.needsRun(File(rootfs)))
+        writeSession(File(rootfs))
+    }
+
+    /** What GuestSessionService.configureUnlockedPhosh adds at every start, as far as it does not need Android. */
+    private fun writeSession(rootfs: File) {
+        val repo = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "scripts/guest").isDirectory }
+        SessionServices.install(rootfs, File(repo, "build/audio-relay/x86_64/lodos-audio-relay")) { File(repo, "scripts/guest/$it").inputStream() }
+        for ((theme, target) in listOf("dark" to Wallpapers.DEFAULT, "light" to Wallpapers.DEFAULT_LIGHT)) {
+            File(repo, "android/app/src/main/assets/wallpapers/${Wallpapers.assetName("portrait", theme)}").copyTo(File(rootfs, target), overwrite = true)
+        }
+        File(rootfs, "tmp/lodos-phosh-start.sh").apply {
+            writeText(GuestSessionService.mobileShellScript("['org.gnome.Nautilus.desktop', 'org.gnome.Console.desktop', 'org.gnome.Settings.desktop']"))
+            setExecutable(true, false)
+        }
+        val units = File(rootfs, "etc/systemd/system")
+        File(units, "lodos-phosh.service").apply { writeText(GuestSessionService.sessionPhoshUnit(readText(), "UTC", "C.UTF-8")) }
+        File(units, "lodos-phoc.service").apply { writeText(GuestSessionService.patchCompositorUnits(readText(), null, false).first) }
     }
 }

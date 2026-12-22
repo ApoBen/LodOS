@@ -102,17 +102,21 @@ object BugReportCollector {
         out
     }.getOrElse { "logcat failed: ${it.message}" }
 
+    /** App logs plus the desktop session's own log (compositor, shell, services), which lives in the guest's /tmp. */
+    internal fun sessionLogs(filesDir: File): List<File> =
+        File(filesDir, "logs").listFiles { f -> f.isFile && (f.name.endsWith(".log") || f.name.endsWith(".log.1")) }.orEmpty().toList() +
+            listOf(File(filesDir, "rootfs/tmp/lodos-desk/init.log")).filter { it.isFile }
+
     fun collect(ctx: Context, setupState: String): File {
-        val logsDir = File(ctx.filesDir, "logs")
         // Each report entry is capped at 512 KiB by BugReport; keep the newest files
         // whose capped sizes fit the 4 MiB aggregate budget.
         var remaining = 4 * 1024 * 1024
-        val logFiles = logsDir.listFiles { f -> f.isFile && (f.name.endsWith(".log") || f.name.endsWith(".log.1")) }
-            ?.sortedByDescending { it.lastModified() }
-            ?.filter { file ->
+        val logFiles = sessionLogs(ctx.filesDir)
+            .sortedByDescending { it.lastModified() }
+            .filter { file ->
                 val size = minOf(file.length(), BugReport.LOG_FILE_CAP_BYTES.toLong()).toInt()
                 if (size > remaining) false else { remaining -= size; true }
-            }.orEmpty()
+            }
         val outDir = File(ctx.cacheDir, "bugreports")
         outDir.listFiles()?.forEach { it.delete() } // keep only the latest report
         return BugReport.writeZip(
