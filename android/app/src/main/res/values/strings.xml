@@ -249,6 +249,7 @@ LodOS is GPL-3.0-or-later. Source code: https://github.com/ApoBen/LodOS</string>
     <string name="game_gamepad_button">Pad</string>
     <string name="game_not_installed">The game is not installed</string>
     <string name="game_continue">Continue</string>
+    <string name="game_ended_early">The program closed before it showed a picture. Try again; if it happens again, this game may not work yet.</string>
     <string name="game_exit">Exit game</string>
     <string name="game_exit_warning">Unsaved progress may be lost.</string>
     <string name="game_exit_yes">Exit</string>

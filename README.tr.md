@@ -47,6 +47,10 @@ LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb
 | <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Linux uygulamaları | Debian arm64 paketleri `sudo apt` ile kuruluyor (şifresiz; asıl sınır Android'in uygulama yalıtımı) |
 | <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | `lodos-fg` (FSR 1 ve kare üretimi) | Erken aşamada |
 
+## Bilinen eksikler
+
+- Bazı Windows oyunlarının ara videoları oynamayabilir: gereken video çözücüler lisans nedeniyle pakete konmadı.
+
 ## Mimari
 
 Ayrıntılı teknik mimari belgesi: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

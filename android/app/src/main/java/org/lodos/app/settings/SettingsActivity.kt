@@ -59,6 +59,10 @@ class SettingsActivity : Activity() {
         // KeyboardMode.values() order: GUEST_OSK (squeekboard), ANDROID_IME (android). Stored value = KeyboardMode.pref.
         val keyboardChoices = KeyboardMode.values().map { it.pref }
         val keyboard = addSpinner(layout, getString(R.string.settings_keyboard), KeyboardMode.values().map { getString(if (it == KeyboardMode.ANDROID_IME) R.string.settings_keyboard_android else R.string.settings_keyboard_linux) }, keyboardChoices.indexOf(KeyboardMode.fromPref(current.keyboard).pref))
+        if (!current.lodosImeEnabled) { // no choice while the Android keyboard cannot reach the apps (KeyboardMode.active)
+            keyboard.visibility = android.view.View.GONE
+            layout.getChildAt(layout.indexOfChild(keyboard) - 1).visibility = android.view.View.GONE
+        }
         // Hardware keyboard layout: first entry "auto" = locale-derived; values are KeyboardLayout.pref.
         val layoutValues = listOf(KeyboardLayout.AUTO_PREF) + KeyboardLayout.values().map { it.pref }
         val layoutLabels = listOf(getString(R.string.settings_keyboard_layout_auto)) + KeyboardLayout.values().map { it.displayName }

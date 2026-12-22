@@ -8,6 +8,7 @@ Publishes nothing. Output: build/release/lodos-windows-games-arm64.tar.zst and i
 --sources: first collect the licence files and the source archives that must be offered next to the package
 (build/wine-runtime-sources). Needed once.
 """
+import tempfile
 import fnmatch
 import hashlib
 import json
@@ -22,6 +23,7 @@ CACHE = f"{ROOT}/build/research"
 WORK = f"{ROOT}/build/wine-runtime"
 OUT = f"{ROOT}/build/release"
 NAME = "lodos-windows-games-arm64.tar.zst"
+SOURCES = "lodos-windows-games-sources.tar"
 G = "gamenative-src/app/src/legacy/assets/graphics_driver"
 INPUTS = {  # file: (sha256, url)
     "wcp/proton-11.0-2-arm64ec-20261120.wcp": ("9cda61b7e0688a60219a64d0a22a92d88097470d2a959129d9083678306f5ae8", "https://github.com/GameNative/proton-wine/releases/download/proton-11.0-2-20261120/proton-11.0-2-arm64ec.wcp"),
@@ -255,6 +257,7 @@ def main():
     unused = audit(pkg)
     print("rows without a file:", unused or "none")
     os.makedirs(OUT, exist_ok=True)
+    source_bundle()
     dst = f"{OUT}/{NAME}"
     tar = subprocess.Popen(["tar", "--sort=name", "--owner=0", "--group=0", "--numeric-owner", "--mtime=@1", "-C", pkg, "-cf", "-", "."], stdout=subprocess.PIPE)
     subprocess.run(["zstd", "-q", "-f", "-T4", "-17", "--long=24", "-o", dst], stdin=tar.stdout, check=True)
@@ -292,6 +295,43 @@ def get(url, path):
     if ok:
         os.replace(path + ".part", path)
     return ok
+
+
+# Winlator's sound plugin (LGPL): only this folder of a large repository, last change of the folder
+ALSA_COMMIT = "e3b22cf07b8742c9d239ecd760ae5aa056b55bc6"
+
+
+def alsa_source(src):
+    dst = f"{src}/android_alsa-Winlator-{ALSA_COMMIT}.tar.gz"
+    if os.path.isfile(dst):
+        return
+    big = f"{ROOT}/build/winlator-{ALSA_COMMIT}.tar.gz"
+    if not get(f"https://github.com/brunodev85/winlator/archive/{ALSA_COMMIT}.tar.gz", big):
+        die("winlator source not collected")
+    top = f"winlator-{ALSA_COMMIT}"
+    tmp = tempfile.mkdtemp(dir=f"{ROOT}/build")
+    subprocess.run(["tar", "-xf", big, "-C", tmp, f"{top}/android_alsa", f"{top}/LICENSE"], check=True)
+    subprocess.run(["tar", "-czf", dst + ".part", "-C", tmp, top], check=True)
+    os.replace(dst + ".part", dst)
+    shutil.rmtree(tmp)
+
+
+def source_bundle():
+    """One file with the sources of everything in the package; it is published next to the package (LGPL)."""
+    src = f"{ROOT}/build/wine-runtime-sources"
+    alsa_source(src)
+    names = [f"android_alsa-Winlator-{ALSA_COMMIT}.tar.gz"]
+    for name, _, _, url in sorted({tuple(r) for _, r in rows()}):
+        f = re.sub(r"[^A-Za-z0-9.+-]+", "-", name).strip("-") + "-" + os.path.basename(url)
+        if name in SAME or name in RAW and not os.path.isfile(f"{src}/{f}"):
+            continue
+        if not os.path.isfile(f"{src}/{f}"):
+            die(f"source archive missing for {name}: run with --sources first")
+        names.append(f)
+    dst = f"{OUT}/{SOURCES}"
+    subprocess.run(["tar", "--sort=name", "--owner=0", "--group=0", "--numeric-owner", "--mtime=@1", "-cf", dst,
+                    "-C", f"{ROOT}/scripts/wine-runtime", "components.tsv", "-C", src, *names], check=True)
+    print(f"sources: {len(names)} archives, {os.path.getsize(dst)} bytes, sha256 {sha(dst)}")
 
 
 def sources():

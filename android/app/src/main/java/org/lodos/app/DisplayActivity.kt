@@ -431,7 +431,7 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     /** KeyboardMode.ANDROID_IME: the app runs the IME bridge. GUEST_OSK: squeekboard in the guest handles input. */
     private fun androidKeyboardEnabled(): Boolean =
-        KeyboardMode.fromPref(LodosSettingsStore(this).read().keyboard) == KeyboardMode.ANDROID_IME
+        LodosSettingsStore(this).read().let { KeyboardMode.active(it.keyboard, it.lodosImeEnabled) == KeyboardMode.ANDROID_IME }
 
     private fun publishGamepad(state: GamepadState) {
         val b = gamepadMap ?: return

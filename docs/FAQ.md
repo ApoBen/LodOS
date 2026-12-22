@@ -108,7 +108,7 @@ Yes, but it is new. Guest PulseAudio streams through `lodos-audio-relay` to the 
 ### How do touch input, on-screen keyboards, and Turkish or other layouts work?
 
 - **Touch:** `DisplayActivity` and `TouchMapper.kt` forward multi-touch events directly into `lodos-wl`'s Wayland `wl_touch` seat, so Phosh swipe gestures work natively.
-- **On-screen keyboard:** LodOS supports both the guest **`squeekboard`** Wayland OSK (verified on PC with English US and Turkish `tr` layouts in `docs/research/keyboard.md`, `docs/screens/T147-osk-tr.png`) and an Android IME bridge (`lodos-ime`, `android/app/src/main/java/org/lodos/app/input/ImeSocketServer.kt`). Phone OSK end-to-end verification is still in progress.
+- **On-screen keyboard:** LodOS uses its own Linux keyboard (`squeekboard`, English and Turkish layouts). Typing with the Android keyboard is not supported yet.
 
 ### Can I access my Android files (`/sdcard`) from Linux?
 

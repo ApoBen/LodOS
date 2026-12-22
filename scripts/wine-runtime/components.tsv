@@ -31,9 +31,9 @@ imagefs/usr/lib/libandroid-shmem.so	libandroid-shmem	0.7	BSD-3-Clause	https://gi
 imagefs/usr/lib/libandroid-sysv-semaphore.so	libandroid-sysv-semaphore (Termux)	0.1	BSD-2-Clause	https://github.com/termux/termux-packages/tree/master/packages/libandroid-sysv-semaphore
 imagefs/usr/lib/libandroid-sysvshm.so	android_sysvshm, in the Wine tree	a23e5548	LGPL-2.1-or-later	https://github.com/GameNative/proton-wine/archive/a23e5548d1e4d8073f2a5a7ce5722cce05c4fda2.tar.gz
 imagefs/usr/lib/libasound.so*	alsa-lib	1.2.14	LGPL-2.1-or-later	https://www.alsa-project.org/files/pub/lib/alsa-lib-1.2.14.tar.bz2
-imagefs/usr/lib/alsa-lib/libasound_module_pcm_android_aserver.so	android_alsa (Winlator)	Winlator	LGPL-2.1	https://github.com/brunodev85/winlator/tree/main/android_alsa
-imagefs/usr/share/alsa/*	android_alsa configuration (Winlator)	Winlator	LGPL-2.1	https://github.com/brunodev85/winlator/tree/main/android_alsa
-imagefs/usr/etc/alsa/*	android_alsa configuration (Winlator)	Winlator	LGPL-2.1	https://github.com/brunodev85/winlator/tree/main/android_alsa
+imagefs/usr/lib/alsa-lib/libasound_module_pcm_android_aserver.so	android_alsa (Winlator)	Winlator	LGPL-2.1	https://github.com/brunodev85/winlator/tree/e3b22cf07b8742c9d239ecd760ae5aa056b55bc6/android_alsa
+imagefs/usr/share/alsa/*	android_alsa configuration (Winlator)	Winlator	LGPL-2.1	https://github.com/brunodev85/winlator/tree/e3b22cf07b8742c9d239ecd760ae5aa056b55bc6/android_alsa
+imagefs/usr/etc/alsa/*	android_alsa configuration (Winlator)	Winlator	LGPL-2.1	https://github.com/brunodev85/winlator/tree/e3b22cf07b8742c9d239ecd760ae5aa056b55bc6/android_alsa
 imagefs/usr/lib/libpulse*	PulseAudio client	13.0	LGPL-2.1-or-later	https://www.freedesktop.org/software/pulseaudio/releases/pulseaudio-13.0.tar.xz
 imagefs/usr/lib/libsndfile*	libsndfile	1.0.28	LGPL-2.1-or-later	http://www.mega-nerd.com/libsndfile/files/libsndfile-1.0.28.tar.gz
 imagefs/usr/lib/libglib-2.0*	GLib	2.84.1	LGPL-2.1-or-later	https://download.gnome.org/sources/glib/2.84/glib-2.84.1.tar.xz

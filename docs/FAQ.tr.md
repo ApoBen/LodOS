@@ -112,7 +112,7 @@ Evet, ama yeni. Misafir PulseAudio sesi `lodos-audio-relay` üzerinden Android t
 ### Dokunmatik giriş, ekran klavyesi ve Türkçe klavye düzeni nasıl çalışıyor?
 
 - **Dokunmatik:** `DisplayActivity` ve `TouchMapper.kt`, çoklu dokunmatik olaylarını doğrudan `lodos-wl` Wayland `wl_touch` koltuğuna iletir; böylece Phosh kaydırma hareketleri doğal olarak çalışır.
-- **Ekran klavyesi:** LodOS hem misafir tarafında **`squeekboard`** Wayland ekran klavyesini (İngilizce US ve Türkçe `tr` düzenleriyle PC'de doğrulandı: `docs/research/keyboard.md`, `docs/screens/T147-osk-tr.png`) hem de Android IME köprüsünü (`lodos-ime`, `android/app/src/main/java/org/lodos/app/input/ImeSocketServer.kt`) destekler. Telefonda uçtan uca ekran klavyesi doğrulaması sürmektedir.
+- **Ekran klavyesi:** LodOS kendi Linux klavyesini kullanır (`squeekboard`, İngilizce ve Türkçe düzen). Android klavyesiyle yazma henüz desteklenmiyor.
 
 ### Linux içinden Android dosyalarıma (`/sdcard`) erişebilir miyim?
 

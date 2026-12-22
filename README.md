@@ -48,6 +48,10 @@ Most Android PC-gaming projects focus on Adreno. LodOS also targets Mali with op
 | Adreno GPU | Turnip is the target for Adreno tablets. |
 | `lodos-fg` | Early FSR 1 upscaling and frame-generation work. |
 
+## Known gaps
+
+- Some in-game videos in Windows games may not play: the video codecs they need are not included for licence reasons.
+
 ## Architecture
 
 See the [architecture guide](docs/ARCHITECTURE.md) for details. At a glance, the Android app hosts the display and session, Debian runs under `tawcroot` (or `proot` for package installs), and the guest loads the appropriate GPU driver directly.

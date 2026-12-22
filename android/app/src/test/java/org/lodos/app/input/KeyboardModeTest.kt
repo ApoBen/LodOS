@@ -6,6 +6,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class KeyboardModeTest {
+    @Test
+    fun androidKeyboardOnlyWithItsBridge() {
+        listOf(null, "android", "squeekboard").forEach { assertEquals(KeyboardMode.GUEST_OSK, KeyboardMode.active(it, false)) }
+        assertEquals(KeyboardMode.ANDROID_IME, KeyboardMode.active("android", true))
+        assertEquals(KeyboardMode.GUEST_OSK, KeyboardMode.active("squeekboard", true))
+    }
+
     @Test fun defaultIsAndroidIme() {
         assertEquals(KeyboardMode.ANDROID_IME, KeyboardMode.fromPref(KeyboardMode.DEFAULT_PREF))
         assertEquals(KeyboardMode.ANDROID_IME, KeyboardMode.fromPref(null))

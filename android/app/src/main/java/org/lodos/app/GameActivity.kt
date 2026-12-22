@@ -512,7 +512,10 @@ class GameActivity : ComponentActivity() {
                 put("WINEDEBUG", extraEnv?.get("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
                 applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
             })
-            setTerminationCallback { status -> Log.i(TAG, "GUEST_EXIT=$status") }
+            setTerminationCallback { status ->
+                Log.i(TAG, "GUEST_EXIT=$status")
+                hudHandler.postDelayed({ onProgramEnded() }, 2000)
+            }
         }
         environment = XEnvironment(context, imageFs).apply {
             addComponent(SysVSharedMemoryComponent(xServer, UnixSocketConfig.createSocket(imageFs.rootDir.path, UnixSocketConfig.SYSVSHM_SERVER_PATH)))
@@ -787,6 +790,21 @@ class GameActivity : ComponentActivity() {
         loadingHidden = true
         loadingOverlay?.visibility = View.GONE
         Log.i(TAG, "LOADING_OVERLAY_HIDDEN=1 after_s=${(System.currentTimeMillis() - loadingStartMs) / 1000}")
+    }
+
+    /** The start command ended. A launcher may have left the real game running; without one, leave the dead picture. */
+    private fun onProgramEnded() {
+        if (isFinishing || isDestroyed) return
+        if (WindowsPrograms.anyRunning()) { hudHandler.postDelayed({ onProgramEnded() }, 3000); return }
+        Log.i(TAG, "PROGRAM_ENDED=1 shown=$loadingHidden")
+        if (loadingHidden) { finish(); return }
+        hideLoadingOverlay()
+        AlertDialog.Builder(this)
+            .setTitle(currentGameName)
+            .setMessage(R.string.game_ended_early)
+            .setPositiveButton(android.R.string.ok) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .showOverGame()
     }
 
     /** Shows a dialog without the gamepad under it; the gamepad comes back with the last dialog. */
