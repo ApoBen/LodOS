@@ -194,3 +194,10 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Why**: T680 - phoc's whole group parked inside one submission (all CS `active 0`, `error 0`, stream progress 0) when a client window mapped, until the 30 s watchdog restarted the desktop. kbase re-checks groups suspended on a CQS `SYNC_WAIT` only on a CSF event; a queue kick does not wake them.
 - **Test**: `bash scripts/build-panvk-kbase-glibc.sh`; `scripts/phone-gc-open-loop.sh` (before: 3 stalls / 6 rounds; after: 0 stalls / 23 app opens).
 - **Upstreamable**: maybe (kbase backend).
+
+### `0019-kbase-watch-exported-fences.patch`
+
+- **What**: one thread per process follows the sync_file fences exported by 0008 and sends `KBASE_IOCTL_CS_EVENT_SIGNAL` when one is late (after 32 ms, then with a growing pause up to 512 ms); asleep while none is pending. The 0018 re-kick starts at 32 ms instead of 500 ms.
+- **Why**: a client's parked group kept phoc waiting for its fence, screen and keyboard froze for 12.3 or 18.4 s in 6 of 20 app starts (`docs/research/keyboard-lag-15s.md`). 0018 only runs while the process waits for its own queue.
+- **Known limit**: recovers from the missed wake-up, does not remove it; where it gets lost (kernel r49 or firmware) is not known.
+- **Upstreamable**: maybe (kbase backend).

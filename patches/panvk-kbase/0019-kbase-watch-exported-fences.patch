@@ -1,0 +1,192 @@
+From: LodOS contributors
+Subject: [PATCH] panvk/kbase: wake a parked group while an exported fence is late
+
+What: one thread per process follows the sync_file fences exported through the KCPU queue (0008); when one is not signalled after 32 ms it sends KBASE_IOCTL_CS_EVENT_SIGNAL, then again with a growing pause (up to 512 ms). It sleeps while no fence is pending. The re-kick of the in-process wait loop (0018) starts at 32 ms instead of 500 ms with the same growth.
+Why: docs/research/keyboard-lag-15s.md - an app's queue group stayed suspended with work left (3 subqueues active 0, no error) while phoc waited for its exported fence: screen and keyboard froze for 12.3 or 18.4 s in 6 of 20 app starts. 0018 only helps while the process itself waits for its queue; here the compositor waits. One event from the app released the fence at once.
+Known limit: this recovers from the missed wake-up, it does not remove it; the race is not located (mali_kbase r49 or firmware, no source at hand).
+Upstreamable: maybe (kbase backend).
+
+---
+--- a/src/panfrost/lib/kmod/kbase_kmod.c
++++ b/src/panfrost/lib/kmod/kbase_kmod.c
+@@ -41,6 +41,8 @@
+ #include <string.h>
+ #include <sys/ioctl.h>
+ #include <poll.h>
++#include <pthread.h>
++#include <signal.h>
+ #include <stdio.h>
+ #include <sys/mman.h>
+ #include <unistd.h>
+@@ -1055,6 +1057,123 @@
+    return ret;
+ }
+ 
++/* Fence watch (LodOS): the queue group of an exported fence can sit suspended
++ * with work left (all CS active 0, no error) after a missed wake-up.  Nobody in
++ * this process waits for the fence, so the re-kick of the queue wait loop never
++ * runs, while the importer (the compositor) blocks on it for seconds.  One
++ * thread per process follows the exported fences and signals a CSF event when
++ * one is late.  It sleeps on the condition variable while none is pending. */
++#define KBASE_FENCE_WATCH_SIZE     64
++#define KBASE_FENCE_WATCH_FIRST_MS 32
++#define KBASE_FENCE_WATCH_MAX_MS   512
++
++static struct {
++   pthread_mutex_t lock;
++   pthread_cond_t cond;
++   bool started;
++   unsigned head, tail;
++   struct {
++      struct pan_kmod_dev *dev; /* NULL once the device is destroyed */
++      int fd;
++      int64_t start_ns;
++   } ring[KBASE_FENCE_WATCH_SIZE];
++} kbase_fence_watch = {
++   .lock = PTHREAD_MUTEX_INITIALIZER,
++   .cond = PTHREAD_COND_INITIALIZER,
++};
++
++static void *
++kbase_fence_watch_thread(UNUSED void *data)
++{
++   unsigned logged = 0;
++
++   while (true) {
++      pthread_mutex_lock(&kbase_fence_watch.lock);
++      while (kbase_fence_watch.head == kbase_fence_watch.tail)
++         pthread_cond_wait(&kbase_fence_watch.cond, &kbase_fence_watch.lock);
++      const unsigned slot = kbase_fence_watch.head % KBASE_FENCE_WATCH_SIZE;
++      const int fd = kbase_fence_watch.ring[slot].fd;
++      const int64_t start = kbase_fence_watch.ring[slot].start_ns;
++      pthread_mutex_unlock(&kbase_fence_watch.lock);
++
++      int64_t delay = KBASE_FENCE_WATCH_FIRST_MS * 1000000ll;
++      int64_t next = start + delay;
++      unsigned signals = 0;
++
++      while (kbase_kcpu_poll_fence(fd, MAX2(next - os_time_get_nano(), 0)) == 0) {
++         pthread_mutex_lock(&kbase_fence_watch.lock);
++         struct pan_kmod_dev *dev = kbase_fence_watch.ring[slot].dev;
++         int ret = dev ? kbase_kmod_csf_event_signal(dev) : -1;
++         pthread_mutex_unlock(&kbase_fence_watch.lock);
++         if (ret)
++            break;
++         signals++;
++         next = os_time_get_nano() + delay;
++         delay = MIN2(delay * 2, KBASE_FENCE_WATCH_MAX_MS * 1000000ll);
++      }
++
++      if (signals && logged < 50) {
++         logged++;
++         mesa_logi("kbase: exported fence was late: %d ms, %u event signals",
++                   (int)((os_time_get_nano() - start) / 1000000), signals);
++      }
++
++      pthread_mutex_lock(&kbase_fence_watch.lock);
++      kbase_fence_watch.head++;
++      pthread_mutex_unlock(&kbase_fence_watch.lock);
++      close(fd);
++   }
++   return NULL;
++}
++
++static void
++kbase_fence_watch_add(struct pan_kmod_dev *dev, int fence_fd)
++{
++   pthread_mutex_lock(&kbase_fence_watch.lock);
++
++   if (!kbase_fence_watch.started) {
++      sigset_t all, old;
++      pthread_t thread;
++
++      /* The application's signal handlers must not run on this thread. */
++      sigfillset(&all);
++      pthread_sigmask(SIG_SETMASK, &all, &old);
++      kbase_fence_watch.started =
++         pthread_create(&thread, NULL, kbase_fence_watch_thread, NULL) == 0;
++      pthread_sigmask(SIG_SETMASK, &old, NULL);
++      if (kbase_fence_watch.started)
++         pthread_detach(thread);
++   }
++
++   /* When the ring is full an older fence is late and already looked after;
++    * its event wakes the whole context. */
++   if (kbase_fence_watch.started &&
++       kbase_fence_watch.tail - kbase_fence_watch.head < KBASE_FENCE_WATCH_SIZE) {
++      const int fd = fcntl(fence_fd, F_DUPFD_CLOEXEC, 0);
++      if (fd >= 0) {
++         const unsigned slot = kbase_fence_watch.tail % KBASE_FENCE_WATCH_SIZE;
++         kbase_fence_watch.ring[slot].dev = dev;
++         kbase_fence_watch.ring[slot].fd = fd;
++         kbase_fence_watch.ring[slot].start_ns = os_time_get_nano();
++         kbase_fence_watch.tail++;
++         pthread_cond_signal(&kbase_fence_watch.cond);
++      }
++   }
++
++   pthread_mutex_unlock(&kbase_fence_watch.lock);
++}
++
++static void
++kbase_fence_watch_forget(const struct pan_kmod_dev *dev)
++{
++   pthread_mutex_lock(&kbase_fence_watch.lock);
++   for (unsigned i = kbase_fence_watch.head; i != kbase_fence_watch.tail; i++) {
++      if (kbase_fence_watch.ring[i % KBASE_FENCE_WATCH_SIZE].dev == dev)
++         kbase_fence_watch.ring[i % KBASE_FENCE_WATCH_SIZE].dev = NULL;
++   }
++   pthread_mutex_unlock(&kbase_fence_watch.lock);
++}
++
+ int
+ kbase_kmod_csf_export_cqs64_fence(struct pan_kmod_dev *dev,
+                                   const uint64_t *addrs,
+@@ -1135,6 +1254,8 @@
+ 
+    if (fence.basep.fd < 0)
+       errno = ENOENT;
++   else if (count)
++      kbase_fence_watch_add(dev, fence.basep.fd);
+    return fence.basep.fd;
+ }
+ 
+@@ -1490,6 +1611,8 @@
+    struct kbase_kmod_dev *kbase_dev =
+       container_of(dev, struct kbase_kmod_dev, base);
+ 
++   kbase_fence_watch_forget(dev);
++
+    simple_mtx_lock(&kbase_dev->kcpu.lock);
+    if (kbase_dev->kcpu.fence_fd >= 0)
+       close(kbase_dev->kcpu.fence_fd);
+--- a/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
++++ b/src/panfrost/vulkan/csf/panvk_vX_gpu_queue.c
+@@ -798,6 +798,7 @@
+    uint64_t seqno_addr = kbase_subqueue_seqno_dev_addr(queue, subqueue);
+    int64_t start = os_time_get_nano();
+    int64_t last_kick = start;
++   int64_t rekick_ns = 32ll * 1000000ll;
+    /* LodOS: PANVK_KBASE_WATCHDOG_S lets the compositor ride out a CSF group
+     * that is only starved/descheduled for a while (default 10 s). */
+    static int64_t watchdog_ns = -1;
+@@ -868,8 +869,9 @@
+       int64_t now = os_time_get_nano();
+ 
+       /* Re-kick periodically: a kick can race with an in-flight group
+-       * suspend and get dropped. */
+-      if (now - last_kick > 500ll * 1000000ll) {
++       * suspend and get dropped.  Soon at first, because the user sees the
++       * whole wait as a frozen desktop, then less and less often. */
++      if (now - last_kick > rekick_ns) {
+          u_foreach_bit(i, rekick_mask) {
+             kbase_kmod_csf_queue_kick(
+                dev->kmod.dev, queue->subqueues[i].kbase.ringbuf_dev);
+@@ -877,6 +879,7 @@
+          /* A kick does not wake a group parked on SYNC_WAIT; an event does. */
+          kbase_kmod_csf_event_signal(dev->kmod.dev);
+          last_kick = now;
++         rekick_ns = MIN2(rekick_ns * 2, 512ll * 1000000ll);
+       }
+ 
+       if ((uint64_t)now >= deadline) {
