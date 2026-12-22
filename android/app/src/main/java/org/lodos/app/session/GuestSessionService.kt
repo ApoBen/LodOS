@@ -48,6 +48,7 @@ import org.lodos.app.game.ThermalFpsGovernor
  */
 class GuestSessionService : Service() {
     companion object {
+        private const val SOCKET_TIMEOUT = "display socket timeout"
         const val ACTION_START = "org.lodos.app.session.START"
         const val ACTION_STOP = "org.lodos.app.session.STOP"
         const val ACTION_RESTART_COMPOSITOR = "org.lodos.app.session.RESTART_COMPOSITOR"
@@ -158,6 +159,9 @@ gsettings set mobi.phosh.shell favorites "$favs" || gsettings set sm.puri.phosh 
 ${themeCommands(dark)}
 gsettings set org.gnome.desktop.interface icon-theme 'Adwaita' || true
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true || true
+# Turkish system: Turkish keyboard first, English second. Only when no language was chosen yet (the list is empty).
+case "${'$'}{LANG:-}" in tr*) case "${'$'}(gsettings get org.gnome.desktop.input-sources sources 2>/dev/null)" in
+  "@a(ss) []"|"[]") gsettings set org.gnome.desktop.input-sources sources "[('xkb', 'tr'), ('xkb', 'us')]" || true ;; esac ;; esac
 gsettings set sm.puri.phoc scale-to-fit true || true
 # Android back (DisplayActivity) -> OSK hide: state file + command FIFO in /run/lodos (= app filesDir/run)
 mkdir -p /run/lodos
@@ -527,6 +531,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     override fun onBind(intent: Intent?): IBinder = LocalBinder()
 
+    private var socketRetries = 0
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> { stoppedByUser = true; stopProvisioning(); worker.execute {
@@ -566,6 +572,16 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             ACTION_RESTART_COMPOSITOR -> {
                 goForeground(controller.state)
                 worker.execute {
+                    // The display is visible but the start gave up waiting for its socket: try again instead of staying black
+                    if ((controller.state as? SessionState.Failed)?.reason?.startsWith(SOCKET_TIMEOUT) == true &&
+                        !stoppedByUser && socketRetries < 3
+                    ) {
+                        socketRetries++
+                        Log.w(TAG, "display socket was missing; starting the session again ($socketRetries/3)")
+                        runDesktop(debugExternalDisplay = false, displayHostStarted = true)
+                        return@execute
+                    }
+                    if (controller.state is SessionState.Running) socketRetries = 0
                     // 12-11: phoc+phosh need a few seconds after (re)start; checking at once restarted the session in a loop
                     var live = GuestProcessGuard.isLiveCompositor()
                     var waited = 0
@@ -747,7 +763,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 }
                 is DesktopLaunchPlan.Step.WaitForSocket -> {
                     if (!DesktopLaunchPlan.awaitSocket(step.socket, step.timeoutMs)) {
-                        controller.fail("display socket timeout: ${step.socket.name}")
+                        controller.fail("$SOCKET_TIMEOUT: ${step.socket.name}")
                         rootExecServer.close()
                         bwrapSpawnerServer.close()
                         gameLaunchServer.close()

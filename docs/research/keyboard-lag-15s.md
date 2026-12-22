@@ -116,6 +116,14 @@ Sonuç (cihazda, 0019 YOK, yalnız SYSTEM kapsamı, sürücü 85fbf06ac212d566):
 ## Ayrı hata: kayıp harf
 sys-0020 sıcak 3'te "flatpak" -> "latpak" (300 harfte 1; diğer serilerde 1335 harfte 0). Klavye dokunmayı aldı (22:51:07.704), uygulamaya gelmedi. Düzenleyici satır atladığı için kayarken 07.523-07.697 arası ~60/s imleç bildirimi gönderiyordu; wlroots eski sıra numaralı commit'i atıyor (`wlr_input_method_v2.c` im_commit), protokol "normal devam et" diyor. Düzeltme: `patches/wlroots/0008`. Satır kayarken hızlı yazma (`build/lag/tool2/scroll.sh`, cihazda): düzeltmesiz 150 harfte 2 kayıp, düzeltmeli 450 harfte 0.
 
+Son paket (0020+0019+wlroots 0008), cihazda: 20 açılış + 5 ana tur 0 takılma, 0 kayıp harf (ilk ana tur 3/4 uygulama).
+
+## Klavye listesi (cihazda, 23:20-23:45)
+- Türkçe klavye HİÇ yoktu: masaüstü `org.gnome.desktop.input-sources` listesini boş bırakıyordu; menüde Emoji/Uçbirim de soluktu. Düzeltildi (sistem dili Türkçe ve liste boşsa tr+us), yeniden kurulumda kendiliğinden geldi. ğ ş ç ö ü ı i ve büyükleri düzenleyicide geçti.
+- Uçbirimde gelen baytlarla doğrulandı: Tab, Ctrl+C, Alt, oklar (Ctrl+Alt ile de), Esc, Del, F1, PgDn, Home, Backspace, Enter. Ctrl/Alt ikinci basışa kadar açık kalır.
+- Küçük kusur: uçbirim klavyesinin üst sırasındaki "Shift" + a -> "a"; soldaki ok tuşu büyük harf yapıyor.
+- Siyah ekran: DisplayActivity açıkken ana ekran onu kapatarak yeniden açılırsa (CLEAR_TASK), kapanan ekran yeninin sunucusunu durduruyordu; 10 s sonra "display socket timeout", toparlanma yok. Aynı test: önce 5'te 3, `serverOwner` düzeltmesiyle 10'da 0. (İlk deneme yalnız releaseWindow'u koruyordu, yetmedi; asıl durduran onDestroy/stop.)
+
 ## Kullanıcının test listesi
 0. (21:15 eki) ASIL TEST, iki sürümde de en az 15 tur: `scripts/phone-gc-open-loop.sh` gibi Console+Bazaar+Files+Game Center art arda, sonra düzenleyicide harf yaz. Temiz seri "sorun yok" sayılmaz (T680'de 40/40 temiz döngü yanıltmıştı). `WATCHDOG_S`'yi düşürmek çözüm değil.
 1. Birleştirmeden önceki ve sonraki sürüm, aynı telefon: **her sürümde 10 soğuk açılış (uygulama ve servisleri tamamen kapalıyken) + 10 sıcak açılış**. Kaçında gecikme çıktığını ve süreleri yaz. (İlk istek en az 5'ti, 10+10 oldu.)

@@ -365,6 +365,7 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
         lastW = width; lastH = height
         // Record actual SurfaceView pixel size before starting lodos-wl so GuestSessionService matches mode to surface.
         runCatching { File(runDir, "surface_size").writeText("${width}x${height}\n") }
+        serverOwner = java.lang.ref.WeakReference(this)
         start(sockPath, holder.surface, chosenRefreshMilliHz, width, height)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && chosenModeHz > 0f) holder.surface.setFrameRate(chosenModeHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
 
@@ -390,8 +391,15 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
     )
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        Log.i(TAG, "surfaceDestroyed -> releaseWindow()")
         stopImeServer()
+        // The display server is one per process. When this activity was replaced, its surface goes away after the new
+        // one has started the server; releasing then stopped the new server: black screen (12-22).
+        val owner = serverOwner?.get()
+        if (owner != null && owner !== this) {
+            Log.i(TAG, "surfaceDestroyed: a newer DisplayActivity owns the display server; leaving it")
+            return
+        }
+        Log.i(TAG, "surfaceDestroyed -> releaseWindow()")
         releaseWindow()
     }
 
@@ -426,7 +434,7 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
             }
         }
         clientProc = null
-        stop()
+        if (serverOwner?.get().let { it == null || it === this }) stop()
     }
 
     /** KeyboardMode.ANDROID_IME: the app runs the IME bridge. GUEST_OSK: squeekboard in the guest handles input. */
@@ -947,6 +955,8 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
 
     companion object {
         private const val TAG = "LODOS_DISPLAY"
+        /** The activity whose surface the (per-process) native display server draws on. */
+        @Volatile private var serverOwner: java.lang.ref.WeakReference<DisplayActivity>? = null
         private const val STALL_PROBE_MS = 2_000L
         private const val STALL_WATCHDOG_ENABLED = false
         const val SOCKET_NAME = DesktopLaunchPlan.SOCKET_NAME
