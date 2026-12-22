@@ -265,9 +265,8 @@ class SetupActivity : Activity() {
                 RootfsStatus.READY -> machine.dispatch(SetupEvent.ProceedToStart)
                 RootfsStatus.DOWNLOADING, RootfsStatus.EXTRACTING -> Unit
             }
-            SetupStep.START -> {
-                startActivity(Intent(this, DisplayActivity::class.java))
-            }
+            // Not a bare DisplayActivity: without the session client extra it shows the green test client, then black.
+            SetupStep.START -> startGuestSession()
         }
     }
 
