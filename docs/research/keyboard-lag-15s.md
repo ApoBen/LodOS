@@ -1,6 +1,6 @@
 # 15 saniyelik harf gecikmesi (açık, sebep bulunmadı)
 
-Son güncelleme: 2026-12-22 akşamı. Durum: **ÇÖZÜLMEDİ**, mekanizma yakalandı (aşağıda). Üründe bu konuda hiçbir şey değiştirilmedi; telefonda şu an ÖLÇÜM paketi kurulu (`build/lag/diag-new.apk`), sonunda `build/lag/new-c060eca7.apk` geri kurulacak.
+Son güncelleme: 2026-12-22 akşamı. Durum: **düzeltme denemede** (patch 0019), kabul testi bitmeden çözüldü sayılmaz. Telefonda `build/lag/fix-0019b.apk` kurulu (sürücü sha256 b9eed910..).
 Kanıt klasörü (git dışında, başka uygulamaların logları da içinde, paylaşma): `build/lag/ilk-olay-20261222-2056/`, kalıcı kopya `~/backups/lodos-lag-20261222/`
 
 ## İlk olay
@@ -53,6 +53,20 @@ Eksik kanıt: kontrol grubu (dürtülmeyen olaylar), daha çok örnek ve eski s�
 ## 20 açılışın sonucu (`c060eca7`, normal sürücü)
 Soğuk 4/10, sıcak 2/10 takılma. En uzun phoc beklemesi: soğuk-4 18,41 / soğuk-7 18,44 / soğuk-8 12,29 / sıcak-2 18,44 / sıcak-5 18,41 s (soğuk-2'de araç kaçırdı; harf 18,1 s bekledi). Hepsi yaklaşık 6,14 s'nin katı: yavaş iş değil, sabit bir zamanlayıcıyla düzelen kaçmış uyandırma. Hangi zamanlayıcı olduğu bilinmiyor.
 Soğuk 4 ve 7 ile sıcak 2 ve 5'te phoc aynı yerde bekliyordu. Telefondaki sürücü dosyasında 0018 var (sha256 542c46f5.., APK ile aynı).
+
+## Düzeltme: patch 0019
+İşareti veren program, işaret 32 ms'de gelmezse kendi aygıtına `CS_EVENT_SIGNAL` gönderir, sonra seyrekleşerek (en çok 512 ms) tekrarlar. 0018'in döngüsü de 32 ms'den başlar.
+**Bilinen sınır:** kaçan uyandırmayı telafi eder, önlemez. Nerede kaybolduğu (çekirdek sürücüsü r49 ya da GPU yazılımı) bulunamadı; kaynak elde yok.
+Ölçüm sürücüsüyle 15 ana tur (`c060eca7`): 4 turda 5 olay, hepsi düzenleyicide, üç alt kuyruk da `active 0`. Beşi de rastgele "dürtme" koluna düştü, kontrol 0; 4'ü dürtmeyle hemen açıldı, 1'i test uygulamayı kapatınca (2,63 s). Kontrol yerine normal sürücülü 20 açılış alındı (dürtme yok, 12,3-18,4 s).
+
+| Sürücü | Soğuk | Sıcak | En uzun phoc beklemesi |
+|---|---|---|---|
+| 0018 (`c060eca7`) | 4/10 takılma | 2/10 | 18,44 s |
+| 0019 ilk hali | 0/10 | 0/10 | 0,64 s |
+| 0019 son hali | sürüyor | sürüyor | |
+
+Dayanıklılık (telefon, son hali): `tests/guest/fence-watch-test.c`, 100 kez sürücü aç/kapat, 200 işaret, iki aygıt, fork: çökme yok.
+Kalan ayrı açık: phoc bir uygulamayı sınırsız bekler (T682, başlanmadı).
 
 ## Nerede bekliyor (c060eca7, soğuk 2/4/7; adresler `nm` ile çözüldü)
 Seri sürüyor; ilk 8 soğuk açılışın 4'ünde takılma: soğuk-2 18,1 s, soğuk-4 16,4 s, soğuk-7 12,8 s, soğuk-8 12,3 s (klavye daha açılmamıştı; 15 dokunuşun hiçbiri harf olmadı, yani bu kez harfler KAYBOLDU).
