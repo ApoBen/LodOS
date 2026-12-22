@@ -5,13 +5,17 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 GC_DIR = Path(__file__).resolve().parent
 if str(GC_DIR) not in sys.path:
@@ -29,6 +33,8 @@ assert _spec and _spec.loader
 launch = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(launch)
 
+from lodos_gamecenter import bridge  # noqa: E402
+from lodos_gamecenter.desktop_entry import desktop_entry_text  # noqa: E402
 from lodos_gamecenter.schema import GameCenterProfile, profile_to_launch_args  # noqa: E402
 from lodos_gamecenter.store import GameRecord, GameStore, _find_hades_on_sdcard  # noqa: E402
 
@@ -74,6 +80,36 @@ class LoadProfileArgTests(unittest.TestCase):
         self.assertEqual(mapped["profile"], GameCenterProfile().to_dict())
         with self.assertRaises(ValueError):
             launch._load_profile_arg(json.dumps({"resolution": "nope"}))
+
+
+class SteamShortcutTests(unittest.TestCase):
+    """Desktop shortcuts pass only --steam-appid; the CLI must find the exe itself."""
+
+    EXE = "/data/user/0/org.lodos.app/files/Steam/steamapps/common/G/g.exe"
+
+    def _run(self, argv: list[str], games: list[dict]) -> tuple[int, list[dict]]:
+        sent: list[dict] = []
+        with mock.patch.object(bridge, "list_steam", lambda _s: games), \
+                mock.patch.object(launch, "send_launch_request", lambda r, socket_path: sent.append(r) or {"ok": True}), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            rc = launch.main(argv)
+        return rc, sent
+
+    def test_generated_shortcut_launches_installed_game(self) -> None:
+        text = desktop_entry_text(GameRecord(id="g", name="My Game", exe="", steam_appid=42))
+        exec_line = next(ln for ln in text.splitlines() if ln.startswith("Exec="))
+        argv = shlex.split(exec_line.removeprefix("Exec="))[1:]
+        rc, sent = self._run(argv, [{"appid": 7, "name": "x", "exe": "/sdcard/x.exe"},
+                                    {"appid": 42, "name": "My Game", "exe": self.EXE}])
+        self.assertEqual(rc, 0)
+        self.assertEqual((sent[0]["exe"], sent[0]["steam_appid"], sent[0]["name"]), (self.EXE, 42, "My Game"))
+
+    def test_uninstalled_game_fails_without_launch(self) -> None:
+        self.assertEqual(self._run(["--steam-appid", "42"], []), (1, []))
+
+    def test_no_exe_and_no_appid_is_usage_error(self) -> None:
+        with self.assertRaises(SystemExit):
+            self._run([], [])
 
 
 class FakeTreeHadesTests(unittest.TestCase):

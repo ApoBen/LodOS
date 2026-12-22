@@ -1,0 +1,192 @@
+diff --git a/tawcroot/include/proc_shadow.h b/tawcroot/include/proc_shadow.h
+index 61c342f..26b8e41 100644
+--- a/tawcroot/include/proc_shadow.h
++++ b/tawcroot/include/proc_shadow.h
+@@ -123,7 +123,12 @@ size_t tawcroot_proc_magic_link_prefix(const char *suf);
+  *   ROOT_OWN  our own root. The kernel resolves it to the HOST root
+  *             (tawcroot never chroots), where a real chroot would give
+  *             the guest's root — so it is rewritten, not refused.
+- *   CONTAIN   everything else (cwd, any other process's link): resolve
++ *   ROOT_OTHER another process's root. Rewritten like ROOT_OWN when the
++ *             kernel says that process has our root ("/": every guest
++ *             process, none ever chroots); contained otherwise.
++ *             xdg-desktop-portal opens /proc/<caller>/root to tell
++ *             sandboxed callers apart and refuses them all without it.
++ *   CONTAIN   everything else (cwd, any other process's fd): resolve
+  *             through the kernel, then require the target to be in view.
+  *
+  * Costs one /proc/<n>/status read for a numeric pid that isn't ours,
+@@ -132,6 +137,7 @@ size_t tawcroot_proc_magic_link_prefix(const char *suf);
+ #define TAWCROOT_PROC_MAGIC_FD_OWN    1
+ #define TAWCROOT_PROC_MAGIC_ROOT_OWN  2
+ #define TAWCROOT_PROC_MAGIC_CONTAIN   3
++#define TAWCROOT_PROC_MAGIC_ROOT_OTHER 4
+ size_t tawcroot_proc_magic_link_classify(const char *suf, int *kind);
+ 
+ /* Fast-out for fd-relative accesses: can this relative leaf even
+diff --git a/tawcroot/src/path.c b/tawcroot/src/path.c
+index 359d911..999e4dc 100644
+--- a/tawcroot/src/path.c
++++ b/tawcroot/src/path.c
+@@ -622,7 +622,8 @@ static long contain_proc_magic_link(tawcroot_path_mode mode, int proc_bind,
+ 	if (!proc_bind) return 0;
+ 	int kind;
+ 	size_t ml = tawcroot_proc_magic_link_classify(suffix, &kind);
+-	if (ml == 0 || kind != TAWCROOT_PROC_MAGIC_CONTAIN) return 0;
++	if (ml == 0 || (kind != TAWCROOT_PROC_MAGIC_CONTAIN &&
++			kind != TAWCROOT_PROC_MAGIC_ROOT_OTHER)) return 0;
+ 	if (!magic_link_traversed(mode, suffix, ml)) return 0;
+ 
+ 	char lnk[64];
+@@ -653,6 +654,19 @@ static long contain_proc_magic_link(tawcroot_path_mode mode, int proc_bind,
+ 	return 0;
+ }
+ 
++/* 1 iff the /proc/<pid>/root link of length `ml` at the head of `suffix`
++ * reads "/", i.e. that process has the same kernel root as we do. A
++ * process that is gone or not ours to inspect answers 0. */
++static int proc_root_is_shared(int base_fd, const char *suffix, size_t ml)
++{
++	char lnk[64], tgt[2];
++	if (ml >= sizeof lnk) return 0;
++	for (size_t i = 0; i < ml; i++) lnk[i] = suffix[i];
++	lnk[ml] = 0;
++	return tawc_readlinkat(base_fd, lnk, tgt, sizeof tgt) == 1 &&
++	       tgt[0] == '/';
++}
++
+ /* Central-EROFS errno fidelity: for FOLLOW/NOFOLLOW leaf-must-exist
+  * writes (chmod/chown/utimensat/truncate/setxattr/open-for-write/
+  * access(W_OK)) the kernel looks the target up BEFORE mnt_want_write,
+@@ -720,7 +734,7 @@ tawcroot_path_result tawcroot_path_translate(const char *guest_path,
+ 		.cwd_to_guest_abs = prod_cwd_to_guest_abs,
+ 		.cwd_ctx          = 0,
+ 	};
+-	/* Own-root rewrite. `/proc/self/root/X` means `/X` to a chroot'd
++	/* Root rewrite. `/proc/self/root/X` means `/X` to a chroot'd
+ 	 * process; we never chroot, so the kernel would hand the guest the
+ 	 * HOST root. Re-drive translation on the remainder against the
+ 	 * current root view instead, which is both what a real chroot
+@@ -729,7 +743,9 @@ tawcroot_path_result tawcroot_path_translate(const char *guest_path,
+ 	 * each pass strictly shortens the path (nesting like
+ 	 * /proc/self/root/proc/self/root/x unwinds one link per pass), so
+ 	 * the hop bound is a backstop, not a policy. Exhausting it must
+-	 * NOT fall through to the kernel — that is the escape. */
++	 * NOT fall through to the kernel — that is the escape. Another
++	 * guest process's root link gets the same answer: in a real chroot
++	 * its root is ours. */
+ 	struct tawcroot_path_scratch *rw = 0;
+ 	const char *path = guest_path;
+ 	int proc_bind = 0;
+@@ -741,8 +757,11 @@ tawcroot_path_result tawcroot_path_translate(const char *guest_path,
+ 		if (!proc_bind) break;
+ 		int kind;
+ 		size_t ml = tawcroot_proc_magic_link_classify(out_suffix, &kind);
+-		if (ml == 0 || kind != TAWCROOT_PROC_MAGIC_ROOT_OWN) break;
++		if (ml == 0 || (kind != TAWCROOT_PROC_MAGIC_ROOT_OWN &&
++				kind != TAWCROOT_PROC_MAGIC_ROOT_OTHER)) break;
+ 		if (!magic_link_traversed(mode, out_suffix, ml)) break;
++		if (kind == TAWCROOT_PROC_MAGIC_ROOT_OTHER &&
++		    !proc_root_is_shared(r.base_fd, out_suffix, ml)) break;
+ 		if (hop >= 8) { r.err = TAWC_ELOOP; break; }
+ 
+ 		if (!rw) rw = tawcroot_path_scratch_acquire();
+diff --git a/tawcroot/src/proc_shadow.c b/tawcroot/src/proc_shadow.c
+index aeac43d..e87413e 100644
+--- a/tawcroot/src/proc_shadow.c
++++ b/tawcroot/src/proc_shadow.c
+@@ -210,7 +210,7 @@ static size_t magic_link_prefix(const char *suf, int *kind)
+ 		   tail[3] == 't' && (tail[4] == 0 || tail[4] == '/')) {
+ 		if (kind)
+ 			*kind = resolve_mine(tid) ? TAWCROOT_PROC_MAGIC_ROOT_OWN
+-						  : TAWCROOT_PROC_MAGIC_CONTAIN;
++						  : TAWCROOT_PROC_MAGIC_ROOT_OTHER;
+ 		return (size_t)(tail + 4 - suf);
+ 	} else {
+ 		return 0;
+diff --git a/tawcroot/tests/hosted/test_proc_chroot.c b/tawcroot/tests/hosted/test_proc_chroot.c
+index 557328b..c26aefe 100644
+--- a/tawcroot/tests/hosted/test_proc_chroot.c
++++ b/tawcroot/tests/hosted/test_proc_chroot.c
+@@ -675,9 +675,9 @@ test(hosted_proc_magic_link_classify)
+ 	tawcroot_proc_magic_link_classify(own, &k);
+ 	test_int_eq(k, TAWCROOT_PROC_MAGIC_ROOT_OWN);
+ 
+-	/* Another process's root, and any cwd: contained. */
++	/* Another process's root: rewritten if shared. Any cwd: contained. */
+ 	tawcroot_proc_magic_link_classify("1/root", &k);
+-	test_int_eq(k, TAWCROOT_PROC_MAGIC_CONTAIN);
++	test_int_eq(k, TAWCROOT_PROC_MAGIC_ROOT_OTHER);
+ 	tawcroot_proc_magic_link_classify("self/cwd", &k);
+ 	test_int_eq(k, TAWCROOT_PROC_MAGIC_CONTAIN);
+ 
+@@ -803,7 +803,7 @@ test(hosted_proc_self_root_bare_link)
+ 	th_teardown(&v);
+ }
+ 
+-test(hosted_proc_other_pid_root_contained)
++test(hosted_proc_other_pid_root_routes_to_guest_root)
+ {
+ 	th_view v;
+ 	th_setup(&v, "proc-otherroot");
+@@ -816,9 +816,9 @@ test(hosted_proc_other_pid_root_contained)
+ 		_exit(0);
+ 	}
+ 
+-	/* The child's root is the HOST root, and it is not ours, so the
+-	 * link is resolved and contained rather than rewritten. Naming a
+-	 * host file outside the view through it must miss. */
++	/* The child shares our kernel root, so its link means the guest
++	 * root, as in a real chroot. Naming a host file outside the view
++	 * through it must miss. */
+ 	char host_out[4300];
+ 	snprintf(host_out, sizeof host_out, "%s-outside", v.root);
+ 	test_true(rh_write_text(host_out, "from-host\n"));
+@@ -829,15 +829,26 @@ test(hosted_proc_other_pid_root_contained)
+ 		    TAWC_ENOENT);
+ 	test_int_eq(unlink(host_out), 0);
+ 
+-	/* But a host path that IS in view stays reachable, deliberately:
+-	 * containment asks "can the guest name this?", and the rootfs's own
+-	 * host path names the guest's /etc/probe. It is an alias for an
+-	 * inode the guest already has, not an escape. */
+-	snprintf(esc, sizeof esc, "/proc/%d/root%s/etc/probe", (int)child,
+-		 v.root);
+-	long alias = th_sys(TAWC_SYS_openat, AT_FDCWD, esc, O_RDONLY, 0, 0, 0);
+-	test_true(alias >= 0);
+-	test_int_eq(close((int)alias), 0);
++	/* Guest paths resolve through it, and the bare link opens as the
++	 * guest root directory (xdg-desktop-portal's caller check). */
++	snprintf(esc, sizeof esc, "/proc/%d/root/etc/probe", (int)child);
++	long fd = th_sys(TAWC_SYS_openat, AT_FDCWD, esc, O_RDONLY, 0, 0, 0);
++	test_true(fd >= 0);
++	char data[32] = {0};
++	test_true(read((int)fd, data, sizeof data - 1) > 0);
++	test_str_eq(data, "from-rootfs\n");
++	test_int_eq(close((int)fd), 0);
++
++	snprintf(esc, sizeof esc, "/proc/%d/root", (int)child);
++	fd = th_sys(TAWC_SYS_openat, AT_FDCWD, esc,
++		    O_RDONLY | O_NONBLOCK | O_DIRECTORY, 0, 0, 0);
++	test_true(fd >= 0);
++	struct stat opened, guest_root;
++	test_int_eq(fstat((int)fd, &opened), 0);
++	test_int_eq(stat(v.root, &guest_root), 0);
++	test_true(opened.st_dev == guest_root.st_dev);
++	test_true(opened.st_ino == guest_root.st_ino);
++	test_int_eq(close((int)fd), 0);
+ 
+ 	/* Reading the bare link is unchanged — cross-process /proc stays
+ 	 * kernel-verbatim (notes/tawcroot/status.md "Known gaps"). */
+@@ -849,6 +860,11 @@ test(hosted_proc_other_pid_root_contained)
+ 
+ 	test_int_eq(kill(child, SIGKILL), 0);
+ 	test_int_eq(waitpid(child, NULL, 0), child);
++
++	/* A process that is gone has no root: no rewrite, still a miss. */
++	snprintf(esc, sizeof esc, "/proc/%d/root/etc/probe", (int)child);
++	test_int_eq(th_sys(TAWC_SYS_openat, AT_FDCWD, esc, O_RDONLY, 0, 0, 0),
++		    TAWC_ENOENT);
+ 	th_teardown(&v);
+ }
+ 

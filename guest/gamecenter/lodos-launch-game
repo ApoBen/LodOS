@@ -18,7 +18,8 @@ else:
     sys.path.insert(0, ROOT)
 
 from lodos_gamecenter.bridge import (
-    BridgeError, DEFAULT_SOCKET_PATH, build_bridge_request, list_steam_owned, merged_games, send_launch_request,
+    BridgeError, DEFAULT_SOCKET_PATH, build_bridge_request, list_steam_owned, merged_games, resolve_steam_exe,
+    send_launch_request,
     steam_app_info, steam_friends, steam_install, steam_login, steam_progress, steam_status,
 )
 from lodos_gamecenter.store import GameStore
@@ -80,7 +81,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(fn()))
                 return 0
         if not ns.exe:
-            parser.error("--exe is required for launch")
+            if ns.steam_appid <= 0:
+                parser.error("--exe or --steam-appid is required for launch")
+            # desktop shortcuts carry only the appid: the install path may change after an update or move
+            ns.exe = resolve_steam_exe(ns.steam_appid, ns.socket)
         profile_payload = _load_profile_arg(ns.profile)
         extra_args = json.loads(ns.args) if ns.args else []
         if not isinstance(extra_args, list):

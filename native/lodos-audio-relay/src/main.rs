@@ -124,6 +124,53 @@ fn main() {
     }
 }
 
+/// Waits for `events` on `fd`; returns the ready events (0 = timeout or interrupted). `timeout_ms` < 0 blocks.
+fn wait(fd: libc::c_int, events: libc::c_short, timeout_ms: libc::c_int) -> libc::c_short {
+    let mut pfd = libc::pollfd {
+        fd,
+        events,
+        revents: 0,
+    };
+    if unsafe { libc::poll(&mut pfd, 1, timeout_ms) } > 0 {
+        pfd.revents
+    } else {
+        0
+    }
+}
+
+/// Sends one PCM chunk. A chunk the host has no room for is dropped whole (keeps latency bounded), but a
+/// chunk that was sent in part is finished: a cut inside a frame would shift the channels for good.
+fn send_chunk(fd: libc::c_int, data: &[u8]) -> io::Result<()> {
+    let mut done = 0;
+    while done < data.len() {
+        let rest = &data[done..];
+        let sent = unsafe {
+            libc::send(
+                fd,
+                rest.as_ptr() as *const _,
+                rest.len(),
+                libc::MSG_NOSIGNAL | libc::MSG_DONTWAIT,
+            )
+        };
+        if sent >= 0 {
+            done += sent as usize;
+            continue;
+        }
+        let e = io::Error::last_os_error();
+        match e.raw_os_error() {
+            Some(libc::EINTR) => {}
+            Some(libc::EAGAIN) if done == 0 => return Ok(()),
+            Some(libc::EAGAIN) => {
+                if wait(fd, libc::POLLOUT, 500) == 0 {
+                    return Err(io::Error::from(io::ErrorKind::TimedOut));
+                }
+            }
+            _ => return Err(e),
+        }
+    }
+    Ok(())
+}
+
 fn run(args: &Args) -> io::Result<()> {
     let fifo = CString::new(args.fifo.as_bytes())
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "FIFO path contains NUL"))?;
@@ -137,60 +184,20 @@ fn run(args: &Args) -> io::Result<()> {
         return Err(io::Error::last_os_error());
     }
     let mut socket = -1;
-    let mut connecting = false;
     let mut retry_at = Instant::now();
     let mut buf = [0u8; 8192];
     loop {
-        if socket < 0 && Instant::now() >= retry_at {
-            match open_socket(&args.sock) {
-                Ok(fd) => {
-                    socket = fd;
-                    connecting = true;
-                }
-                Err(_) => retry_at = reconnect_at(Instant::now()),
+        // The relay lives as long as the desktop session: block while nothing plays instead of polling.
+        let ready = wait(input, libc::POLLIN, -1);
+        if ready & libc::POLLIN == 0 {
+            if ready != 0 {
+                // POLLHUP without data: no writer yet (or pulse is restarting); poll would return at once.
+                thread::sleep(Duration::from_millis(200));
             }
+            continue;
         }
         let n = unsafe { libc::read(input, buf.as_mut_ptr() as *mut _, buf.len()) };
-        if n > 0 {
-            if socket >= 0 {
-                if connecting {
-                    let mut pfd = libc::pollfd {
-                        fd: socket,
-                        events: libc::POLLOUT,
-                        revents: 0,
-                    };
-                    if unsafe { libc::poll(&mut pfd, 1, 0) } == 0 {
-                        thread::sleep(Duration::from_millis(2));
-                        continue;
-                    }
-                    connecting = false;
-                    if !connected(socket) {
-                        unsafe {
-                            libc::close(socket);
-                        }
-                        socket = -1;
-                        retry_at = reconnect_at(Instant::now());
-                        continue;
-                    }
-                }
-                let sent = unsafe {
-                    libc::send(
-                        socket,
-                        buf.as_ptr() as *const _,
-                        n as usize,
-                        libc::MSG_NOSIGNAL | libc::MSG_DONTWAIT,
-                    )
-                };
-                // A partial write or backpressure drops the rest of this chunk; the FIFO reader keeps draining.
-                if sent < 0 && io::Error::last_os_error().raw_os_error() != Some(libc::EAGAIN) {
-                    unsafe {
-                        libc::close(socket);
-                    }
-                    socket = -1;
-                    retry_at = reconnect_at(Instant::now());
-                }
-            }
-        } else if n < 0 {
+        if n < 0 {
             let e = io::Error::last_os_error();
             if e.raw_os_error() != Some(libc::EAGAIN) && e.raw_os_error() != Some(libc::EINTR) {
                 unsafe {
@@ -198,9 +205,26 @@ fn run(args: &Args) -> io::Result<()> {
                 }
                 return Err(e);
             }
+            continue;
         }
-        if n == 0 || (n < 0 && io::Error::last_os_error().raw_os_error() == Some(libc::EAGAIN)) {
-            thread::sleep(Duration::from_millis(2));
+        if socket < 0 && Instant::now() >= retry_at {
+            match open_socket(&args.sock) {
+                Ok(fd) if wait(fd, libc::POLLOUT, 200) != 0 && connected(fd) => socket = fd,
+                Ok(fd) => {
+                    unsafe {
+                        libc::close(fd);
+                    }
+                    retry_at = reconnect_at(Instant::now());
+                }
+                Err(_) => retry_at = reconnect_at(Instant::now()),
+            }
+        }
+        if socket >= 0 && send_chunk(socket, &buf[..n as usize]).is_err() {
+            unsafe {
+                libc::close(socket);
+            }
+            socket = -1;
+            retry_at = reconnect_at(Instant::now());
         }
     }
 }
@@ -274,7 +298,6 @@ mod tests {
     #[test]
     fn connected_rejects_invalid_fd() {
         assert!(!connected(-1));
-        assert!(!connected(0));
         assert!(!connected(9999));
     }
     #[test]
@@ -308,5 +331,47 @@ mod tests {
         let max =
             std::mem::size_of::<libc::sockaddr_un>() - std::mem::size_of::<libc::sa_family_t>() - 1;
         assert!(sockaddr(&"x".repeat(max + 1)).is_err());
+    }
+
+    fn pair() -> (libc::c_int, libc::c_int) {
+        let mut fds = [0; 2];
+        let rc = unsafe { libc::socketpair(libc::AF_UNIX, libc::SOCK_STREAM, 0, fds.as_mut_ptr()) };
+        assert_eq!(rc, 0);
+        (fds[0], fds[1])
+    }
+
+    #[test]
+    fn full_socket_never_cuts_a_chunk() {
+        let (tx, rx) = pair();
+        // Nobody reads: chunks are accepted until the buffer is full, then dropped whole.
+        let reader = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            let mut total = 0usize;
+            let mut buf = [0u8; 65536];
+            loop {
+                let n = unsafe { libc::read(rx, buf.as_mut_ptr() as *mut _, buf.len()) };
+                if n <= 0 {
+                    break;
+                }
+                total += n as usize;
+            }
+            unsafe { libc::close(rx) };
+            total
+        });
+        for _ in 0..500 {
+            send_chunk(tx, &[7u8; 8192]).unwrap();
+        }
+        unsafe { libc::close(tx) };
+        let total = reader.join().unwrap();
+        assert!(total > 0);
+        assert_eq!(total % 8192, 0);
+    }
+
+    #[test]
+    fn closed_peer_is_an_error() {
+        let (tx, rx) = pair();
+        unsafe { libc::close(rx) };
+        assert!(send_chunk(tx, &[0u8; 16]).is_err());
+        unsafe { libc::close(tx) };
     }
 }

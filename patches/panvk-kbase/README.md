@@ -183,6 +183,13 @@ n/a. The kbase series is not LodOS code and has no upstream LICENSE; LOCAL-ONLY 
 - **Test**: `bash scripts/build-panvk-kbase-glibc.sh`; on the phone `ls -l /proc/$(pidof phoc)/fd | grep -c sync_file` stays flat while the desktop animates.
 - **Upstreamable**: yes, with the kbase sync series.
 
+### `0017-kbase-watchdog-env-lost-exit.patch`
+
+- **What**: `PANVK_KBASE_WATCHDOG_S` overrides the 10 s no-progress watchdog of `kbase_wait_subqueue`; `PANVK_KBASE_LOST_EXIT=1` makes the process `_exit(75)` instead of reporting `VK_ERROR_DEVICE_LOST`. LodOS sets both only for phoc (30 s, exit).
+- **Why**: under multi-client load the phoc group sat descheduled for more than 10 s; Zink reported a lost device, phoc kept the dead GL context and the desktop stayed frozen until the app was killed (12-11, twice).
+- **Test**: `bash scripts/build-panvk-kbase-glibc.sh`; phone runs of `scripts/phone-gc-open-loop.sh`.
+- **Upstreamable**: no (compositor policy); the watchdog variable could be.
+
 ### `0018-kbase-event-signal-on-rekick.patch`
 
 - **What**: `kbase_kmod_csf_event_signal()` (`KBASE_IOCTL_CS_EVENT_SIGNAL`), issued next to the 500 ms re-kick in the queue wait loop.

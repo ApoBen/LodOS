@@ -40,7 +40,6 @@ rm -rf "$SOCKDIR"; mkdir -p "$SOCKDIR"; rm -f "$OUT"
 HPID=
 cleanup() {
   [ -n "$HPID" ] && kill "$HPID" 2>/dev/null && wait "$HPID" 2>/dev/null || true
-  pkill -x pulseaudio 2>/dev/null || true
   rm -rf "$SOCKDIR"
 }
 trap cleanup EXIT

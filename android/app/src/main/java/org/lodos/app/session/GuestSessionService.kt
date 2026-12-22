@@ -161,6 +161,7 @@ rm -f /run/lodos/cmd; mkfifo /run/lodos/cmd || true
 ( while :; do while read -r line; do case "${'$'}line" in osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false || true ;; osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true || true ;; theme-dark) ${themeCommands(true).lines().joinToString("; ")} ;; theme-light) ${themeCommands(false).lines().joinToString("; ")} ;; esac; done < /run/lodos/cmd || sleep 1; done ) &
 if command -v lodos-gamecenter >/dev/null 2>&1; then (lodos-gamecenter --list >/tmp/lodos-gc-preseed.log 2>&1 || true) & fi
 if command -v squeekboard >/dev/null; then (sleep 4; exec squeekboard) & fi
+${SessionServices.START_LINE}
 # T630: Fedora-like default: Flathub remote on first boot (retries until the network is up)
 if command -v flatpak >/dev/null; then (for i in $(seq 12); do flatpak --user remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >>/tmp/lodos-flathub-remote.log 2>&1 && { echo "lodos-flathub: ok" >>/tmp/lodos-flathub-remote.log; break; }; sleep 10; done) & fi
 # T659: flatpak icon export links vanish (grey "?" in the grid); re-export when an installed app has no icon link
@@ -699,6 +700,9 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     removeRetiredApps(spec.paths)
                     linkFlatpakWaylandSocket(File(spec.paths.rootfsDir))
                     installFlatpakHelperWrapper(File(spec.paths.rootfsDir))
+                    runCatching {
+                        SessionServices.install(File(spec.paths.rootfsDir), File(applicationInfo.nativeLibraryDir, "liblodos_audio_relay.so"), assets::open)
+                    }.onFailure { Log.w(TAG, "session services install failed", it) }
                     configureUnlockedPhosh(spec.paths.rootfsDir, spec.paths.sdcard?.let(::File))
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
                         Log.w(TAG, "compositor missing in active session; restarting cleanly")
@@ -716,6 +720,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     publishInstall(installProgress.advance(InstallStage.DESKTOP, 0))
                     startInstallMonitor()
                     installRetiredAppsReplacements(spec.paths)
+                    installSessionServicePackages(spec.paths)
                 }
             }
         } catch (t: Throwable) {
@@ -926,6 +931,25 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 // and INSTALL_ATTEMPTED_STAMP; check logs later to confirm completion.
                 Log.i(TAG, "retired apps install started in background; check logs for rc")
             }.onFailure { Log.w(TAG, "retired apps install start failed", it) }
+        }
+    }
+
+    /** Sound/keyring/portal packages for rootfs trees without them, in the background; used from the next session start. */
+    private fun installSessionServicePackages(paths: org.lodos.app.guest.GuestPaths) {
+        if (!SessionServices.needsPackages(File(paths.rootfsDir))) return
+        worker.execute {
+            runCatching {
+                val spec = org.lodos.app.guest.GuestLaunch.setupSpec(
+                    paths = paths.copy(sdcard = null),
+                    cmd = listOf("/bin/sh", "-c", SessionServices.packagesScript()),
+                )
+                val pb = ProcessBuilder(org.lodos.app.guest.GuestLaunch.buildArgv(spec))
+                    .redirectErrorStream(true)
+                    .redirectOutput(File(filesDir, "logs/session-services-install.log").apply { parentFile?.mkdirs() })
+                pb.environment().remove(org.lodos.app.guest.GuestLaunch.PROOT_FAST_FSTAT_ENV)
+                pb.environment().putAll(org.lodos.app.guest.GuestLaunch.hostEnv(spec))
+                pb.start()
+            }.onFailure { Log.w(TAG, "session service packages install failed to start", it) }
         }
     }
 

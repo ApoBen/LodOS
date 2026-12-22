@@ -61,7 +61,7 @@ Key design principles visible in the codebase:
 | `native/elogind-shim/` | `LD_PRELOAD` C shim (`elogind_shim.c`) presenting a writable fake `/sys/fs/cgroup` to `elogind`. |
 | `native/unix2abstract/` | `LD_PRELOAD` C shim (`unix2abstract.c`) rewriting path `AF_UNIX` sockets under `$LODOS_U2A_PREFIX` to abstract `@` sockets for `adb` shell-uid spikes. |
 | `scripts/` | Build scripts for proot, Rust crates, Mesa/Turnip/PanVK, guest/PC/phone/tablet spike runners, and CI (`scripts/ci-native.sh`). |
-| `scripts/guest/` | Guest runtime assets bundled into APK assets (`audio-start.sh`, `pulse-lodos.pa`). |
+| `scripts/guest/` | Guest runtime assets bundled into APK assets (`audio-start.sh`, `pulse-lodos.pa`, `lodos-session-services`). |
 | `patches/` | Tracked patches against pinned upstream projects (`bionic-vulkan-wrapper`, `mesa`, `mesa-turnip`, `panvk-kbase`, `tawc`, `wlroots`). |
 | `data/` | Bundled JSON metadata: Windows/Box64/Wine/DXVK compatibility presets (`data/compat/presets.json`) and Vulkan requirement tables (`data/vk-requirements/`). |
 | `tools/` | Developer probes (`tools/vkprobe/`, `tools/ahbprobe/`, `tools/glesprobe/`, `tools/turnipprobe/`, `tools/segv-bt/`, `tools/vklayer-smoke/`) and Python utilities (`tools/vk-gap.py`, `tools/wlctl.py`, `tools/pe-chpe.py`). |
@@ -213,8 +213,9 @@ Guest audio uses PulseAudio's pipe sink inside `proot`, forwarded through a FIFO
 Key files:
 - `android/app/src/main/java/org/lodos/app/session/AudioBridge.kt`: Starts `liblodos_audio.so` (`LODOS_AUDIO_SOCK=<filesDir>/run/audio.sock`, `48000` Hz, `2` ch, `aaudio`) before launching `proot` and waits up to 1s for the socket to appear.
 - `native/lodos-audio/src/lib.rs` and `native/lodos-audio/src/main.rs`: Accepts PCM stream connections on `LODOS_AUDIO_SOCK` and writes frames to AAudio (`ndk` crate behind `feature = "android"`) or a `.wav` file (`WavBackend` for PC tests).
-- `native/lodos-audio-relay/src/main.rs`: Non-blocking FIFO reader (`O_RDONLY | O_NONBLOCK`) with automatic socket reconnect and `MSG_DONTWAIT` send (drops chunks on backpressure rather than stalling PulseAudio).
+- `native/lodos-audio-relay/src/main.rs`: FIFO reader that blocks in `poll` while nothing plays, with automatic socket reconnect; on backpressure it drops whole chunks rather than stalling PulseAudio, and never cuts a chunk (that would shift the channels).
 - `scripts/guest/audio-start.sh` and `scripts/guest/pulse-lodos.pa`: Guest launcher (drops to uid/gid 65534 via `setpriv` if started as root) that runs `pulseaudio -n` with `module-pipe-sink` + `module-native-protocol-unix` and connects `lodos-audio-relay` (falling back to `socat`).
+- `scripts/guest/lodos-session-services` (installed and started by `SessionServices.kt`): starts sound, the secret store (`gnome-keyring`), the desktop portals and the user's autostart entries, which other distributions leave to `systemd --user` and `gnome-session`. The portal is not D-Bus activated because its GTK backend would wait for it until a timeout. PC test: `scripts/pc-session-services-test.sh`.
 
 ---
 

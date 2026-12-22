@@ -178,6 +178,14 @@ def list_steam(socket_path: str | Path = DEFAULT_SOCKET_PATH) -> list[dict[str, 
     return steam_request({"cmd": "list-steam"}, socket_path).get("games", [])
 
 
+def resolve_steam_exe(appid: int, socket_path: str | Path = DEFAULT_SOCKET_PATH) -> str:
+    """Executable of an installed Steam game, as the host reports it now."""
+    for game in steam_records(list_steam(socket_path)):
+        if game.steam_appid == appid and game.installed and game.exe:
+            return game.exe
+    raise BridgeError(f"Steam game {appid} is not installed")
+
+
 def list_steam_owned(socket_path: str | Path = DEFAULT_SOCKET_PATH) -> list[dict[str, Any]]:
     return steam_request({"cmd": "list-steam-owned"}, socket_path).get("games", [])
 

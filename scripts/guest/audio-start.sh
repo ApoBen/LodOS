@@ -11,7 +11,7 @@ mkdir -p /run/lodos/pulse
 rm -f /run/lodos/pulse/native.sock /run/lodos/pulse/sink.fifo
 pulseaudio -n --daemonize=no --exit-idle-time=-1 --use-pid-file=no --realtime=no \
   --high-priority=no --disable-shm=yes --log-target=stderr --log-level=warn \
-  -F /usr/share/lodos/pulse-lodos.pa &
+  -F "${LODOS_PULSE_CONFIG:-/usr/share/lodos/pulse-lodos.pa}" &
 PA_PID=$!
 for i in $(seq 1 100); do
   [ -S /run/lodos/pulse/native.sock ] && [ -p /run/lodos/pulse/sink.fifo ] && break
