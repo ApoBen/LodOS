@@ -1,6 +1,6 @@
 # 15 saniyelik harf gecikmesi (açık, sebep bulunmadı)
 
-Son güncelleme: 2026-12-22 akşamı. Durum: **ÇÖZÜLMEDİ**. Kodda bu konuda hiçbir şey değiştirilmedi.
+Son güncelleme: 2026-12-22 akşamı. Durum: **ÇÖZÜLMEDİ**, mekanizma yakalandı (aşağıda). Üründe bu konuda hiçbir şey değiştirilmedi; telefonda şu an ÖLÇÜM paketi kurulu (`build/lag/diag-new.apk`), sonunda `build/lag/new-c060eca7.apk` geri kurulacak.
 Kanıt klasörü (git dışında, başka uygulamaların logları da içinde, paylaşma): `build/lag/ilk-olay-20261222-2056/`, kalıcı kopya `~/backups/lodos-lag-20261222/`
 
 ## İlk olay
@@ -42,6 +42,17 @@ Süreç birleştirmesi `7e91c26f`; ardından `2fa15fbb`, `27cb3628`, `c060eca7`.
 - Düzenleyicinin tek başına yavaş olması: klavye de tuşları geç gördü.
 
 Elenmeyenler: süreç birleştirmesi, phoc/GPU beklemesi, D-Bus (yalnız sonraki bir açılışta iyiydi, olay anında ölçülmedi), bellek baskısı (`LowMemDetector` kaydı 49.472'de, olaydan sonra), tawcroot. 42.49-48.80 arasında her ~1,25 s'de bir `busctl` çalışıyor; kimin çağırdığına bakılmadı.
+
+## Yakalanan mekanizma (ölçüm sürücüsü, ana test tur 1, 21:17:46-49)
+1. Düzenleyicinin (pid 19529) üç alt kuyruğu da aynı yerde durdu: seqno 307, verilen iş 313, işaret için gereken 310, extract < insert, `active 0`, hata yok. Yani iş bitmemiş, grup GPU'da değil; SYNC_WAIT'te askıda olmasıyla uyumlu (doğrudan okunamıyor).
+2. phoc tam bu işareti bekliyordu (iki tarafta da aynı ad: `mali-0-19529_1378-10204-kcpu102`). phoc'un kendi üç alt kuyruğunun işi bitmişti (656/656).
+3. Düzenleyiciden tek `CS_EVENT_SIGNAL`: işaret hemen geldi, phoc 3,01 s'de açıldı.
+0018 bunu neden önlemiyor: dürtme yalnız programın kendisi GPU'yu CPU'dan beklerken yapılıyor. Burada düzenleyici beklemiyor, phoc bekliyor; düzenleyicinin grubunu kimse dürtmüyor.
+Eksik kanıt: kontrol grubu (dürtülmeyen olaylar), daha çok örnek ve eski sürüm.
+
+## 20 açılışın sonucu (`c060eca7`, normal sürücü)
+Soğuk 4/10, sıcak 2/10 takılma. En uzun phoc beklemesi: soğuk-4 18,41 / soğuk-7 18,44 / soğuk-8 12,29 / sıcak-2 18,44 / sıcak-5 18,41 s (soğuk-2'de araç kaçırdı; harf 18,1 s bekledi). Hepsi yaklaşık 6,14 s'nin katı: yavaş iş değil, sabit bir zamanlayıcıyla düzelen kaçmış uyandırma. Hangi zamanlayıcı olduğu bilinmiyor.
+Soğuk 4 ve 7 ile sıcak 2 ve 5'te phoc aynı yerde bekliyordu. Telefondaki sürücü dosyasında 0018 var (sha256 542c46f5.., APK ile aynı).
 
 ## Nerede bekliyor (c060eca7, soğuk 2/4/7; adresler `nm` ile çözüldü)
 Seri sürüyor; ilk 8 soğuk açılışın 4'ünde takılma: soğuk-2 18,1 s, soğuk-4 16,4 s, soğuk-7 12,8 s, soğuk-8 12,3 s (klavye daha açılmamıştı; 15 dokunuşun hiçbiri harf olmadı, yani bu kez harfler KAYBOLDU).
