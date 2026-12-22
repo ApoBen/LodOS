@@ -27,6 +27,7 @@ class LodosApp : Application() {
         // T500: clipboard sync only while LodOS is in front (Android 10+ background clipboard limits)
         val rootfs = File(filesDir, "rootfs")
         getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener { ClipboardBridge.sync(this, rootfs) }
+        registerActivityLifecycleCallbacks(org.lodos.app.game.GameScreenHooks())
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(a: android.app.Activity) {
                 ClipboardBridge.sync(a, rootfs)

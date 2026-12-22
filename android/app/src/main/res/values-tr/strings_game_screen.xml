@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 LodOS contributors -->
+<resources>
+    <string name="game_settings_fps_limit">FPS sınırı</string>
+    <string name="game_settings_unlimited">Sınırsız (daha çok ısınır)</string>
+    <string name="game_settings_resolution">Çözünürlük (sonraki açılışta)</string>
+</resources>

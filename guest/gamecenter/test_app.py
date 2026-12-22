@@ -102,7 +102,7 @@ class SchemaHelperTests(unittest.TestCase):
     """Data formatting/validation helpers the CLI prints (summarize etc.)."""
 
     def test_summarize_profile_default(self) -> None:
-        self.assertEqual(summarize_profile(GameCenterProfile()), "1280x720 · FEXCore · DXVK 2.6.1-gplasync · MangoHud")
+        self.assertEqual(summarize_profile(GameCenterProfile()), "1280x720 · FEXCore · DXVK 2.6.1-gplasync · MangoHud · 60 FPS")
 
     def test_summarize_profile_with_overrides(self) -> None:
         prof = GameCenterProfile(

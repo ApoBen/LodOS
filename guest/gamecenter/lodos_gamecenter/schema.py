@@ -24,6 +24,7 @@ RESOLUTIONS: list[str] = [
     "1366x768",
     "1600x900",
     "1920x1080",
+    "2560x1440",
 ]
 
 FPS_CAPS: list[int] = [0, 30, 60, 120]
@@ -103,7 +104,7 @@ _CONTROLS_PROFILE_IDS = {pid for pid, _ in CONTROLS_PROFILES}
 class GameCenterProfile:
     resolution: str = "1280x720"
     mangohud: bool = True
-    fpsCap: int = 0
+    fpsCap: int = 60
     upscaleMode: str = "blit"
     graphicsDriver: str = "Wrapper-gamenative"
     dxvkVersion: str = "2.6.1-gplasync"  # as in GameLaunchConfig.kt

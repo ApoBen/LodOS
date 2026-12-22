@@ -26,6 +26,7 @@ import org.lodos.app.compat.CompatPresets
 import org.lodos.app.compat.Preset
 import org.lodos.app.game.GameProfile
 import org.lodos.app.game.GameProfileForm
+import org.lodos.app.game.GameScreenSettings
 import org.lodos.app.game.GameProfileStore
 
 /** Per-game (or global default) profile settings editor backed by [GameProfileStore]. */
@@ -39,7 +40,11 @@ class GameSettingsActivity : Activity() {
 
     private lateinit var formContainer: LinearLayout
     private lateinit var errorView: TextView
-    private lateinit var fpsInput: EditText
+    private lateinit var fpsSpinner: Spinner
+    private var fpsValues: List<Int> = GameScreenSettings.FPS_CAPS
+    private var resolutionSpinner: Spinner? = null
+    private var resolutionValues: List<String> = GameScreenSettings.RESOLUTIONS
+    private var savedResolution = ""
     private lateinit var upscaleSpinner: Spinner
     private lateinit var fgPresetSpinner: Spinner
     private lateinit var sharpnessInput: EditText
@@ -193,13 +198,27 @@ class GameSettingsActivity : Activity() {
         )
 
         // 1. FPS cap
-        fpsInput = addTextField(
+        val fps = form.fpsCap.toIntOrNull() ?: GameScreenSettings.DEFAULT_FPS_CAP
+        fpsValues = (GameScreenSettings.FPS_CAPS + fps).distinct() // keeps a number typed in an older version
+        fpsSpinner = addSpinnerField(
             parent = formContainer,
-            label = getString(R.string.game_settings_fps_cap),
-            value = form.fpsCap,
-            hint = getString(R.string.game_settings_fps_cap_hint),
-            inputType = InputType.TYPE_CLASS_NUMBER,
+            label = getString(R.string.game_settings_fps_limit),
+            labels = fpsValues.map { if (it == 0) getString(R.string.game_settings_unlimited) else "$it FPS" },
+            selectedIndex = fpsValues.indexOf(fps),
         )
+
+        // Resolution: tablets only, a phone screen shows no difference
+        savedResolution = form.resolution
+        if (resources.configuration.smallestScreenWidthDp >= 600) {
+            val chosen = form.resolution.ifBlank { GameScreenSettings.RESOLUTIONS.first() }
+            resolutionValues = (GameScreenSettings.RESOLUTIONS + chosen).distinct()
+            resolutionSpinner = addSpinnerField(
+                parent = formContainer,
+                label = getString(R.string.game_settings_resolution),
+                labels = resolutionValues.map { "${it.substringAfter('x')}p" },
+                selectedIndex = resolutionValues.indexOf(chosen),
+            )
+        }
 
         // 2. Upscale mode (FSR / Blit)
         val upscaleLabels = listOf(
@@ -379,7 +398,8 @@ class GameSettingsActivity : Activity() {
 
         val form = GameProfileForm(
             id = profileId,
-            fpsCap = fpsInput.text.toString(),
+            fpsCap = fpsValues[fpsSpinner.selectedItemPosition.coerceIn(0, fpsValues.lastIndex)].toString(),
+            resolution = resolutionSpinner?.let { resolutionValues[it.selectedItemPosition.coerceIn(0, resolutionValues.lastIndex)] } ?: savedResolution,
             fgPreset = selectedFg,
             upscaleMode = selectedUpscale,
             sharpness = sharpnessInput.text.toString(),

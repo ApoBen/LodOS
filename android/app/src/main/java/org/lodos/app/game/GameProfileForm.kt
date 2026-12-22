@@ -13,13 +13,14 @@ data class GameProfileForm(
     val compatPresetId: String = "",
     val thermalAuto: Boolean = false,
     val autoFps: Boolean = false,
+    val resolution: String = "",
 ) {
     fun toProfile(): Result<GameProfile> = runCatching {
         val cleanId = id.trim()
         require(cleanId.isNotEmpty()) { "Profile id is required" }
         val cap = fpsCap.trim().takeIf { it.isNotEmpty() }?.toIntOrNull()
         require(fpsCap.isBlank() || cap != null) { "FPS cap must be a whole number" }
-        require(cap == null || cap in 10..240) { "FPS cap must be between 10 and 240" }
+        require(cap == null || cap == 0 || cap in 10..240) { "FPS cap must be 0 (unlimited) or between 10 and 240" }
         val sharp = sharpness.trim().takeIf { it.isNotEmpty() }?.toFloatOrNull()
         require(sharpness.isBlank() || (sharp != null && sharp.isFinite())) { "Sharpness must be a number" }
         require(sharp == null || sharp in 0.0f..2.0f) { "Sharpness must be between 0.0 and 2.0" }
@@ -35,6 +36,7 @@ data class GameProfileForm(
             upscaleMode = upscaleMode,
             frameGen = frameGen,
             autoFps = autoFps,
+            resolution = resolution.ifBlank { null },
         )
     }
 
@@ -49,6 +51,7 @@ data class GameProfileForm(
             compatPresetId = p.compatPresetId.orEmpty(),
             thermalAuto = p.thermalAuto,
             autoFps = p.autoFps,
+            resolution = p.resolution.orEmpty(),
         )
     }
 }
