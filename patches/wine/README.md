@@ -19,7 +19,14 @@ On Android with execmod (no PIE/PPA), file-backed PROT_EXEC mmaps fail with EACC
 
 ## How
 
-In `map_file_into_view()`, detect EACCES when VPROT_EXEC is requested. If `LODOS_WINE_ANON_IMAGE=1` is set, use `anon_mmap_fixed()` with PROT_READ|PROT_WRITE|PROT_EXEC, copy section data from file, and return success. Without the env gate, Wine logs a warning but continues with the normal read() fallback.
+In `map_file_into_view()`, when `mmap()` of the file fails with EACCES and VPROT_EXEC is requested, use `anon_mmap_fixed()`
+and copy the section data in.
+
+**No record that it was ever built or run (checked 2026-12-22). Two known mistakes, do not use it as it is:**
+- The environment check is inverted: `!getenv( "LODOS_WINE_ANON_IMAGE" )`. Setting the variable switches the fallback OFF, and
+  the log message says the opposite.
+- It looks in the wrong place. Wine maps the file without PROT_EXEC, which Android allows. Android refuses the later
+  `mprotect()` to executable, and only for pages that were written.
 
 ## Test
 
