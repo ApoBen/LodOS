@@ -662,7 +662,10 @@ class GameActivity : ComponentActivity() {
                 windowsDir,
                 unlinkListener,
             )
+            // a game's own DXVK_ASYNC (0 = off) wins over the "async" in the version's name
+            val askedAsync = envVars.get("DXVK_ASYNC")
             DXVKHelper.setEnvVars(gnContext, dxvkKv, envVars)
+            if (askedAsync.isNotEmpty()) envVars.put("DXVK_ASYNC", askedAsync)
             if (config.dxvkVersion == "1.11.1-sarek") {
                 envVars.put("WRAPPER_NO_PATCH_OPCONSTCOMP", "1")
             }
