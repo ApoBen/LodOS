@@ -101,6 +101,11 @@ jobs:
           LODOS_KEY_PASSWORD: ${{ secrets.LODOS_KEY_PASSWORD }}
         run: ./gradlew assembleRelease
 
+      # Gradle leaves missing GPU drivers and wlroots out without an error. This job does not build them yet, so it
+      # stops here until it does; until then build the release locally (docs/RELEASE.md).
+      - name: Check that nothing is missing from the APK
+        run: bash scripts/check-release-apk.sh "$(ls android/app/build/outputs/apk/release/*.apk | head -n1)"
+
       - name: Verify signature, rename and checksum
         run: |
           apk="LodOS-$RELEASE_VER-arm64.apk"

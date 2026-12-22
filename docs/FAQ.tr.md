@@ -10,7 +10,7 @@ Aşağıdaki tüm yanıtlar LodOS kod tabanının mevcut durumuna ve bu depodaki
 
 ### LodOS için root erişimi gerekir mi?
 
-Hayır. LodOS, baştan sona **root gerektirmeden** standart Android cihazlarda çalışacak şekilde tasarlanmıştır. Debian 13 (`trixie`) Linux ortamı için `proot`, kendi yerleşik Wayland sunucusu (`native/lodos-wl`) ve yetki yükseltmesi istemeyen GPU aygıt düğümleri (PanVK-kbase için `/dev/mali0`, Turnip için `/dev/kgsl-3d0`) veya yedek olarak `vk-bridge` kullanır.
+Hayır. LodOS, baştan sona **root gerektirmeden** standart Android cihazlarda çalışacak şekilde tasarlanmıştır. Debian 13 (`trixie`) masaüstü `tawcroot` ile, paket kurulumları `proot` ile çalışır; görüntüyü kendi yerleşik Wayland sunucusu (`native/lodos-wl`) verir. GPU erişimi yetki yükseltmesi istemeyen aygıt düğümleriyle (PanVK-kbase için `/dev/mali0`, Turnip için `/dev/kgsl-3d0`) veya yedek olarak `vk-bridge` ile sağlanır.
 
 ### Termux, Termux:X11 veya VNC uygulaması kurmam gerekir mi?
 
@@ -22,7 +22,7 @@ Henüz değil. LodOS şu anda **ön-alfa (pre-alpha)** aşamasındadır ve son k
 
 ### LodOS hangi Linux dağıtımını ve masaüstü ortamını kullanıyor?
 
-LodOS, `proot` içinde `arm64` mimarili **Debian 13 (`trixie`)** çalıştırır.
+LodOS, `arm64` mimarili **Debian 13 (`trixie`)** sistemini rootsuz olarak `tawcroot` ile çalıştırır (Ayarlar'dan `proot` yedeği seçilebilir).
 - **Telefonlarda** (`smallestWidthDp < 600`) varsayılan masaüstü, `phoc` üzerinde çalışan dokunmatik odaklı GNOME tabanlı **Phosh** arayüzüdür.
 - **Tabletlerde** (`smallestWidthDp >= 600`) `android/app/src/main/java/org/lodos/app/device/DeviceClass.kt` varsayılan olarak `gnome` profilini seçer; kullanıcılar `mobile` ve `gnome` arasında elle seçim yapabilir.
 - Yalnızca komut satırı kullananlar için grafik masaüstünü açmadan doğrudan kabuk başlatan ayrı bir **Linux Terminal** ikonu (`TerminalActivity`) de bulunur.
@@ -87,7 +87,7 @@ Android'in üretici Vulkan sürücüleri **Bionic** (Android C kütüphanesi) i�
 
 ### Sıfır kopyalı (zero-copy) GPU görüntü aktarımı çalışıyor mu?
 
-Kısmen. Temel yapı taşları gerçek donanımda doğrulandı (`AHardwareBuffer` dışa/içe aktarımı ve GLES doku çizimi hem POCO X7 Pro hem de Galaxy Tab S9 Ultra üzerinde geçti: `docs/research/ahb-dmabuf.md`, `docs/research/zero-copy-display.md`) ve misafir WSI dışa aktarım tasarımı `docs/design/wsi-ahb-export.md` belgesinde tamamlandı. Bu bağlantının uygulamaya entegrasyonu tamamlanana kadar masaüstü sunumu ek CPU kopyalaması yapan paylaşımlı bellek (`wl_shm`) yolundan ilerler.
+POCO X7 Pro'da evet: kompozitör doğrudan Android donanım tamponlarına (`AHardwareBuffer`) çizer ve `lodos-wl` bunları kopyalamadan gösterir. Yamalı wlroots yoksa veya ayar kapalıysa ek CPU kopyası yapan paylaşımlı belleğe (`wl_shm`) düşer. Başka cihazlarda doğrulanmadı.
 
 ### Wayland uygulamalarının yanında X11 Linux uygulamaları da çalışır mı?
 
@@ -95,9 +95,10 @@ Evet, **Xwayland** aracılığıyla. İç içe `phoc` üzerinde `xwayland=true` 
 
 ### LodOS içinde `systemd`, Docker, Flatpak veya `binfmt_misc` çalışır mı?
 
-Hayır; Android'in root gerektirmeyen korumalı alanı nedeniyle (`proot` gerçek Linux ad alanları veya çekirdek ayrıcalıkları olmadan çalışır):
-- **`systemd`:** Cgroup ve ad alanı yetkileri olmadan gerçek PID 1 olarak çalışamaz. LodOS bunun yerine standart `.service` birim dosyalarını okuyarak `dbus`, `elogind`, `phoc` ve `phosh` servislerini temiz biçimde başlatan hafif **`lodos-init`** (`native/lodos-init`) aracını kullanır.
-- **Docker / Podman / Flatpak:** Rootsuz Android uygulamalarına kapalı olan çekirdek ad alanları, overlayfs veya bubblewrap ayrıcalıkları gerektirir. Bunun yerine standart Debian `apt` paketleri kullanılır.
+Kısmen. Android'in korumalı alanı uygulamalara gerçek Linux ad alanları veya çekirdek ayrıcalıkları vermez, bu yüzden:
+- **`systemd`:** Gerçek PID 1 olarak çalışamaz. LodOS bunun yerine standart `.service` dosyalarını okuyup `dbus`, `phoc` ve `phosh` servislerini başlatan hafif **`lodos-init`** (`native/lodos-init`) aracını kullanır.
+- **Flatpak:** Uygulamalar, LodOS'un bubblewrap yerine koyduğu parça ile kurulur ve açılır; ancak **sandbox içinde değildir**: bir Flatpak uygulaması Linux tarafının okuyabildiği her şeyi okuyabilir. Her uygulama çalışmaz.
+- **Docker / Podman:** Çalışmaz; çekirdek ad alanları ve overlayfs gerektirir.
 - **`binfmt_misc`:** Rootsuz kullanılamaz; bu nedenle üst düzey x86_64 komutları açıkça `box64 <ikili>` şeklinde çağrılmalıdır (alt x86_64 `execve` çağrıları Box64 tarafından otomatik yakalanır; bkz. `docs/research/S4-box64.md`).
 
 ---
@@ -106,7 +107,7 @@ Hayır; Android'in root gerektirmeyen korumalı alanı nedeniyle (`proot` gerçe
 
 ### Linux masaüstünde ses çalışıyor mu?
 
-Ses hattı uygulanmış ve PC üzerinde doğrulanmıştır (`docs/research/S5-audio.md`): misafir PulseAudio (`module-pipe-sink`, 48 kHz stereo S16LE), `lodos-audio-relay` üzerinden Android tarafındaki `native/lodos-audio` servisine akış gönderir ve ses Android **AAudio** (`LowLatency` kipi) ile çalınır. Telefonda uçtan uca çalma ve kulaklık / Bluetooth geçiş iyileştirmeleri henüz doğrulama aşamasındadır; mikrofon girişi (`RECORD_AUDIO` + `module-pipe-source`) sonraki sürümlere planlanmıştır.
+Evet, ama yeni. Misafir PulseAudio sesi `lodos-audio-relay` üzerinden Android tarafına gönderir, orada **AAudio** ile çalınır. Hattın tamamı PC'de doğrulandı (`scripts/pc-session-services-test.sh`); masaüstü oturumuyla birlikte başlayan sürümün telefonda denenmesi gerekiyor. Mikrofon, siz Ayarlar'dan açana kadar kapalıdır.
 
 ### Dokunmatik giriş, ekran klavyesi ve Türkçe klavye düzeni nasıl çalışıyor?
 
@@ -127,19 +128,22 @@ Evet. `android/app/src/main/AndroidManifest.xml` ayrı bir **Linux Terminal** ba
 
 ### Verilerim ne kadar güvende? LodOS hangi izinleri istiyor?
 
-- **Yerel ve çevrimdışı tasarım:** Linux rootfs veriniz Android'in özel uygulama depolamasında tutulur (`android/app/src/main/AndroidManifest.xml` içinde `android:allowBackup="false"`). LodOS hiçbir analiz, telemetri veya hesap girişi içermez.
+- **Verileriniz nerede:** Linux sisteminiz Android'in özel uygulama depolamasında tutulur (`android:allowBackup="false"`). LodOS'ta analiz veya telemetri yoktur, LodOS hesabı da yoktur.
+- **Steam girişi isteğe bağlıdır:** kullanırsanız giriş bilgileriniz Steam'e gider, oturum anahtarı uygulamanın özel depolamasında tutulur.
+- **Sizi korumayan şeyler:** Linux içinde `sudo` şifre istemez ve Flatpak uygulamaları sandbox içinde değildir. Tek gerçek sınır Android'in uygulama yalıtımıdır: çalıştırdığınız her Linux programı LodOS içindeki her şeyi (Steam anahtarı dahil) ve izin verdiyseniz telefon depolamanızı okuyup değiştirebilir. Yalnızca güvendiğiniz yazılımları kurun.
 - **`android/app/src/main/AndroidManifest.xml` içinde tanımlı izinler:**
   - `INTERNET` — SHA-256 ile doğrulanan Debian rootfs arşivini indirmek ve Linux uygulamalarının internete çıkmasını sağlamak için.
-  - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `POST_NOTIFICATIONS` — başka Android uygulamalarına geçtiğinizde Linux oturumunu ayakta tutmak için.
+  - `RECORD_AUDIO` — **isteğe bağlı**, yalnızca Ayarlar'dan mikrofonu açtığınızda sorulur.
+  - `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` — başka Android uygulamalarına geçtiğinizde Linux oturumunu ve oyun indirmelerini ayakta tutmak için.
   - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — Android'in oturumu kapatmasını önlemek için isteğe bağlı pil istisnası.
   - `MANAGE_EXTERNAL_STORAGE` (API 29'da `READ_EXTERNAL_STORAGE` ve `WRITE_EXTERNAL_STORAGE`) — **isteğe bağlı**, yalnızca misafirde `/sdcard` erişimini açarsanız kullanılır.
 - **Hata raporu anonimleştirme:** Uygulamadan hata raporu zip'i dışa aktardığınızda `android/app/src/main/java/org/lodos/app/bugreport/Redactor.kt` e-posta adreslerini, `/sdcard` yollarını, cihaz seri numaralarını ve yerel olmayan IPv4 adreslerini otomatik olarak maskeler.
 
-### LodOS hangi lisansı kullanıyor ve PanVK neden henüz varsayılan APK'ya gömülmüyor?
+### LodOS hangi lisansı kullanıyor ve APK'da hangi GPU sürücüleri var?
 
 LodOS, **`GPL-3.0-or-later`** (`LICENSE`) lisanslı özgür ve açık kaynaklı bir yazılımdır; paketlenen tüm üçüncü taraf bileşenlerin GPL-3.0 ile uyumlu olması zorunludur (`THIRD_PARTY.md`, `tools/license-audit.py` ile denetlenir).
 
-PanVK-kbase derlemeleri şimdilik Gradle aşamasında **isteğe bağlı** (`android/app/build.gradle.kts` içinde `-Plodos.panvkDir=...`) tutulmaktadır; bunun nedeni JimVulkan `mali-panvk` çatalındaki kbase çekirdek arka uç dosyasının üstbilgisindeki telif adı uyuşmazlığı (`XclipseTools` ile `LICENSE` içindeki `JimVulkan`) ve gözlemlenen ABI kökeni için herkese açık sürüm APK'sında dağıtmadan önce yazar onayının beklenmesidir (`docs/research/kbase-license.md`).
+APK'dan önce derlenmişlerse Turnip (Adreno) ve PanVK-kbase (Mali) APK'ya girer (`docs/BUILDING.md`); onlarsız derleme de çalışır ama Mali GPU hızlandırması olmaz. Paketlenen PanVK, `panvk-kbase` yamalarından gelir (`patches/panvk-kbase/README.md`). Ayrı JimVulkan ağacı **dağıtılmaz**, çünkü bir dosyasının telif sahibi belirsizdir (`docs/research/kbase-license.md`).
 
 ---
 

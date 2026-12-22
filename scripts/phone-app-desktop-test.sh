@@ -25,7 +25,7 @@ bash scripts/phone-app-rootfs.sh
 
 # The base Debian rootfs does not include a desktop. Install the packages used
 # by the existing T043 phosh session, from the app uid through proot.
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -n "$PKG/.ProbeActivity" -e probe desktop-packages >/dev/null
 packages_ready=0
 for _ in $(seq 1 900); do
@@ -45,7 +45,7 @@ done
 # background-activity launch policy blocks the service's host launch from adb,
 # so this debug-only harness extra lets adb foreground the matching activity.
 "${ADB[@]}" shell am force-stop "$PKG" || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
   -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true
 # Let the service finish EnsureRunDir (including stale socket cleanup) first.

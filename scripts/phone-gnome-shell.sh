@@ -17,7 +17,7 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk >&2 || { echo "
 
 # 1. GNOME Shell packages inside the guest (debug probe, apt can take minutes)
 if [ -z "$(g 'test -x files/rootfs/usr/bin/gnome-shell && echo y')" ]; then
-  adb logcat -c
+  bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" adb
   adb shell am start -W -n $PKG/.ProbeActivity -e probe gnome-shell-pkgs >&2
   done_=0
   for _ in $(seq 55); do
@@ -32,7 +32,7 @@ fi
 # 2. select the gnome-shell session mode (default stays phosh) and restart the app
 g 'echo gnome-shell > files/session-mode'
 adb shell am force-stop $PKG
-adb logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" adb
 adb logcat -b crash -c
 g 'rm -f files/rootfs/tmp/lodos-gnome-shell.log'
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1

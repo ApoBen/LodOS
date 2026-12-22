@@ -1,20 +1,18 @@
 # patches/panvk-kbase — PanVK glibc aarch64 (kbase) build, T177/T181
 
-Status: **glibc aarch64 PanVK with the kbase (/dev/mali0) backend builds — LOCAL-ONLY until license cleared.** `scripts/build-panvk-kbase-glibc.sh` (default `LODOS_KBASE_SRC=zenithblue`) produces `build/panvk-kbase-glibc/libvulkan_panfrost.so` (ARM aarch64 ELF, exports `vk_icdGetInstanceProcAddr`, kbase device path `/dev/mali%d` compiled in) and `panfrost_icd.aarch64.json`. Not run on a device yet (T171).
+Status: **glibc aarch64 PanVK with the kbase (/dev/mali0) backend builds and is bundled in the APK.** `scripts/build-panvk-kbase-glibc.sh` (default `LODOS_KBASE_SRC=zenithblue`) produces `build/panvk-kbase-glibc/libvulkan_panfrost.so` (ARM aarch64 ELF, exports `vk_icdGetInstanceProcAddr`, kbase device path `/dev/mali%d` compiled in) and `panfrost_icd.aarch64.json`. Runs the desktop on the POCO X7 Pro.
 
-## LOCAL-ONLY until license cleared
+## Licence (cleared 2026-11-28, review66)
 
-The kbase backend source is **not LodOS code and has no LICENSE file upstream**. Per coordinator decision (review69, ai.md D31, OPEN review66):
+It was local-only at first because upstream has no single LICENSE file. Its `NOTICE.md` and `LICENSES/` are explicit: patches keep Mesa's licence, `kbase_kmod.{c,h}` are MIT (Copyright 2026 Collabora, Ltd.), the Arm kbase UAPI headers are GPL-2.0 WITH Linux-syscall-note. The APK carries `LICENSES/panvk-kbase-NOTICE.md`.
 
-- The kbase series is taken at build time from `zenithblue-oss/panvk-kbase-android` into `third_party/src/panvk-kbase-android/` (gitignored). It is applied onto a git worktree staged at `build/panvk-kbase-src/src/` from the pinned Mesa clone in `third_party/src/panvk-kbase/` (both gitignored).
-- Nothing from that series is copied into `patches/`, `src/` or any tracked path. `orch/accept/T181.sh` checks that no `KBASE_IOCTL_` code is tracked.
-- Built artifacts (`build/panvk-kbase-glibc/`) are for private device testing only. Do not put them in the APK or distribute them until the license question is answered.
-- Upstream's own `LICENSES/README.md` says the tree is not uniformly MIT and that the kbase UAPI headers are GPL-2.0 WITH Linux-syscall-note.
+- The kbase series is taken at build time from `zenithblue-oss/panvk-kbase-android` into `third_party/src/panvk-kbase-android/` (gitignored) and applied onto a git worktree at `build/panvk-kbase-src/src/`.
+- Nothing from that series is copied into a tracked path. `orch/accept/T181.sh` checks that no `KBASE_IOCTL_` code is tracked.
 
 ## Upstream sources (pinned)
 
 - Mesa: https://gitlab.freedesktop.org/mesa/mesa.git, commit `5a07217f034b3e50d8c7c7794f97a2df1742613b` (26.3.0-devel). License: Mesa upstream (MIT/X11 + Khronos).
-- Kbase series: https://github.com/zenithblue-oss/panvk-kbase-android, commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce`. Its `sources.lock` pins the same Mesa commit (the script checks this). License: **unknown / not uniform, see LOCAL-ONLY above.**
+- Kbase series: https://github.com/zenithblue-oss/panvk-kbase-android, commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce`. Its `sources.lock` pins the same Mesa commit (the script checks this). License: MIT, headers GPL-2.0 WITH Linux-syscall-note, see above.
 - Clones: `third_party/src/panvk-kbase/`, `third_party/src/panvk-kbase-android/` (both gitignored).
 
 Series applied by the script (order = `scripts/apply-patches.sh` for a CSF target), on top of the pinned Mesa commit:
@@ -45,7 +43,7 @@ The script applies `patches/panvk-kbase/*.patch` after the series (sorted order,
 
 ### `0004-kbase-faultlog.patch`
 
-- **Upstream**: `https://github.com/zenithblue-oss/panvk-kbase-android`, pinned commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (kbase backend; license status remains unknown, LOCAL-ONLY).
+- **Upstream**: `https://github.com/zenithblue-oss/panvk-kbase-android`, pinned commit `cf70e02b918e1864cbcd746a7fefa57b96c673ce` (kbase backend; licence above).
 - **What**: when `PANVK_KBASE_FAULTLOG` is nonempty, log BO alloc/import/mmap/free records to stderr. On fatal CSF group and queue errors, log the exception, sideband, unavailable VA/info as zero, and raw payload bytes.
 - **Why**: capture userspace BO address ownership and CSF fatal details on rootless devices where dmesg is unavailable. Reproduce by setting `PANVK_KBASE_FAULTLOG=1` while running the workload that raises the CSF fatal.
 - **Test**: `bash scripts/build-panvk-kbase-glibc.sh` (cross-build); `python3 scripts/check-patch-docs.py` (patch documentation check).
@@ -89,7 +87,7 @@ glibc aarch64 PanVK with the kbase backend for Mali-G720 (D30, D31).
 
 ## Test
 
-Cross build compiles (986/986 targets) and `/dev/mali%d` is present in the `.so` (verified 2026-11-28). Not run on a device yet (T171).
+Cross build compiles (986/986 targets) and `/dev/mali%d` is present in the `.so` (verified 2026-11-28). Runs the desktop on the POCO X7 Pro.
 
 ## Upstreamable
 

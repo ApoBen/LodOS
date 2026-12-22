@@ -125,7 +125,7 @@ sleep 1
 "${ADB[@]}" shell am force-stop "$PKG"
 
 # 2. Cold-launch MainActivity cleanly and confirm it stays on the menu (never DisplayActivity).
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -n "$PKG/.MainActivity" >/dev/null
 sleep 2
 

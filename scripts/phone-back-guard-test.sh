@@ -78,7 +78,7 @@ hades_all_stopped() {
 "${ADB[@]}" shell am start -W -n "$PKG/.MainActivity" --es add_exe "$HADES_EXE" --es add_name "Hades" >/dev/null
 sleep 1
 "${ADB[@]}" shell am force-stop "$PKG"
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -n "$PKG/.MainActivity" >/dev/null
 sleep 2
 read -r X Y <<<"$(text_center "$(dump_ui ui_menu.xml)" 'Oyun Modu' || text_center "$TMPDIR/ui_menu.xml" 'Game Mode')" || { echo 'Oyun Modu not found' >&2; exit 1; }

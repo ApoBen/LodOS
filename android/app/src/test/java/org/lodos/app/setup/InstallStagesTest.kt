@@ -21,13 +21,18 @@ class InstallStagesTest {
     @Test
     fun parsesAptStatusFdLine() {
         val s = InstallStages.parseAptStatus("pmstatus:phosh:42.8571:Unpacking phosh (arm64)")
-        assertEquals(AptStatus("phosh", 42, "Unpacking phosh (arm64)"), s)
+        assertEquals(AptStatus("phosh", 71, "Unpacking phosh (arm64)"), s)
         assertEquals(100, InstallStages.parseAptStatus("pmstatus:x:150:done")!!.percent)
     }
 
     @Test
-    fun ignoresNonPmstatusLines() {
-        assertNull(InstallStages.parseAptStatus("dlstatus:1:10.0:Retrieving file"))
+    fun downloadIsTheFirstHalfAndArchitectureIsPartOfThePackage() {
+        assertEquals(AptStatus("1", 5, "Retrieving file 2 of 9"), InstallStages.parseAptStatus("dlstatus:1:10.0:Retrieving file 2 of 9"))
+        assertEquals(AptStatus("libc6:arm64", 50, "Installing"), InstallStages.parseAptStatus("pmstatus:libc6:arm64:0.0:Installing"))
+    }
+
+    @Test
+    fun ignoresOtherLines() {
         assertNull(InstallStages.parseAptStatus("Setting up phosh ..."))
         assertNull(InstallStages.parseAptStatus("pmstatus:phosh:abc:bad"))
         assertNull(InstallStages.parseAptStatus("pmstatus:phosh"))

@@ -46,7 +46,7 @@ done
 
 # Start the default desktop session (MainActivity -> GuestSessionService + DisplayActivity equivalent).
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
   -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true >/dev/null
 sleep 1

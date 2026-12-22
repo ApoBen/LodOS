@@ -25,7 +25,7 @@ RUN() { adb shell "run-as $PKG sh -c '$1'" | tr -d '\r'; return "${PIPESTATUS[0]
 # Guest rootfs + desktop packages/apps via the debug probe activity (idempotent: skipped when present)
 bash scripts/phone-app-rootfs.sh >"$WORK/rootfs.log" 2>&1 || { tail -20 "$WORK/rootfs.log"; echo "ROOTFS_FAILED"; exit 1; }
 probe() { # mode done-marker timeout-s
-  adb logcat -c; adb shell am start -W -n $PKG/.ProbeActivity -e probe "$1" >/dev/null
+  bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" adb; adb shell am start -W -n $PKG/.ProbeActivity -e probe "$1" >/dev/null
   for _ in $(seq 1 $(( $3 / 2 ))); do
     out=$(adb logcat -d -s LODOS_PROBE)
     grep -q "$2" <<<"$out" && return 0
@@ -41,7 +41,7 @@ RUN 'test -x files/rootfs/usr/bin/nautilus && test -x files/rootfs/usr/bin/gnome
 adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow >/dev/null 2>&1 || true
 
 # Fresh session from the launcher; poll for phosh instead of a fixed sleep
-adb shell am force-stop $PKG; adb logcat -c
+adb shell am force-stop $PKG; bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" adb
 # scroll fixture: 40 empty files in guest home so the Home list overflows (removed at the end)
 RUN "mkdir -p files/rootfs/root; i=0; while [ \$i -lt $SCROLL_FILES ]; do : > files/rootfs/root/t254-scroll-\$i; i=\$((i+1)); done"
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null

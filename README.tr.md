@@ -21,7 +21,7 @@
   <img src="docs/readme/hero.png" alt="Mali telefonda LodOS: sanal gamepad ile bir Windows oyunu, Krita ve Game Center">
 </p>
 
-> **İndir:** [LodOS 0.1.0-pre-alpha APK](https://github.com/ApoBen/LodOS/releases/latest/download/LodOS.apk) · [Sürüm notları](docs/release-notes/0.1.0-pre-alpha.md)
+> **Henüz indirilemiyor:** ilk APK (0.1.0-pre-alpha) yayımlanmadı. İsterseniz [kendiniz derleyebilirsiniz](docs/BUILDING.md). · [Taslak sürüm notları](docs/release-notes/0.1.0-pre-alpha.md)
 >
 > **Pre-alpha uyarısı:** çökmeler ve pürüzler olabilir; Flatpak uygulamaları sandbox içinde değildir; VAC/anti-cheat oyunları desteklenmez. Önce verilerinizi yedekleyin.
 
@@ -35,14 +35,14 @@ LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb
 
 | | Özellik | Durum |
 |---|---|---|
-| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Debian 13 | Rootsuz çalışıyor; hızlı tawcroot arka ucu varsayılan, uygulamalar 1 saniyenin altında açılıyor |
-| <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | `lodos-wl` Wayland sunucusu | Android'de GPU'dan kopyasız sunum (AHardwareBuffer), testimizde ~110 FPS |
+| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Debian 13 | Rootsuz çalışıyor; hızlı tawcroot arka ucu varsayılan; dosya yöneticisi POCO X7 Pro'da yaklaşık 1,2 saniyede açılıyor |
+| <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | `lodos-wl` Wayland sunucusu | Android'de GPU'dan kopyasız sunum (AHardwareBuffer), kompozitör testimizde ~110 FPS; GTK uygulamalarının içinde kaydırma daha yavaş: 46-52 FPS |
 | <img src="https://cdn.simpleicons.org/gnome/4A86CF" width="18"> | Phosh | Telefonda masaüstü çalışıyor; çökerse kendini yeniden başlatıyor |
 | <img src="https://cdn.simpleicons.org/vulkan/AC162C" width="18"> | Mali GPU: Mesa PanVK doğrudan `/dev/mali0` üzerinde (Mali-G720), üstünde Zink | GPU hızlandırmalı masaüstü; masaüstü GPU'da uygulamalardan öncelikli, ağır yükte Android arayüzü akıcı kalıyor |
 | <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Adreno tabletlerde Turnip | Hedefleniyor |
 | <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Box64 / FEX ile x86_64 Linux uygulamaları | Geliştiriliyor |
 | <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Wine + FEX + DXVK ile Windows oyunları | Telefonda çalışıyor; LodOS Game Center'dan sanal gamepad ile açılıyor |
-| <img src="https://cdn.simpleicons.org/steam/171a21" width="18"> | Steam | Tamamlandı: kendi hesabınla giriş, sahip olduğun oyunları indir, Game Center'dan oyna ve in-game Steam arayüzü |
+| <img src="https://cdn.simpleicons.org/steam/171a21" width="18"> | Steam | Kendi hesabınla giriş, sahip olduğun oyunları indirme, Game Center'dan oynama ve oyun içi Steam arayüzü var. Birçok oyun henüz çalışmıyor, bkz. [compat.md](docs/compat.md) |
 | <img src="https://cdn.simpleicons.org/globe/171a21" width="18"> | Web sitesi | Tamamlandı: yeni sayfa, Vanilla OS stili bölümler, genel gereksinimler, Steam özeti, TR/EN ikili dil içerik | 
 | <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Linux uygulamaları | Debian arm64 paketleri `sudo apt` ile kuruluyor (şifresiz; asıl sınır Android'in uygulama yalıtımı) |
 | <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | `lodos-fg` (FSR 1 ve kare üretimi) | Erken aşamada |
@@ -54,7 +54,7 @@ Ayrıntılı teknik mimari belgesi: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 ```
 Android uygulaması (Kotlin)
  ├─ DisplayActivity ── lodos-wl (Rust Wayland sunucusu) ── ekran / dokunmatik
- ├─ GuestSessionService ── proot ── Debian 13
+ ├─ GuestSessionService ── tawcroot ── Debian 13
  │                                    ├─ lodos-init (PID 1) ── dbus, elogind
  │                                    ├─ phoc (wlroots) ── phosh, uygulamalar
  │                                    └─ libvulkan_lodos.so (Vulkan ICD)

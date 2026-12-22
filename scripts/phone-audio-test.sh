@@ -24,7 +24,7 @@ android/gradlew -p android -Pkotlin.compiler.execution.strategy=in-process :app:
 
 # The debug-only launcher intent starts the service, AAudio bridge, and test guest.
 "${A[@]}" shell am force-stop "$PKG"
-"${A[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${A[@]}"
 "${A[@]}" shell am start -n "$PKG/.MainActivity" --ez debug_start_guest_session true
 APP_UID=$("${A[@]}" shell dumpsys package "$PKG" | sed -n 's/.*appId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
 TRACK_FOUND=0

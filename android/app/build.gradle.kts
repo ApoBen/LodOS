@@ -406,6 +406,19 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.con
     dependsOn(stageSystemdUserShim)
 }
 
+// Licence texts and source notices travel with the binaries they cover (LGPL-3.0: gbe_fork DLLs).
+val licenseAssetsOut = layout.buildDirectory.dir("generated/lodosLicenses")
+val stageLicenseAssets by tasks.registering(Sync::class) {
+    val root = rootProject.projectDir.parentFile
+    into(licenseAssetsOut)
+    from(root.resolve("LICENSES")) { into("licenses") }
+    from(root) { include("LICENSE", "THIRD_PARTY.md"); into("licenses") }
+}
+android.sourceSets.getByName("main").assets.srcDir(licenseAssetsOut)
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(stageLicenseAssets)
+}
+
 // T447: bundle guest/gamecenter into APK assets so GuestSessionService installs it into rootfs.
 val gameCenterSrc = rootProject.projectDir.parentFile.resolve("guest/gamecenter")
 val gameCenterAssetsOut = layout.buildDirectory.dir("generated/lodosGameCenter")

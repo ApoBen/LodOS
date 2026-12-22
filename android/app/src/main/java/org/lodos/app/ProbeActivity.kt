@@ -14,107 +14,8 @@ import org.lodos.app.device.AndroidDeviceFacts
 import org.lodos.app.device.DeviceClass
 import org.lodos.app.guest.GuestLaunch
 import org.lodos.app.guest.GuestPaths
-import org.lodos.app.guest.GuestUserSetup
-import org.lodos.app.guest.SystemctlShim
 import org.lodos.app.session.CompositorIni
-
-internal const val FC_CACHE_STAMP = "/var/lib/lodos/fc-cache.stamp"
-internal const val DESKTOP_APPS_STAMP = "/var/lib/lodos/desktop-apps.stamp"
-internal const val DESKTOP_APPS_STAMP_VERSION = "9"
-
-internal val DESKTOP_APPS_PACKAGES = listOf(
-    "nautilus",
-    "mousepad",  // T456: replaces gnome-text-editor
-    "micro",     // T456: default terminal editor (nano stays as fallback)
-    "gnome-console",
-    "gnome-control-center",
-    "fastfetch",
-    "squeekboard",
-    "adwaita-icon-theme",
-    "hicolor-icon-theme",  // T659: hicolor index.theme + fallback icons (Phosh grid grey icons)
-    "librsvg2-common",     // T659: gdk-pixbuf SVG loader for symbolic icons
-    "gsettings-desktop-schemas",
-    "locales",
-    "tzdata",
-    "python3-gi",
-    "gir1.2-gtk-4.0",
-    "gir1.2-adw-1",
-    "x11-utils",  // T454: xwininfo for the app smoke test (X11 apps such as Krita run via XWayland)
-)
-
-internal val FONT_CACHE_WARM_SCRIPT = """
-    if command -v fc-cache >/dev/null 2>&1; then
-      if [ ! -f "$FC_CACHE_STAMP" ] || { [ -d /usr/share/fonts ] && { [ /usr/share/fonts -nt "$FC_CACHE_STAMP" ] || [ -n "${'$'}(find /usr/share/fonts -newer "$FC_CACHE_STAMP" -print -quit 2>/dev/null)" ]; }; }; then
-        mkdir -p /var/lib/lodos
-        if fc-cache -f; then touch "$FC_CACHE_STAMP"; fi
-      fi
-    fi
-""".trimIndent()
-
-internal val DESKTOP_APPS_SCRIPT = """
-    set -e
-    export DEBIAN_FRONTEND=noninteractive
-    missing=""
-    for p in ${DESKTOP_APPS_PACKAGES.joinToString(" ")}; do
-      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
-    done
-    stamp_ver=""
-    if [ -f "$DESKTOP_APPS_STAMP" ]; then
-      stamp_ver="${'$'}(cat "$DESKTOP_APPS_STAMP" 2>/dev/null || true)"
-    fi
-    if [ "${'$'}stamp_ver" != "$DESKTOP_APPS_STAMP_VERSION" ] || [ -n "${'$'}missing" ]; then
-      apt-get update -q
-      apt-get install -y -q --no-install-recommends \
-        ${DESKTOP_APPS_PACKAGES.joinToString(" ")} \
-        systemd- systemd-sysv- dbus-user-session- libpam-systemd-
-      # Disable unsupported Tracker3 and LocalSearch3 D-Bus activation.
-      for f in /usr/share/dbus-1/services/org.freedesktop.Tracker3*.service /usr/share/dbus-1/services/org.freedesktop.LocalSearch3*.service; do
-        if [ -f "${'$'}f" ]; then mv "${'$'}f" "${'$'}f.disabled"; fi
-      done
-      grep -q '^tr_TR.UTF-8' /etc/locale.gen 2>/dev/null || echo 'tr_TR.UTF-8 UTF-8' >> /etc/locale.gen
-      locale-gen tr_TR.UTF-8 || true
-      glib-compile-schemas /usr/share/glib-2.0/schemas || true
-      apt-get clean
-      mkdir -p /var/lib/lodos
-      printf '%s\n' "$DESKTOP_APPS_STAMP_VERSION" > "$DESKTOP_APPS_STAMP"
-    fi
-""".trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT
-
-internal fun desktopPackagesScript(): String = """
-    set -e
-    mkdir -p /etc/apt/apt.conf.d
-    printf '%s\n' 'APT::Sandbox::User "root";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
-    export DEBIAN_FRONTEND=noninteractive
-    missing=""
-    for p in phoc phosh dbus elogind sysvinit-core libpam-elogind dbus-x11 wl-clipboard \
-             libglib2.0-bin gnome-settings-daemon-common hicolor-icon-theme shared-mime-info xkb-data \
-             ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")}; do
-      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' || missing="${'$'}{missing:-} ${'$'}p"
-    done
-    for p in systemd systemd-sysv dbus-user-session libpam-systemd; do
-      dpkg -s "${'$'}p" 2>/dev/null | grep -q '^Status: install ok installed' && missing="${'$'}{missing:-} swap"
-    done
-    if [ -n "${'$'}missing" ]; then
-      apt-get update -q
-      apt-get install -y -q --allow-remove-essential --no-install-recommends \
-        phoc phosh dbus elogind sysvinit-core libpam-elogind dbus-x11 wl-clipboard \
-        libglib2.0-bin gnome-settings-daemon-common librsvg2-common hicolor-icon-theme shared-mime-info \
-        ${SystemctlShim.REQUIRED_PACKAGES.joinToString(" ")} \
-        systemd- systemd-sysv- dbus-user-session- libpam-systemd-
-      apt-get clean
-    fi
-""".trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT + "\n" + GuestUserSetup.ENSURE_USER_SHELL_SCRIPT
-
-internal fun gnomeShellPackagesScript(): String = """
-    set -e
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update -q
-    apt-get install -y -q --no-install-recommends \
-      gnome-shell xwayland xwayland-run dbus-system-bus-common gnome-session-bin mutter-common-bin \
-      adwaita-icon-theme librsvg2-common hicolor-icon-theme shared-mime-info gsettings-desktop-schemas fonts-cantarell \
-      systemd- systemd-sysv- dbus-user-session- libpam-systemd-
-    apt-get clean
-""".trimIndent() + "\n" + FONT_CACHE_WARM_SCRIPT
+import org.lodos.app.session.DesktopProvisioner
 
 /**
  * T017/T020: app-uid probes (R8/R10/R13).
@@ -257,24 +158,7 @@ class ProbeActivity : Activity() {
             if (!ensureRootfs(nlib, prootTmp, rootfs, tarballArg)) return
 
             // 3. Guest setup (apt/dpkg/dns/groups/policy-rc.d, same as scripts/guest-setup.sh)
-            val setupCmd = """
-                set -e
-                mkdir -p /etc/apt/apt.conf.d /etc/dpkg/dpkg.cfg.d
-                printf '%s\n' 'APT::Sandbox::User "root";' 'Acquire::Retries "3";' 'APT::Install-Recommends "false";' > /etc/apt/apt.conf.d/01lodos
-                printf '%s\n' 'force-unsafe-io' > /etc/dpkg/dpkg.cfg.d/01lodos
-                for g in aid_inet:3003 aid_net_raw:3004 aid_net_admin:3005 aid_net_bw_stats:3006 aid_net_bw_acct:3007 aid_everybody:9997; do
-                  n=${'$'}{g%%:*}; id=${'$'}{g##*:}
-                  grep -q "^${'$'}n:" /etc/group || echo "${'$'}n:x:${'$'}id:root,lodos" >> /etc/group
-                done
-                if [ -L /etc/resolv.conf ] || ! grep -q '^nameserver' /etc/resolv.conf 2>/dev/null; then
-                  rm -f /etc/resolv.conf
-                  printf 'nameserver 8.8.8.8\nnameserver 1.1.1.1\n' > /etc/resolv.conf
-                fi
-                printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d
-                chmod 755 /usr/sbin/policy-rc.d
-                echo cfg-ok
-            """.trimIndent() + "\n" + GuestUserSetup.ENSURE_USER_SHELL_SCRIPT
-            val rSetup = runGuest(nlib, prootTmp, shmDir, rootfs, "setup", setupCmd, 60)
+            val rSetup = runGuest(nlib, prootTmp, shmDir, rootfs, "setup", guestSetupScript(), 60)
             if (rSetup.rc == 0) log("RFS setup ok (${rSetup.ms}ms)")
             else {
                 log("RFS setup fail rc=${rSetup.rc} out=${tail(rSetup.out, 150)} err=${tail(rSetup.err)}")
@@ -348,7 +232,8 @@ class ProbeActivity : Activity() {
                 900,
             )
             if (result.rc == 0) {
-                installDesktopRuntime(rootfs)
+                DesktopProvisioner.installRuntime(rootfs, File(applicationInfo.nativeLibraryDir))
+                writePhocIni(rootfs)
                 log("DESKTOP_PACKAGES_DONE")
             }
             else log("DESKTOP_PACKAGES_FAILED rc=${result.rc} ${tail(result.err, 400)}")
@@ -357,7 +242,7 @@ class ProbeActivity : Activity() {
         }
     }
 
-    /** T246: GNOME apps for the phosh favorites (debug harness; release gets them via rootfs image). */
+    /** T246: GNOME apps for the phosh favorites (debug harness; the app itself uses DesktopProvisioner). */
     private fun installDesktopApps() {
         try {
             val rootfs = File(filesDir, "rootfs")
@@ -420,50 +305,8 @@ class ProbeActivity : Activity() {
         }
     }
 
-    private fun installDesktopRuntime(rootfs: File) {
-        fun copyNative(name: String, destination: String) {
-            val source = File(applicationInfo.nativeLibraryDir, name)
-            check(source.isFile) { "missing packaged runtime: $name" }
-            val target = File(rootfs, destination)
-            target.parentFile?.mkdirs()
-            source.inputStream().use { input -> target.outputStream().use(input::copyTo) }
-            check(target.setExecutable(true, false) || target.canExecute()) { "cannot mark $destination executable" }
-        }
-        copyNative("liblodos_init.so", "sbin/lodos-init")
-        copyNative("liblodos_systemctl.so", "bin/systemctl.lodos")
-        copyNative("liblodos_elogind_shim.so", "usr/local/lib/lodos/libelogind_shim.so")
-        File(rootfs, "run/lodos-host").mkdirs()
-
-        val systemConf = File(rootfs, "usr/share/dbus-1/system.conf")
-        if (systemConf.isFile) {
-            val original = systemConf.readText()
-            File(rootfs, "usr/share/dbus-1/system.conf.lodos-orig").writeText(original)
-            systemConf.writeText(original.replace(Regex("(?m)^\\s*<user>messagebus</user>\\s*$"), ""))
-        }
-        val units = File(rootfs, "etc/systemd/system").apply { mkdirs() }
-        val targetWants = File(units, "lodos-phosh.target.wants").apply { mkdirs() }
-        File(units, "lodos-phosh.target").writeText("""
-            [Unit]
-            Description=LodOS Phosh desktop
-            Wants=dbus.service elogind.service lodos-sessbus.service lodos-phoc.service lodos-phosh.service
-        """.trimIndent() + "\n")
-        File(rootfs, "usr/local/lib/lodos").mkdirs()
-        File(rootfs, "usr/local/lib/lodos/wait-for").apply {
-            writeText("""
-                #!/bin/sh
-                n=150
-                while [ "${'$'}n" -gt 0 ]; do
-                  case "${'$'}1" in
-                    sock) [ -S "${'$'}2" ] && exit 0 ;;
-                    bus) busctl --"${'$'}2" list 2>/dev/null | grep -q "^${'$'}3 " && exit 0 ;;
-                  esac
-                  sleep 0.1
-                  n=${'$'}((n - 1))
-                done
-                exit 1
-            """.trimIndent() + "\n")
-            setExecutable(true, false)
-        }
+    /** The session rewrites this file on every start; written here so the debug harness can start phoc by itself. */
+    private fun writePhocIni(rootfs: File) {
         val displayMetrics = DisplayMetrics()
         @Suppress("DEPRECATION")
         windowManager.defaultDisplay.getRealMetrics(displayMetrics)
@@ -476,95 +319,6 @@ class ProbeActivity : Activity() {
                 displayMetrics.densityDpi,
                 deviceProfile,
             ))
-        }
-        File(rootfs, "etc/pam.d/phosh").apply {
-            parentFile?.mkdirs()
-            writeText("auth sufficient pam_permit.so\naccount sufficient pam_permit.so\n")
-        }
-        File(units, "lodos-sessbus.service").writeText("""
-            [Unit]
-            Description=LodOS session D-Bus
-            After=dbus.service
-            Requires=dbus.service
-            [Service]
-            Type=simple
-            ExecStart=/usr/bin/dbus-daemon --session --address=unix:path=/run/lodos/session_bus --nofork --nopidfile
-            [Install]
-            WantedBy=lodos-phosh.target
-        """.trimIndent() + "\n")
-        File(units, "dbus.service").writeText("""
-            [Unit]
-            Description=D-Bus system bus (LodOS)
-            [Service]
-            Type=simple
-            ExecStartPre=/bin/rm -f /run/dbus/system_bus_socket /run/dbus/pid
-            ExecStart=/usr/bin/dbus-daemon --system --nofork --nopidfile
-            [Install]
-            WantedBy=lodos-phosh.target
-        """.trimIndent() + "\n")
-        File(units, "elogind.service").writeText("""
-            [Unit]
-            Description=elogind (LodOS)
-            After=dbus.service
-            Requires=dbus.service
-            [Service]
-            Type=simple
-            Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
-            Environment=LD_PRELOAD=/usr/local/lib/lodos/libelogind_shim.so
-            ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/dbus/system_bus_socket
-            ExecStart=/usr/libexec/elogind
-            [Install]
-            WantedBy=lodos-phosh.target
-        """.trimIndent() + "\n")
-        File(units, "lodos-phoc.service").writeText("""
-            [Unit]
-            Description=Phoc nested on the Android display
-            After=lodos-sessbus.service
-            Requires=lodos-sessbus.service
-            [Service]
-            Type=simple
-            Restart=always
-            RestartSec=1
-            Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
-            Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
-            Environment=GSETTINGS_BACKEND=memory
-            Environment=XDG_CURRENT_DESKTOP=Phosh:GNOME
-            Environment=XDG_SESSION_TYPE=wayland
-            Environment=XDG_SESSION_DESKTOP=phosh
-            Environment=PANVK_KBASE_SYNC_FILE=eventfd
-            Environment=LODOS_KBASE_GROUP_PRIO=HIGH
-            ExecStartPre=/bin/sh -c 'rm -f /run/lodos/wayland-0 /run/lodos/wayland-0.lock /tmp/.X0-lock'
-            ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos/session_bus
-            ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos-host/wayland-0
-            ExecStart=/usr/bin/phoc -C /tmp/lodos-desk-phoc.ini
-            [Install]
-            WantedBy=lodos-phosh.target
-        """.trimIndent() + "\n")
-        File(units, "lodos-phosh.service").writeText("""
-            [Unit]
-            Description=Phosh shell
-            After=lodos-phoc.service
-            Requires=lodos-phoc.service
-            [Service]
-            Type=simple
-            Restart=always
-            RestartSec=1
-            Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
-            Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
-            Environment=GSETTINGS_BACKEND=memory
-            Environment=XDG_CURRENT_DESKTOP=Phosh:GNOME
-            Environment=XDG_SESSION_TYPE=wayland
-            Environment=XDG_SESSION_DESKTOP=phosh
-            Environment=WAYLAND_DISPLAY=wayland-0
-            ExecStartPre=/usr/local/lib/lodos/wait-for sock /run/lodos/wayland-0
-            ExecStart=/usr/libexec/phosh
-            [Install]
-            WantedBy=lodos-phosh.target
-        """.trimIndent() + "\n")
-        for (unit in listOf("dbus", "elogind", "lodos-sessbus", "lodos-phoc", "lodos-phosh")) {
-            val link = File(targetWants, "$unit.service")
-            link.delete()
-            java.nio.file.Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get("/etc/systemd/system/$unit.service"))
         }
     }
 

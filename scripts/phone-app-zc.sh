@@ -50,7 +50,7 @@ install -m 755 "$TGT/lodos-wl" "$JNI/liblodos_wl_bin.so"
 
 # 2. DEFAULT settings (settings are never written here); start the session like the Start button + DisplayActivity.
 "${ADB[@]}" shell am force-stop "$PKG" || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
   -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true >/dev/null
 sleep 1

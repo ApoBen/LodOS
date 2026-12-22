@@ -456,6 +456,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     private val listener: (SessionState) -> Unit = { s -> onState(s) }
     @Volatile private var debugAudioTest = false
     @Volatile private var audioTestProcess: GuestProcess? = null
+    @Volatile private var provisionProcess: java.lang.Process? = null
+    @Volatile private var provisionStopped = false
     @Volatile private var fpsAutoController: FpsAutoController? = null
     // T283: installer progress shared with DisplayActivity through filesDir/run.
     @Volatile private var installProgress = InstallProgress()
@@ -472,7 +474,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> worker.execute {
+            ACTION_STOP -> { stopProvisioning(); worker.execute {
                 audioTestProcess?.terminate()
                 audioTestProcess?.waitFor(2_000)
                 audioTestProcess = null
@@ -485,7 +487,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 audioBridge.stop()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
-            }
+            } }
             ACTION_ABORT_GPU_CLIENTS -> {
                 Thread {
                     val pids = GuestProcessGuard.findGuestGpuClientPids()
@@ -526,6 +528,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 val debugExternalDisplay = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
                     intent?.getBooleanExtra(EXTRA_DEBUG_EXTERNAL_DISPLAY, false) == true
                 goForeground(controller.state)
+                provisionStopped = false
                 worker.execute {
                     if (debugAudioTest) runAudioTest() else runDesktop(
                         intent?.getBooleanExtra(EXTRA_SDCARD_GRANTED, false) == true,
@@ -540,9 +543,16 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
 
     override fun onDestroy() {
         controller.removeListener(listener)
+        stopProvisioning()
         worker.execute { audioTestProcess?.terminate(); audioTestProcess?.waitFor(2_000); controller.stop(); fpsAutoController?.stop(); rootExecServer.close(); bwrapSpawnerServer.close(); gameLaunchServer.close(); audioBridge.stop() }
         worker.shutdown()
         super.onDestroy()
+    }
+
+    /** The install runs on [worker] for minutes; a stop must end it from outside, not queue behind it. */
+    private fun stopProvisioning() {
+        provisionStopped = true
+        provisionProcess?.destroy()
     }
 
     fun buildSpec(sdcardGranted: Boolean = false): GuestSpec {
@@ -697,6 +707,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                         .onFailure { Log.w(TAG, "bwrap spawner start failed: ${it.message}") }
                 }
                 is DesktopLaunchPlan.Step.StartGuest -> {
+                    if (!provisionDesktop(spec.paths)) return
                     removeRetiredApps(spec.paths)
                     linkFlatpakWaylandSocket(File(spec.paths.rootfsDir))
                     installFlatpakHelperWrapper(File(spec.paths.rootfsDir))
@@ -730,6 +741,43 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             gameLaunchServer.close()
             audioBridge.stop()
         }
+    }
+
+    /** First install: packages, init and units of the desktop. False = failed or stopped; the session must not start. */
+    private fun provisionDesktop(paths: org.lodos.app.guest.GuestPaths): Boolean {
+        val rootfs = File(paths.rootfsDir)
+        if (!File(rootfs, "etc/debian_version").isFile || !DesktopProvisioner.needsRun(rootfs)) return true
+        val log = File(filesDir, "logs/desktop-provision.log").apply { parentFile?.mkdirs(); writeText("") }
+        val error = DesktopProvisioner.run(
+            rootfs, File(applicationInfo.nativeLibraryDir),
+            runStep = { step, onLine ->
+                val spec = org.lodos.app.guest.GuestLaunch.setupSpec(
+                    paths = paths.copy(sdcard = null), cmd = listOf("/bin/sh", "-c", step.script))
+                val pb = ProcessBuilder(org.lodos.app.guest.GuestLaunch.buildArgv(spec)).redirectErrorStream(true)
+                pb.environment().remove(org.lodos.app.guest.GuestLaunch.PROOT_FAST_FSTAT_ENV)
+                pb.environment().putAll(org.lodos.app.guest.GuestLaunch.hostEnv(spec))
+                val p = pb.start()
+                provisionProcess = p
+                if (provisionStopped) p.destroy()
+                java.io.FileOutputStream(log, true).bufferedWriter().use { out ->
+                    out.appendLine("== ${step.name}")
+                    p.inputStream.bufferedReader().forEachLine { out.appendLine(it); onLine(it) }
+                }
+                val rc = p.waitFor()
+                Log.i(TAG, "desktop provision ${step.name} rc=$rc")
+                if (provisionStopped) error("stopped")
+                rc
+            },
+            onProgress = { percent, detail ->
+                val next = installProgress.advance(InstallStage.DESKTOP, percent, detail)
+                if (next != installProgress) publishInstall(next)
+            },
+        )
+        provisionProcess = null
+        if (error == null) return true
+        Log.e(TAG, "desktop provision failed: $error")
+        controller.fail(error)
+        return false
     }
 
     private fun publishInstall(progress: InstallProgress) {

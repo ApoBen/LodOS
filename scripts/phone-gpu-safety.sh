@@ -93,7 +93,7 @@ BASE_ANR_COUNT=$(grep -c . <<<"$BASE_DROPBOX" || true)
 
 # 1. Start app desktop like the user (force-stop, am start MainActivity).
 "${ADB[@]}" shell am force-stop "$PKG" || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -n "$PKG/.MainActivity" >/dev/null
 
 ready=0

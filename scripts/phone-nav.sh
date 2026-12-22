@@ -9,7 +9,7 @@
 
 (cd android && ./gradlew -q :app:assembleDebug) || { echo "BUILD_FAILED"; exit 1; }
 adb install -r "$APK" >/dev/null || { echo "INSTALL_FAILED"; exit 1; }
-adb logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" adb
 adb shell am force-stop $PKG
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 echo "waiting 55s for session boot"; sleep 55

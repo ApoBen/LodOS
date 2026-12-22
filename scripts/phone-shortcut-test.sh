@@ -53,7 +53,7 @@ top_activity() {
 }
 
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/.MainActivity" >/dev/null
 
 desk_ok=0
@@ -121,7 +121,7 @@ echo "ANDROID_PIN_PINNED=$pinned"
 
 # 4. Simulate the shortcut tap: fresh LinuxAppActivity task with the same extras the pinned intent carries.
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -n "$PKG/.LinuxAppActivity" -a android.intent.action.VIEW \
   -d "lodos-app:linux-$APP_ID" --es desktop_id "$APP_ID" --es app_name "$APP_NAME" >/dev/null \
   || fail "am start LinuxAppActivity"

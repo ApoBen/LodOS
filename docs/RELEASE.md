@@ -53,9 +53,11 @@ Run every check below from the repository root (`LC_ALL=C`):
 1. **Rootfs tarball & manifest**:
    - Fetch base rootfs (`scripts/fetch-rootfs.sh`) and build deterministic tarballs (`scripts/make-rootfs-release.sh` for full and `--variant lite`).
    - Verify the uploaded archive SHA-256 and update `android/app/src/main/assets/rootfs-manifest.json` with immutable release URLs and real digests (replacing any placeholder values).
+   - Upload both archives to the **same** release as the APK. The app downloads its Linux system from there; without them no install works.
+   - `bash scripts/check-release-apk.sh <apk> --rootfs build/release` must print `RELEASE_APK_OK`.
+   - `bash scripts/pc-clean-install-test.sh` must print `CLEAN_INSTALL_OK`. Then install the APK on a phone **without** old LodOS data and on a second device; only that counts as done.
 2. **Legal gate for PanVK-kbase**:
-   - Ensure `docs/research/kbase-license.md` (`ask-author` verdict on `kbase_kmod.c` header mismatch) is explicitly cleared before enabling `-Plodos.panvkDir=...` in any public APK.
-   - Until cleared, ship public APKs without bundled PanVK and provide separately packaged optional driver tarballs via `scripts/package-gpu-driver.sh` and `scripts/make-driver-index.py`.
+   - The bundled driver must come from `scripts/build-panvk-kbase-glibc.sh` (licence: `LICENSES/panvk-kbase-NOTICE.md`). The JimVulkan build (`-Plodos.panvkDir=...`) must not be in a public APK until its `ask-author` verdict is cleared (`docs/research/kbase-license.md`).
 3. **Optional Turnip driver (`build/turnip/libvulkan_freedreno.so`)**:
    - Build via `scripts/build-turnip-android.sh` (or `scripts/build-turnip-glibc.sh` for guest usage per `BUILDING.md`).
 

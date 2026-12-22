@@ -78,7 +78,7 @@ LG() { run_in_guest "lodos-launch-game $*"; }
 
 # 2. Boot straight to DisplayActivity (desktop) and wait for phosh + launch bridge socket.
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/.MainActivity" >/dev/null
 
 desk_ok=0

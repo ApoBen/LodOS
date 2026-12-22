@@ -86,7 +86,7 @@ PY
 # 2. Launch MainActivity -> tap Masaüstü -> wait for DisplayActivity + phosh + non-black frame.
 "${ADB[@]}" shell mkdir -p "$REMOTE_DIR"
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -n "$PKG/.MainActivity" >/dev/null
 sleep 2
 TOP=$(top_activity)
@@ -195,7 +195,7 @@ MAX_ERR=0
 for pt in "${POINTS[@]}"; do
   tx=${pt%,*}
   ty=${pt#*,}
-  "${ADB[@]}" logcat -c
+  bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
   "${ADB[@]}" shell input tap "$tx" "$ty"
   got=""
   for _ in $(seq 1 20); do

@@ -63,7 +63,7 @@ run_as_lodos_in_session "rm -f /tmp/lodos-flathub-remote.log; true" >/dev/null 2
 
 # Boot desktop session and wait for phosh + bwrap-spawner.sock.
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/.MainActivity" >/dev/null
 
 desk_ok=0

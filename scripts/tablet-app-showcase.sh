@@ -67,7 +67,7 @@ ensure_app_runtime() {
   fi
   echo "provisioning app desktop runtime (ProbeActivity desktop-packages)"
   "${ADB[@]}" shell am force-stop $PKG
-  "${ADB[@]}" logcat -c
+  bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
   "${ADB[@]}" shell am start -W -n "$PKG/.ProbeActivity" -e probe desktop-packages >/dev/null
   for _ in $(seq 1 900); do
     if "${ADB[@]}" logcat -d -s LODOS_PROBE | grep -q 'DESKTOP_PACKAGES_DONE'; then
@@ -108,7 +108,7 @@ ensure_app_runtime
 
 "${ADB[@]}" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 "${ADB[@]}" shell am force-stop $PKG
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 # T281: drop the previous run's init.log, else the ready check can match a stale session
 guest_sh "rm -f files/rootfs/tmp/lodos-desk/init.log" >/dev/null
 "${ADB[@]}" shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null

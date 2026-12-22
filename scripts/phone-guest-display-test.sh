@@ -33,7 +33,7 @@ if ! out=$( (cd android && ./gradlew --no-daemon --console=plain installDebug </
 fi
 
 $A shell am force-stop "$PKG" || true
-$A logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" $A
 $A shell am start -W -n "$PKG/.DisplayActivity" --es client guest
 # First run may apt-install Weston in the app's private rootfs. Wait for repeated
 # native presentations, or for the guest process to finish, before capturing.

@@ -21,7 +21,7 @@
   <img src="docs/readme/hero.png" alt="LodOS on a Mali phone: a Windows game with virtual gamepad, Krita, and the Game Center">
 </p>
 
-> **Download:** [LodOS 0.1.0-pre-alpha APK](https://github.com/ApoBen/LodOS/releases/latest/download/LodOS.apk) · [Release notes](docs/release-notes/0.1.0-pre-alpha.md)
+> **No download yet:** the first APK (0.1.0-pre-alpha) is not published. You can [build it yourself](docs/BUILDING.md). · [Draft release notes](docs/release-notes/0.1.0-pre-alpha.md)
 >
 > **Pre-alpha warning:** expect crashes and rough edges, Flatpak apps are not sandboxed, VAC/anti-cheat games are not supported. Back up your data first.
 
@@ -37,12 +37,12 @@ Most Android PC-gaming projects focus on Adreno. LodOS also targets Mali with op
 
 | Component | Current status |
 |---|---|
-| Debian 13 | Runs rootless. The fast `tawcroot` backend is the default; desktop apps open in under a second. |
-| `lodos-wl` | Wayland host on Android with zero-copy GPU presentation (AHardwareBuffer), about 110 FPS in our benchmark. |
+| Debian 13 | Runs rootless. The fast `tawcroot` backend is the default. The file manager opens in about 1.2 s on the POCO X7 Pro. |
+| `lodos-wl` | Wayland host on Android with zero-copy GPU presentation (AHardwareBuffer), about 110 FPS in our compositor benchmark. Scrolling inside GTK apps is slower: 46-52 FPS. |
 | Phosh | Phone desktop on the POCO X7 Pro; the compositor restarts itself if it crashes. |
 | Mali GPU | Mesa PanVK on kbase (`/dev/mali0`, Mali-G720) with Zink for OpenGL. LodOS gives the desktop GPU priority over apps, so Android's own UI stays responsive under heavy load. |
 | Windows games | Wine + FEX + DXVK (GameNative/Winlator components) run on the phone, launched from the LodOS Game Center with a virtual gamepad. |
-| Steam | Done: sign in with your own account, download owned games, play from the Game Center with in-game Steam overlay. |
+| Steam | Sign in with your own account, download owned games, play from the Game Center with in-game Steam overlay. Many games do not run yet, see [compat.md](docs/compat.md). |
 | Website | Done: new landing page with Vanilla OS-style sections, generic requirements, Steam overview, TR/EN bilingual content. |
 | Linux apps | Debian arm64 packages install with `sudo apt` (no password; Android's app sandbox is the real boundary). |
 | Adreno GPU | Turnip is the target for Adreno tablets. |
@@ -50,7 +50,7 @@ Most Android PC-gaming projects focus on Adreno. LodOS also targets Mali with op
 
 ## Architecture
 
-See the [architecture guide](docs/ARCHITECTURE.md) for details. At a glance, the Android app hosts the display and session, Debian runs in proot, and the guest loads the appropriate GPU driver directly.
+See the [architecture guide](docs/ARCHITECTURE.md) for details. At a glance, the Android app hosts the display and session, Debian runs under `tawcroot` (or `proot` for package installs), and the guest loads the appropriate GPU driver directly.
 
 | Path | Purpose |
 |---|---|

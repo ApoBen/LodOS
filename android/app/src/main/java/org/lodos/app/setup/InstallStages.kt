@@ -68,13 +68,16 @@ object InstallStages {
     val ORDER: List<InstallStage> = InstallStage.entries
 
     /**
-     * Parses an apt `APT::Status-Fd` line, e.g. `pmstatus:phosh:42.0000:Unpacking phosh`.
-     * Returns null for any other line.
+     * Parses an apt `APT::Status-Fd` line: `dlstatus:1:12.5:Retrieving file 3 of 200` (download, 0-50 %) or
+     * `pmstatus:phosh:42.0000:Unpacking phosh` (install, 50-100 %). Returns null for any other line.
      */
     fun parseAptStatus(line: String): AptStatus? {
-        val parts = line.trim().split(':', limit = 4)
-        if (parts.size < 4 || parts[0] != "pmstatus") return null
-        val percent = parts[2].toFloatOrNull()?.toInt() ?: return null
-        return AptStatus(parts[1], percent.coerceIn(0, 100), parts[3])
+        // the package field may hold an architecture ("pmstatus:libc6:arm64:42.0:..."), so match the number
+        val m = APT_STATUS.matchEntire(line.trim()) ?: return null
+        val percent = m.groupValues[3].toFloatOrNull()?.toInt()?.coerceIn(0, 100) ?: return null
+        val half = percent / 2
+        return AptStatus(m.groupValues[2], if (m.groupValues[1] == "dlstatus") half else 50 + half, m.groupValues[4])
     }
+
+    private val APT_STATUS = Regex("(dlstatus|pmstatus):(.+?):([0-9]+(?:\\.[0-9]+)?):(.*)")
 }

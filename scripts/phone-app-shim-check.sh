@@ -50,7 +50,7 @@ unzip -l "$APK" | grep -q 'assets/systemd-user-shim$' || {
 # Start a fresh desktop session through the normal launcher intent.
 "${ADB[@]}" shell am force-stop "$PKG" || true
 sleep 1
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null
 
 ready=0

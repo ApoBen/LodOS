@@ -96,7 +96,7 @@ LG() { run_in_guest "lodos-launch-game $*"; }
 
 # 2. Boot app & wait for bridge socket.
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/.MainActivity" >/dev/null
 ok=0
 for _ in $(seq 1 60); do
@@ -141,7 +141,7 @@ appid=$(cut -f1 <<<"$line" | cut -d: -f2); gname=$(cut -f2 <<<"$line"); exe=$(cu
 exename=$(basename "${exe//\\//}")
 echo "LAUNCHING appid=$appid name=$gname"
 
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 LG --exe "'$exe'" --name "'$gname'" --steam-appid "$appid" >/dev/null
 
 game_ready=0

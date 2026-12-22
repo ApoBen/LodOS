@@ -6,7 +6,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.1.0-pre-alpha]
 
-First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha.md](docs/release-notes/0.1.0-pre-alpha.md).
+Not published yet. First public pre-alpha build. Release notes: [docs/release-notes/0.1.0-pre-alpha.md](docs/release-notes/0.1.0-pre-alpha.md).
 
 ### Works
 - Rootless Debian 13 desktop (Phosh touch UI) inside the single LodOS APK, no root and no Termux/VNC.

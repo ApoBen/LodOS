@@ -43,7 +43,7 @@ fi
 
 # 3. Start DisplayActivity, wait 5s, screencap
 $A shell am force-stop "$PKG" || true
-$A logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" $A
 $A shell am start -W -n "$PKG/.DisplayActivity"
 sleep 5
 rm -f "$PNG"

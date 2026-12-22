@@ -87,7 +87,7 @@ phoc_pid_rss_kb() {
 
 "${ADB[@]}" shell mkdir -p "$REMOTE_DIR"
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 
 # 1. Launch MainActivity and tap Masaüstü button.
 "${ADB[@]}" shell am start -W -n "$PKG/.MainActivity" >/dev/null

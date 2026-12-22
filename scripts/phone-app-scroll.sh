@@ -54,7 +54,7 @@ if [[ "$PROFILE" = 1 ]]; then
   "${ADB[@]}" shell "run-as $PKG sh -c 'grep -q \"^Environment=WAYLAND_DEBUG=1\$\" $unit || sed -i \"/^\\[Service\\]/a Environment=WAYLAND_DEBUG=1\" $unit'" >/dev/null
   "${ADB[@]}" shell run-as "$PKG" rm -f files/rootfs/tmp/lodos-desk/init.log
 fi
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
   -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true >/dev/null
 sleep 1
@@ -126,7 +126,7 @@ sed -i -e "s/__T394_GSK_RENDERER__/$T394_GSK_RENDERER/" \
 
 start_client() { # <guest script name> <pid file>
   # PROFILE keeps the session-startup log lines for the LODOS_WL_STATS samples.
-  [[ "$PROFILE" = 1 ]] || "${ADB[@]}" logcat -c
+  [[ "$PROFILE" = 1 ]] || bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
   local lr="$guest /bin/sh /run/lodos/$1 >$run/t394-start.log 2>&1 </dev/null & echo \$!"
   "${ADB[@]}" shell run-as "$PKG" sh -c "\"$lr\"" >"$2"
   CLIENT_PID=$(tr -d '\r' <"$2")
@@ -164,7 +164,7 @@ scripts/lodos-screencap.sh "$OUT/before.png"
 # A run: gtk4-demo -> phoc -> lodos-wl. Presentations are counted from the
 # same compositor log; screenshots verify visible content motion.
 [[ "$PROFILE" = 1 ]] && "${ADB[@]}" logcat -d -s LODOS_WL | tr -d '\r' >"$OUT/wl-session.log"
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 [[ "$PROFILE" = 1 ]] && { top_sample "$OUT/top-a.txt"; sleep 1; }
 swipe_window
 [[ -n "${TOP_PID:-}" ]] && { wait "$TOP_PID" || true; TOP_PID=; }
@@ -210,7 +210,7 @@ if [[ "$PROFILE" = 1 ]]; then
   sleep 2
   start_client t394-client-direct.sh "$OUT/pid-b"
   scripts/lodos-screencap.sh "$OUT/b-before.png"
-  "${ADB[@]}" logcat -c
+  bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
   top_sample "$OUT/top-b.txt"; sleep 1
   swipe_window
   [[ -n "${TOP_PID:-}" ]] && { wait "$TOP_PID" || true; TOP_PID=; }

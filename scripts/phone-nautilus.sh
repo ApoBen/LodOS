@@ -18,7 +18,7 @@ trap cleanup EXIT INT TERM
 (cd android && ./gradlew --no-daemon --console=plain -q :app:assembleDebug)
 "${ADB[@]}" install -r android/app/build/outputs/apk/debug/app-debug.apk >/dev/null
 "${ADB[@]}" shell am force-stop "$PKG" || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
   -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true >/dev/null
 sleep 1
@@ -87,7 +87,7 @@ PY
 for r in ngl cairo; do
   kill_nautilus
   sleep 2
-  "${ADB[@]}" logcat -c
+  bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
   launch_remote="$guest /bin/sh /run/lodos/t395-client.sh $r >/dev/null 2>&1 </dev/null & echo \$!"
   "${ADB[@]}" shell run-as "$PKG" sh -c "\"$launch_remote\"" >"$OUT/pid-$r"
   # Poll for a mapped Nautilus process, then let it settle and paint.

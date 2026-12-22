@@ -57,7 +57,7 @@ top_activity() {
 
 # Start the regular DisplayActivity -> GuestSessionService flow.
 "${ADB[@]}" shell am force-stop "$PKG" || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 T0=$(date +%s%3N)
 "${ADB[@]}" shell am start -W -n "$PKG/.DisplayActivity" --es client session >/dev/null
 ready=0

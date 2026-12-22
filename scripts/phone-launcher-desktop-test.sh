@@ -19,7 +19,7 @@ mkdir -p "$OUT" docs/screens
 (cd android && ./gradlew --no-daemon --console=plain -q :app:assembleDebug)
 "${ADB[@]}" install -r "$APK"
 "${ADB[@]}" shell am force-stop "$PKG" || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 
 ready=0

@@ -223,4 +223,10 @@
     <string name="settings_about_desc">Sürüm, lisanslar ve proje bağlantıları.</string>
     <string name="settings_about_links">Proje sayfası ve lisanslar</string>
     <string name="wizard_welcome_body">Android üzerinde root gerektirmeyen Linux ve oyunlar. LodOS tam bir Linux masaüstü ve Windows oyunlarını telefonunda, root olmadan çalıştırır.</string>
+    <string name="settings_microphone_switch">Mikrofonu aç</string>
+    <string name="settings_microphone_title">Mikrofon</string>
+    <string name="settings_microphone_desc">Linux uygulamaları mikrofonu yalnız kullanırken açar.</string>
+    <string name="settings_about_licenses">Açık kaynak bileşenler (lisans):
+GameNative (GPL-3.0-or-later), Winlator (LGPL-2.1), Box64 (MIT), Wine (LGPL-2.1+), DXVK (zlib), Mesa (MIT), JavaSteam (MIT), MangoHud (MIT), Debian (çeşitli, DFSG).
+LodOS GPL-3.0-or-later lisanslıdır. Kaynak kod: https://github.com/ApoBen/LodOS</string>
 </resources>

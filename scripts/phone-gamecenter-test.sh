@@ -19,11 +19,18 @@ ADB=(adb); [[ -n "${ANDROID_SERIAL:-}" ]] && ADB+=( -s "$ANDROID_SERIAL" )
 TMPDIR=$(mktemp -d)
 LOG_PID=
 
+# The test needs an empty Game Center config; the user's own one is set aside and put back.
+CONF=files/rootfs/home/lodos/.config/lodos-gamecenter
+restore_config() {
+  "${ADB[@]}" shell "run-as $PKG sh -c 'if [ -d $CONF.user ]; then rm -rf $CONF && mv $CONF.user $CONF; fi'"
+}
+
 cleanup() {
   set +e
   [[ -n "$LOG_PID" ]] && kill "$LOG_PID" 2>/dev/null || true
   rm -rf "$TMPDIR"
   "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
+  restore_config
 }
 trap cleanup EXIT INT TERM
 
@@ -58,7 +65,7 @@ fi
 # 3. Ensure guest GTK4/libadwaita PyGObject packages are installed via ProbeActivity desktop-apps.
 "${ADB[@]}" shell "run-as $PKG test -x files/rootfs/usr/bin/phoc" || { echo 'guest rootfs missing phoc' >&2; exit 1; }
 if ! "${ADB[@]}" shell "run-as $PKG grep -q '^Package: python3-gi$' files/rootfs/var/lib/dpkg/status && run-as $PKG grep -q '^Package: gir1.2-adw-1$' files/rootfs/var/lib/dpkg/status && run-as $PKG grep -q '^Package: gir1.2-gtk-4.0$' files/rootfs/var/lib/dpkg/status" >/dev/null 2>&1; then
-  "${ADB[@]}" logcat -c
+  bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
   "${ADB[@]}" shell am start -W -n "$PKG/.ProbeActivity" -e probe desktop-apps >/dev/null
   probe_ok=0
   for _ in $(seq 1 300); do
@@ -130,8 +137,9 @@ run_in_guest() {
 "${ADB[@]}" shell mkdir -p "$REMOTE_DIR"
 "${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1 || true
 # Clear previous Game Center config before desktop boot so runtime pre-seeding runs cleanly.
-"${ADB[@]}" shell "run-as $PKG rm -rf files/rootfs/home/lodos/.config/lodos-gamecenter"
-"${ADB[@]}" logcat -c
+restore_config # left over from an interrupted run
+"${ADB[@]}" shell "run-as $PKG sh -c 'if [ -d $CONF ]; then mv $CONF $CONF.user; fi'"
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 
 # 4. Launch app via launcher intent -> must auto-route straight to DisplayActivity (desktop).
 "${ADB[@]}" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/.MainActivity" >/dev/null
@@ -202,7 +210,7 @@ done
 GAMECENTER_WINDOW=1
 
 # 6. Start logcat capture, set resolution=1280x720 + launch Hades via the app's CLI/test hook.
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" logcat -v time -s LodOS.GameBridge:I T410-Hades:I Winlator_Renderer:D Winlator_WineClient:D '*:S' > "$TMPDIR/bridge_game.log" &
 LOG_PID=$!
 

@@ -48,7 +48,7 @@ echo "PHONE_ROOTFS_AFTER_MB=$("${ADB[@]}" shell "run-as $PKG du -sm files/rootfs
 
 # Smoke 1: desktop session comes up (same start path as scripts/phone-nautilus.sh).
 "${ADB[@]}" shell am force-stop "$PKG" || true
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start-foreground-service -n "$PKG/.session.GuestSessionService" \
   -a org.lodos.app.session.START --ez sdcard_granted false --ez debug_external_display true >/dev/null
 sleep 1

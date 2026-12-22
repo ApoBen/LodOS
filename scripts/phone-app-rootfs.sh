@@ -69,7 +69,7 @@ fi
 
 # 4. Run ProbeActivity in rootfs mode at app uid
 $A shell am force-stop $PKG || true
-$A logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" $A
 $A shell am start -W -n $PKG/.ProbeActivity -e probe rootfs -e rootfs "$ROOTFS" -e tarball "$REMOTE_TGZ" >/dev/null
 
 # Wait up to 15m (450 * 2s) for RFS_DONE

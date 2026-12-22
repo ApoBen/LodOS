@@ -55,7 +55,7 @@ run_in_guest() {
 }
 
 # 1. Start the app/session; wait for the launch bridge socket.
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/.MainActivity" >/dev/null
 ok=0
 for _ in $(seq 1 60); do
@@ -126,7 +126,7 @@ appid=$(cut -f1 <<<"$line" | cut -d: -f2); gname=$(cut -f2 <<<"$line"); exe=$(cu
 exename=$(basename "${exe//\\//}")
 echo "LAUNCHING appid=$appid name=$gname"
 
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 q() { printf "'%s'" "${1//\'/\'\\\'\'}"; }  # shell-quote (names like Don't Starve)
 LG --exe "$(q "$exe")" --name "$(q "$gname")" --steam-appid "$appid" ${STEAM_TEST_PROFILE:+--profile "'$STEAM_TEST_PROFILE'"} >/dev/null
 

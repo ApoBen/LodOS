@@ -10,7 +10,7 @@ All answers below reflect the current state of the LodOS codebase and verified t
 
 ### Does LodOS require root access?
 
-No. LodOS is designed from the ground up to run **without root** on stock Android devices. It uses `proot` for the Debian 13 (`trixie`) Linux environment, its own in-process Wayland server (`native/lodos-wl`), and unprivileged GPU device nodes (`/dev/mali0` for PanVK-kbase or `/dev/kgsl-3d0` for Turnip) or the `vk-bridge` fallback.
+No. LodOS is designed from the ground up to run **without root** on stock Android devices. The Debian 13 (`trixie`) desktop runs under `tawcroot`, package installs run under `proot`, and the display is its own in-process Wayland server (`native/lodos-wl`). GPU access uses unprivileged device nodes (`/dev/mali0` for PanVK-kbase or `/dev/kgsl-3d0` for Turnip) or the `vk-bridge` fallback.
 
 ### Do I need Termux, Termux:X11, or a VNC app?
 
@@ -22,7 +22,7 @@ Not yet. LodOS is currently **pre-alpha** and no end-user installable APK has be
 
 ### Which Linux distribution and desktop environment does LodOS use?
 
-LodOS runs **Debian 13 (`trixie`)** for `arm64` inside `proot`.
+LodOS runs **Debian 13 (`trixie`)** for `arm64`, rootless under `tawcroot` (a `proot` fallback can be chosen in Settings).
 - On **phones** (`smallestWidthDp < 600`), the default desktop is **Phosh** (a touch-friendly GNOME-based Wayland shell running on `phoc`).
 - On **tablets** (`smallestWidthDp >= 600`), `android/app/src/main/java/org/lodos/app/device/DeviceClass.kt` defaults to the `gnome` UI profile, and users can override between `mobile` and `gnome`.
 - For shell-only workflows, LodOS also includes a separate **Linux Terminal** launcher icon (`TerminalActivity`) that opens a console without starting the graphical desktop.
@@ -74,10 +74,6 @@ On **Android 12+ (API 31+)**, Android's **phantom process killer** aggressively 
 - **Linux x86_64 binaries via Box64:** Verified on POCO X7 Pro (`docs/research/S4-box64.md`, Debian `box64` 0.3.4 with ARM64 dynarec). Running full x86_64 Linux games like Stardew Valley under `proot` + Box64 + Zink is researched (`docs/research/stardew-box64.md`) but not yet end-to-end verified.
 - **DXVK & vkd3d-proton on the PanVK (Mali-G720) driver:** `docs/research/panvk-dxvk-gap.md` shows PanVK on Mali-G720 is still missing 6 required features for DXVK 2.7.1 (including `robustBufferAccess2`, `robustImageAccess2`, `nullDescriptor`, `geometryShader`, `shaderClipDistance`, and `depthBiasClamp`), plus BC1–BC7 texture support on the vendor ICD (`docs/research/mali-g720-vk.md`). Adreno/Turnip has broader Vulkan feature coverage, though gaming on Tab S9 Ultra is not yet verified.
 
-**Not reliably yet — gaming is still in development.** Here is what works and what is still blocked based on repo measurements:
-- **Linux x86_64 binaries via Box64:** Verified on POCO X7 Pro (`docs/research/S4-box64.md`, Debian `box64` 0.3.4 with ARM64 dynarec). Running full x86_64 Linux games like Stardew Valley under `proot` + Box64 + Zink is researched (`docs/research/stardew-box64.md`) but not yet end-to-end verified.
-- **Windows games (Wine / FEX ARM64EC / Box64):** Surveyed in `docs/research/S4-wine.md` (planned primary path: glibc ARM64EC Wine + FEX, fallback: x86_64 Wine WoW64 + Box64). Game profiles and `lodos-fg` upscaling/frame-generation presets exist in the app (`docs/research/P3-lodos-fg-framegen.md`), but playable Windows gaming is not complete yet.
-- **DXVK & vkd3d-proton on Mali-G720:** `docs/research/panvk-dxvk-gap.md` shows PanVK on Mali-G720 is still missing 6 required features for DXVK 2.7.1 (including `robustBufferAccess2`, `robustImageAccess2`, `nullDescriptor`, `geometryShader`, `shaderClipDistance`, and `depthBiasClamp`), plus BC1–BC7 texture support on the vendor ICD (`docs/research/mali-g720-vk.md`). Adreno/Turnip has broader Vulkan feature coverage, though gaming on Tab S9 Ultra is not yet verified.
 
 ### Why does LodOS use PanVK-kbase and Turnip instead of only Android's stock GPU driver?
 
@@ -87,7 +83,7 @@ Android's vendor Vulkan drivers are compiled against **Bionic** (Android's libc)
 
 ### Is zero-copy GPU display already working?
 
-Partially. The building blocks are verified on real hardware (`AHardwareBuffer` export/import and GLES texturing passed on both POCO X7 Pro and Galaxy Tab S9 Ultra in `docs/research/ahb-dmabuf.md` and `docs/research/zero-copy-display.md`), and the end-to-end guest WSI export architecture is designed in `docs/design/wsi-ahb-export.md`. Until that wire-up lands, desktop presentation still goes through the shared-memory (`wl_shm`) path, which incurs extra CPU copies.
+Yes on the POCO X7 Pro: the compositor draws straight into Android hardware buffers (`AHardwareBuffer`) that `lodos-wl` shows without a copy. It falls back to shared memory (`wl_shm`, extra CPU copies) when the patched wlroots or the setting is missing. It has not been verified on other devices.
 
 ### Can I run X11 Linux apps as well as Wayland apps?
 
@@ -95,9 +91,10 @@ Yes, via **Xwayland**. Running X11 applications (`xterm`) inside nested `phoc` w
 
 ### Do `systemd`, Docker, Flatpak, or `binfmt_misc` work inside LodOS?
 
-No, because of Android's rootless sandbox (`proot` runs without real Linux namespaces or kernel privileges):
-- **`systemd`:** Cannot run as a real PID 1 without cgroup/namespace privileges. LodOS replaces it with **`lodos-init`** (`native/lodos-init`), a lightweight init that parses standard `.service` units and boots `dbus`, `elogind`, `phoc`, and `phosh` cleanly.
-- **Docker / Podman / Flatpak:** Require kernel namespaces, overlayfs, or bubblewrap privileges unavailable to unrooted Android apps. Use standard Debian `apt` packages instead.
+Partly. Android's sandbox gives apps no real Linux namespaces or kernel privileges, so:
+- **`systemd`:** Cannot run as a real PID 1. LodOS replaces it with **`lodos-init`** (`native/lodos-init`), a lightweight init that parses standard `.service` units and boots `dbus`, `phoc`, and `phosh`.
+- **Flatpak:** Apps install and start through a LodOS replacement for bubblewrap, but **they are not sandboxed**: a Flatpak app can read everything the Linux side can read. Not every app works.
+- **Docker / Podman:** Do not work; they need kernel namespaces and overlayfs.
 - **`binfmt_misc`:** Unavailable rootless, so top-level x86_64 commands must be invoked explicitly as `box64 <binary>` (nested x86_64 child `execve` calls are intercepted automatically by Box64, per `docs/research/S4-box64.md`).
 
 ---
@@ -106,7 +103,7 @@ No, because of Android's rootless sandbox (`proot` runs without real Linux names
 
 ### Does audio work inside the Linux desktop?
 
-The audio pipeline is implemented and verified on PC (`docs/research/S5-audio.md`): guest PulseAudio (`module-pipe-sink`, 48 kHz stereo S16LE) streams through `lodos-audio-relay` to the Android host `native/lodos-audio` daemon, which plays via Android **AAudio** (`LowLatency` mode). End-to-end phone playback and headphone/Bluetooth routing polish are still being verified, and microphone input (`RECORD_AUDIO` + `module-pipe-source`) is planned for later.
+Yes, but it is new. Guest PulseAudio streams through `lodos-audio-relay` to the Android side, which plays it with **AAudio**; the whole path is verified on a PC (`scripts/pc-session-services-test.sh`), and the version that starts with the desktop session still needs a check on a phone. The microphone is off until you enable it in Settings.
 
 ### How do touch input, on-screen keyboards, and Turkish or other layouts work?
 
@@ -127,19 +124,22 @@ Yes. `android/app/src/main/AndroidManifest.xml` exposes a dedicated **Linux Term
 
 ### How safe is my data? What permissions does LodOS ask for?
 
-- **Local & offline by design:** Your Linux rootfs lives inside Android's private app storage (`android:allowBackup="false"` in `android/app/src/main/AndroidManifest.xml`). LodOS has no analytics, telemetry, or account sign-in.
+- **Where your data is:** Your Linux system lives inside Android's private app storage (`android:allowBackup="false"`). LodOS has no analytics or telemetry and no LodOS account.
+- **Steam sign-in is optional:** if you use it, your sign-in goes to Steam, and the login token is kept in the app's private storage.
+- **What does not protect you:** inside Linux, `sudo` needs no password and Flatpak apps are not sandboxed. The only real boundary is Android's app sandbox: any Linux program you run can read and change everything in LodOS, including the Steam token, and your phone storage if you granted access. Install only software you trust.
 - **Permissions declared in `android/app/src/main/AndroidManifest.xml`:**
   - `INTERNET` — downloading the Debian rootfs (verified by SHA-256) and letting your Linux apps use the network.
-  - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `POST_NOTIFICATIONS` — keeping the Linux session alive while you switch Android apps.
+  - `RECORD_AUDIO` — **optional**, asked only when you enable the microphone in Settings.
+  - `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` / `FOREGROUND_SERVICE_DATA_SYNC` / `POST_NOTIFICATIONS` — keeping the Linux session and game downloads alive while you switch Android apps.
   - `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` — optional prompt to prevent Android from killing the session.
   - `MANAGE_EXTERNAL_STORAGE` (or `READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE` on API 29) — **optional**, only used if you enable `/sdcard` access in the guest.
 - **Bug report redaction:** When you export a bug report zip from the app, `android/app/src/main/java/org/lodos/app/bugreport/Redactor.kt` automatically strips email addresses, `/sdcard` paths, device serial numbers, and non-loopback IPv4 addresses.
 
-### What license does LodOS use, and why is PanVK not bundled in default APK builds yet?
+### What license does LodOS use, and which GPU drivers are in the APK?
 
 LodOS is free and open-source software under **`GPL-3.0-or-later`** (`LICENSE`), and every bundled third-party component must be GPL-3.0-compatible (`THIRD_PARTY.md`, audited by `tools/license-audit.py`).
 
-PanVK-kbase builds are currently **opt-in** at Gradle build time (`-Plodos.panvkDir=...` in `android/app/build.gradle.kts`) because the kbase kernel backend file in the JimVulkan `mali-panvk` fork carries a copyright header discrepancy (`XclipseTools` vs `JimVulkan` in `LICENSE`) and observed-ABI provenance that is awaiting explicit author confirmation before shipping in a public release APK (`docs/research/kbase-license.md`).
+An APK contains Turnip (Adreno) and PanVK-kbase (Mali) when they were built before the APK (`docs/BUILDING.md`); a build without them still works but has no Mali GPU acceleration. The bundled PanVK comes from the `panvk-kbase` patches (`patches/panvk-kbase/README.md`). The separate JimVulkan tree is **not** shipped, because the copyright holder of one file is unclear (`docs/research/kbase-license.md`).
 
 ---
 

@@ -55,7 +55,7 @@ REMOTE_EXE="$APP_FILES/$APP_PROBE_REL"
 
 "${ADB[@]}" shell mkdir -p "$REMOTE_DIR"
 "${ADB[@]}" shell am force-stop "$PKG"
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" logcat -v time -s T410-Hades:I WinHandler:I evshim:I '*:S' > "$LOGFILE" &
 LOG_PID=$!
 

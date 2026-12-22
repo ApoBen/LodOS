@@ -34,7 +34,7 @@ if [ "$DIRS" = 5 ]; then echo "ANDROID_DIRS_VISIBLE=1"; else echo "ANDROID_DIRS_
 
 # 2) Android -> Linux: set Android clip, the guest must read it with wl-paste
 TOK_A="t500-a2l-$RANDOM$RANDOM"
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -n "$PKG/.ProbeActivity" -e probe clip-set -e text "$TOK_A" >/dev/null
 sleep 4
 if bash scripts/phone-appexec.sh 'wl-paste -n' 2>/dev/null | grep -q "$TOK_A"; then
@@ -47,7 +47,7 @@ fi
 TOK_L="t500-l2a-$RANDOM$RANDOM"
 bash scripts/phone-appexec.sh "printf %s $TOK_L | wl-copy" >/dev/null 2>&1
 sleep 8
-"${ADB[@]}" logcat -c
+bash "$(git rev-parse --show-toplevel)/scripts/logcat-rotate.sh" "${ADB[@]}"
 "${ADB[@]}" shell am start -W -n "$PKG/.ProbeActivity" -e probe clip-get >/dev/null
 sleep 5
 if "${ADB[@]}" logcat -d -s LODOS_PROBE | tr -d '\r' | grep -q "CLIP_GET=$TOK_L"; then
