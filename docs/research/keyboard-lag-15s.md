@@ -57,13 +57,17 @@ Soğuk 4 ve 7 ile sıcak 2 ve 5'te phoc aynı yerde bekliyordu. Telefondaki sür
 ## Düzeltme: patch 0019
 İşareti veren program, işaret 32 ms'de gelmezse kendi aygıtına `CS_EVENT_SIGNAL` gönderir, sonra seyrekleşerek (en çok 512 ms) tekrarlar. 0018'in döngüsü de 32 ms'den başlar.
 **Bilinen sınır:** kaçan uyandırmayı telafi eder, önlemez. Nerede kaybolduğu (çekirdek sürücüsü r49 ya da GPU yazılımı) bulunamadı; kaynak elde yok.
-Ölçüm sürücüsüyle 15 ana tur (`c060eca7`): 4 turda 5 olay, hepsi düzenleyicide, üç alt kuyruk da `active 0`. Beşi de rastgele "dürtme" koluna düştü, kontrol 0; 4'ü dürtmeyle hemen açıldı, 1'i test uygulamayı kapatınca (2,63 s). Kontrol yerine normal sürücülü 20 açılış alındı (dürtme yok, 12,3-18,4 s).
+**Geçersiz ana turlar:** telefonda `gtk-launch` olmadığı için ölçüm sürücüsünün 15 turunda ve son halin ilk 5 turunda dört uygulama AÇILMADI; bunlar yalnız düzenleyici açılışıdır. Betikler `gio launch` kullanacak ve uygulamaların açıldığını kendisi doğrulayacak şekilde düzeltildi (`scripts/phone-gc-open-loop.sh` de).
+
+Ölçüm sürücüsüyle 15 düzenleyici açılışı (`c060eca7`): 4 turda 5 olay, hepsi düzenleyicide, üç alt kuyruk da `active 0`. Beşi de rastgele "dürtme" koluna düştü, kontrol 0; 4'ü dürtmeyle hemen açıldı, 1'i test uygulamayı kapatınca (2,63 s). Kontrol yerine normal sürücülü 20 açılış alındı (dürtme yok, 12,3-18,4 s).
 
 | Sürücü | Soğuk | Sıcak | En uzun phoc beklemesi |
 |---|---|---|---|
 | 0018 (`c060eca7`) | 4/10 takılma | 2/10 | 18,44 s |
 | 0019 ilk hali | 0/10 | 0/10 | 0,64 s |
-| 0019 son hali | sürüyor | sürüyor | |
+| 0019 son hali | 0/10 | 0/10 | 0,64 s |
+
+Loglardaki "released by the event" sayısı tek başına kanıt değildir: çoğu 32-37 ms'de, o anda kendiliğinden biten yavaş kare de olabilir. Geç işaretlerin büyük çoğunluğu ~100 ms sürüyor.
 
 Dayanıklılık (telefon, son hali): `tests/guest/fence-watch-test.c`, 100 kez sürücü aç/kapat, 200 işaret, iki aygıt, fork: çökme yok.
 Kalan ayrı açık: phoc bir uygulamayı sınırsız bekler (T682, başlanmadı).

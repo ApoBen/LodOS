@@ -22,8 +22,10 @@ t0=$(cnt 'kbase: timeout on'); p0=$(cnt 'lodos-phoc.service (pid=[0-9]*) exited'
 t=$t0; p=$p0
 for i in $(seq 1 "$N"); do
   for a in $APPS; do
-    guest "gtk-launch ${a%%:*} </dev/null >/dev/null 2>&1 &" >/dev/null 2>&1
-    sleep "$HOLD"
+    # gio, not gtk-launch: that one is not in the LodOS rootfs and the loop then tested nothing
+    guest "for d in ~/.local/share/flatpak/exports/share /usr/local/share /usr/share; do f=\$d/applications/${a%%:*}.desktop; [ -f \$f ] && { gio launch \$f </dev/null >/dev/null 2>&1 & break; }; done" >/dev/null 2>&1
+    sleep "$HOLD"; pat=${a#*:}
+    [ -n "$(guest "pgrep -f '[${pat:0:1}]${pat:1}'" | tr -dc 0-9)" ] || { echo "RESULT: FAIL ${a%%:*} did not open"; exit 1; }
   done
   for a in $APPS; do pat=${a#*:}; guest "pkill -f '[${pat:0:1}]${pat:1}'" >/dev/null 2>&1; done
   sleep 3
