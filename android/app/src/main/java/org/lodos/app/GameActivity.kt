@@ -761,7 +761,7 @@ class GameActivity : ComponentActivity() {
                         PixelCopy.request(xServerView, target, { result ->
                             if (result == PixelCopy.SUCCESS) {
                                 readFailures = 0
-                                if (meanLuma(target) > 8) hideLoadingOverlay()
+                                if (hasPicture(target)) hideLoadingOverlay()
                             }
                         }, hudHandler)
                     }.isSuccess
@@ -773,18 +773,16 @@ class GameActivity : ComponentActivity() {
         hudHandler.post(ticker)
     }
 
-    private fun meanLuma(bmp: Bitmap): Int {
-        var sum = 0L
-        var n = 0
+    private fun hasPicture(bmp: Bitmap): Boolean {
         val px = IntArray(bmp.width)
+        var lit = 0
+        var n = 0
         for (y in 0 until bmp.height step 8) {
             bmp.getPixels(px, 0, bmp.width, 0, y, bmp.width, 1)
-            for (p in px) {
-                sum += ((p shr 16 and 0xFF) * 3 + (p shr 8 and 0xFF) * 6 + (p and 0xFF)) / 10
-                n++
-            }
+            lit += litPixels(px)
+            n += px.size
         }
-        return if (n == 0) 0 else (sum / n).toInt()
+        return isPicture(lit, n)
     }
 
     private fun hideLoadingOverlay() {
@@ -1058,3 +1056,9 @@ class GameActivity : ComponentActivity() {
 
     companion object { private const val TAG = "T410-Hades" }
 }
+
+/** Pixels that are not (nearly) black. */
+internal fun litPixels(px: IntArray): Int = px.count { p -> ((p shr 16 and 0xFF) * 3 + (p shr 8 and 0xFF) * 6 + (p and 0xFF)) / 10 > 16 }
+
+/** 1 % of the screen: a small window on black counts (its average brightness does not), a mouse pointer alone does not. */
+internal fun isPicture(lit: Int, total: Int): Boolean = total > 0 && lit * 100L >= total

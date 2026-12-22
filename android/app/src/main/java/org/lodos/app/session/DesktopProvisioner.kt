@@ -140,13 +140,14 @@ object DesktopProvisioner {
         // One bus daemon serves both addresses: it runs as the user anyway, and Android limits an app's child processes.
         File(units, "lodos-sessbus.service").delete()
         File(targetWants, "lodos-sessbus.service").delete()
+        File(rootfs, "usr/local/lib/lodos/bus.conf").apply { parentFile?.mkdirs() }.writeText(BUS_CONFIG)
         File(units, "dbus.service").writeText("""
             [Unit]
             Description=D-Bus session and system bus (LodOS)
             [Service]
             Type=simple
             ExecStartPre=/bin/rm -f /run/dbus/system_bus_socket /run/dbus/pid /run/lodos/session_bus
-            ExecStart=/usr/bin/dbus-daemon --session --address=unix:path=/run/lodos/session_bus;unix:path=/run/dbus/system_bus_socket --nofork --nopidfile
+            ExecStart=/usr/bin/dbus-daemon --config-file=/usr/local/lib/lodos/bus.conf --nofork --nopidfile
             [Install]
             WantedBy=lodos-phosh.target
         """.trimIndent() + "\n")
@@ -216,3 +217,13 @@ object DesktopProvisioner {
         }
     }
 }
+
+/** One <listen> per bus address: with a list in --address the daemon opens only the first (no system bus, Bazaar crashed). */
+internal val BUS_CONFIG = """
+    <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+    <busconfig>
+      <include>/usr/share/dbus-1/session.conf</include>
+      <listen>unix:path=/run/lodos/session_bus</listen>
+      <listen>unix:path=/run/dbus/system_bus_socket</listen>
+    </busconfig>
+""".trimIndent() + "\n"
