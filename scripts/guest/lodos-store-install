@@ -29,6 +29,18 @@ def text(key, **kw):
 class Progress:
     def __init__(self):
         self.percent, self.done, self.total, self.shown, self.note = 0, 0, 0, None, 0
+        # a new try only lists what is still missing: it counts on from the percent reached before, not from 0
+        self.path = os.path.expanduser("~/.cache/lodos-store-percent")
+        try:
+            self.base = min(95, int(open(self.path).read()))
+        except (OSError, ValueError):
+            self.base = 0
+
+    def update(self):
+        self.percent = min(99, self.base + self.done * (100 - self.base) // max(1, self.total))
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path, "w") as f:
+            f.write(str(self.percent))
 
     def write(self, state, error=""):
         path = os.path.join(RUN, "store-progress")
@@ -76,7 +88,7 @@ def install(Flatpak, progress):
 
         def changed(p):
             progress.done = finished[0] + size * p.get_progress() // 100
-            progress.percent = min(99, progress.done * 100 // max(1, progress.total))
+            progress.update()
             progress.write("running")
             progress.notify("run")
         p.set_update_frequency(1000)
@@ -103,6 +115,7 @@ def main():
     gi.require_version("Flatpak", "1.0")
     from gi.repository import Flatpak
     progress = Progress()
+    progress.percent = progress.base
     if installed(Flatpak.Installation.new_user(None)):
         progress.percent = 100
         progress.write("done")
@@ -112,7 +125,7 @@ def main():
         progress.write("running")
         try:
             subprocess.run(["flatpak", "--user", "remote-add", "--if-not-exists", "flathub", REPO_FILE], check=False, timeout=60)
-            before = progress.done
+            before, progress.base, progress.done = progress.percent, max(progress.base, min(95, progress.percent)), 0
             install(Flatpak, progress)
             progress.percent = 100
             progress.write("done")
@@ -126,7 +139,7 @@ def main():
             if "content object" in str(e) or "No such file" in str(e):
                 # objects lost by a kill in the middle of a write; repair drops them, the next try fetches them again
                 subprocess.run(["flatpak", "--user", "repair"], check=False)
-            delay = 5 if progress.done > before else min(60, delay * 2)
+            delay = 5 if progress.percent > before else min(60, delay * 2)
             time.sleep(delay)
     progress.write("off")
     return 0
