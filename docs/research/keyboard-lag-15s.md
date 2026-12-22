@@ -1,7 +1,7 @@
 # 15 saniyelik harf gecikmesi (açık, sebep bulunmadı)
 
 Son güncelleme: 2026-12-22 akşamı. Durum: **ÇÖZÜLMEDİ**. Kodda bu konuda hiçbir şey değiştirilmedi.
-Kanıt klasörü (git dışında, başka uygulamaların logları da içinde, paylaşma): `build/lag/ilk-olay-20261222-2056/`
+Kanıt klasörü (git dışında, başka uygulamaların logları da içinde, paylaşma): `build/lag/ilk-olay-20261222-2056/`, kalıcı kopya `~/backups/lodos-lag-20261222/`
 
 ## İlk olay
 Telefon, kurulu sürüm `c060eca7`. Metin düzenleyici (Flatpak, org.gnome.TextEditor) simgesinden açıldı, ekrandaki Linux klavyesinden adb dokunuşlarıyla "merhaba flatpak" yazıldı. Bazaar ve terminal de açıktı. İlk ekran görüntüsünde yalnız "me" vardı, sonrakinde yazının tamamı: harf kaybı yok, gecikme var.
@@ -32,7 +32,7 @@ Telefon, kurulu sürüm `c060eca7`. Metin düzenleyici (Flatpak, org.gnome.TextE
 | `c060eca7` | 1. (simgeden) | 15 s gecikme |
 | `c060eca7` | 2. (ping.py ile, kapatıp açma) | çıktısı kayboldu, sonuç yok |
 | `c060eca7` | 3. (20:57:42-20:58:18) | D-Bus çağrılarında 0,3 s üstü bekleme yok; harf YAZILMADI, gecikme ölçülmedi |
-| `5c1ad95b` (birleştirmeden önce) | yok | denenmedi, derlenmedi |
+| `5c1ad95b` (birleştirmeden önce) | yok | derlendi, denenmedi |
 
 Süreç birleştirmesi `7e91c26f`; ardından `2fa15fbb`, `27cb3628`, `c060eca7`.
 
@@ -43,8 +43,16 @@ Süreç birleştirmesi `7e91c26f`; ardından `2fa15fbb`, `27cb3628`, `c060eca7`.
 
 Elenmeyenler: süreç birleştirmesi, phoc/GPU beklemesi, D-Bus (yalnız sonraki bir açılışta iyiydi, olay anında ölçülmedi), bellek baskısı (`LowMemDetector` kaydı 49.472'de, olaydan sonra), tawcroot. 42.49-48.80 arasında her ~1,25 s'de bir `busctl` çalışıyor; kimin çağırdığına bakılmadı.
 
-## Aday (kanıt DEĞİL)
-phoc grafik işini `kbase_subqueue_wait_seqno` içinde bekler; sınır phoc için bilerek 30 s (`PANVK_KBASE_WATCHDOG_S=30`, patch 0017, `GuestSessionService.kt`). Sınır dolmadan kurtulursa log yazmaz; ilk olayda log olmaması bununla uyumlu. Aynı belirti birleştirmeden önce de vardı: ai.md 12-11 18:30, 12-20 20:25 (T680; patch 0018 düzeltme adayıydı). Kanıt için takılma anında phoc'un yığını gerekiyor. 15 s'lik sabit bir sınır yamalarda ve `lodos-wl`'de bulunmadı.
+## Nerede bekliyor (c060eca7, soğuk 2/4/7; adresler `nm` ile çözüldü)
+Seride 7 soğuk açılışın 3'ünde gecikme: soğuk-2 18,1 s, soğuk-4 16,4 s, soğuk-7 12,8 s.
+- phoc ana iş parçacığı futex'te, libgallium (zink) içinde: gönderme iş parçacığını bekliyor.
+- phoc:zfq0 (soğuk-4): `panvk_v12_gpu_queue_submit` -> `vk_sync_wait` -> `kbase_cpu_sync_wait_many` -> `kbase_sync_file_wait_func+0x5c` -> `poll(1 fd)`. Yani phoc işi GPU'ya vermeden önce bir "iş bitti" işaretini (sync_file) bekliyor.
+- phoc'un kendi eventfd işçisi (`kbase_eventfd_worker+0xcc`) boşta. Beklenen işaret bu yüzden büyük olasılıkla başka bir programdan geliyor. Hangi program: KAYDEDİLMEDİ.
+- **Eski adayım yanlıştı:** `kbase_subqueue_wait_seqno` (30 s sınırı ve 0018'in dürtmesi orada) bu yığında bekleme yeri değil. Bu yolda sınır da dürtme de yok. T680'deki üç alt kuyruk belirtisiyle aynı arıza olduğu da gösterilmedi.
+
+Güçlü aday (henüz kanıt DEĞİL): uygulamalar işareti çekirdeğin KCPU kuyruğundan veriyor (patch 0008). Patch 0015'in notu bu yolda phoc için 12,29-18,4 s'lik takılma yazıyor; çözüm yalnız phoc'a uygulanmış, uygulamalar 0008'de kalmış. Ölçtüğümüz 12,8-18,1 s aynı aralık. `CS_EVENT_SIGNAL`'in yalnız çağıran programın kendi GPU bağlamını uyandırdığı da doğrulanmalı.
+
+Patch 0018: kurduğum APK'nın sürücüsünde var (`CS_EVENT_SIGNAL failed` dizgisi, sha256 542c46f5..). Telefondaki dosyanın kendisi seri bitince kontrol edilecek.
 
 ## Ölçüm aracı
 `build/lag/tool/` (git dışında): `series.sh <sürüm>` = 10 soğuk + 10 sıcak tur, `round.sh` = tek tur, `sampler.py` = phoc/klavye/düzenleyici nerede bekliyor, `report.py` = özet. Sonuçlar `build/lag/runs/<sürüm>.txt` ve `runs/<sürüm>/<tur>/`.
@@ -52,12 +60,15 @@ Soğuk = LodOS tamamen durdurulur, yeniden açılır, Bazaar + terminal + düzen
 Eski sürüm: worktree `build/lag/wt-5c1ad95b`. Veri silmeden üstüne kurulabilir (sürüm numarası aynı).
 
 ## Sıradaki adımlar
-1. `patches/panvk-kbase` ile `lodos-wl` içinde 15 s'lik zaman aşımını ara (arama başlatılmıştı, sonucu alınmadı).
-2. Ölçüm betiği: her tuş için `lodos-wl`, klavye, uygulama ve ekrana çizim zamanı; duraklama sürerken phoc'un bütün iş parçacıklarının `wchan`/yığın kaydı. Her bekleme döngüsünde zaman sınırı olsun.
-3. `5c1ad95b`'yi ayrı worktree'de derle. Eski sürümü yeninin üstüne kurmadan önce ev klasörü taşımasının (`HomeLinks`) ve sürüm numarasının buna izin verdiğine bak; veri silmek gerekirse önce kullanıcıya sor.
-4. Aşağıdaki testler; sonra sebebe göre düzeltme.
+1. Süren seri (10 soğuk + 10 sıcak) bitsin; bozma.
+2. Aracı düzelt: phoc için boşta = ana döngünün poll'u (73). Soğuk-2'de 18 s'lik takılma bu yüzden dökülmedi.
+3. Ölçüm sürücüsü: işaret 1 s'de gelmezse veren programı, üç alt kuyruğun insert/extract/active/seqno/hedefini, SYNC_WAIT durumunu yazsın; sonra bir kez `CS_EVENT_SIGNAL` gönderip işaretin gelip gelmediğini kaydetsin.
+4. Telefondaki sürücüde 0018'i doğrula.
+5. Eski sürüm `5c1ad95b` (derlendi, `build/lag/old-5c1ad95b.apk`; sürücü, tawcroot ve lodos-wl aynı): ayar/veri uyumuna bak, uyumsuzsa kurma, sor. Ölçüm bitince güncel sürümü geri kur ve doğrula.
+6. Sebebe göre düzeltme.
 
 ## Kullanıcının test listesi
+0. (21:15 eki) ASIL TEST, iki sürümde de en az 15 tur: `scripts/phone-gc-open-loop.sh` gibi Console+Bazaar+Files+Game Center art arda, sonra düzenleyicide harf yaz. Temiz seri "sorun yok" sayılmaz (T680'de 40/40 temiz döngü yanıltmıştı). `WATCHDOG_S`'yi düşürmek çözüm değil.
 1. Birleştirmeden önceki ve sonraki sürüm, aynı telefon: **her sürümde 10 soğuk açılış (uygulama ve servisleri tamamen kapalıyken) + 10 sıcak açılış**. Kaçında gecikme çıktığını ve süreleri yaz. (İlk istek en az 5'ti, 10+10 oldu.)
 2. Gecikme yalnız ilk harfte mi, her harfte mi? Yalnız ilk açılışta mı, hep mi?
 3. Harf nerede bekliyor: klavye, giriş yöntemi, uygulama, çizim? Zaman damgasıyla göster.
