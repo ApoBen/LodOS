@@ -51,6 +51,17 @@ class DesktopProvisionerTest {
         assertTrue("an interrupted install is repaired", DesktopProvisioner.needsRun(rootfs))
     }
 
+    @Test fun appUpdateReplacesInitOnce() {
+        val rootfs = tmp.newFolder("rootfs")
+        val libs = nativeLibs()
+        assertTrue(DesktopProvisioner.refreshRuntime(rootfs, libs, "apk1"))
+        File(libs, "liblodos_init.so").writeText("new init")
+        assertFalse(DesktopProvisioner.refreshRuntime(rootfs, libs, "apk1"))
+        assertTrue(DesktopProvisioner.refreshRuntime(rootfs, libs, "apk2"))
+        assertEquals("new init", File(rootfs, "sbin/lodos-init").readText())
+        assertTrue(File(rootfs, "sbin/lodos-init").canExecute())
+    }
+
     @Test fun failedDesktopStepReportsAptErrorAndStops() {
         val ran = mutableListOf<String>()
         val error = DesktopProvisioner.run(tmp.newFolder("rootfs"), nativeLibs(), { step, line ->

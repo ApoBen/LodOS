@@ -762,7 +762,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     /** First install: packages, init and units of the desktop. False = failed or stopped; the session must not start. */
     private fun provisionDesktop(paths: org.lodos.app.guest.GuestPaths): Boolean {
         val rootfs = File(paths.rootfsDir)
-        if (!File(rootfs, "etc/debian_version").isFile || !DesktopProvisioner.needsRun(rootfs)) return true
+        if (!File(rootfs, "etc/debian_version").isFile) return true
+        if (!DesktopProvisioner.needsRun(rootfs)) {
+            val apk = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
+            runCatching { DesktopProvisioner.refreshRuntime(rootfs, File(applicationInfo.nativeLibraryDir), apk) }
+                .onSuccess { if (it) Log.i(TAG, "desktop runtime updated from the APK") }
+                .onFailure { Log.w(TAG, "desktop runtime update failed", it) }
+            return true
+        }
         val log = File(filesDir, "logs/desktop-provision.log").apply { parentFile?.mkdirs(); writeText("") }
         val error = DesktopProvisioner.run(
             rootfs, File(applicationInfo.nativeLibraryDir),

@@ -20,6 +20,8 @@ object DesktopProvisioner {
     /** [weight] is the step's share of the progress bar. An [optional] step may fail without failing the install. */
     class Step(val name: String, val script: String, val weight: Int, val optional: Boolean = false)
 
+    private const val RUNTIME_STAMP = "var/lib/lodos/runtime.apk-stamp"
+
     private val REQUIRED_FILES = listOf(
         "usr/bin/phoc", "usr/libexec/phosh", "usr/bin/dbus-daemon", "sbin/lodos-init", "usr/local/lib/lodos/wait-for",
         "etc/systemd/system/lodos-phosh.target", "etc/systemd/system/lodos-phoc.service",
@@ -74,6 +76,15 @@ object DesktopProvisioner {
         return missing(rootfs)?.let { "missing /$it" }
     }
 
+    /** Brings init, shims and units of an existing install up to date after an app update. [apkStamp] names the APK. */
+    fun refreshRuntime(rootfs: File, nativeLibDir: File, apkStamp: String): Boolean {
+        val stamp = File(rootfs, RUNTIME_STAMP)
+        if (stamp.isFile && stamp.readText() == apkStamp) return false
+        installRuntime(rootfs, nativeLibDir)
+        stamp.apply { parentFile?.mkdirs() }.writeText(apkStamp)
+        return true
+    }
+
     /** Init, shims and service units of the desktop session. Needs the dbus package's system.conf to be installed. */
     fun installRuntime(rootfs: File, nativeLibDir: File) {
         fun copyNative(name: String, destination: String) {
@@ -81,8 +92,11 @@ object DesktopProvisioner {
             check(source.isFile) { "missing packaged runtime: $name" }
             val target = File(rootfs, destination)
             target.parentFile?.mkdirs()
-            source.inputStream().use { input -> target.outputStream().use(input::copyTo) }
-            check(target.setExecutable(true, false) || target.canExecute()) { "cannot mark $destination executable" }
+            // Replace instead of overwrite: a leftover process may still execute the old file (ETXTBSY).
+            val tmp = File(target.path + ".new")
+            source.inputStream().use { input -> tmp.outputStream().use(input::copyTo) }
+            check(tmp.setExecutable(true, false) || tmp.canExecute()) { "cannot mark $destination executable" }
+            check(tmp.renameTo(target)) { "cannot install $destination" }
         }
         copyNative("liblodos_init.so", "sbin/lodos-init")
         copyNative("liblodos_systemctl.so", "bin/systemctl.lodos")
