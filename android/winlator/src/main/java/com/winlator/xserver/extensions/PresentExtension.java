@@ -12,7 +12,6 @@ import com.winlator.renderer.XServerRenderer;
 import com.winlator.xconnector.XInputStream;
 import com.winlator.xconnector.XOutputStream;
 import com.winlator.xconnector.XStreamLock;
-import com.winlator.xenvironment.components.VortekRendererComponent;
 import com.winlator.xserver.Bitmask;
 import com.winlator.xserver.Drawable;
 import com.winlator.xserver.Pixmap;
@@ -375,7 +374,7 @@ public class PresentExtension implements Extension {
             if (oldTexture != null && !(oldTexture instanceof GPUImage)) {
                 XServerRenderer r = client.xServer.getRenderer();
                 if (r != null)
-                    r.getRendererView().queueEvent(() -> VortekRendererComponent.destroyTexture(oldTexture));
+                    r.getRendererView().queueEvent(oldTexture::destroy);
             }
             if (!(content.getTexture() instanceof GPUImage))
                 content.setTexture(new GPUImage(content.width, content.height));
