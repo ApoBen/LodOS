@@ -650,7 +650,11 @@ class GameActivity : ComponentActivity() {
             if (dest != null && FileUtils.isSymlink(dest)) dest.delete()
             dest
         }
+        // No file of another DXVK version may stay: 1.10.3 has no d3d8.dll, and 2.6.1's does not fit its d3d9.dll.
+        val dxvkDlls = listOf("d3d8.dll", "d3d9.dll", "d3d10.dll", "d3d10_1.dll", "d3d10core.dll", "d3d11.dll", "d3d12.dll", "dxgi.dll")
+        dxvkDlls.forEach { File(windowsDir, "syswow64/$it").delete() }
         linkWow64Dlls(wineRoot, File(windowsDir, "syswow64"))
+        restoreWineDllLinks(wineRoot, system32Dir, dxvkDlls)
         val dxvkKv = DXVKHelper.parseConfig(config.dxvkConfigString())
 
         if (config.dxvkVersion != "none") {
@@ -668,8 +672,6 @@ class GameActivity : ComponentActivity() {
             }
             val cacheDir = File(imageFs.rootDir, ImageFs.CACHE_PATH).apply { mkdirs() }
             envVars.put("DXVK_STATE_CACHE_PATH", cacheDir.absolutePath)
-        } else {
-            restoreWineDllLinks(wineRoot, system32Dir, listOf("d3d9.dll", "d3d10.dll", "d3d10_1.dll", "d3d10core.dll", "d3d11.dll", "dxgi.dll"))
         }
 
         if (config.vkd3dVersion != "none") {

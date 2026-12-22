@@ -26,6 +26,22 @@ class GameScreenSettingsTest {
         assertEquals("800x600", c.resolution)
     }
 
+    @Test fun dxvkComesFromTheLauncherThenTheSavedChoiceThenTheDevice() {
+        val chosen = GameProfile("g.exe", dxvkVersion = "2.6.1-gplasync")
+        fun dxvk(sent: String?, saved: GameProfile, device: String?) = GameLaunchConfig.parse(GameScreenSettings.merge(sent, saved, device).toString()).dxvkVersion
+        val tablet = GameScreenSettings.deviceDxvk(1000, true)
+        for (sent in listOf(null, """{"dxvkVersion":"auto"}""", """{"dxvkVersion":null}""")) {
+            assertEquals("async-1.10.3", dxvk(sent, GameProfile.DEFAULT, tablet))
+            assertEquals("2.6.1-gplasync", dxvk(sent, chosen, tablet))
+            assertEquals("2.6.1-gplasync", dxvk(sent, GameProfile.DEFAULT, null))
+        }
+        assertEquals("none", dxvk("""{"dxvkVersion":"none"}""", chosen, tablet))
+        assertEquals(null, GameScreenSettings.deviceDxvk(400, true))
+        assertEquals(null, GameScreenSettings.deviceDxvk(1000, false))
+        assertEquals(chosen, GameProfile.fromJson(chosen.toJson()))
+        assertEquals(chosen, GameProfileForm.fromProfile(chosen).toProfile().getOrThrow())
+    }
+
     @Test fun aLaterSavedChoiceReplacesTheEarlierOne() {
         val first = GameScreenSettings.merge("""{"mangohud":false}""", GameProfile.DEFAULT).toString()
         val c = cfg(first, GameProfile("g.exe", fpsCap = 120))

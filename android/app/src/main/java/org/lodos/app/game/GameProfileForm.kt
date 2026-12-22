@@ -14,6 +14,7 @@ data class GameProfileForm(
     val thermalAuto: Boolean = false,
     val autoFps: Boolean = false,
     val resolution: String = "",
+    val dxvkVersion: String = "",
 ) {
     fun toProfile(): Result<GameProfile> = runCatching {
         val cleanId = id.trim()
@@ -37,6 +38,7 @@ data class GameProfileForm(
             frameGen = frameGen,
             autoFps = autoFps,
             resolution = resolution.ifBlank { null },
+            dxvkVersion = dxvkVersion.ifBlank { null },
         )
     }
 
@@ -52,6 +54,7 @@ data class GameProfileForm(
             thermalAuto = p.thermalAuto,
             autoFps = p.autoFps,
             resolution = p.resolution.orEmpty(),
+            dxvkVersion = p.dxvkVersion.orEmpty(),
         )
     }
 }

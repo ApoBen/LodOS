@@ -18,6 +18,8 @@ data class GameProfile(
     val autoFps: Boolean = false,
     /** "1920x1080"; null = the default. */
     val resolution: String? = null,
+    /** "async-1.10.3"; null = what suits the device. */
+    val dxvkVersion: String? = null,
 ) {
     init {
         require(fgPreset in setOf(FG_OFF, FG_QUALITY, FG_BALANCED, FG_PERFORMANCE)) { "Unknown frame generation preset: $fgPreset" }
@@ -36,6 +38,7 @@ data class GameProfile(
         put("frameGen", frameGen)
         put("autoFps", autoFps)
         put("resolution", resolution ?: JSONObject.NULL)
+        put("dxvkVersion", dxvkVersion ?: JSONObject.NULL)
     }
 
     companion object {
@@ -57,6 +60,7 @@ data class GameProfile(
             frameGen = json.optBoolean("frameGen", false),
             autoFps = json.optBoolean("autoFps", false),
             resolution = if (json.isNull("resolution")) null else json.getString("resolution"),
+            dxvkVersion = if (json.isNull("dxvkVersion")) null else json.getString("dxvkVersion"),
         )
 
         val DEFAULT = GameProfile(id = "*")

@@ -90,6 +90,12 @@ class GameStoreTests(unittest.TestCase):
             reloaded = store.get_profile(game.id)
             self.assertEqual(reloaded, updated)
 
+            # The old default becomes "auto"; the same version chosen later stays
+            store.profiles_path.write_text(json.dumps({game.id: {"dxvkVersion": "2.6.1-gplasync"}}), encoding="utf-8")
+            self.assertEqual(store.get_profile(game.id).dxvkVersion, "auto")
+            store.set_profile_values(game.id, ["dxvkVersion=2.6.1-gplasync"])
+            self.assertEqual(store.get_profile(game.id).dxvkVersion, "2.6.1-gplasync")
+
             with self.assertRaises(KeyError):
                 store.set_profile_values("unknown-game", ["fpsCap=30"])
             with self.assertRaises(ValueError):

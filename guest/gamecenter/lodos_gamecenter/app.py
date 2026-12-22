@@ -1269,7 +1269,7 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
             ))
             grafik.add(_combo_row(
                 Adw, Gtk, "DXVK Sürümü", "Direct3D 9/10/11 -> Vulkan",
-                [(v, "Yok (Yerleşik)" if v == "none" else v) for v in DXVK_VERSIONS], p.dxvkVersion,
+                [(v, {"none": "Yok (Yerleşik)", "auto": "Otomatik"}.get(v, v)) for v in DXVK_VERSIONS], p.dxvkVersion,
                 lambda v: update("dxvkVersion", v),
             ))
             grafik.add(_combo_row(

@@ -18,6 +18,13 @@ from .schema import GameCenterProfile, apply_setting
 DEFAULT_CONFIG_DIR = Path.home() / ".config" / "lodos-gamecenter"
 
 
+def _upgrade(raw: dict) -> dict:
+    """Profiles written before "auto" existed hold the old default as if it had been chosen."""
+    if "dxvkAuto" not in raw and raw.get("dxvkVersion") == "2.6.1-gplasync":
+        return {**raw, "dxvkVersion": "auto"}
+    return raw
+
+
 @dataclass
 class GameRecord:
     id: str
@@ -131,10 +138,10 @@ class GameStore:
         raw = json.loads(self.profiles_path.read_text(encoding="utf-8"))
         if not isinstance(raw, dict):
             return {}
-        return {str(k): GameCenterProfile.from_dict(v) for k, v in raw.items() if isinstance(v, dict)}
+        return {str(k): GameCenterProfile.from_dict(_upgrade(v)) for k, v in raw.items() if isinstance(v, dict)}
 
     def save_profiles(self, profiles: dict[str, GameCenterProfile]) -> None:
-        _atomic_write_json(self.profiles_path, {k: v.to_dict() for k, v in profiles.items()})
+        _atomic_write_json(self.profiles_path, {k: {**v.to_dict(), "dxvkAuto": True} for k, v in profiles.items()})
 
     def get_profile(self, game_id: str) -> GameCenterProfile:
         return self.load_profiles().get(game_id, GameCenterProfile())

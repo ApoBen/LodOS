@@ -26,6 +26,7 @@ import org.lodos.app.compat.CompatPresets
 import org.lodos.app.compat.Preset
 import org.lodos.app.game.GameProfile
 import org.lodos.app.game.GameProfileForm
+import org.lodos.app.game.GameLaunchConfig
 import org.lodos.app.game.GameScreenSettings
 import org.lodos.app.game.GameProfileStore
 
@@ -45,6 +46,8 @@ class GameSettingsActivity : Activity() {
     private var resolutionSpinner: Spinner? = null
     private var resolutionValues: List<String> = GameScreenSettings.RESOLUTIONS
     private var savedResolution = ""
+    private lateinit var dxvkSpinner: Spinner
+    private var dxvkValues: List<String> = GameScreenSettings.DXVK_VERSIONS
     private lateinit var upscaleSpinner: Spinner
     private lateinit var fgPresetSpinner: Spinner
     private lateinit var sharpnessInput: EditText
@@ -219,6 +222,16 @@ class GameSettingsActivity : Activity() {
                 selectedIndex = resolutionValues.indexOf(chosen),
             )
         }
+
+        dxvkValues = (GameScreenSettings.DXVK_VERSIONS + form.dxvkVersion).distinct()
+        dxvkSpinner = addSpinnerField(
+            parent = formContainer,
+            label = getString(R.string.game_settings_dxvk),
+            labels = dxvkValues.map {
+                it.ifEmpty { getString(R.string.game_settings_dxvk_auto, GameScreenSettings.deviceDxvk(this) ?: GameLaunchConfig().dxvkVersion) }
+            },
+            selectedIndex = dxvkValues.indexOf(form.dxvkVersion),
+        )
 
         // 2. Upscale mode (FSR / Blit)
         val upscaleLabels = listOf(
@@ -400,6 +413,7 @@ class GameSettingsActivity : Activity() {
             id = profileId,
             fpsCap = fpsValues[fpsSpinner.selectedItemPosition.coerceIn(0, fpsValues.lastIndex)].toString(),
             resolution = resolutionSpinner?.let { resolutionValues[it.selectedItemPosition.coerceIn(0, resolutionValues.lastIndex)] } ?: savedResolution,
+            dxvkVersion = dxvkValues[dxvkSpinner.selectedItemPosition.coerceIn(0, dxvkValues.lastIndex)],
             fgPreset = selectedFg,
             upscaleMode = selectedUpscale,
             sharpness = sharpnessInput.text.toString(),

@@ -3,6 +3,7 @@
 package org.lodos.app.game
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
@@ -12,6 +13,7 @@ import com.winlator.xserver.extensions.PresentExtension
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
+import org.lodos.app.device.GuestGpuEnv
 import org.lodos.app.launcher.GameLaunchContract
 import org.lodos.app.launcher.LauncherProfileHelper
 
@@ -22,28 +24,46 @@ object GameScreenSettings {
     val FPS_CAPS = listOf(60, 120, 0)
     /** Tablet choices; the first one is what a game gets without a choice. */
     val RESOLUTIONS = listOf("1280x720", "1920x1080", "2560x1440")
+    /** Game Center's word for "not chosen". */
+    const val AUTO = "auto"
+    /** Choices of the game settings screen; "" = what suits the device. */
+    val DXVK_VERSIONS = listOf("", "async-1.10.3", "2.6.1-gplasync")
     private const val KEY_FROM_STORE = "lodosFromStore"
 
     /**
      * What the launcher sent wins; the saved profile fills the rest. Filled keys are remembered, so a second call
      * (screen recreated, settings changed during the game) takes the newer saved value.
      */
-    fun merge(sent: String?, saved: GameProfile): JSONObject {
+    fun merge(sent: String?, saved: GameProfile, deviceDxvk: String? = null): JSONObject {
         val out = sent?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
         out.optJSONArray(KEY_FROM_STORE)?.let { old -> for (i in 0 until old.length()) out.remove(old.getString(i)) }
         val filled = JSONArray()
         if (out.isNull("fpsCap")) { out.put("fpsCap", saved.fpsCap ?: DEFAULT_FPS_CAP); filled.put("fpsCap") }
         if (out.isNull("resolution") && saved.resolution != null) { out.put("resolution", saved.resolution); filled.put("resolution") }
+        val dxvk = saved.dxvkVersion ?: deviceDxvk
+        if (out.optString("dxvkVersion").let { it.isBlank() || it == AUTO || out.isNull("dxvkVersion") } && dxvk != null) {
+            out.put("dxvkVersion", dxvk); filled.put("dxvkVersion")
+        }
         return out.put(KEY_FROM_STORE, filled)
     }
 
+    /**
+     * Adreno tablet: with DXVK 2.6.1 the GPU stops in Unigine Heaven after 190 s and the night scene is broken,
+     * with 1.10.3 it is fine (Tab S9 Ultra, 2026-12-23). null = GameLaunchConfig's default.
+     */
+    fun deviceDxvk(smallestWidthDp: Int, adreno: Boolean): String? = if (smallestWidthDp >= 600 && adreno) "async-1.10.3" else null
+
+    fun deviceDxvk(context: Context): String? =
+        deviceDxvk(context.resources.configuration.smallestScreenWidthDp, File(GuestGpuEnv.KGSL_DEVICE).exists())
+
     /** Before the game screen reads its intent. */
-    fun fillIntent(filesDir: File, intent: Intent) {
+    fun fillIntent(context: Context, intent: Intent) {
+        val filesDir = context.filesDir
         val exe = intent.getStringExtra(GameLaunchContract.EXTRA_EXE)
         val saved = exe?.let {
             runCatching { LauncherProfileHelper.resolveForExe(GameProfileStore(filesDir), it).effective }.getOrNull()
         } ?: GameProfile.DEFAULT
-        intent.putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, merge(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE), saved).toString())
+        intent.putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, merge(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE), saved, deviceDxvk(context)).toString())
     }
 
     /** DXVK_FRAME_RATE only reaches DirectX games; the display server holds back every kind. */

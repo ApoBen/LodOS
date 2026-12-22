@@ -10,12 +10,12 @@ import org.lodos.app.GameActivity
 /** Additions to the game screen that live outside GameActivity. */
 class GameScreenHooks : Application.ActivityLifecycleCallbacks {
     override fun onActivityPreCreated(a: Activity, b: Bundle?) {
-        if (a is GameActivity) GameScreenSettings.fillIntent(a.filesDir, a.intent)
+        if (a is GameActivity) GameScreenSettings.fillIntent(a, a.intent)
     }
 
     override fun onActivityPostResumed(a: Activity) {
         if (a !is GameActivity) return
-        GameScreenSettings.fillIntent(a.filesDir, a.intent)
+        GameScreenSettings.fillIntent(a, a.intent)
         GameScreenSettings.applyFrameLimit(a)
     }
 

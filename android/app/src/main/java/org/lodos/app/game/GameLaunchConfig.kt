@@ -91,7 +91,7 @@ data class GameLaunchConfig(
                 fpsCap = obj.optInt("fpsCap", 0).coerceAtLeast(0),
                 upscaleMode = upscale,
                 graphicsDriver = obj.optString("graphicsDriver", "Wrapper-gamenative").ifBlank { "Wrapper-gamenative" },
-                dxvkVersion = obj.optString("dxvkVersion").ifBlank { "2.6.1-gplasync" },
+                dxvkVersion = obj.optString("dxvkVersion").takeUnless { it.isBlank() || it == GameScreenSettings.AUTO } ?: "2.6.1-gplasync",
                 vkd3dVersion = obj.optString("vkd3dVersion", "none").ifBlank { "none" },
                 videoMemorySize = obj.optString("videoMemorySize", "0").ifBlank { "0" },
                 gpuName = obj.optString("gpuName", "Device").ifBlank { "Device" },

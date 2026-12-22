@@ -34,6 +34,7 @@ UPSCALE_MODES: list[str] = ["blit", "fsr"]
 GRAPHICS_DRIVERS: list[str] = ["Wrapper-gamenative"]
 
 DXVK_VERSIONS: list[str] = [
+    "auto",  # Android picks by device (GameScreenSettings.kt)
     "none",
     "async-1.10.3",
     "1.11.1-sarek",
@@ -107,7 +108,7 @@ class GameCenterProfile:
     fpsCap: int = 60
     upscaleMode: str = "blit"
     graphicsDriver: str = "Wrapper-gamenative"
-    dxvkVersion: str = "2.6.1-gplasync"  # as in GameLaunchConfig.kt
+    dxvkVersion: str = "auto"
     vkd3dVersion: str = "none"
     videoMemorySize: str = "0"
     gpuName: str = "Device"
@@ -248,7 +249,7 @@ def profile_to_launch_args(profile: GameCenterProfile) -> dict[str, Any]:
 def summarize_profile(profile: GameCenterProfile) -> str:
     """Short single-line summary for game cards and headers."""
     parts = [profile.resolution, profile.emulator]
-    if profile.dxvkVersion != "none":
+    if profile.dxvkVersion not in ("none", "auto"):
         parts.append(f"DXVK {profile.dxvkVersion}")
     if profile.vkd3dVersion != "none":
         parts.append(f"VKD3D {profile.vkd3dVersion}")
