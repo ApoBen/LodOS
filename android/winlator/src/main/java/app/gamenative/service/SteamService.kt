@@ -3731,13 +3731,17 @@ class SteamService : Service(), IChallengeUrlChanged {
             authenticator: IAuthenticator,
         ) = withContext(Dispatchers.IO) {
             try {
+                // LodOS: yes/no facts only, never the name, the password or their lengths
+                fun odd(t: String) = "edgeSpace=${t != t.trim()} control=${t.any { it.isISOControl() }} nonAscii=${t.any { it.code > 127 }} over64=${t.length > 64}"
+                android.util.Log.i("LodosSteam", "password login: name ${odd(username)} mail=${'@' in username}; password ${odd(password)}")
                 Timber.i("Logging in via credentials.")
                 instance!!._loginResult = LoginResult.InProgress
                 Timber.i("Set login result to InProgress.")
                 instance!!.steamClient?.let { steamClient ->
                     val authDetails = AuthSessionDetails().apply {
-                        this.username = username.trim()
-                        this.password = password // Not trimming as some passwords have leading spaces.
+                        // LodOS: like login() above; Steam checks names and passwords without their non-ASCII characters
+                        this.username = SteamUtils.removeSpecialChars(username).trim()
+                        this.password = SteamUtils.removeSpecialChars(password) // Not trimming as some passwords have leading spaces.
                         this.persistentSession = rememberSession
                         this.authenticator = authenticator
                         this.deviceFriendlyName = SteamUtils.getMachineName(instance!!)
