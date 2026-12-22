@@ -466,10 +466,17 @@ impl XkbSource {
 /// True if the default RMLVO keymap compiles. libxkbcommon returns NULL (no panic) when XKB data is missing.
 // shortcut: no builtin keymap tier, smithay 0.7 builds a keyboard only from XkbConfig; upgrade by patching smithay.
 fn xkb_default_compiles() -> bool {
+    xkb_compiles_in(&xkb::Context::new(xkb::CONTEXT_NO_FLAGS))
+}
+
+fn xkb_compiles_in(ctx: &xkb::Context) -> bool {
+    // NULL when not even the XKB directory exists; the keymap functions would dereference it
+    if ctx.get_raw_ptr().is_null() {
+        return false;
+    }
     let cfg = XkbConfig::default();
-    let ctx = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
     xkb::Keymap::new_from_names(
-        &ctx,
+        ctx,
         cfg.rules,
         cfg.model,
         cfg.layout,
@@ -3343,6 +3350,14 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_stop(
 #[cfg(test)]
 mod xkb_tests {
     use super::*;
+
+    // Fresh install on Android: no XKB directory exists at all, so libxkbcommon returns a NULL context (SIGSEGV on 12-22).
+    // Not reproducible through the environment on a PC: there it falls back to the system's own directory.
+    #[test]
+    fn xkb_null_context_does_not_crash() {
+        let ctx = unsafe { xkb::Context::from_raw_ptr(std::ptr::null_mut()) };
+        assert!(!xkb_compiles_in(&ctx));
+    }
 
     #[test]
     fn xkb_missing_data_falls_back_without_panic() {

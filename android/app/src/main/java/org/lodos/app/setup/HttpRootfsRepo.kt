@@ -153,13 +153,13 @@ class HttpRootfsRepo(
     override fun cancel() { cancelled = true; connection?.disconnect() }
 
     companion object {
-        fun parseSpec(json: String, abi: String, lite: Boolean): Result<RootfsSpec> = runCatching {
+        fun parseSpec(json: String, abi: String, lite: Boolean, allowLocal: Boolean = false): Result<RootfsSpec> = runCatching {
             require(isJsonObjectShaped(json)) { "Malformed JSON" }
             val key = if (lite) "$abi-lite" else abi
             val selected = if (hasManifestKey(json, key)) key else abi
             val spec = parseManifest(json, selected)
             val uri = URI(spec.url)
-            require(uri.scheme.equals("https", ignoreCase = true)) { "Rootfs URL must use HTTPS" }
+            require(uri.scheme.equals("https", ignoreCase = true) || (allowLocal && uri.host == "127.0.0.1")) { "Rootfs URL must use HTTPS" }
             require(!uri.host.equals("example.invalid", ignoreCase = true)) { "Rootfs URL uses placeholder host example.invalid" }
             require(spec.sha256.matches(Regex("(?i)[0-9a-f]{64}"))) { "Invalid SHA-256 in rootfs manifest" }
             spec
@@ -202,10 +202,13 @@ class HttpRootfsRepo(
             return RootfsSpec(field("url") ?: error("Missing $arch URL"), field("sha256") ?: error("Missing $arch SHA-256"), field("version") ?: "debian-trixie-$arch", sizeBytes)
         }
         fun rootfsSpec(context: Context): RootfsSpec {
-            val json = context.assets.open("rootfs-manifest.json").bufferedReader().use { it.readText() }
+            // Debug builds: a manifest in the app's files replaces the packaged one, to test an archive before it is published.
+            val override = File(context.filesDir, "rootfs-manifest.json").takeIf { org.lodos.app.BuildConfig.DEBUG && it.isFile }
+            val json = override?.readText()
+                ?: context.assets.open("rootfs-manifest.json").bufferedReader().use { it.readText() }
             val arch = if (android.os.Build.SUPPORTED_ABIS.any { it.contains("arm64") }) "arm64" else "x86_64"
             val lite = LiteMode.resolve(AndroidDeviceSpec.read(context), LiteModeStore(context).userForce).isLite
-            return parseSpec(json, arch, lite).getOrThrow()
+            return parseSpec(json, arch, lite, allowLocal = override != null).getOrThrow()
         }
     }
 }

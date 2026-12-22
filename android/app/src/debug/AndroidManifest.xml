@@ -3,7 +3,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <!-- T103 device harness: allow adb shell to invoke the real Start action. T470: DUMP guard (shell/system only). -->
-    <application>
+    <!-- Cleartext: clean-install tests download the rootfs from the PC (adb reverse, http://127.0.0.1). -->
+    <application android:label="${appLabel}" android:usesCleartextTraffic="true" tools:replace="android:label">
         <activity android:name=".WineLauncherActivity" android:exported="true" android:permission="android.permission.DUMP" />
         <service android:name=".session.GuestSessionService" android:exported="true"
             android:permission="android.permission.DUMP"

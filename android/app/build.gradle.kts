@@ -111,6 +111,10 @@ android {
     buildTypes {
         debug {
             isDebuggable = true
+            // -Plodos.idSuffix=.test: installs next to the user's app, for clean-install tests that must not touch its data
+            val suffix = providers.gradleProperty("lodos.idSuffix").orNull
+            if (suffix != null) applicationIdSuffix = suffix
+            manifestPlaceholders["appLabel"] = if (suffix != null) "LodOS Test" else "@string/app_name"
         }
         release {
             isMinifyEnabled = false

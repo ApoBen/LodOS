@@ -35,4 +35,12 @@ class RootfsManifestParseTest {
         val result = HttpRootfsRepo.parseSpec("{ definitely not json", "arm64", false)
         assertTrue(result.isFailure)
     }
+
+    @Test fun plainHttpOnlyForTheLocalTestServer() {
+        fun spec(url: String, allowLocal: Boolean) = HttpRootfsRepo.parseSpec(
+            """{"arm64":{"url":"$url","sha256":"${"a".repeat(64)}","version":"x"}}""", "arm64", false, allowLocal)
+        assertTrue(spec("http://127.0.0.1:8765/a.tar.gz", true).isSuccess)
+        assertTrue(spec("http://127.0.0.1:8765/a.tar.gz", false).isFailure)
+        assertTrue(spec("http://example.org/a.tar.gz", true).isFailure)
+    }
 }
