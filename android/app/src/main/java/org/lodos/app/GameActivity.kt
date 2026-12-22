@@ -482,7 +482,9 @@ class GameActivity : ComponentActivity() {
                 put("XLOCALEDIR", File(imageFs.rootDir, "usr/share/X11/locale").path)
                 put("WINEESYNC", "1")
                 // Proton's touch keyboard helper is of no use here and counts against Android's process limit
-                put("WINEDLLOVERRIDES", listOfNotNull(extraEnv?.get("WINEDLLOVERRIDES")?.takeIf { it.isNotBlank() }, "tabtip.exe=d").joinToString(";"))
+                put("WINEDLLOVERRIDES", listOfNotNull(extraEnv?.get("WINEDLLOVERRIDES")?.takeIf { it.isNotBlank() }, "tabtip.exe=d",
+                    // without this 32-bit programs got Wine's own Direct3D although DXVK's files were in place (Heaven crashed in it)
+                    if (launchConfig.dxvkVersion != "none") "d3d8,d3d9,d3d10core,d3d11,dxgi=n,b" else null).joinToString(";"))
                 put("EVSHIM_BASE_PATH", applicationContext.filesDir.absolutePath)
                 put("SDL_XINPUT_ENABLED", "1")
                 put("SDL_DIRECTINPUT_ENABLED", "1")
