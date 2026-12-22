@@ -37,3 +37,6 @@ No proprietary GameNative binaries, archives, keystores, or launcher helpers are
 The module keeps only dependencies required by retained Winlator sources and the upstream versions used for those dependencies. Its native targets build from the open source vendored tree for `arm64-v8a`.
 
 Upstreamable: module integration and app host stubs are LodOS-specific (`no`); `0001-vsync-pace-vulkan-renderer-updates.patch` is `yes` (see section above and `UPSTREAM.md`).
+
+- `0002-login-qr-black-on-white-with-margin.patch` (upstreamable: yes): the Steam login QR code is black on white with a 4-module margin in every theme; it was drawn in theme colours (inverted in the dark theme) without a margin and phones did not recognise it.
+- `0003-log-steam-result-of-failed-password-login.patch` (upstreamable: no): logs the name of the result Steam gives for a refused password login, without account data.

@@ -3769,6 +3769,8 @@ class SteamService : Service(), IChallengeUrlChanged {
                     PluviaApp.events.emit(event)
                 }
             } catch (e: Exception) {
+                // LodOS: Steam's result name only, never the name or password
+                android.util.Log.w("LodosSteam", "password login failed: ${(e as? AuthenticationException)?.result?.name ?: e.javaClass.simpleName}")
                 Timber.e(if (e is CancellationException) "Login cancelled or timed out" else "Login failed")
 
                 val message = when (e) {
