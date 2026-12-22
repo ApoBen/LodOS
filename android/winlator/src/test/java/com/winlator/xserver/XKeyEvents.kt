@@ -16,7 +16,8 @@ class XKeyEvents {
     init {
         val client = XClient(server, null, output)
         val window = server.windowManager.createWindow(
-            42, server.windowManager.rootWindow, 0, 0, 200, 200,
+            // an id of the client's own range: the root window's comes from a counter all tests share, which reaches 42
+            client.resourceIDBase or 1, server.windowManager.rootWindow, 0, 0, 200, 200,
             WindowAttributes.WindowClass.INPUT_ONLY, null, 0, client,
         )
         client.setEventListenerForWindow(window, Bitmask((Event.KEY_PRESS or Event.KEY_RELEASE).toLong()))
