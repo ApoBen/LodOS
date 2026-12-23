@@ -22,6 +22,7 @@ class CompositorGuardTest {
             Requires=elogind.service lodos-sessbus.service
             [Service]
             Type=simple
+            Environment=GSETTINGS_BACKEND=memory
             ExecStart=/usr/bin/phoc -C /tmp/lodos-desk-phoc.ini
         """.trimIndent() + "\n"
         val rawPhosh = """
@@ -34,6 +35,7 @@ class CompositorGuardTest {
         """.trimIndent() + "\n"
 
         val (phoc, phosh) = GuestSessionService.patchCompositorUnits(rawPhoc, rawPhosh, ahbWlr = true)
+        assertTrue(!phoc.contains("GSETTINGS_BACKEND")) // phoc reads scale-to-fit from the session's settings
         assertTrue(phoc.contains("Restart=always\n"))
         assertTrue(phoc.contains("RestartSec=1\n"))
         assertTrue(phoc.contains("Environment=PANVK_KBASE_SYNC_FILE=eventfd\n"))

@@ -317,6 +317,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             var phoc = org.lodos.app.guest.GuestUserSetup.patchPhocUnitForNonRoot(phocText)
             phoc = phoc.lines().filterNot { line ->
                 line == "Environment=WLR_SCENE_DISABLE_DIRECT_SCANOUT=1" ||
+                    // phoc must see the session's settings: scale-to-fit never reached it, so wide windows left the screen
+                    line == "Environment=GSETTINGS_BACKEND=memory" ||
                     line.startsWith("Environment=PANVK_KBASE_SYNC_FILE=") ||
                     line.startsWith("Environment=PANVK_KBASE_GPU_SEMAPHORE_WAITS=") ||
                     line.startsWith("Environment=LODOS_KBASE_GROUP_PRIO=") ||

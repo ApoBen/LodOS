@@ -176,7 +176,6 @@ object DesktopProvisioner {
             RestartSec=1
             Environment=DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket
             Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/lodos/session_bus
-            Environment=GSETTINGS_BACKEND=memory
             Environment=XDG_CURRENT_DESKTOP=Phosh:GNOME
             Environment=XDG_SESSION_TYPE=wayland
             Environment=XDG_SESSION_DESKTOP=phosh
