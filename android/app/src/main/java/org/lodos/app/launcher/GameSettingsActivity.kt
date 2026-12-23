@@ -214,18 +214,15 @@ class GameSettingsActivity : Activity() {
             selectedIndex = fpsValues.indexOf(fps),
         )
 
-        // Resolution: tablets only, a phone screen shows no difference
         savedResolution = form.resolution
-        if (resources.configuration.smallestScreenWidthDp >= 600) {
-            val chosen = form.resolution.ifBlank { GameScreenSettings.RESOLUTIONS.first() }
-            resolutionValues = (GameScreenSettings.RESOLUTIONS + chosen).distinct()
-            resolutionSpinner = addSpinnerField(
-                parent = formContainer,
-                label = getString(R.string.game_settings_resolution),
-                labels = resolutionValues.map { "${it.substringAfter('x')}p" },
-                selectedIndex = resolutionValues.indexOf(chosen),
-            )
-        }
+        val chosen = form.resolution.ifBlank { GameScreenSettings.DEFAULT_RESOLUTION }
+        resolutionValues = (GameScreenSettings.resolutionsFor(resources.configuration.smallestScreenWidthDp >= 600) + chosen).distinct()
+        resolutionSpinner = addSpinnerField(
+            parent = formContainer,
+            label = getString(R.string.game_settings_resolution),
+            labels = resolutionValues.map { "${it.substringAfter('x')}p" },
+            selectedIndex = resolutionValues.indexOf(chosen),
+        )
 
         dxvkValues = (GameScreenSettings.DXVK_VERSIONS + form.dxvkVersion).distinct()
         dxvkSpinner = addSpinnerField(

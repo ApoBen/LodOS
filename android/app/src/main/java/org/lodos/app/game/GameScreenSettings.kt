@@ -22,8 +22,13 @@ object GameScreenSettings {
     const val DEFAULT_FPS_CAP = 60
     /** Choices of the game settings screen; 0 = unlimited. */
     val FPS_CAPS = listOf(60, 120, 0)
-    /** Tablet choices; the first one is what a game gets without a choice. */
-    val RESOLUTIONS = listOf("1280x720", "1920x1080", "2560x1440")
+    /** What a game gets without a choice. */
+    const val DEFAULT_RESOLUTION = "1280x720"
+    /** Below 720p the picture is always enlarged with FSR, unless "Simple" was saved for the game. */
+    val RESOLUTIONS = listOf("960x540", "1066x600", DEFAULT_RESOLUTION, "1920x1080", "2560x1440")
+
+    /** More than 720p makes no visible difference on a phone's screen. */
+    fun resolutionsFor(tablet: Boolean): List<String> = if (tablet) RESOLUTIONS else RESOLUTIONS.take(RESOLUTIONS.indexOf(DEFAULT_RESOLUTION) + 1)
     /** Game Center's word for "not chosen". */
     const val AUTO = "auto"
     /** Choices of the game settings screen; "" = what suits the device. */
@@ -39,7 +44,11 @@ object GameScreenSettings {
         out.optJSONArray(KEY_FROM_STORE)?.let { old -> for (i in 0 until old.length()) out.remove(old.getString(i)) }
         val filled = JSONArray()
         if (out.isNull("fpsCap")) { out.put("fpsCap", saved.fpsCap ?: DEFAULT_FPS_CAP); filled.put("fpsCap") }
-        if (out.isNull("resolution") && saved.resolution != null) { out.put("resolution", saved.resolution); filled.put("resolution") }
+        // The Game Center always sends a resolution, its default too: that one is no choice against a saved one
+        if ((out.isNull("resolution") || out.optString("resolution") == DEFAULT_RESOLUTION) && saved.resolution != null) {
+            out.put("resolution", saved.resolution); filled.put("resolution")
+        }
+        if (GameLaunchConfig.parse(out.toString()).height < 720) { out.put("upscaleMode", saved.upscaleMode); filled.put("upscaleMode") }
         // vkd3d-proton needs the dxgi of DXVK 2: with 1.10.3 a DirectX 12 program gets no swapchain
         val dx12 = !out.isNull("vkd3dVersion") && out.optString("vkd3dVersion").let { it.isNotBlank() && it != "none" }
         val dxvk = saved.dxvkVersion ?: deviceDxvk.takeUnless { dx12 }

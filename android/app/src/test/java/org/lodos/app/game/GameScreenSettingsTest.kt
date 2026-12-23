@@ -20,6 +20,23 @@ class GameScreenSettingsTest {
         assertEquals("2560x1440", c.resolution)
     }
 
+    @Test fun smallPicturesAreEnlargedWithFsr() {
+        val fromGameCenter = """{"resolution":"1280x720","upscaleMode":"blit"}"""
+        for (r in listOf("960x540", "1066x600")) {
+            val c = cfg(fromGameCenter, GameProfile("g.exe", resolution = r))
+            assertEquals(r, c.resolution)
+            assertEquals("fsr", c.upscaleMode)
+            assertEquals("fsr", cfg("""{"resolution":"$r","upscaleMode":"blit"}""", GameProfile.DEFAULT).upscaleMode)
+            assertEquals("blit", cfg(null, GameProfile("g.exe", resolution = r, upscaleMode = "blit")).upscaleMode)
+        }
+        assertEquals("blit", cfg(fromGameCenter, GameProfile.DEFAULT).upscaleMode)
+        assertEquals(listOf("960x540", "1066x600", "1280x720"), GameScreenSettings.resolutionsFor(false))
+        // the choice changed while the game ran: a second call takes the new one
+        val once = GameScreenSettings.merge(fromGameCenter, GameProfile("g.exe", resolution = "960x540")).toString()
+        assertEquals("1066x600", cfg(once, GameProfile("g.exe", resolution = "1066x600")).resolution)
+        assertEquals("blit", cfg(once, GameProfile("g.exe", resolution = "1280x720")).upscaleMode)
+    }
+
     @Test fun whatTheLauncherSentWins() {
         val c = cfg("""{"fpsCap":30,"resolution":"800x600"}""", GameProfile("g.exe", fpsCap = 120, resolution = "1920x1080"))
         assertEquals(30, c.fpsCap)
