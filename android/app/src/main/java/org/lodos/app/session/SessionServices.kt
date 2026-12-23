@@ -11,7 +11,7 @@ import java.io.InputStream
  */
 object SessionServices {
     const val GUEST_SCRIPT = "/usr/local/bin/lodos-session-services"
-    const val PACKAGES_STAMP = "var/lib/lodos/session-services.v2"
+    const val PACKAGES_STAMP = "var/lib/lodos/session-services.v3"
 
     const val STORE_SCRIPT = "/usr/local/bin/lodos-store-install"
     const val FLATHUB_REPO = "/usr/share/lodos/flathub.flatpakrepo"
@@ -50,7 +50,8 @@ object SessionServices {
     private const val DISABLED = ".lodos-disabled"
 
     val PACKAGES = listOf("pulseaudio", "pulseaudio-utils", "gnome-keyring", "xdg-desktop-portal", "xdg-desktop-portal-gtk",
-        "flatpak", "gir1.2-flatpak-1.0")  // the store installer (lodos-store-install) drives libflatpak
+        "flatpak", "gir1.2-flatpak-1.0",  // the store installer (lodos-store-install) drives libflatpak
+        "fonts-droid-fallback")  // Japanese, Chinese, Korean: 1.8 MB to download, Noto CJK is 57 MB
 
     private val ASSETS = mapOf(
         "lodos-session-services" to GUEST_SCRIPT,
