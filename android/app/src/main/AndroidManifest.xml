@@ -74,6 +74,8 @@
             android:permission="android.permission.DUMP"
             android:theme="@style/Theme.LodOS.Fullscreen"
             android:launchMode="singleTask" />
+        <!-- Target of the home screen shortcuts: opens the app in the desktop, starts that first when it is off. -->
+        <activity android:name=".launcher.AppShortcutActivity" android:exported="true" android:permission="android.permission.DUMP" android:noHistory="true" android:taskAffinity="" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Linux app pinned as a shortcut (LinuxAppShortcuts): own recents task, DUMP guard like DisplayActivity. -->
         <activity
             android:name=".LinuxAppActivity"

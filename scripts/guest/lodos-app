@@ -1,0 +1,27 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Requests of the Android side about one program of the app list, run inside the desktop session.
+# Usage: lodos-app open-app <id>.desktop    start it
+#        lodos-app pin-app <id>.desktop     offer it for Android's home screen, with its icon
+#        lodos-app pending                  start what an Android shortcut asked for while the desktop was off
+WAITING=${XDG_RUNTIME_DIR:-/run/lodos}/app-open
+what=${1:-} id=${2:-}
+if [ "$what" = pending ]; then
+  # an old request (the desktop did not come up then) must not open a window much later
+  [ -n "$(find "$WAITING" -mmin -10 2>/dev/null)" ] && id=$(cat "$WAITING")
+  rm -f "$WAITING"
+  [ -n "$id" ] || exit 0
+  what=open-app
+fi
+[[ $id =~ ^[A-Za-z0-9._-]+\.desktop$ ]] || { echo "bad id: $id"; exit 2; }
+case $what in
+  pin-app) exec lodos-pin-android "$id" ;;
+  open-app)
+    cd "$HOME" || exit 1
+    for d in "$HOME/.local/share" "$HOME/.local/share/flatpak/exports/share" /usr/local/share /usr/share /var/lib/flatpak/exports/share; do
+      [ -f "$d/applications/$id" ] && { echo "open $id"; exec gio launch "$d/applications/$id" >/dev/null 2>&1; }
+    done
+    echo "not installed: $id"; exit 1 ;;
+  *) echo "unknown request: $what"; exit 2 ;;
+esac

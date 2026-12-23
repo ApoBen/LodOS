@@ -128,6 +128,18 @@ class SettingsActivity : Activity() {
         }
     }
 
+    /** The desktop session knows the app's icon, so it sends the request back (LinuxAppShortcuts) and Android asks the user. */
+    private fun chooseAppToPin() {
+        if (!org.lodos.app.session.GuestSessionService.hasLiveCompositor()) {
+            Toast.makeText(this, R.string.settings_pin_no_desktop, Toast.LENGTH_LONG).show(); return
+        }
+        val apps = org.lodos.app.launcher.GuestApps.list(java.io.File(filesDir, "rootfs"), java.util.Locale.getDefault().language)
+        android.app.AlertDialog.Builder(this).setTitle(R.string.settings_pin_button)
+            .setItems(apps.map { it.name }.toTypedArray()) { _, i ->
+                org.lodos.app.session.GuestSessionService.sendCommand(this, "pin-app ${apps[i].id}")
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     override fun onStart() { super.onStart(); storeCard.start() }
 
     override fun onStop() { storeCard.stop(); super.onStop() }
@@ -187,6 +199,9 @@ class SettingsActivity : Activity() {
             }))
 
         storeCard = StoreCard(this, store).also { parent.addView(it.view) }
+
+        parent.addView(SettingsCards.card(this, android.R.drawable.ic_menu_add, getString(R.string.settings_pin_title), getString(R.string.settings_pin_desc),
+            Button(this).apply { setText(R.string.settings_pin_button); setOnClickListener { chooseAppToPin() } }))
 
         parent.addView(SettingsCards.card(this, android.R.drawable.ic_menu_save, getString(R.string.settings_storage_title), getString(R.string.settings_storage_desc),
             Button(this).apply {

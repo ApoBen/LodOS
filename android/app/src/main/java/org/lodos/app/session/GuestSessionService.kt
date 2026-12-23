@@ -195,6 +195,7 @@ LODOS_THEME
     osk-hide) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b false ;;
     osk-show) busctl --user call sm.puri.OSK0 /sm/puri/OSK0 sm.puri.OSK0 SetVisible b true ;;
     store-install) (${SessionServices.STORE_SCRIPT} >>/tmp/lodos-store-install.log 2>&1 &) ;;
+    open-app\ *|pin-app\ *) (${SessionServices.APP_SCRIPT} ${'$'}line >/tmp/lodos-app.log 2>&1 3<&- &) ;;
     clip-out) f="${'$'}HOME/.lodos-clip/linux.txt"; timeout 2 wl-paste --no-newline -t text >"${'$'}f.tmp" 2>/dev/null </dev/null 3<&- && mv -f "${'$'}f.tmp" "${'$'}f" ;;
     theme-dark|theme-light) . "/tmp/lodos-${'$'}line.sh" ;;
   esac; fi
@@ -299,13 +300,16 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             val rootfs = File(ctx.filesDir, "rootfs")
             if (!File(rootfs, "etc/debian_version").isFile) return
             SessionServices.setStoreWanted(rootfs, wanted)
-            if (wanted) Thread({
-                runCatching {
-                    val fd = android.system.Os.open(File(ctx.filesDir, "run/cmd").path, android.system.OsConstants.O_WRONLY or android.system.OsConstants.O_NONBLOCK, 0)
-                    java.io.FileOutputStream(fd).use { it.write("store-install\n".toByteArray()) }
-                }
-            }, "store-cmd").start()
+            if (wanted) sendCommand(ctx, "store-install")
         }
+
+        /** One line for the command loop of the running session (see mobileShellScript); lost when no session runs. */
+        fun sendCommand(ctx: Context, line: String) = Thread({
+            runCatching {
+                val fd = android.system.Os.open(File(ctx.filesDir, "run/cmd").path, android.system.OsConstants.O_WRONLY or android.system.OsConstants.O_NONBLOCK, 0)
+                java.io.FileOutputStream(fd).use { it.write("$line\n".toByteArray()) }
+            }.onFailure { Log.w(TAG, "session command failed: ${it.message}") }
+        }, "session-cmd").start()
 
         fun abortGpuClients(ctx: Context) {
             ctx.startService(Intent(ctx, GuestSessionService::class.java).setAction(ACTION_ABORT_GPU_CLIENTS))

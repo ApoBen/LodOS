@@ -197,6 +197,10 @@
     <string name="settings_display_desc">Arayüz ölçeği. Otomatik, telefonun varsayılanını kullanır.</string>
     <string name="settings_games_title">Oyunlar</string>
     <string name="settings_games_desc">MangoHud FPS katmanını gösterir. FPS sınırı kare hızını sınırlar.</string>
+    <string name="settings_pin_title">Ana ekran</string>
+    <string name="settings_pin_desc">Bir Linux uygulamasını kendi simgesiyle Android ana ekranına koyar.</string>
+    <string name="settings_pin_button">Uygulama seç</string>
+    <string name="settings_pin_no_desktop">Önce masaüstünü aç, sonra buraya dön.</string>
     <string name="settings_store_title">Uygulama mağazası</string>
     <string name="settings_store_desc">Flathub uygulamalarıyla Bazaar. %1$d MB iner, %2$s GB yer kaplar. Uygulamaları burada yalıtımsız (sandbox olmadan) çalışır.</string>
     <string name="settings_store_next_start">Masaüstü açılınca sürecek.</string>

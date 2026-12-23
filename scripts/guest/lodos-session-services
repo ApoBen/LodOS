@@ -46,6 +46,7 @@ command -v pulseaudio >/dev/null && svc audio audio
 for f in "$HOME"/.config/autostart/*.desktop; do
   [ -f "$f" ] && svc "autostart-$(basename "$f" .desktop)" autostart "$f"
 done
+lodos-app pending >/tmp/lodos-app.log 2>&1 &
 # The start woke these for a moment; they come back by themselves when an app needs them.
 ( (sleep 15; pkill -x dconf-service; pgrep -x nautilus >/dev/null || pkill -x gvfsd) >/dev/null 2>&1 </dev/null & )
 exit 0

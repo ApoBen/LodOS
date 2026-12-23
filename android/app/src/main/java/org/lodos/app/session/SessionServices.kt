@@ -14,6 +14,7 @@ object SessionServices {
     const val PACKAGES_STAMP = "var/lib/lodos/session-services.v3"
 
     const val STORE_SCRIPT = "/usr/local/bin/lodos-store-install"
+    const val APP_SCRIPT = "/usr/local/bin/lodos-app"
     const val FLATHUB_REPO = "/usr/share/lodos/flathub.flatpakrepo"
     /** Exists while the user wants the app store; the guest script installs it in the background and resumes. */
     const val STORE_WANTED = "var/lib/lodos/store.wanted"
@@ -72,6 +73,7 @@ object SessionServices {
         "audio-start.sh" to "/usr/share/lodos/audio-start.sh",
         "pulse-lodos.pa" to "/usr/share/lodos/pulse-lodos.pa",
         "lodos-store-install" to STORE_SCRIPT,
+        "lodos-app" to APP_SCRIPT,
         "flathub.flatpakrepo" to FLATHUB_REPO,
         "lodos-store.svg" to "/usr/share/lodos/lodos-store.svg",
     )

@@ -197,6 +197,10 @@
     <string name="settings_display_desc">Interface scale. Auto uses the phone\'s default.</string>
     <string name="settings_games_title">Games</string>
     <string name="settings_games_desc">MangoHud shows an FPS overlay. The FPS cap limits frame rate.</string>
+    <string name="settings_pin_title">Home screen</string>
+    <string name="settings_pin_desc">Puts a Linux app on Android\'s home screen, with its own icon.</string>
+    <string name="settings_pin_button">Choose an app</string>
+    <string name="settings_pin_no_desktop">Open the desktop first, then come back here.</string>
     <string name="settings_store_title">App store</string>
     <string name="settings_store_desc">Bazaar, with the apps of Flathub. %1$d MB to download, %2$s GB of storage. Its apps have no sandbox here.</string>
     <string name="settings_store_next_start">Goes on when the desktop starts.</string>

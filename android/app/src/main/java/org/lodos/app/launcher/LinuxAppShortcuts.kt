@@ -12,7 +12,6 @@ import android.util.Log
 import java.io.File
 import org.json.JSONObject
 import org.lodos.app.GameActivity
-import org.lodos.app.LinuxAppActivity
 
 /** Guest -> Android request to pin a home-screen shortcut for a Linux app or a Steam game. */
 data class PinRequest(
@@ -68,7 +67,7 @@ object LinuxAppShortcuts {
         val icon = req.iconPng?.let { Icon.createWithBitmap(BitmapFactory.decodeByteArray(it, 0, it.size)) }
             ?: Icon.createWithResource(context.packageName, context.applicationInfo.icon)
         val intent = when (req.kind) {
-            "app" -> Intent(context, LinuxAppActivity::class.java)
+            "app" -> Intent(context, AppShortcutActivity::class.java)
                 .setAction(Intent.ACTION_VIEW)
                 // shortcut: distinct data URI so each app gets its own recents task, upgrade = none needed
                 .setData(Uri.parse("lodos-app:${req.id}"))

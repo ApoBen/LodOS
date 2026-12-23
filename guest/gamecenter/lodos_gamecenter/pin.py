@@ -70,7 +70,8 @@ def read_desktop_entry(path: Path) -> tuple[str, str]:
     if not cp.has_section("Desktop Entry"):
         raise PinError(f"no [Desktop Entry] section in {path.name}")
     sec = cp["Desktop Entry"]  # keys are lowercased by configparser
-    return sec.get("name", "").strip(), sec.get("icon", "").strip()
+    lang = re.split(r"[_.@]", os.environ.get("LC_ALL") or os.environ.get("LANG") or "")[0]
+    return (sec.get(f"name[{lang}]") or sec.get("name", "")).strip(), sec.get("icon", "").strip()
 
 
 def _png_size(data: bytes) -> tuple[int, int] | None:
@@ -84,6 +85,7 @@ def _gtk_icon_path(icon: str, size: int) -> str | None:
     try:
         import gi
 
+        gi.require_version("Gdk", "4.0")
         gi.require_version("Gtk", "4.0")
         from gi.repository import Gdk, Gtk
 
@@ -163,7 +165,7 @@ def resolve_icon_png(icon: str, size: int = MAX_ANDROID_ICON_PX, shares: list[Pa
     if src is None or not src.is_file():
         return None
     if src.suffix.lower() == ".svg":
-        return _svg_to_png(src, size)
+        return _svg_to_png(src, size) or scale_to_png(str(src), size)  # rsvg-convert is not in the default install
     try:
         data = src.read_bytes()
     except OSError:
