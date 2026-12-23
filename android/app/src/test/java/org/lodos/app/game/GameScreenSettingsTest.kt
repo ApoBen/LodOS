@@ -42,6 +42,13 @@ class GameScreenSettingsTest {
         assertEquals(chosen, GameProfileForm.fromProfile(chosen).toProfile().getOrThrow())
     }
 
+    @Test fun directX12GetsDxvk2UnlessChosen() {
+        fun dxvk(sent: String, saved: GameProfile) = GameLaunchConfig.parse(GameScreenSettings.merge(sent, saved, "async-1.10.3").toString()).dxvkVersion
+        assertEquals("2.6.1-gplasync", dxvk("""{"dxvkVersion":"auto","vkd3dVersion":"2.14.1"}""", GameProfile.DEFAULT))
+        assertEquals("async-1.10.3", dxvk("""{"dxvkVersion":"auto","vkd3dVersion":"none"}""", GameProfile.DEFAULT))
+        assertEquals("async-1.10.3", dxvk("""{"vkd3dVersion":"2.14.1"}""", GameProfile("g.exe", dxvkVersion = "async-1.10.3")))
+    }
+
     @Test fun aLaterSavedChoiceReplacesTheEarlierOne() {
         val first = GameScreenSettings.merge("""{"mangohud":false}""", GameProfile.DEFAULT).toString()
         val c = cfg(first, GameProfile("g.exe", fpsCap = 120))

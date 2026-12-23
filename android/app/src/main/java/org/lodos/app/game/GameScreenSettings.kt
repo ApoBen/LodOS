@@ -40,7 +40,9 @@ object GameScreenSettings {
         val filled = JSONArray()
         if (out.isNull("fpsCap")) { out.put("fpsCap", saved.fpsCap ?: DEFAULT_FPS_CAP); filled.put("fpsCap") }
         if (out.isNull("resolution") && saved.resolution != null) { out.put("resolution", saved.resolution); filled.put("resolution") }
-        val dxvk = saved.dxvkVersion ?: deviceDxvk
+        // vkd3d-proton needs the dxgi of DXVK 2: with 1.10.3 a DirectX 12 program gets no swapchain
+        val dx12 = !out.isNull("vkd3dVersion") && out.optString("vkd3dVersion").let { it.isNotBlank() && it != "none" }
+        val dxvk = saved.dxvkVersion ?: deviceDxvk.takeUnless { dx12 }
         if (out.optString("dxvkVersion").let { it.isBlank() || it == AUTO || out.isNull("dxvkVersion") } && dxvk != null) {
             out.put("dxvkVersion", dxvk); filled.put("dxvkVersion")
         }
