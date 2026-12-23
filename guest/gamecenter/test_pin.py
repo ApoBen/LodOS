@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import base64
 import json
 import socket
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 GC_DIR = Path(__file__).resolve().parent
@@ -106,7 +108,9 @@ class DesktopLookupTests(unittest.TestCase):
             self.assertEqual(find_desktop_file("lodos-test-pin-only", [share]), entry)
             self.assertEqual(find_desktop_file("lodos-test-pin-only.desktop", [share]), entry)
             self.assertIsNone(find_desktop_file("lodos-test-missing", [share]))
-            self.assertEqual(read_desktop_entry(entry), ("Pin Test", "lodos-test-icon"))
+            for lang, name in (("C", "Pin Test"), ("de_DE.UTF-8", "Pin Test"), ("tr_TR.UTF-8", "Pin Testi")):
+                with mock.patch.dict(os.environ, {"LC_ALL": lang}):
+                    self.assertEqual(read_desktop_entry(entry), (name, "lodos-test-icon"))
 
     def test_resolve_icon_prefers_small_hicolor_png(self) -> None:
         with tempfile.TemporaryDirectory() as d:
