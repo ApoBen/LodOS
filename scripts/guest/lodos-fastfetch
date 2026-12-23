@@ -8,7 +8,10 @@ REAL=${LODOS_FASTFETCH:-/usr/bin/fastfetch}
 for a in "$@"; do
   case $a in -c|--config|--config=*|-h|--help|-v|--version|--list-*|--print-*) exec "$REAL" "$@" ;; esac
 done
-size=$(stty size 2>/dev/null) || size=$( (stty size </dev/tty) 2>/dev/null)
+term_size() { stty size 2>/dev/null || (stty size </dev/tty) 2>/dev/null; }
+size=$(term_size)
+# a terminal window that is just opening still reports 24x80 and shrinks a moment later
+n=0; while [ "$size" = "24 80" ] && [ $n -lt 8 ]; do sleep 0.1; size=$(term_size); n=$((n + 1)); done
 cols=${size#* }
 [ "${cols:-0}" -gt 0 ] 2>/dev/null && [ "$cols" -lt 80 ] && set -- --logo-position top "$@"
 exec "$REAL" -c /usr/share/lodos/fastfetch/config.jsonc "$@"

@@ -24,5 +24,8 @@ printf '#!/bin/sh\necho "$@"\n' > "$T/ff"; chmod +x "$T/ff"
 ff() { HOME="$T" XDG_CONFIG_HOME= LODOS_FASTFETCH="$T/ff" script -qec "stty cols $1; sh scripts/guest/lodos-fastfetch ${2:-}" /dev/null | tr -d '\r'; }
 C="-c /usr/share/lodos/fastfetch/config.jsonc"
 [ "$(ff 120)" = "$C" ]; [ "$(ff 50)" = "$C --logo-position top" ]; [ "$(ff 50 '-c none')" = "-c none" ]
+# the window shrinks 0.3 s after the start
+late=$(HOME="$T" XDG_CONFIG_HOME= LODOS_FASTFETCH="$T/ff" script -qec 'stty rows 24 cols 80; (sleep 0.3; stty rows 40 cols 45 </dev/tty) & sh scripts/guest/lodos-fastfetch' /dev/null | tr -d '\r')
+[ "$late" = "$C --logo-position top" ]
 mkdir -p "$T/.config/fastfetch"; echo '{}' > "$T/.config/fastfetch/config.jsonc"; [ "$(ff 50)" = "" ]
 echo IDENTITY_OK
