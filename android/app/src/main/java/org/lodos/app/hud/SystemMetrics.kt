@@ -9,6 +9,10 @@ class SystemMetrics(
     private val procStat: File = File("/proc/stat"),
     private val procMeminfo: File = File("/proc/meminfo"),
     private val thermalRoot: File = File("/sys/class/thermal"),
+    private val gpuBusy: File = File("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage"),
+    private val procRoot: File = File("/proc"),
+    private val cores: Int = Runtime.getRuntime().availableProcessors(),
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private var previousCpu: CpuTicks? = null
 
@@ -22,6 +26,31 @@ class SystemMetrics(
         val idle = current.idle - previous.idle
         if (total <= 0 || idle < 0 || idle > total) return null
         return ((total - idle).toDouble() * 100.0 / total).coerceIn(0.0, 100.0)
+    }
+
+    /** Adreno only; other drivers do not show it to apps. */
+    fun gpuLoadPercent(): Double? =
+        runCatching { gpuBusy.readText().trim().removeSuffix("%").trim().toDouble().takeIf { it in 0.0..100.0 } }.getOrNull()
+
+    private var previousOwn: Map<Int, Long>? = null
+    private var previousOwnMs = 0L
+
+    /**
+     * Share of all cores used by LodOS itself: the app, Wine and the game. Android hides /proc/stat, and shows an app only
+     * its own processes in /proc. A clock tick is 1/100 s on every Android kernel.
+     */
+    @Synchronized fun ownCpuLoadPercent(): Double? {
+        val now = nowMs()
+        val ticks = procRoot.list().orEmpty().mapNotNull { it.toIntOrNull() }.mapNotNull { pid ->
+            runCatching { pid to parseProcessTicks(File(procRoot, "$pid/stat").readText()) }.getOrNull()
+        }.toMap()
+        val before = previousOwn
+        val elapsed = now - previousOwnMs
+        previousOwn = ticks
+        previousOwnMs = now
+        if (before == null || elapsed <= 0 || ticks.isEmpty()) return null
+        val used = ticks.entries.sumOf { (pid, t) -> before[pid]?.let { (t - it).coerceAtLeast(0) } ?: 0L }
+        return (used * 10.0 * 100.0 / (elapsed * cores)).coerceIn(0.0, 100.0)
     }
 
     /** Used memory in GiB, or null when meminfo is unavailable or incomplete. */
@@ -50,6 +79,12 @@ class SystemMetrics(
             // Linux: user nice system idle iowait irq softirq steal guest guest_nice.
             val idle = ticks[3] + (ticks.getOrNull(4) ?: 0L)
             return CpuTicks(ticks.sum(), idle)
+        }
+
+        /** utime + stime; the program name before them may contain spaces and brackets. */
+        fun parseProcessTicks(stat: String): Long {
+            val f = stat.substringAfterLast(')').trim().split(' ')
+            return f[11].toLong() + f[12].toLong()
         }
 
         fun parseUsedRamGb(text: String): Double {

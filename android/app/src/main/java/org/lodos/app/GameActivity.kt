@@ -281,7 +281,7 @@ class GameActivity : ComponentActivity() {
         }
         root.addView(vpadToggleButton, toggleParams)
 
-        performanceHud = PerformanceHudView(this, GPUInformation.getRenderer(this)) // also with MANGOHUD=1: the image has no MangoHud library
+        performanceHud = PerformanceHudView(this, driverLine(turnip = false)) // also with MANGOHUD=1: the image has no MangoHud library
         root.addView(performanceHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
 
         if (steamAppId > 0) {
@@ -380,6 +380,8 @@ class GameActivity : ComponentActivity() {
         loading.addView(column, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         loadingOverlay = loading
         root.addView(loading, FrameLayout.LayoutParams(-1, -1))
+        // with a hardware keyboard Android tints the focused view white, here the whole picture
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, v -> v?.defaultFocusHighlightEnabled = false }
         setContentView(root)
         startLoadingWatch()
 
@@ -668,6 +670,17 @@ class GameActivity : ComponentActivity() {
         GameVulkanDriver.env(dir, imageFs.libDir, GPUInformation.getRenderer(this))
             .forEach { (key, value) -> if (extraEnv?.get(key).isNullOrEmpty()) envVars.put(key, value) }
         Log.i(TAG, "VULKAN_DRIVER=turnip")
+        runOnUiThread { performanceHud.driver = driverLine(turnip = true) }
+    }
+
+    /** "Turnip · Adreno 740"; the maker's own driver goes by the maker's name. */
+    private fun driverLine(turnip: Boolean): String {
+        val gpu = GPUInformation.getRenderer(this).replace("(TM)", "").replace(Regex("\\s+"), " ").trim()
+        return when {
+            turnip -> "Turnip · $gpu"
+            GameScreenSettings.isAdreno() -> "Qualcomm · $gpu"
+            else -> gpu
+        }
     }
 
     private fun applyLaunchSettings(
@@ -868,8 +881,24 @@ class GameActivity : ComponentActivity() {
         steamOverlayButton?.visibility = if (free) View.VISIBLE else View.GONE
     }
 
+    private val fadeToggle = Runnable { if (!controlsVisible) vpadToggleButton.animate().alpha(0f).setDuration(400).start() }
+
+    /** With the on-screen buttons hidden their switch goes too, until the screen is touched again. */
+    private fun showToggle() {
+        hudHandler.removeCallbacks(fadeToggle)
+        vpadToggleButton.animate().cancel()
+        vpadToggleButton.alpha = 1f
+        if (!controlsVisible) hudHandler.postDelayed(fadeToggle, 4000)
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN && ::vpadToggleButton.isInitialized) showToggle()
+        return super.dispatchTouchEvent(ev)
+    }
+
     private fun setControlsVisible(visible: Boolean) {
         controlsVisible = visible
+        showToggle()
         val profile = defaultProfile
         if (visible && profile != null) {
             if (!profile.isElementsLoaded && inputControlsView.width > 0 && inputControlsView.height > 0) {

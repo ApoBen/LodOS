@@ -10,7 +10,7 @@ import android.widget.TextView
 import java.util.Locale
 
 /** Compact top-left performance readout. */
-class PerformanceHudView(context: Context, private val gpuName: String) : TextView(context) {
+class PerformanceHudView(context: Context, /** Driver and GPU, the last line. */ var driver: String) : TextView(context) {
     init {
         setTextColor(Color.WHITE)
         textSize = 11f
@@ -23,13 +23,16 @@ class PerformanceHudView(context: Context, private val gpuName: String) : TextVi
 
     /** Omits any field whose value is unavailable instead of printing placeholders. */
     fun render(fps: Double?, frameMs: Double?, metrics: SystemMetrics, cpuPercent: Double?) {
-        fun field(label: String, v: Double?, suffix: String = "", decimals: Int = 1) =
-            v?.let { "$label ${String.format(Locale.US, "%.${decimals}f%s", it, suffix)}" }
-        text = listOf(
-            listOfNotNull(field("FPS", fps), field("FT", frameMs, " ms")),
-            listOf("GPU $gpuName"),
-            listOfNotNull(field("CPU", cpuPercent, "%"), field("GPU", metrics.gpuTempC(), "°C")),
-            listOfNotNull(field("TEMP", metrics.cpuTempC(), "°C"), field("RAM", metrics.usedRamGb(), " GB", 2)),
-        ).map { it.joinToString("  ") }.filter { it.isNotEmpty() }.joinToString("\n")
+        text = lines(fps, frameMs, cpuPercent ?: metrics.ownCpuLoadPercent(), metrics.cpuTempC(), metrics.gpuLoadPercent(),
+            metrics.gpuTempC(), metrics.usedRamGb(), driver).joinToString("\n")
+    }
+
+    companion object {
+        fun lines(fps: Double?, frameMs: Double?, cpu: Double?, cpuTemp: Double?, gpu: Double?, gpuTemp: Double?, ram: Double?, driver: String): List<String> {
+            fun value(v: Double?, suffix: String, decimals: Int = 0) = v?.let { String.format(Locale.US, "%.${decimals}f%s", it, suffix) }
+            fun line(label: String, vararg values: String?) = values.filterNotNull().takeIf { it.isNotEmpty() }?.let { "$label ${it.joinToString("  ")}" }
+            return listOfNotNull(line("FPS", value(fps, "", 1), value(frameMs, " ms", 1)), line("CPU", value(cpu, "%"), value(cpuTemp, "°C")),
+                line("GPU", value(gpu, "%"), value(gpuTemp, "°C")), line("RAM", value(ram, " GB", 1)), driver.ifBlank { null })
+        }
     }
 }

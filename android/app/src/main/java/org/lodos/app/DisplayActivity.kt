@@ -263,6 +263,8 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
         installError = installOverlay.findViewById(R.id.install_error)
         installTitle = installOverlay.findViewById(R.id.install_overlay_title)
         renderInstall(InstallProgress(InstallStage.SETUP, StageStatus.ACTIVE, 0))
+        // with a hardware keyboard Android tints the focused view white, here the whole picture
+        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { _, v -> v?.defaultFocusHighlightEnabled = false }
         setContentView(root)
         applyImmersive()
 
