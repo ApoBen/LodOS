@@ -73,6 +73,17 @@ class GuestSessionService : Service() {
         @Volatile var stoppedByUser = false
             private set
 
+        /** The display server went away with its activity: a session that still runs has lost its screen for good. */
+        @Volatile var displayServerStopped = false
+
+        /** Removing LodOS from the recents screen ends the session, but not a first install that is still running. */
+        internal fun removalEndsSession(rootActivity: String?, provisioning: Boolean): Boolean =
+            !provisioning && rootActivity in setOf(
+                org.lodos.app.MainActivity::class.java.name,
+                DisplayActivity::class.java.name,
+                org.lodos.app.GameActivity::class.java.name,
+            )
+
         fun clearActiveDisplayActivity(activity: DisplayActivity) {
             if (activeDisplayRef?.get() === activity) activeDisplayRef = null
         }
@@ -519,9 +530,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         controller = SessionController(JvmProcessRunner(), SystemClock(), LogRotator(File(filesDir, "logs")), beforeRestart = {
             // lodos-init was killed from outside (Android's child process limit): its compositor and apps live on,
             // keep the old picture on the screen and count against the limit of the new session.
-            val left = GuestProcessGuard.findSessionPids()
-            left.forEach { runCatching { Process.sendSignal(it, 9) } }
-            if (left.isNotEmpty()) Log.w(TAG, "SESSION_LEFTOVERS=${left.size} stopped before the restart")
+            killLeftovers("restart")
             startBridges()
         })
         controller.addListener(listener)
@@ -529,11 +538,28 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.session_channel), NotificationManager.IMPORTANCE_LOW))
     }
 
+    private fun killLeftovers(why: String) {
+        val left = GuestProcessGuard.findSessionPids()
+        left.forEach { runCatching { Process.sendSignal(it, 9) } }
+        if (left.isNotEmpty()) Log.w(TAG, "SESSION_LEFTOVERS=${left.size} stopped at the $why")
+    }
+
     override fun onBind(intent: Intent?): IBinder = LocalBinder()
 
     private var socketRetries = 0
+    private var lastStartId = 0
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        val root = rootIntent?.component?.className
+        val ends = removalEndsSession(root, provisioning = provisionProcess != null)
+        Log.i(TAG, "TASK_REMOVED root=${root?.substringAfterLast('.')} endsSession=$ends")
+        // without this the sound went on and the next start found a session without a screen (black)
+        if (ends) stop(this)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         when (intent?.action) {
             ACTION_STOP -> { stoppedByUser = true; stopProvisioning(); worker.execute {
                 audioTestProcess?.terminate()
@@ -546,9 +572,15 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                 bwrapSpawnerServer.close()
                 gameLaunchServer.close()
                 audioBridge.stop()
-                activeDisplayRef?.get()?.let { it.runOnUiThread { it.closeIfSessionStopped() } }
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
+                killLeftovers("stop")
+                // on the main thread, in order with onStartCommand: LodOS may have been opened again meanwhile
+                android.os.Handler(mainLooper).post {
+                    if (stoppedByUser) {
+                        activeDisplayRef?.get()?.closeIfSessionStopped()
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf(lastStartId)
+                    }
+                }
             } }
             ACTION_ABORT_GPU_CLIENTS -> {
                 Thread {
@@ -710,6 +742,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         displayHostStarted: Boolean = false,
     ) {
         try {
+            if (displayServerStopped) {
+                displayServerStopped = false
+                if (controller.state is SessionState.Running) {
+                    Log.w(TAG, "the session lost its display server; starting it again")
+                    controller.stop()
+                    killLeftovers("new display")
+                }
+            }
             fpsAutoController?.stop()
             fpsAutoController = null
             installProgress = InstallProgress(InstallStage.SETUP, StageStatus.ACTIVE, 0)

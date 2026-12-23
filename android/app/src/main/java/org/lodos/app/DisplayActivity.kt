@@ -436,7 +436,10 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
             }
         }
         clientProc = null
-        if (serverOwner?.get().let { it == null || it === this }) stop()
+        if (serverOwner?.get().let { it == null || it === this }) {
+            stop()
+            GuestSessionService.displayServerStopped = true
+        }
     }
 
     /** KeyboardMode.ANDROID_IME: the app runs the IME bridge. GUEST_OSK: squeekboard in the guest handles input. */
