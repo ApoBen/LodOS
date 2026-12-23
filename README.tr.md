@@ -17,10 +17,6 @@
   <img alt="Rust" src="https://img.shields.io/badge/yap%C4%B1-Rust%20%2B%20Kotlin-000000?style=flat-square&logo=rust&logoColor=white">
 </p>
 
-<p align="center">
-  <img src="docs/readme/hero.png" alt="Mali telefonda LodOS: sanal gamepad ile bir Windows oyunu, Krita ve Game Center">
-</p>
-
 > **Henüz indirilemiyor:** ilk APK (0.1.0-pre-alpha) yayımlanmadı. İsterseniz [kendiniz derleyebilirsiniz](docs/BUILDING.md). · [Taslak sürüm notları](docs/release-notes/0.1.0-pre-alpha.md)
 >
 > **Pre-alpha uyarısı:** çökmeler ve pürüzler olabilir; Flatpak uygulamaları sandbox içinde değildir; VAC/anti-cheat oyunları desteklenmez. Önce verilerinizi yedekleyin.

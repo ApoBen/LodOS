@@ -17,10 +17,6 @@
   <img alt="Built with" src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Kotlin-000000?style=flat-square&logo=rust&logoColor=white">
 </p>
 
-<p align="center">
-  <img src="docs/readme/hero.png" alt="LodOS on a Mali phone: a Windows game with virtual gamepad, Krita, and the Game Center">
-</p>
-
 > **No download yet:** the first APK (0.1.0-pre-alpha) is not published. You can [build it yourself](docs/BUILDING.md). · [Draft release notes](docs/release-notes/0.1.0-pre-alpha.md)
 >
 > **Pre-alpha warning:** expect crashes and rough edges, Flatpak apps are not sandboxed, VAC/anti-cheat games are not supported. Back up your data first.

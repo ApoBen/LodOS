@@ -127,7 +127,6 @@ GEOMETRY=fullscreen
 
 HADES_MENU=1 HADES_FPS=162.48 GPU=Mali-G720 MC7 RES=1280x720 RUN_S=60 FPS_1PCT_LOW=3.98
 FPS_SOURCE=GameNative FrameRating (VulkanRenderer.onUpdateWindowContentDirect)
-Screenshot: [T410-hades.png](../screens/T410-hades.png)
 
 Notes:
 - GameNative Bionic Proton 11.0-2 arm64ec + FEXCore 2611-gn-13 (`FEXCorePreset.INTERMEDIATE`), `Wrapper-gamenative` + `extra_libs` (`libbcn_layer.so`, `libGL.so.1.5.0`), DRI3/Present AHardwareBuffer path (`useDRI3=true`, no `MESA_VK_WSI_DEBUG=sw`), `ALSAServerComponent`, and `VulkanRenderer` FIFO present mode (`2`, GameNative `rendererPresentMode` default) with `Choreographer` VSync pacing for compositor updates.
