@@ -119,6 +119,7 @@ class GuestSessionService : Service() {
 
         internal fun mobileShellScript(favs: String, dark: Boolean = true): String = """#!/bin/sh
 set -e
+${TerminalLook.COMPILE}
 gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.session idle-delay 0
 gsettings set org.gnome.desktop.background picture-uri '${Wallpapers.DEFAULT_LIGHT_URI}'
@@ -870,6 +871,8 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                         SystemIdentity.install(File(spec.paths.rootfsDir), org.lodos.app.device.DeviceNames.read(this),
                             java.util.Locale.getDefault().language == "tr", org.lodos.app.device.DeviceNames.cpuinfo(), assets::open)
                     }.onFailure { Log.w(TAG, "system identity failed", it) }
+                    runCatching { TerminalLook.install(File(spec.paths.rootfsDir), assets::open) }
+                        .onFailure { Log.w(TAG, "terminal look failed", it) }
                     configureUnlockedPhosh(spec.paths.rootfsDir)
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
                         Log.w(TAG, "compositor missing in active session; restarting cleanly")

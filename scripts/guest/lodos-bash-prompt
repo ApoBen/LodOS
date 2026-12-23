@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# Green ❯ prompt, sourced at the end of ~/.bashrc. Only Debian's own prompt is replaced: a PS1 of your own stays.
+case ${PS1-} in
+  *'\u@'*':\w\$ ' | *'\u@'*':\[\033[01;34m\]\w\[\033[00m\]\$ ')
+    PS1='\[\e]0;\u@\h: \w\a\]${debian_chroot:+($debian_chroot)}\[\e[34m\]\w\[\e[1;32m\] ❯\[\e[0m\] ' ;;
+esac

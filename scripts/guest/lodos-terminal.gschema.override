@@ -1,0 +1,3 @@
+[org.gnome.Console]
+use-system-font=false
+custom-font='Adwaita Mono 11'
