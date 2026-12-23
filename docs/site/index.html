@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LodOS · Linux on Droid</title>
-<meta name="description" content="LodOS, Android telefonunu root gerektirmeden bir Linux bilgisayara çevirir: masaüstü uygulamaları, Windows oyunları ve Steam kütüphanen tek uygulamada.">
+<meta name="description" content="LodOS, Android telefonunu bir Linux bilgisayara çevirir: masaüstü uygulamaları, Windows oyunları ve Steam kütüphanen tek uygulamada.">
 <meta property="og:title" content="LodOS · Linux on Droid">
-<meta property="og:description" content="Cebindeki Linux bilgisayar. Root gerekmez, tek uygulama.">
+<meta property="og:description" content="Cebindeki Linux bilgisayar, tek uygulamada.">
 <meta property="og:image" content="https://apoben.github.io/LodOS/img/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#070b10">
@@ -55,16 +55,15 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var
 /* sticky section nav */
 .snav{position:sticky;top:0;z-index:30;background:rgba(7,11,16,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-block:1px solid var(--line)}
 .snav .wrap{display:flex;align-items:center;gap:6px 26px;height:56px;overflow-x:auto;scrollbar-width:none;font-size:16px;white-space:nowrap}
-.snav span{color:var(--mute);font-size:14px;margin-right:4px;flex:none}.snav a,.snav i{flex:none}
+.snav a{flex:none}
+@media(max-width:480px){.snav .wrap{gap:0;justify-content:space-between;font-size:clamp(13px,3.8vw,16px)}}
 .snav a{text-decoration:none;color:#c6d3da;font-weight:400}.snav a:hover,.snav a.on{color:#fff;font-weight:700}
-.snav i{width:1px;height:22px;background:var(--line);flex:none}
 
 /* theme sections */
 .sec{position:relative;padding:clamp(90px,12vw,150px) 0;overflow:hidden}
 .sec .wrap{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(36px,6vw,80px);align-items:center;position:relative;z-index:1}
 .sec.flip .txt{order:2}
-.sec h2{font-size:clamp(64px,9vw,120px);color:var(--k)}
-.sec .tag{font-size:clamp(24px,2.6vw,34px);font-weight:500;color:var(--k);margin:6px 0 30px;line-height:1.2}
+.sec h2{font-size:clamp(38px,4.8vw,62px);color:var(--k);margin-bottom:28px;text-wrap:balance}
 .sec p{margin:0 0 22px;color:#cfdae0;max-width:40ch}
 .sec ul{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px;font-size:17px;color:#c3cfd6}
 .sec li{padding-left:28px;position:relative}
@@ -116,14 +115,14 @@ details p{margin:0 0 22px;color:var(--mute)}
 .legal{flex-basis:100%;font-size:13px;color:#73838e;line-height:1.6;margin:8px 0 0}
 .wind{position:absolute;inset:auto 0 0 0;width:100%;height:62%;opacity:.5;pointer-events:none}
 .wind path{fill:none;stroke-width:1.4;vector-effect:non-scaling-stroke}
-.term{background:rgba(5,8,12,.86);border:1px solid var(--line);border-radius:20px;box-shadow:0 40px 90px rgba(0,0,0,.55);font:400 clamp(12px,1.1vw,15px)/1.75 ui-monospace,"JetBrains Mono","DejaVu Sans Mono",monospace;padding:22px 24px 26px;text-align:left}
+.term{background:rgba(5,8,12,.86);border:1px solid var(--line);border-radius:20px;box-shadow:0 40px 90px rgba(0,0,0,.55);font:400 clamp(12px,1.1vw,15px)/1.75 ui-monospace,"JetBrains Mono","DejaVu Sans Mono",monospace;padding:22px 24px 26px;text-align:left;container-type:inline-size}
 .term .cmd{color:var(--ink);margin-bottom:18px}.term .cmd i{color:var(--green);font-style:normal;font-weight:700}
 .term .ff{display:grid;grid-template-columns:minmax(110px,190px) 1fr;gap:26px;align-items:center}
 .term svg{width:100%;height:auto;display:block}
-.term dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:0 16px}.term dt{color:#25d0d6;font-weight:700}.term dd{margin:0;color:#dbe5ea;overflow-wrap:anywhere}
+.term dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:0 16px;white-space:nowrap}.term dt{color:#25d0d6;font-weight:700}.term dd{margin:0;color:#dbe5ea}
 .term .who{grid-column:1/-1;color:var(--green);font-weight:700}.term .sub{grid-column:1/-1;color:#6b7c88;margin-bottom:10px}
 .term .bar{grid-column:1/-1;height:4px;width:140px;border-radius:2px;background:var(--wind);margin-top:14px}
-@media(max-width:480px){.term .ff{grid-template-columns:1fr;gap:18px}.term svg{width:130px}}
+@container(max-width:460px){.term .ff{grid-template-columns:1fr;gap:18px}.term svg{width:130px}}
 .sec .cap{max-width:none;margin:14px 6px 0;color:var(--mute);font-size:15px;line-height:1.5}
 .st em.n{background:color-mix(in srgb,var(--k) 20%,transparent);color:var(--k);font-weight:700}
 </style>
@@ -161,7 +160,6 @@ details p{margin:0 0 22px;color:var(--mute)}
           <dt data-i="v5">işlemci</dt><dd>Snapdragon 8 Gen 2 × 8</dd>
           <dt data-i="v6">grafik</dt><dd>Turnip Adreno 740</dd>
           <dt data-i="v7">bellek</dt><dd data-i="v9">10,9 GiB</dd>
-          <dt>root</dt><dd data-i="v8">gerekmiyor</dd>
           <span class="bar"></span></dl>
       </div>
     </div>
@@ -170,19 +168,14 @@ details p{margin:0 0 22px;color:var(--mute)}
 
 <nav class="snav" aria-label="Bölümler">
   <div class="wrap">
-    <span data-i="s0">LodOS ile</span>
-    <a href="#oyna" data-i="s1">Oyna</a><a href="#steam">Steam</a><a href="#calis" data-i="s2">Çalış</a>
-    <i></i>
-    <span data-i="s3">LodOS</span>
-    <a href="#rootsuz" data-i="s4">Rootsuz</a><a href="#acik" data-i="s5">Açık</a>
+    <a href="#oyna" data-i="s1">Oyunlar</a><a href="#steam">Steam</a><a href="#calis" data-i="s2">Masaüstü</a><a href="#kurulum" data-i="s4">Kurulum</a><a href="#acik" data-i="s5">Kaynak kod</a>
   </div>
 </nav>
 
 <section class="sec" id="oyna" style="--k:var(--green)">
   <div class="wrap">
     <div class="txt">
-      <h2 data-i="o1">Oyna</h2>
-      <div class="tag" data-i="o2">Windows oyunlarını, cebinde.</div>
+      <h2 data-i="o1">Windows oyunların, telefonunda</h2>
       <p data-i="o3">Bilgisayarındaki Windows oyunları telefonunda ve tabletinde çalışır. LodOS Game Center hepsini tek yerde toplar; dokunmatik kontrollerle ya da gamepad ile oyna.</p>
       <ul>
         <li data-i="o4">Ekran üstü gamepad ve Bluetooth kontrolcü</li>
@@ -197,8 +190,7 @@ details p{margin:0 0 22px;color:var(--mute)}
 <section class="sec flip" id="steam" style="--k:var(--blue)">
   <div class="wrap">
     <div class="txt">
-      <h2>Steam</h2>
-      <div class="tag" data-i="t2">kütüphanen, olduğu gibi.</div>
+      <h2 data-i="t1">Kütüphanen yanında</h2>
       <p data-i="t3">Steam hesabınla giriş yap; sahip olduğun oyunlar kapaklarıyla listelenir. İstediğini indir, oyun içinden arkadaşlarını gör ve davet et.</p>
       <ul>
         <li data-i="t4">QR kod ya da kullanıcı adı ile giriş, Steam Guard</li>
@@ -219,8 +211,7 @@ details p{margin:0 0 22px;color:var(--mute)}
 <section class="sec" id="calis" style="--k:var(--amber)">
   <div class="wrap">
     <div class="txt">
-      <h2 data-i="c1">Çalış</h2>
-      <div class="tag" data-i="c2">gerçek Linux uygulamalarıyla.</div>
+      <h2 data-i="c1">Gerçek masaüstü programları</h2>
       <p data-i="c3">Bilgisayarda kullandığın programlar telefonda da aynı: mobil sürüm değil, kendisi. Binlerce uygulama tek komutla kurulur.</p>
       <ul>
         <li data-i="c4">Debian 13 ve <code>apt</code> ile binlerce uygulama</li>
@@ -233,17 +224,16 @@ details p{margin:0 0 22px;color:var(--mute)}
   </div>
 </section>
 
-<section class="sec flip" id="rootsuz" style="--k:var(--pink)">
+<section class="sec flip" id="kurulum" style="--k:var(--pink)">
   <div class="wrap">
     <div class="txt">
-      <h2 data-i="r1">Rootsuz</h2>
-      <div class="tag" data-i="r2">tek uygulama, hepsi içinde.</div>
-      <p data-i="r3">Telefonunu rootlaman ya da ek uygulama kurman gerekmez. Linux, ekran, ses ve terminal LodOS'un içinde gelir; uygulamalar ve oyunlar telefonunun GPU'sunda çizilir.</p>
+      <h2 data-i="r1">Tek uygulama, gerisi içinde</h2>
+      <p data-i="r3">Ek uygulama kurman gerekmez. Linux, ekran, ses ve terminal LodOS'un içinde gelir; uygulamalar ve oyunlar telefonunun GPU'sunda çizilir.</p>
       <div class="chips"><span data-i="r4">Android 10+ · arm64</span><span data-i="r5">Vulkan destekli GPU</span><span data-i="r6">8 GB RAM önerilir</span><span data-i="r7">4 GB boş alan</span></div>
     </div>
     <div class="road">
       <div class="st"><b data-i="q1">Android uygulaması</b><em class="ok" data-i="qa">Tek APK</em><span data-i="q2">Kurulumu, ekranı, dokunmatiği ve sesi yönetir.</span></div>
-      <div class="st"><b data-i="q3">Linux sistemi</b><em class="ok">Debian 13</em><span data-i="q4">Root olmadan, uygulamanın içinde çalışır.</span></div>
+      <div class="st"><b data-i="q3">Linux sistemi</b><em class="ok">Debian 13</em><span data-i="q4">Uygulamanın içinde çalışır.</span></div>
       <div class="st"><b data-i="q5">Uygulamalar ve oyunlar</b><em class="ok">Wine</em><span data-i="q6">Linux uygulamaları doğrudan, Windows oyunları Wine ile açılır.</span></div>
       <div class="st"><b data-i="q7">GPU sürücüsü</b><em class="ok">Vulkan</em><span data-i="q8">Açık kaynak sürücüler telefonun GPU'sunu kullanır.</span></div>
     </div>
@@ -253,8 +243,7 @@ details p{margin:0 0 22px;color:var(--mute)}
 <section class="sec" id="acik" style="--k:var(--violet)">
   <div class="wrap" id="yol">
     <div class="txt">
-      <h2 data-i="y1">Açık</h2>
-      <div class="tag" data-i="y2">özgür yazılım, açıkta geliştiriliyor.</div>
+      <h2 data-i="y1">Kodu herkese açık</h2>
       <p data-i="y3">LodOS GPL-3.0 lisanslı. Kodun tamamı GitHub'da; her adım gerçek cihazda test edilmeden tamamlanmış sayılmaz.</p>
       <p style="margin:0"><a href="https://github.com/ApoBen/LodOS/blob/master/docs/ARCHITECTURE.md" style="color:var(--violet)" data-i="y4">Mimari ve derleme rehberi →</a></p>
     </div>
@@ -321,19 +310,19 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const drawRel=l=>{document.getElementById('rel').innerHTML=REL.map(r=>`<div class="st"><b>${esc(r[l][0])}</b><em class="${r.s}">${esc(ST[l][r.s])}</em><span>${esc(r[l][1])}</span></div>`).join('')};
 const EN={n1:"Roadmap",n2:"FAQ",n3:"Contribute",
 h1:"A <b>Linux</b> computer in your pocket.",h2:"View on GitHub",h3:"Pre-alpha: the first release is on its way. <a href=\"#yol\">See the roadmap</a>.",
-s0:"LodOS for",s1:"Play",s2:"Work",s3:"LodOS is",s4:"Rootless",s5:"Open",
-o1:"Play",o2:"Windows games, in your pocket.",o3:"The Windows games from your computer run on your phone and tablet. The LodOS Game Center keeps them in one place; play with touch controls or a gamepad.",
+s1:"Games",s2:"Desktop",s4:"Setup",s5:"Source code",
+o1:"Your Windows games, on your phone",o3:"The Windows games from your computer run on your phone and tablet. The LodOS Game Center keeps them in one place; play with touch controls or a gamepad.",
 o4:"On-screen gamepad and Bluetooth controllers",o5:"FPS and performance overlay",o6:"Per-game resolution, scaling and graphics driver",o7:"Alien: Isolation on a Galaxy Tab S9 Ultra: 1280×720, low settings, 60 fps limit. Downloaded from Steam inside LodOS.",
-v1:"system",v2:"LodOS (based on Debian 13)",v3:"device",v4:"desktop",v5:"processor",v6:"graphics",v7:"memory",v8:"not needed",v9:"10.9 GiB",
+v1:"system",v2:"LodOS (based on Debian 13)",v3:"device",v4:"desktop",v5:"processor",v6:"graphics",v7:"memory",v9:"10.9 GiB",
 w1:"Scan the QR code",w2:"Approve it in the Steam app; no password to type.",w3:"Your library fills in",w4:"Every game you own, with search and filters.",w5:"Download inside LodOS",w6:"The Windows version comes straight from Steam.",w7:"Play",w8:"With a controller or the on-screen gamepad.",
-t2:"your library, as it is.",t3:"Sign in with your Steam account and the games you own show up with their covers. Download what you want, and see and invite friends from inside the game.",
+t1:"Your library, with you",t3:"Sign in with your Steam account and the games you own show up with their covers. Download what you want, and see and invite friends from inside the game.",
 t4:"Sign in with QR code or username, Steam Guard",t5:"Your whole library, with search and filters",t6:"In-game overlay: friends, invites, achievements",t7:"Game compatibility is expanding",
-c1:"Work",c2:"with real Linux apps.",c3:"The programs you use on a computer are the same on your phone: not a mobile version, the real thing. Thousands of apps install with one command.",
+c1:"Real desktop programs",c3:"The programs you use on a computer are the same on your phone: not a mobile version, the real thing. Thousands of apps install with one command.",
 c4:"Thousands of apps with Debian 13 and <code>apt</code>",c5:"Touch-friendly desktop, file manager, terminal",c6:"Type in any language with your Android keyboard",c7:"App store (Flatpak)",
-r1:"Rootless",r2:"one app, everything inside.",r3:"No rooting and no extra apps. Linux, display, sound and terminal come inside LodOS; apps and games are drawn on your phone's GPU.",
+r1:"One app, everything inside",r3:"No extra apps to install. Linux, display, sound and terminal come inside LodOS; apps and games are drawn on your phone's GPU.",
 r4:"Android 10+ · arm64",r5:"GPU with Vulkan",r6:"8 GB RAM recommended",r7:"4 GB free storage",
-q1:"Android app",qa:"One APK",q2:"Handles setup, display, touch and sound.",q3:"Linux system",q4:"Runs inside the app, without root.",q5:"Apps and games",q6:"Linux apps run directly, Windows games through Wine.",q7:"GPU driver",q8:"Open-source drivers use your phone's GPU.",
-y1:"Open",y2:"free software, built in the open.",y3:"LodOS is GPL-3.0 licensed. All the code is on GitHub, and no step counts as done until it is tested on a real device.",y4:"Architecture and build guide →",
+q1:"Android app",qa:"One APK",q2:"Handles setup, display, touch and sound.",q3:"Linux system",q4:"Runs inside the app.",q5:"Apps and games",q6:"Linux apps run directly, Windows games through Wine.",q7:"GPU driver",q8:"Open-source drivers use your phone's GPU.",
+y1:"The code is open to everyone",y3:"LodOS is GPL-3.0 licensed. All the code is on GitHub, and no step counts as done until it is tested on a real device.",y4:"Architecture and build guide →",
 f0:"FAQ",f1:"What does LodOS mean?",f2:"Linux on Droid: a full Linux desktop on your Android device, without root.",
 f3:"Can I download it now?",f4:"Not yet: the first pre-alpha APK is being prepared. It will be on GitHub Releases; until then you can build it from source.",
 f5:"Is my phone supported?",f6:"The target is 64-bit ARM devices with Android 10 or newer and a Vulkan-capable GPU. It is developed and tested on a POCO X7 Pro (Mali) and a Galaxy Tab S9 Ultra (Adreno).",
