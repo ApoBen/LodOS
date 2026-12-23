@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LodOS · Linux on Droid</title>
-<meta name="description" content="LodOS, Android telefonunu bir Linux bilgisayara çevirir: masaüstü uygulamaları, Windows oyunları ve Steam kütüphanen tek uygulamada.">
+<meta name="description" content="LodOS, Android telefonunu bir Linux bilgisayara çevirir: masaüstü uygulamaları, PC oyunları ve Steam kütüphanen tek uygulamada.">
 <meta property="og:title" content="LodOS · Linux on Droid">
 <meta property="og:description" content="Cebindeki Linux bilgisayar, tek uygulamada.">
 <meta property="og:image" content="https://apoben.github.io/LodOS/img/og.png">
@@ -176,8 +176,8 @@ details p{margin:0 0 22px;color:var(--mute)}
 <section class="sec" id="oyna" style="--k:var(--green)">
   <div class="wrap">
     <div class="txt">
-      <h2 data-i="o1">Windows oyunların, telefonunda</h2>
-      <p data-i="o3">Bilgisayarındaki Windows oyunları telefonunda ve tabletinde çalışır. LodOS Game Center hepsini tek yerde toplar; dokunmatik kontrollerle ya da gamepad ile oyna.</p>
+      <h2 data-i="o1">PC oyunların, telefonunda</h2>
+      <p data-i="o3">PC oyunların telefonunda ve tabletinde çalışır. LodOS Game Center hepsini tek yerde toplar; dokunmatik kontrollerle ya da gamepad ile oyna.</p>
       <ul>
         <li data-i="o4">Ekran üstü gamepad ve Bluetooth kontrolcü</li>
         <li data-i="o5">FPS ve performans göstergesi</li>
@@ -235,7 +235,7 @@ details p{margin:0 0 22px;color:var(--mute)}
     <div class="road">
       <div class="st"><b data-i="q1">Android uygulaması</b><em class="ok" data-i="qa">Tek APK</em><span data-i="q2">Kurulumu, ekranı, dokunmatiği ve sesi yönetir.</span></div>
       <div class="st"><b data-i="q3">Linux sistemi</b><em class="ok">Debian 13</em><span data-i="q4">Uygulamanın içinde çalışır.</span></div>
-      <div class="st"><b data-i="q5">Uygulamalar ve oyunlar</b><em class="ok">Wine</em><span data-i="q6">Linux uygulamaları doğrudan, Windows oyunları Wine ile açılır.</span></div>
+      <div class="st"><b data-i="q5">Uygulamalar ve oyunlar</b><em class="ok">Wine</em><span data-i="q6">Linux uygulamaları doğrudan, PC oyunları Wine ile açılır.</span></div>
       <div class="st"><b data-i="q7">GPU sürücüsü</b><em class="ok">Vulkan</em><span data-i="q8">Açık kaynak sürücüler telefonun GPU'sunu kullanır.</span></div>
     </div>
   </div>
@@ -303,7 +303,7 @@ details p{margin:0 0 22px;color:var(--mute)}
 const ST={tr:{ok:"Cihazda test",wip:"Geliştiriliyor",pl:"Planlandı"},en:{ok:"Device testing",wip:"In development",pl:"Planned"}};
 const REL=[
  {s:"ok",tr:["Linux masaüstü","Kurulum, dokunmatik masaüstü, ses, terminal, GPU hızlandırma."],en:["Linux desktop","Setup, touch desktop, sound, terminal, GPU acceleration."]},
- {s:"ok",tr:["Oyunlar ve Steam","Game Center, Windows oyunları, Steam girişi, kütüphane, oyun içi katman."],en:["Games and Steam","Game Center, Windows games, Steam sign-in, library, in-game overlay."]},
+ {s:"ok",tr:["Oyunlar ve Steam","Game Center, PC oyunları, Steam girişi, kütüphane, oyun içi katman."],en:["Games and Steam","Game Center, PC games, Steam sign-in, library, in-game overlay."]},
  {s:"wip",tr:["Ayarlar ve mağaza","LodOS Ayarlar, Flatpak mağazası, oyun başına ayarlar."],en:["Settings and store","LodOS Settings, Flatpak store, per-game settings."]},
  {s:"ok",tr:["İlk herkese açık sürüm","İndirilebilir APK ve test edilmiş cihaz listesi."],en:["First public release","Downloadable APK and a list of tested devices."]}
 ];
@@ -312,7 +312,7 @@ const drawRel=l=>{document.getElementById('rel').innerHTML=REL.map(r=>`<div clas
 const EN={n1:"Roadmap",n2:"FAQ",n3:"Contribute",
 h1:"A <b>Linux</b> computer in your pocket.",h2:"View on GitHub",h3:"Pre-alpha: the first release is on its way. <a href=\"#yol\">See the roadmap</a>.",
 s1:"Games",s2:"Desktop",s4:"Setup",s5:"Source code",
-o1:"Your Windows games, on your phone",o3:"The Windows games from your computer run on your phone and tablet. The LodOS Game Center keeps them in one place; play with touch controls or a gamepad.",
+o1:"Your PC games, on your phone",o3:"Your PC games run on your phone and tablet. The LodOS Game Center keeps them in one place; play with touch controls or a gamepad.",
 o4:"On-screen gamepad and Bluetooth controllers",o5:"FPS and performance overlay",o6:"Per-game resolution, scaling and graphics driver",o7:"Alien: Isolation on a Galaxy Tab S9 Ultra: 1280×720, low settings, 60 fps limit. Downloaded from Steam inside LodOS.",
 v1:"system",v2:"LodOS (based on Debian 13)",v3:"device",v4:"desktop",v5:"processor",v6:"graphics",v7:"memory",v9:"10.9 GiB",
 w1:"Scan the QR code",w2:"Approve it in the Steam app; no password to type.",w3:"Your library fills in",w4:"Every game you own, with search and filters.",w5:"Download the game",w6:"From Steam, just like on a computer.",w7:"Play",w8:"With a controller or the on-screen gamepad.",
@@ -322,7 +322,7 @@ c1:"Real desktop programs",c3:"The programs you use on a computer are the same o
 c4:"Thousands of apps with Debian 13 and <code>apt</code>",c5:"Touch-friendly desktop, file manager, terminal",c6:"Type in any language with your Android keyboard",c7:"App store (Flatpak)",
 r1:"One app, everything inside",r3:"No extra apps to install. Linux, display, sound and terminal come inside LodOS; apps and games are drawn on your phone's GPU.",
 r4:"Android 10+ · arm64",r5:"GPU with Vulkan",r6:"8 GB RAM recommended",r7:"4 GB free storage",
-q1:"Android app",qa:"One APK",q2:"Handles setup, display, touch and sound.",q3:"Linux system",q4:"Runs inside the app.",q5:"Apps and games",q6:"Linux apps run directly, Windows games through Wine.",q7:"GPU driver",q8:"Open-source drivers use your phone's GPU.",
+q1:"Android app",qa:"One APK",q2:"Handles setup, display, touch and sound.",q3:"Linux system",q4:"Runs inside the app.",q5:"Apps and games",q6:"Linux apps run directly, PC games through Wine.",q7:"GPU driver",q8:"Open-source drivers use your phone's GPU.",
 y1:"The code is open to everyone",y3:"LodOS is GPL-3.0 licensed. All the code is on GitHub, and no step counts as done until it is tested on a real device.",y4:"Architecture and build guide →",
 f0:"FAQ",f1:"What does LodOS mean?",f2:"Linux on Droid: a full Linux desktop on your Android device, without root.",
 f3:"Can I download it now?",f4:"Not yet: the first pre-alpha APK is being prepared. It will be on GitHub Releases; until then you can build it from source.",
