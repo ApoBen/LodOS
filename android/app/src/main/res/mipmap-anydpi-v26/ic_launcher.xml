@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 LodOS contributors -->
+<!-- app icon -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_lodos_background" />
+    <foreground android:drawable="@drawable/ic_lodos_foreground" />
+    <monochrome android:drawable="@drawable/ic_lodos_foreground_mono" />
+</adaptive-icon>

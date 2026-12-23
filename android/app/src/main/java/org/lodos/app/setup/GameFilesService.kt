@@ -73,7 +73,7 @@ class GameFilesService : Service() {
 
     private fun notification(s: GameFiles.State): Notification {
         val open = PendingIntent.getActivity(this, 2, Intent(this, GameFilesActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher)
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_lodos_mono)
             .setContentTitle(getString(R.string.game_files_title))
             .setContentText(GameFilesActivity.text(this, s)).setContentIntent(open).setOnlyAlertOnce(true)
             .setOngoing(s.phase in ACTIVE).setAutoCancel(s.phase !in ACTIVE)

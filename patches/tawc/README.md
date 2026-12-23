@@ -119,3 +119,10 @@ For 0002, yes: generic fake-root credential handling for AF_UNIX clients. The cu
 - **Why:** xdg-desktop-portal opens `/proc/<caller pid>/root` for every request to tell sandboxed callers apart. The old containment refused it (host `/` is not in the guest view), so every portal call failed with `Portal operation not allowed: Unable to open /proc/<pid>/root`: no dark-mode setting, file chooser or secret storage through portals. Reproduce: in the guest, `sleep 9 & ls /proc/$!/root/etc` fails without the patch.
 - **How tested:** `LC_ALL=C tawcroot/test.sh --host`: 2809 pass, 1 known failure (`exec_child_runs_guest_when_orphaned_to_init`). `hosted_proc_other_pid_root_routes_to_guest_root` checks that guest paths resolve, that a host file outside the view still misses, and that a dead pid misses. `scripts/pc-session-services-test.sh` (portal, keyring and sound under tawcroot): PASS. Not yet run on the phone.
 - **Upstreamable:** yes, generic: a real chroot gives the same answer. Side effect: naming the rootfs by its host path through another process's root link no longer works.
+
+## 0013-tawcroot-named-cpuinfo-from-rootfs.patch (pin a49a407)
+
+- **What changed:** a read-only open of `/proc/cpuinfo` gets `<rootfs>/var/lib/lodos/cpuinfo` when that file exists; otherwise the real file, as before. Metadata calls still answer for the real file.
+- **Why:** ARM64 kernels write no `model name`, so Settings > About showed an empty processor line. The app writes the copy at session start (`SystemIdentity.kt`): the real text plus a `model name` line per core.
+- **Limit:** the copy is from session start; cores that go offline later stay listed.
+- **Upstreamable:** no, the path is a LodOS choice.

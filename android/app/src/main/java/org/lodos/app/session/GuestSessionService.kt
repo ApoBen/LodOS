@@ -884,6 +884,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     installRetiredAppsReplacements(spec.paths)
                     installSessionServicePackages(spec.paths)
                     watchStoreInstall()
+                    watchStoreIcon()
                     watchProcessLimit()
                 }
             }
@@ -1232,12 +1233,12 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             .onFailure { Log.w(TAG, "gamecenter install failed", it) }
         // T246: GNOME-like home: favorites limited to apps present in the guest
         val wanted = listOf(
-            "org.lodos.GameCenter", "io.github.kolunmi.Bazaar",
+            "org.lodos.GameCenter", "io.github.kolunmi.Bazaar", "org.lodos.StoreInstaller",
             "org.gnome.Nautilus", "firefox-esr", "org.gnome.Console",
             "org.xfce.mousepad", "org.gnome.Settings",
         )
         // Bazaar is a flatpak: its .desktop lives in the flatpak exports, not /usr/share
-        val appDirs = listOf("usr/share/applications", "home/lodos/.local/share/flatpak/exports/share/applications", "var/lib/flatpak/exports/share/applications")
+        val appDirs = listOf("usr/share/applications", "usr/local/share/applications", "home/lodos/.local/share/flatpak/exports/share/applications", "var/lib/flatpak/exports/share/applications")
         val favs = wanted.filter { id -> appDirs.any { File(rootfs, "$it/$id.desktop").isFile } }
             .joinToString(", ", "[", "]") { "'$it.desktop'" }
         val tz = java.util.TimeZone.getDefault().id.takeIf { it.matches(Regex("[A-Za-z0-9_+/-]+")) && File(rootfs, "usr/share/zoneinfo/$it").isFile } ?: "UTC"
@@ -1478,7 +1479,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_lodos_mono)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(SessionUiModel.from(s).statusRes))
             .setOngoing(true)

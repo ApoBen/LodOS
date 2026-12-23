@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 LodOS contributors -->
+<!-- branding/lodos-icon.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="384"
+    android:viewportHeight="384">
+    <path android:pathData="M0,0h384v384h-384z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="243.2"
+                android:centerY="294.4"
+                android:gradientRadius="256"
+                android:startColor="#0E2A33"
+                android:endColor="#05080C" />
+        </aapt:attr>
+    </path>
+</vector>

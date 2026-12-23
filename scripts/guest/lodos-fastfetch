@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+# fastfetch with the LodOS look; the logo goes on top when it does not fit beside the text.
+# Your own ~/.config/fastfetch/config.jsonc wins.
+REAL=${LODOS_FASTFETCH:-/usr/bin/fastfetch}
+[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc" ] && exec "$REAL" "$@"
+for a in "$@"; do
+  case $a in -c|--config|--config=*|-h|--help|-v|--version|--list-*|--print-*) exec "$REAL" "$@" ;; esac
+done
+size=$(stty size 2>/dev/null) || size=$( (stty size </dev/tty) 2>/dev/null)
+cols=${size#* }
+[ "${cols:-0}" -gt 0 ] 2>/dev/null && [ "$cols" -lt 80 ] && set -- --logo-position top "$@"
+exec "$REAL" -c /usr/share/lodos/fastfetch/config.jsonc "$@"

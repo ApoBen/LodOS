@@ -91,7 +91,7 @@ object SessionServices {
         mkdir -p /var/lib/lodos && touch /$PACKAGES_STAMP
     """.trimIndent()
 
-    private fun put(rootfs: File, guest: String, input: InputStream) {
+    internal fun put(rootfs: File, guest: String, input: InputStream) {
         val dest = File(rootfs, guest.trimStart('/'))
         dest.parentFile?.apply { mkdirs(); setReadable(true, false); setExecutable(true, false) }
         // Replace instead of overwrite: a leftover process may still execute the old file (ETXTBSY).

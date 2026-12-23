@@ -28,7 +28,7 @@ class HomeDocumentsProvider : DocumentsProvider() {
         if (files.home.isDirectory) c.newRow().add(Root.COLUMN_ROOT_ID, ROOT).add(Root.COLUMN_DOCUMENT_ID, HOME)
             .add(Root.COLUMN_TITLE, context!!.getString(R.string.app_name)).add(Root.COLUMN_SUMMARY, context!!.getString(R.string.files_root_summary))
             .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_LOCAL_ONLY)
-            .add(Root.COLUMN_ICON, R.drawable.ic_launcher).add(Root.COLUMN_AVAILABLE_BYTES, files.home.usableSpace)
+            .add(Root.COLUMN_ICON, R.mipmap.ic_launcher).add(Root.COLUMN_AVAILABLE_BYTES, files.home.usableSpace)
         return c
     }
 

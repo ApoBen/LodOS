@@ -1,0 +1,22 @@
+SPDX-License-Identifier: MIT
+LodOS: /proc/cpuinfo can be answered from <rootfs>/var/lib/lodos/cpuinfo, which adds "model name" lines.
+
+--- a/tawcroot/src/syscalls_fs.c	2026-12-23 14:12:00.493682004 +0300
++++ b/tawcroot/src/syscalls_fs.c	2026-12-23 14:12:00.479550851 +0300
+@@ -276,6 +276,16 @@
+ 				(void)tawc_fcntl((int)shadow, F_SETFD, 0);
+ 			return shadow;
+ 		}
++		/* ARM kernels name no processor in /proc/cpuinfo. The host
++		 * app may put a completed copy into the rootfs; without it
++		 * the real file is opened as before. */
++		if (tawc_streq(path, "/proc/cpuinfo")) {
++			long named = tawc_openat(tawcroot_rootfs_fd,
++						 "var/lib/lodos/cpuinfo",
++						 flags, 0);
++			if (named >= 0)
++				return named;
++		}
+ 	}
+ 
+ 	const char *shm_name;

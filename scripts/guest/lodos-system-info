@@ -1,0 +1,163 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 LodOS contributors
+"""Answers Settings > About: device name and model (org.freedesktop.hostname1), storage size (org.freedesktop.UDisks2),
+graphics (net.hadess.SwitcherooControl) and whether the device name may be changed (org.freedesktop.PolicyKit1).
+
+Their real daemons need systemd, root or real block devices; an Android app has none of them. The PolicyKit part says yes
+to changing the device name and no to everything else.
+D-Bus starts this on demand and it leaves again when nobody asks, because Android limits child processes.
+"""
+import os
+import shlex
+import sys
+
+INFO = os.environ.get("LODOS_MACHINE_INFO", "/etc/machine-info")
+IDLE_SECONDS = 20
+HOST, UDISKS = "org.freedesktop.hostname1", "org.freedesktop.UDisks2"
+POLKIT, GPU = "org.freedesktop.PolicyKit1", "net.hadess.SwitcherooControl"
+ALLOWED = {"org.freedesktop.hostname1.set-static-hostname", "org.freedesktop.hostname1.set-hostname"}
+# Settings asks a helper for the renderer with an empty environment; without these it reports software rendering
+GPU_ENV = ("LD_LIBRARY_PATH", "LIBGL_DRIVERS_PATH", "GALLIUM_DRIVER", "MESA_LOADER_DRIVER_OVERRIDE", "VK_ICD_FILENAMES", "LIBGL_KOPPER_DRI2")
+DRIVE = "/org/freedesktop/UDisks2/drives/storage"
+
+XML = """<node>
+<interface name='org.freedesktop.hostname1'>
+  %s
+  <method name='SetPrettyHostname'><arg type='s' direction='in'/><arg type='b' direction='in'/></method>
+  <method name='SetStaticHostname'><arg type='s' direction='in'/><arg type='b' direction='in'/></method>
+</interface>
+<interface name='org.freedesktop.UDisks2.Drive'>
+  <property name='Size' type='t' access='read'/><property name='Removable' type='b' access='read'/>
+  <property name='Ejectable' type='b' access='read'/><property name='Model' type='s' access='read'/>
+  <property name='Vendor' type='s' access='read'/><property name='Id' type='s' access='read'/>
+</interface>
+<interface name='net.hadess.SwitcherooControl'>
+  <property name='HasDualGpu' type='b' access='read'/><property name='GPUs' type='aa{sv}' access='read'/>
+</interface>
+<interface name='org.freedesktop.PolicyKit1.Authority'>
+  <method name='CheckAuthorization'><arg type='(sa{sv})' direction='in'/><arg type='s' direction='in'/><arg type='a{ss}' direction='in'/>
+    <arg type='u' direction='in'/><arg type='s' direction='in'/><arg type='(bba{ss})' direction='out'/></method>
+  <property name='BackendName' type='s' access='read'/><property name='BackendVersion' type='s' access='read'/>
+  <property name='BackendFeatures' type='u' access='read'/>
+</interface>
+<interface name='org.freedesktop.DBus.ObjectManager'>
+  <method name='GetManagedObjects'><arg type='a{oa{sa{sv}}}' direction='out'/></method>
+</interface>
+</node>"""
+
+
+def read_info(path=INFO):
+    out = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                key, eq, value = line.strip().partition("=")
+                if eq and not key.startswith("#"):
+                    out[key] = "".join(shlex.split(value))
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def write_pretty_name(name, path=INFO):
+    name = "".join(c for c in name if c.isprintable() and c not in '"\\$`').strip()
+    info = read_info(path)
+    info["PRETTY_HOSTNAME"] = name
+    tmp = path + ".new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.writelines(f'{k}="{v}"\n' for k, v in info.items())
+    os.replace(tmp, path)
+    return name
+
+
+def host_properties(info):
+    u = os.uname()
+    return {
+        "Hostname": u.nodename, "StaticHostname": u.nodename,
+        "PrettyHostname": info.get("PRETTY_HOSTNAME", ""),
+        "IconName": "computer", "Chassis": info.get("CHASSIS", ""),
+        "HardwareVendor": info.get("HARDWARE_VENDOR", ""), "HardwareModel": info.get("HARDWARE_MODEL", ""),
+        "FirmwareVersion": "", "KernelName": u.sysname, "KernelRelease": u.release, "KernelVersion": u.version,
+    }
+
+
+def drive_properties(path="/"):
+    s = os.statvfs(path)
+    return {"Size": s.f_blocks * s.f_frsize, "Removable": False, "Ejectable": False, "Model": "", "Vendor": "", "Id": "storage"}
+
+
+def desktop_env():
+    """The graphics variables of the running shell; D-Bus itself was started without most of them."""
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open(f"/proc/{pid}/comm") as f:
+                if f.read().strip() not in ("phosh", "gnome-shell"):
+                    continue
+            with open(f"/proc/{pid}/environ", "rb") as f:
+                return dict(v.split("=", 1) for v in f.read().decode(errors="replace").split("\0") if "=" in v)
+        except OSError:
+            continue
+    return dict(os.environ)
+
+
+def main():
+    from gi.repository import Gio, GLib
+    loop = GLib.MainLoop()
+    kinds = {"Size": "t", "Removable": "b", "Ejectable": "b"}
+    timer = [0]
+
+    def touch():
+        if timer[0]:
+            GLib.source_remove(timer[0])
+        timer[0] = GLib.timeout_add_seconds(IDLE_SECONDS, loop.quit)
+
+    def variants(props):
+        return {k: GLib.Variant(kinds.get(k, "s"), v) for k, v in props.items()}
+
+    def get(_bus, _sender, _path, iface, name):
+        touch()
+        if name == "GPUs":
+            env = desktop_env()
+            pairs = [x for k in GPU_ENV if k in env for x in (k, env[k])]
+            return GLib.Variant("aa{sv}", [{"Name": GLib.Variant("s", "GPU"), "Default": GLib.Variant("b", True),
+                                            "Environment": GLib.Variant("as", pairs)}])
+        if iface == GPU:
+            return GLib.Variant("b", False)
+        if iface == POLKIT + ".Authority":
+            return GLib.Variant("u", 0) if name == "BackendFeatures" else GLib.Variant("s", "lodos")
+        return variants(host_properties(read_info()) if iface == HOST else drive_properties())[name]
+
+    def call(bus, _sender, path, _iface, method, args, invocation):
+        touch()
+        if method == "GetManagedObjects":
+            objects = {DRIVE: {UDISKS + ".Drive": variants(drive_properties())}}
+            invocation.return_value(GLib.Variant("(a{oa{sa{sv}}})", (objects,)))
+        elif method == "CheckAuthorization":
+            invocation.return_value(GLib.Variant("((bba{ss}))", ((args.unpack()[1] in ALLOWED, False, {}),)))
+        elif method == "SetPrettyHostname":
+            try:
+                name = write_pretty_name(args.unpack()[0])
+            except OSError as e:
+                return invocation.return_dbus_error("org.freedesktop.DBus.Error.Failed", str(e))
+            bus.emit_signal(None, path, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+                            GLib.Variant("(sa{sv}as)", (HOST, {"PrettyHostname": GLib.Variant("s", name)}, [])))
+            invocation.return_value(None)
+        else:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.NotSupported", "the network name is always lodos")
+
+    props = "".join(f"<property name='{k}' type='s' access='read'/>" for k in host_properties({}))
+    ifaces = {i.name: i for i in Gio.DBusNodeInfo.new_for_xml(XML % props).interfaces}
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+    for path, iface in (("/org/freedesktop/hostname1", HOST), (DRIVE, UDISKS + ".Drive"),
+                        ("/net/hadess/SwitcherooControl", GPU), ("/org/freedesktop/PolicyKit1/Authority", POLKIT + ".Authority"),
+                        ("/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager")):
+        bus.register_object(path, ifaces[iface], call, get, None)
+    for name in (HOST, UDISKS, POLKIT, GPU):
+        Gio.bus_own_name_on_connection(bus, name, Gio.BusNameOwnerFlags.NONE, None, None)
+    touch()
+    loop.run()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
