@@ -15,6 +15,8 @@ data class GameLaunchConfig(
     val graphicsDriver: String = "Wrapper-gamenative",
     /** Without DXVK a DirectX 11 program crashed at its first frame (phone, 2026-12-22): on unless switched off. */
     val dxvkVersion: String = "2.6.1-gplasync",
+    /** [GameVulkanDriver] choice; "" = automatic. */
+    val vulkanDriver: String = "",
     val vkd3dVersion: String = "none",
     val videoMemorySize: String = "0",
     val gpuName: String = "Device",
@@ -62,6 +64,7 @@ data class GameLaunchConfig(
         "APPLY upscaleMode=$upscaleMode",
         "APPLY graphicsDriver=$graphicsDriver",
         "APPLY dxvkVersion=$dxvkVersion",
+        "APPLY vulkanDriver=${vulkanDriver.ifEmpty { "auto" }}",
         "APPLY vkd3dVersion=$vkd3dVersion",
         "APPLY videoMemorySize=$videoMemorySize",
         "APPLY gpuName=$gpuName",
@@ -92,6 +95,7 @@ data class GameLaunchConfig(
                 upscaleMode = upscale,
                 graphicsDriver = obj.optString("graphicsDriver", "Wrapper-gamenative").ifBlank { "Wrapper-gamenative" },
                 dxvkVersion = obj.optString("dxvkVersion").takeUnless { it.isBlank() || it == GameScreenSettings.AUTO } ?: "2.6.1-gplasync",
+                vulkanDriver = obj.optString("vulkanDriver").takeIf { it in GameVulkanDriver.CHOICES }.orEmpty(),
                 vkd3dVersion = obj.optString("vkd3dVersion", "none").ifBlank { "none" },
                 videoMemorySize = obj.optString("videoMemorySize", "0").ifBlank { "0" },
                 gpuName = obj.optString("gpuName", "Device").ifBlank { "Device" },

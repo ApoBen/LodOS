@@ -124,6 +124,11 @@ class LaunchArgsAndSummaryTests(unittest.TestCase):
     def test_summarize_profile(self) -> None:
         p = schema.GameCenterProfile()
         self.assertEqual(schema.summarize_profile(p), "1280x720 · FEXCore · MangoHud · 60 FPS")
+        t = schema.apply_setting(p, "vulkanDriver", "turnip")
+        self.assertIn("Turnip", schema.summarize_profile(t))
+        self.assertEqual(schema.profile_to_launch_args(t)["profile"]["vulkanDriver"], "turnip")
+        with self.assertRaises(ValueError):
+            schema.apply_setting(p, "vulkanDriver", "x")
         q = schema.apply_setting(p, "dxvkVersion", "2.4.1-gplasync")
         q = schema.apply_setting(q, "fpsCap", 30)
         s = schema.summarize_profile(q)

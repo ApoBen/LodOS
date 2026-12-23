@@ -1,4 +1,4 @@
-# Turnip in the APK: plan (2026-12-23, not implemented)
+# Turnip in the APK: plan (2026-12-23, implemented the same day)
 
 Two parts on Adreno: Windows games may use Turnip, and the desktop must start after a clean install.
 Source: Mesa 26.2.5, MIT, pinned in `scripts/build-turnip-android.sh` and `scripts/build-turnip-glibc.sh`.
@@ -11,6 +11,9 @@ Source: Mesa 26.2.5, MIT, pinned in `scripts/build-turnip-android.sh` and `scrip
 | Qualcomm, 1.10.3-async | yes (2 of 2) | good | 40.8 / 40.5 | 10.8 / 10.3 |
 | Turnip, 2.6.1, `TU_DEBUG=noubwc` | yes (1 of 1) | good | 32.3 | 8.8 |
 | Turnip, 2.6.1, flag hint on | yes (1 of 1) | good | 37.9 | 9.5 |
+
+Alien: Isolation (DX11, 1.10.3-async, 720p, same save point): broken tiles with Qualcomm, clean with Turnip in six
+camera directions; 58-60 fps at the 60 limit with both.
 
 ## The striped picture
 Turnip and the Qualcomm driver (used by the app itself) must set `TPL1_DBG_ECO_CNTL1.TP_UBWC_FLAG_HINT` alike on

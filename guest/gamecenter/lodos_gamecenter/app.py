@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import os
 from pathlib import Path
 import sys
 import threading
@@ -47,9 +48,9 @@ from .schema import (
     FEXCORE_PRESETS,
     FPS_CAPS,
     GPU_NAMES,
-    GRAPHICS_DRIVERS,
     RESOLUTIONS,
     VKD3D_VERSIONS,
+    VULKAN_DRIVERS,
     VRAM_SIZES,
     WINE_VERSIONS,
     GameCenterProfile,
@@ -1262,11 +1263,12 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
                 [("blit", "Blit (Doğal)"), ("fsr", "FSR 1.0")], p.upscaleMode,
                 lambda v: update("upscaleMode", v),
             ))
-            grafik.add(_combo_row(
-                Adw, Gtk, "GPU Sürücüsü", "Mali sistem Vulkan sarmalayıcısı",
-                [(d, d) for d in GRAPHICS_DRIVERS], p.graphicsDriver,
-                lambda v: update("graphicsDriver", v),
-            ))
+            if os.path.exists("/dev/kgsl-3d0"):  # Adreno: two drivers to choose from
+                grafik.add(_combo_row(
+                    Adw, Gtk, "GPU Sürücüsü", "Görüntü bozuksa Turnip'i dene",
+                    VULKAN_DRIVERS, p.vulkanDriver,
+                    lambda v: update("vulkanDriver", v),
+                ))
             grafik.add(_combo_row(
                 Adw, Gtk, "DXVK Sürümü", "Direct3D 9/10/11 -> Vulkan",
                 [(v, {"none": "Yok (Yerleşik)", "auto": "Otomatik"}.get(v, v)) for v in DXVK_VERSIONS], p.dxvkVersion,

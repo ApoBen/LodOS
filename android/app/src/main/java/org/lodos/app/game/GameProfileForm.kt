@@ -15,6 +15,7 @@ data class GameProfileForm(
     val autoFps: Boolean = false,
     val resolution: String = "",
     val dxvkVersion: String = "",
+    val vulkanDriver: String = "",
 ) {
     fun toProfile(): Result<GameProfile> = runCatching {
         val cleanId = id.trim()
@@ -39,6 +40,7 @@ data class GameProfileForm(
             autoFps = autoFps,
             resolution = resolution.ifBlank { null },
             dxvkVersion = dxvkVersion.ifBlank { null },
+            vulkanDriver = vulkanDriver.ifBlank { null },
         )
     }
 
@@ -55,6 +57,7 @@ data class GameProfileForm(
             autoFps = p.autoFps,
             resolution = p.resolution.orEmpty(),
             dxvkVersion = p.dxvkVersion.orEmpty(),
+            vulkanDriver = p.vulkanDriver.orEmpty(),
         )
     }
 }

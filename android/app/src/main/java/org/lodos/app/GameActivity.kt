@@ -58,6 +58,8 @@ import com.winlator.fexcore.FEXCorePreset
 import org.lodos.app.game.GameContainerNaming
 import org.lodos.app.game.GameLaunchConfig
 import org.lodos.app.game.GameProfile
+import org.lodos.app.game.GameScreenSettings
+import org.lodos.app.game.GameVulkanDriver
 import com.winlator.inputcontrols.ControllerManager
 import com.winlator.inputcontrols.ControlsProfile
 import com.winlator.inputcontrols.ExternalController
@@ -516,6 +518,7 @@ class GameActivity : ComponentActivity() {
                 put("WINE_DISABLE_FULLSCREEN_HACK", "1")
                 put("DXVK_LOG_LEVEL", "none")
                 put("WINEDEBUG", extraEnv?.get("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
+                applyVulkanDriver(imageFs, launchConfig, extraEnv, this)
                 applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
                 // a game's own graphics settings win over the defaults above
                 extraEnv?.filter { (k, v) -> v.isNotEmpty() && (k.startsWith("DXVK_") || k.startsWith("WRAPPER_") || k.contains("BCN_")) }
@@ -634,6 +637,20 @@ class GameActivity : ComponentActivity() {
             }
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(launchIntent)
+    }
+
+    /** Turnip instead of the phone's own driver when the game asks for it; a test's own ADRENOTOOLS_* wins. */
+    private fun applyVulkanDriver(imageFs: ImageFs, config: GameLaunchConfig, extraEnv: Map<String, String>?, envVars: EnvVars) {
+        if (config.vulkanDriver != GameVulkanDriver.TURNIP || !GameScreenSettings.isAdreno()) return
+        val apkTime = packageManager.getPackageInfo(packageName, 0).lastUpdateTime.toString()
+        val dir = GameVulkanDriver.install(File(applicationInfo.nativeLibraryDir), filesDir, apkTime)
+        if (dir == null) {
+            Log.w(TAG, "VULKAN_DRIVER=qualcomm reason=turnip library missing")
+            return
+        }
+        GameVulkanDriver.env(dir, imageFs.libDir, GPUInformation.getRenderer(this))
+            .forEach { (key, value) -> if (extraEnv?.get(key).isNullOrEmpty()) envVars.put(key, value) }
+        Log.i(TAG, "VULKAN_DRIVER=turnip")
     }
 
     private fun applyLaunchSettings(

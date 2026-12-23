@@ -44,6 +44,9 @@ object GameScreenSettings {
         if (out.optString("dxvkVersion").let { it.isBlank() || it == AUTO || out.isNull("dxvkVersion") } && dxvk != null) {
             out.put("dxvkVersion", dxvk); filled.put("dxvkVersion")
         }
+        if (out.optString("vulkanDriver").let { it.isBlank() || it == AUTO || out.isNull("vulkanDriver") } && saved.vulkanDriver != null) {
+            out.put("vulkanDriver", saved.vulkanDriver); filled.put("vulkanDriver")
+        }
         return out.put(KEY_FROM_STORE, filled)
     }
 
@@ -54,7 +57,9 @@ object GameScreenSettings {
     fun deviceDxvk(smallestWidthDp: Int, adreno: Boolean): String? = if (smallestWidthDp >= 600 && adreno) "async-1.10.3" else null
 
     fun deviceDxvk(context: Context): String? =
-        deviceDxvk(context.resources.configuration.smallestScreenWidthDp, File(GuestGpuEnv.KGSL_DEVICE).exists())
+        deviceDxvk(context.resources.configuration.smallestScreenWidthDp, isAdreno())
+
+    fun isAdreno(): Boolean = File(GuestGpuEnv.KGSL_DEVICE).exists()
 
     /** Before the game screen reads its intent. */
     fun fillIntent(context: Context, intent: Intent) {

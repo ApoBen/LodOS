@@ -33,6 +33,12 @@ UPSCALE_MODES: list[str] = ["blit", "fsr"]
 
 GRAPHICS_DRIVERS: list[str] = ["Wrapper-gamenative"]
 
+VULKAN_DRIVERS: list[tuple[str, str]] = [  # Adreno only; GameVulkanDriver.kt
+    ("auto", "Otomatik (Qualcomm)"),
+    ("turnip", "Turnip"),
+    ("qualcomm", "Qualcomm"),
+]
+
 DXVK_VERSIONS: list[str] = [
     "auto",  # Android picks by device (GameScreenSettings.kt)
     "none",
@@ -109,6 +115,7 @@ class GameCenterProfile:
     upscaleMode: str = "blit"
     graphicsDriver: str = "Wrapper-gamenative"
     dxvkVersion: str = "auto"
+    vulkanDriver: str = "auto"
     vkd3dVersion: str = "none"
     videoMemorySize: str = "0"
     gpuName: str = "Device"
@@ -174,6 +181,11 @@ def apply_setting(profile: GameCenterProfile, key: str, value: Any) -> GameCente
         s = str(value).strip()
         if s not in DXVK_VERSIONS:
             raise ValueError(f"unsupported dxvkVersion: {s}")
+        data[key] = s
+    elif key == "vulkanDriver":
+        s = str(value).strip().lower()
+        if s not in {v for v, _ in VULKAN_DRIVERS}:
+            raise ValueError(f"unsupported vulkanDriver: {s}")
         data[key] = s
     elif key == "vkd3dVersion":
         s = str(value).strip()
@@ -251,6 +263,8 @@ def summarize_profile(profile: GameCenterProfile) -> str:
     parts = [profile.resolution, profile.emulator]
     if profile.dxvkVersion not in ("none", "auto"):
         parts.append(f"DXVK {profile.dxvkVersion}")
+    if profile.vulkanDriver == "turnip":
+        parts.append("Turnip")
     if profile.vkd3dVersion != "none":
         parts.append(f"VKD3D {profile.vkd3dVersion}")
     if profile.mangohud:

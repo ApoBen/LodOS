@@ -28,6 +28,7 @@ import org.lodos.app.game.GameProfile
 import org.lodos.app.game.GameProfileForm
 import org.lodos.app.game.GameLaunchConfig
 import org.lodos.app.game.GameScreenSettings
+import org.lodos.app.game.GameVulkanDriver
 import org.lodos.app.game.GameProfileStore
 
 /** Per-game (or global default) profile settings editor backed by [GameProfileStore]. */
@@ -48,6 +49,9 @@ class GameSettingsActivity : Activity() {
     private var savedResolution = ""
     private lateinit var dxvkSpinner: Spinner
     private var dxvkValues: List<String> = GameScreenSettings.DXVK_VERSIONS
+    /** null on phones without Adreno: there is only one driver. */
+    private var driverSpinner: Spinner? = null
+    private var savedDriver = ""
     private lateinit var upscaleSpinner: Spinner
     private lateinit var fgPresetSpinner: Spinner
     private lateinit var sharpnessInput: EditText
@@ -233,6 +237,14 @@ class GameSettingsActivity : Activity() {
             selectedIndex = dxvkValues.indexOf(form.dxvkVersion),
         )
 
+        savedDriver = form.vulkanDriver
+        driverSpinner = if (!GameScreenSettings.isAdreno()) null else addSpinnerField(
+            parent = formContainer,
+            label = getString(R.string.game_settings_driver),
+            labels = listOf(getString(R.string.game_settings_dxvk_auto, "Qualcomm"), "Turnip", "Qualcomm"),
+            selectedIndex = GameVulkanDriver.CHOICES.indexOf(form.vulkanDriver).coerceAtLeast(0),
+        )
+
         // 2. Upscale mode (FSR / Blit)
         val upscaleLabels = listOf(
             getString(R.string.game_settings_upscale_fsr),
@@ -414,6 +426,7 @@ class GameSettingsActivity : Activity() {
             fpsCap = fpsValues[fpsSpinner.selectedItemPosition.coerceIn(0, fpsValues.lastIndex)].toString(),
             resolution = resolutionSpinner?.let { resolutionValues[it.selectedItemPosition.coerceIn(0, resolutionValues.lastIndex)] } ?: savedResolution,
             dxvkVersion = dxvkValues[dxvkSpinner.selectedItemPosition.coerceIn(0, dxvkValues.lastIndex)],
+            vulkanDriver = driverSpinner?.let { GameVulkanDriver.CHOICES[it.selectedItemPosition.coerceIn(0, GameVulkanDriver.CHOICES.lastIndex)] } ?: savedDriver,
             fgPreset = selectedFg,
             upscaleMode = selectedUpscale,
             sharpness = sharpnessInput.text.toString(),
