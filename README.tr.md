@@ -1,6 +1,16 @@
 [English](README.md) | [Türkçe](README.tr.md)
 
+<p align="center"><img src="branding/lodos-mark.svg" width="120" alt="LodOS logo"></p>
+
 <h1 align="center">LodOS</h1>
+
+<p align="center">
+  <a href="docs/screens/tablet-home.png"><img src="docs/screens/tablet-home.png" width="49%" alt="Ana ekran"></a>
+  <a href="docs/screens/tablet-about-details.png"><img src="docs/screens/tablet-about-details.png" width="49%" alt="Sistem ayrıntıları"></a>
+  <a href="docs/screens/tablet-fastfetch.png"><img src="docs/screens/tablet-fastfetch.png" width="49%" alt="Terminalde fastfetch"></a>
+  <a href="docs/screens/tablet-about.png"><img src="docs/screens/tablet-about.png" width="49%" alt="Ayarlar, Hakkında"></a>
+  <br><sub>Galaxy Tab S9 Ultra üzerinde LodOS</sub>
+</p>
 
 <p align="center">
   Android için root gerektirmeyen, tek APK ile çalışan tam Linux masaüstü.<br>

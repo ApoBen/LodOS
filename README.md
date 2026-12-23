@@ -1,6 +1,16 @@
 [English](README.md) | [Türkçe](README.tr.md)
 
+<p align="center"><img src="branding/lodos-mark.svg" width="120" alt="LodOS logo"></p>
+
 <h1 align="center">LodOS</h1>
+
+<p align="center">
+  <a href="docs/screens/tablet-home.png"><img src="docs/screens/tablet-home.png" width="49%" alt="Home screen"></a>
+  <a href="docs/screens/tablet-about-details.png"><img src="docs/screens/tablet-about-details.png" width="49%" alt="System details"></a>
+  <a href="docs/screens/tablet-fastfetch.png"><img src="docs/screens/tablet-fastfetch.png" width="49%" alt="fastfetch in the terminal"></a>
+  <a href="docs/screens/tablet-about.png"><img src="docs/screens/tablet-about.png" width="49%" alt="Settings, About"></a>
+  <br><sub>LodOS on a Galaxy Tab S9 Ultra</sub>
+</p>
 
 <p align="center">
   A rootless Linux desktop for Android, designed to ship as a single APK.<br>
