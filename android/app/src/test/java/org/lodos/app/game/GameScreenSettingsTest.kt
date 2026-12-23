@@ -29,16 +29,14 @@ class GameScreenSettingsTest {
     @Test fun dxvkComesFromTheLauncherThenTheSavedChoiceThenTheDevice() {
         val chosen = GameProfile("g.exe", dxvkVersion = "2.6.1-gplasync")
         fun dxvk(sent: String?, saved: GameProfile, device: String?) = GameLaunchConfig.parse(GameScreenSettings.merge(sent, saved, device).toString()).dxvkVersion
-        val tablet = "async-1.10.3" // what a device rule could say; none is set now
+        val tablet = GameScreenSettings.deviceDxvk(true)
         for (sent in listOf(null, """{"dxvkVersion":"auto"}""", """{"dxvkVersion":null}""")) {
             assertEquals("async-1.10.3", dxvk(sent, GameProfile.DEFAULT, tablet))
             assertEquals("2.6.1-gplasync", dxvk(sent, chosen, tablet))
             assertEquals("2.6.1-gplasync", dxvk(sent, GameProfile.DEFAULT, null))
         }
         assertEquals("none", dxvk("""{"dxvkVersion":"none"}""", chosen, tablet))
-        assertEquals(null, GameScreenSettings.deviceDxvk(400, true))
-        assertEquals(null, GameScreenSettings.deviceDxvk(1000, true)) // default unchanged until the comparison is repeated
-        assertEquals(null, GameScreenSettings.deviceDxvk(1000, false))
+        assertEquals(null, GameScreenSettings.deviceDxvk(false))
         assertEquals(chosen, GameProfile.fromJson(chosen.toJson()))
         assertEquals(chosen, GameProfileForm.fromProfile(chosen).toProfile().getOrThrow())
     }
@@ -50,14 +48,15 @@ class GameScreenSettingsTest {
         assertEquals("async-1.10.3", dxvk("""{"vkd3dVersion":"2.14.1"}""", GameProfile("g.exe", dxvkVersion = "async-1.10.3")))
     }
 
-    @Test fun directX12GetsTurnipUnlessChosen() {
+    @Test fun adrenoGetsTurnipUnlessChosen() {
         fun driver(sent: String, saved: GameProfile, turnip: Boolean) = GameLaunchConfig.parse(GameScreenSettings.merge(sent, saved, null, turnip).toString()).vulkanDriver
         val dx12 = """{"vulkanDriver":"auto","vkd3dVersion":"2.14.1"}"""
         assertEquals("turnip", driver(dx12, GameProfile.DEFAULT, true))
         assertEquals("", driver(dx12, GameProfile.DEFAULT, false))
         assertEquals("qualcomm", driver(dx12, GameProfile("g.exe", vulkanDriver = "qualcomm"), true))
         assertEquals("qualcomm", driver("""{"vulkanDriver":"qualcomm","vkd3dVersion":"2.14.1"}""", GameProfile.DEFAULT, true))
-        assertEquals("", driver("""{"vulkanDriver":"auto","vkd3dVersion":"none"}""", GameProfile.DEFAULT, true))
+        assertEquals("turnip", driver("""{"vulkanDriver":"auto","vkd3dVersion":"none"}""", GameProfile.DEFAULT, true))
+        assertEquals("qualcomm", driver("{}", GameProfile("g.exe", vulkanDriver = "qualcomm"), true))
         for ((gpu, fits) in listOf("Adreno (TM) 740" to true, "Adreno (TM) 660" to true, "Adreno (TM) 830" to false, "Adreno (TM) 540" to false))
             assertEquals(gpu, fits, GameScreenSettings.turnipFits(true, gpu))
         assertEquals(false, GameScreenSettings.turnipFits(false, "Mali-G720"))

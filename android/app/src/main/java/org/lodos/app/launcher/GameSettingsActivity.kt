@@ -232,7 +232,7 @@ class GameSettingsActivity : Activity() {
             parent = formContainer,
             label = getString(R.string.game_settings_dxvk),
             labels = dxvkValues.map {
-                it.ifEmpty { getString(R.string.game_settings_dxvk_auto, GameScreenSettings.deviceDxvk(this) ?: GameLaunchConfig().dxvkVersion) }
+                it.ifEmpty { getString(R.string.game_settings_dxvk_auto, GameScreenSettings.deviceDxvk() ?: GameLaunchConfig().dxvkVersion) }
             },
             selectedIndex = dxvkValues.indexOf(form.dxvkVersion),
         )
@@ -241,7 +241,7 @@ class GameSettingsActivity : Activity() {
         driverSpinner = if (!GameScreenSettings.isAdreno()) null else addSpinnerField(
             parent = formContainer,
             label = getString(R.string.game_settings_driver),
-            labels = listOf(getString(R.string.game_settings_dxvk_auto, "Qualcomm; DX12: Turnip"), "Turnip", "Qualcomm"),
+            labels = listOf(getString(R.string.game_settings_dxvk_auto, if (GameScreenSettings.turnipFits(this)) "Turnip" else "Qualcomm"), "Turnip", "Qualcomm"),
             selectedIndex = GameVulkanDriver.CHOICES.indexOf(form.vulkanDriver).coerceAtLeast(0),
         )
 

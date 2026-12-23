@@ -43,8 +43,8 @@ object GameScreenSettings {
         // vkd3d-proton needs the dxgi of DXVK 2: with 1.10.3 a DirectX 12 program gets no swapchain
         val dx12 = !out.isNull("vkd3dVersion") && out.optString("vkd3dVersion").let { it.isNotBlank() && it != "none" }
         val dxvk = saved.dxvkVersion ?: deviceDxvk.takeUnless { dx12 }
-        // Qualcomm's driver has no VK_EXT_mutable_descriptor_type: all three DirectX 12 samples we tried stopped on it
-        val driver = saved.vulkanDriver ?: GameVulkanDriver.TURNIP.takeIf { turnip && dx12 }
+        // faster than Qualcomm's driver in DirectX 11, and DirectX 12 needs its VK_EXT_mutable_descriptor_type
+        val driver = saved.vulkanDriver ?: GameVulkanDriver.TURNIP.takeIf { turnip }
         if (out.optString("dxvkVersion").let { it.isBlank() || it == AUTO || out.isNull("dxvkVersion") } && dxvk != null) {
             out.put("dxvkVersion", dxvk); filled.put("dxvkVersion")
         }
@@ -55,14 +55,13 @@ object GameScreenSettings {
     }
 
     /**
-     * The DXVK version for this kind of device; null = GameLaunchConfig's default, for all devices now. 1.10.3 for
-     * Adreno tablets waits for a comparison with the right game settings: the Heaven runs behind it are doubtful.
+     * Adreno: DXVK 2.6.1 with Qualcomm's driver stopped the GPU in Unigine Heaven after 190 s and broke the night scene; 1.10.3 is
+     * fine with both drivers. Turnip: two Heaven tours and two starts of Alien: Isolation were clean (Tab S9 Ultra, 2026-12-23); Heaven 720p:
+     * Turnip 68 fps, Qualcomm 58. null = GameLaunchConfig's default.
      */
-    @Suppress("UNUSED_PARAMETER")
-    fun deviceDxvk(smallestWidthDp: Int, adreno: Boolean): String? = null
+    fun deviceDxvk(adreno: Boolean): String? = if (adreno) "async-1.10.3" else null
 
-    fun deviceDxvk(context: Context): String? =
-        deviceDxvk(context.resources.configuration.smallestScreenWidthDp, isAdreno())
+    fun deviceDxvk(): String? = deviceDxvk(isAdreno())
 
     /** Turnip as an automatic choice, only on the GPU families it is made for. */
     fun turnipFits(adreno: Boolean, gpuName: String): Boolean = adreno && Regex("\\b[67]\\d\\d\\b").containsMatchIn(gpuName)
@@ -78,7 +77,7 @@ object GameScreenSettings {
         val saved = exe?.let {
             runCatching { LauncherProfileHelper.resolveForExe(GameProfileStore(filesDir), it).effective }.getOrNull()
         } ?: GameProfile.DEFAULT
-        intent.putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, merge(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE), saved, deviceDxvk(context), turnipFits(context)).toString())
+        intent.putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, merge(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE), saved, deviceDxvk(), turnipFits(context)).toString())
     }
 
     /** DXVK_FRAME_RATE only reaches DirectX games; the display server holds back every kind. */
