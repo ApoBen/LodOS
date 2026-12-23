@@ -19,6 +19,27 @@ class SessionServicesTest {
 
     private fun install() = SessionServices.install(rootfs) { "asset:$it".byteInputStream() }
 
+    @Test fun storeIconOnlyWhileThereIsNoStore() {
+        val icon = File(rootfs, SessionServices.STORE_ICON)
+        install()
+        assertTrue(icon.isFile)
+        val app = File(rootfs, "home/lodos/.local/share/flatpak/app/io.github.kolunmi.Bazaar").apply { mkdirs() }
+        Files.createSymbolicLink(File(app, "current").toPath(), File("aarch64/stable").toPath())
+        install()
+        assertFalse(icon.exists())
+    }
+
+    @Test fun storeStates() {
+        fun state(installed: Boolean, wanted: Boolean, p: Pair<String, Int>?) = SessionServices.storeState(installed, wanted, p).name
+        assertEquals("MISSING", state(false, false, null))
+        assertEquals("MISSING", state(false, false, "off" to 30))
+        assertEquals("NEXT_START", state(false, true, null))
+        assertEquals("RUNNING", state(false, true, "running" to 3))
+        assertEquals("OFFLINE", state(false, true, "waiting" to 3))
+        assertEquals("RUNNING", state(true, true, "running" to 99))
+        assertEquals("INSTALLED", state(true, false, null))
+    }
+
     @Test fun installsExecutableScriptsAndCanRunAgain() {
         repeat(2) { install() }
         val script = File(rootfs, "usr/local/bin/lodos-session-services")

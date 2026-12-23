@@ -30,6 +30,7 @@ import org.lodos.app.input.KeyboardMode
 import org.lodos.app.bugreport.BugReportCollector
 
 class SettingsActivity : Activity() {
+    private lateinit var storeCard: StoreCard
     private val store by lazy { LodosSettingsStore(this) }
     private val panvk by lazy { PanvkDriverFiles(filesDir) }
     private var pendingLib: Uri? = null
@@ -119,8 +120,17 @@ class SettingsActivity : Activity() {
         layout.addView(SettingsCards.card(this, android.R.drawable.ic_menu_preferences, getString(R.string.settings_driver_title), getString(R.string.settings_driver_desc)))
         addGpuDriverSection(layout)
         addBugReportSection(layout)
-        setContentView(android.widget.ScrollView(this).apply { addView(layout) })
+        val scroll = android.widget.ScrollView(this).apply { addView(layout) }
+        setContentView(scroll)
+        if (intent.getBooleanExtra(EXTRA_STORE, false)) scroll.post {
+            scroll.scrollTo(0, storeCard.view.top - dp(56)) // below the status bar
+            storeCard.ask()
+        }
     }
+
+    override fun onStart() { super.onStart(); storeCard.start() }
+
+    override fun onStop() { storeCard.stop(); super.onStop() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -176,19 +186,7 @@ class SettingsActivity : Activity() {
                 }
             }))
 
-        val flatpak = Switch(this).apply { isChecked = cur.flatpakEnabled; text = getString(R.string.settings_flatpak_switch) }
-        flatpak.setOnCheckedChangeListener { _, on ->
-            if (!on) { store.write(store.read().copy(flatpakEnabled = false)); org.lodos.app.session.GuestSessionService.setStoreWanted(this, false); return@setOnCheckedChangeListener }
-            // Flatpak apps run WITHOUT sandbox isolation: explicit confirmation, revert on cancel.
-            android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.flatpak_warning_title)
-                .setMessage(R.string.flatpak_warning_body)
-                .setPositiveButton(R.string.flatpak_warning_ok) { _, _ -> store.write(store.read().copy(flatpakEnabled = true)); org.lodos.app.session.GuestSessionService.setStoreWanted(this, true) }
-                .setNegativeButton(android.R.string.cancel) { _, _ -> flatpak.isChecked = false }
-                .setOnCancelListener { flatpak.isChecked = false }
-                .show()
-        }
-        parent.addView(SettingsCards.card(this, android.R.drawable.ic_dialog_alert, getString(R.string.settings_flatpak_title), getString(R.string.settings_flatpak_desc), flatpak))
+        storeCard = StoreCard(this, store).also { parent.addView(it.view) }
 
         parent.addView(SettingsCards.card(this, android.R.drawable.ic_menu_save, getString(R.string.settings_storage_title), getString(R.string.settings_storage_desc),
             Button(this).apply {
@@ -472,6 +470,7 @@ class SettingsActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_STORE = "store"
         private const val REQ_PICK_LIB = 1
         private const val REQ_PICK_ICD = 2
         private const val MAX_ICD_BYTES = 256 * 1024

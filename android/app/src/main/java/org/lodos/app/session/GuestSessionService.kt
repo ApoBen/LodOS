@@ -862,6 +862,10 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     runCatching {
                         SessionServices.install(File(spec.paths.rootfsDir), assets::open)
                     }.onFailure { Log.w(TAG, "session services install failed", it) }
+                    runCatching {
+                        SystemIdentity.install(File(spec.paths.rootfsDir), org.lodos.app.device.DeviceNames.read(this),
+                            java.util.Locale.getDefault().language == "tr", org.lodos.app.device.DeviceNames.cpuinfo(), assets::open)
+                    }.onFailure { Log.w(TAG, "system identity failed", it) }
                     configureUnlockedPhosh(spec.paths.rootfsDir)
                     if (controller.state is SessionState.Running && !GuestProcessGuard.isLiveCompositor()) {
                         Log.w(TAG, "compositor missing in active session; restarting cleanly")
@@ -1114,6 +1118,22 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         }, "store-progress").apply { isDaemon = true; start() }
     }
 
+    private var storeIconWatch: android.os.FileObserver? = null
+
+    /** "Install the store" in the desktop's app list opens the store card of the settings. */
+    private fun watchStoreIcon() {
+        val run = File(filesDir, "run")
+        storeIconWatch?.stopWatching()
+        storeIconWatch = object : android.os.FileObserver(run, CLOSE_WRITE) {
+            override fun onEvent(event: Int, path: String?) {
+                if (path != SessionServices.STORE_OPEN) return
+                File(run, path).delete()
+                startActivity(Intent(this@GuestSessionService, org.lodos.app.settings.SettingsActivity::class.java)
+                    .putExtra(org.lodos.app.settings.SettingsActivity.EXTRA_STORE, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }.also { it.startWatching() }
+    }
+
     @Volatile private var limitWatch: Thread? = null
 
     /** Warns before Android starts to kill programs of the desktop (see [ProcessLimit]). Ends with the session. */
@@ -1144,12 +1164,12 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             NotificationChannel(LIMIT_CHANNEL, getString(R.string.limit_channel), NotificationManager.IMPORTANCE_HIGH))
         val open = android.app.PendingIntent.getActivity(this, 0, Intent(this, org.lodos.app.onboarding.ProcessLimitActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), android.app.PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, LIMIT_CHANNEL).setSmallIcon(R.drawable.ic_launcher).setContentTitle(getString(R.string.limit_warning_title))
+        return Notification.Builder(this, LIMIT_CHANNEL).setSmallIcon(R.drawable.ic_lodos_mono).setContentTitle(getString(R.string.limit_warning_title))
             .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build()
     }
 
     private fun storeNotification(text: String, percent: Int?): Notification =
-        Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher).setContentTitle(getString(R.string.store_title))
+        Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_lodos_mono).setContentTitle(getString(R.string.store_title))
             .setContentText(text).setStyle(Notification.BigTextStyle().bigText(text)).setOnlyAlertOnce(true).setOngoing(percent != null)
             .apply { if (percent != null) setProgress(100, percent, false) }.build()
 
@@ -1248,33 +1268,12 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             java.nio.file.Files.exists(archive, java.nio.file.LinkOption.NOFOLLOW_LINKS)) "tr_TR.UTF-8" else "C.UTF-8"
         // T248: alt session mode (default phosh). Marker file: files/session-mode = gnome-shell
         // (computed earlier for CompositorIni)
-        // Terminal opens with a short fastfetch (logo on top for portrait): OS, kernel (Android), WM, CPU, GPU (Vulkan = Mali), RAM, storage
+        // Terminal opens with a short fastfetch; its look comes from SystemIdentity
         runCatching {
-            val fastfetchConfig = """{
-  "logo": { "type": "file", "source": "/usr/local/share/lodos/fastfetch-logo.txt", "color": { "1": "38;2;46;196;182" }, "padding": { "top": 1, "left": 2, "right": 3 } },
-  "display": { "separator": "  ", "key": { "width": 11 }, "color": { "keys": "38;2;46;196;182" } },
-  "modules": [
-    { "type": "os", "key": "Sistem", "format": "{name} {version-id}" },
-    { "type": "kernel", "key": "Çekirdek" },
-    { "type": "wm", "key": "Pencere Y." },
-    { "type": "cpu", "key": "İşlemci" },
-    { "type": "gpu", "key": "GPU", "detectionMethod": "vulkan", "format": "{name}" },
-    { "type": "memory", "key": "RAM" },
-    { "type": "disk", "key": "Depolama", "folders": "/", "format": "{size-used} / {size-total} ({size-percentage})" }
-  ]
-}
-"""
-            // LodOS logo (heptagon + Young Serif L, turquoise #2EC4B6), generated by scripts/make-ascii-logo.py
-            File(rootfs, "usr/local/share/lodos").mkdirs()
-            assets.open("fastfetch/lodos-L.txt").use { input ->
-                File(rootfs, "usr/local/share/lodos/fastfetch-logo.txt").outputStream().use { input.copyTo(it) }
-            }
             val line = "[ -n \"${'$'}PS1\" ] && command -v fastfetch >/dev/null && fastfetch # lodos"
             for (homeRel in listOf("home/lodos", "root")) {
-                val home = File(rootfs, homeRel)
-                File(home, ".config/fastfetch").mkdirs()
-                File(home, ".config/fastfetch/config.jsonc").writeText(fastfetchConfig)
-                val rc = File(home, ".bashrc")
+                val rc = File(rootfs, "$homeRel/.bashrc")
+                rc.parentFile?.mkdirs()
                 if (!(rc.takeIf { it.isFile }?.readText() ?: "").contains("fastfetch # lodos")) rc.appendText("\n$line\n")
             }
         }.onFailure { Log.w(TAG, "fastfetch setup failed", it) }

@@ -197,9 +197,11 @@
     <string name="settings_display_desc">Arayüz ölçeği. Otomatik, telefonun varsayılanını kullanır.</string>
     <string name="settings_games_title">Oyunlar</string>
     <string name="settings_games_desc">MangoHud FPS katmanını gösterir. FPS sınırı kare hızını sınırlar.</string>
-    <string name="settings_flatpak_switch">Flatpak\'i etkinleştir</string>
-    <string name="settings_flatpak_title">Flatpak</string>
-    <string name="settings_flatpak_desc">Flathub\'dan uygulama kur. Flatpak uygulamalarında sandbox yoktur.</string>
+    <string name="settings_store_title">Uygulama mağazası</string>
+    <string name="settings_store_desc">Flathub uygulamalarıyla Bazaar. %1$d MB iner, %2$s GB yer kaplar. Uygulamaları burada yalıtımsız (sandbox olmadan) çalışır.</string>
+    <string name="settings_store_next_start">Masaüstü açılınca sürecek.</string>
+    <string name="settings_store_installed">Kurulu. Uygulama listesinde Bazaar adıyla duruyor.</string>
+    <string name="settings_store_stop">Durdur</string>
     <string name="flatpak_warning_title">Sandbox\'sız Flatpak</string>
     <string name="flatpak_warning_body">Flatpak uygulamaları sandbox yalıtımı OLMADAN çalışır. LodOS\'un erişebildiği her şeye erişebilirler. Yalnızca güvendiğin uygulamaları kur.</string>
     <string name="flatpak_warning_ok">Anladım, etkinleştir</string>

@@ -39,6 +39,20 @@ object SessionServices {
         return state to percent.coerceIn(0, 100)
     }
 
+    enum class StoreState { MISSING, NEXT_START, RUNNING, OFFLINE, INSTALLED }
+
+    fun storeState(installed: Boolean, wanted: Boolean, progress: Pair<String, Int>?): StoreState = when {
+        wanted && progress?.first == "running" -> StoreState.RUNNING
+        installed -> StoreState.INSTALLED
+        !wanted -> StoreState.MISSING
+        progress?.first == "waiting" -> StoreState.OFFLINE
+        else -> StoreState.NEXT_START
+    }
+
+    /** "Install the store" in the app list, only while there is no store. The guest writes [STORE_OPEN] when it is tapped. */
+    const val STORE_ICON = "usr/local/share/applications/org.lodos.StoreInstaller.desktop"
+    const val STORE_OPEN = "store-open"
+
     /** D-Bus names served by the script on demand; idle helpers would use up Android's limit of 32 child processes. */
     private val ACTIVATED = mapOf(
         "org.freedesktop.portal.Desktop" to "portals",
@@ -59,6 +73,7 @@ object SessionServices {
         "pulse-lodos.pa" to "/usr/share/lodos/pulse-lodos.pa",
         "lodos-store-install" to STORE_SCRIPT,
         "flathub.flatpakrepo" to FLATHUB_REPO,
+        "lodos-store.svg" to "/usr/share/lodos/lodos-store.svg",
     )
 
     /** Session script line. Delayed so the services do not compete with the shell for the first frame. */
@@ -67,6 +82,8 @@ object SessionServices {
     /** Installs the scripts, sets up activation on demand. Idempotent, runs on every session start. */
     fun install(rootfs: File, openAsset: (String) -> InputStream) {
         for ((asset, guest) in ASSETS) openAsset(asset).use { put(rootfs, guest, it) }
+        if (storeInstalled(rootfs)) File(rootfs, STORE_ICON).delete()
+        else openAsset(File(STORE_ICON).name).use { put(rootfs, "/$STORE_ICON", it) }
         if (File(rootfs, SERVICES_DIR).isDirectory) for ((name, what) in ACTIVATED) {
             val f = File(rootfs, "$SERVICES_DIR/$name.service")
             File(f.path + DISABLED).delete()

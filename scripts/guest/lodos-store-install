@@ -11,6 +11,7 @@ import fcntl, json, os, subprocess, sys, time
 APP = "io.github.kolunmi.Bazaar"
 WANTED = os.environ.get("LODOS_STORE_WANTED", "/var/lib/lodos/store.wanted")
 REPO_FILE = os.environ.get("LODOS_FLATHUB_REPO", "/usr/share/lodos/flathub.flatpakrepo")
+ICON = os.environ.get("LODOS_STORE_ICON", "/usr/local/share/applications/org.lodos.StoreInstaller.desktop")
 RUN = os.environ.get("XDG_RUNTIME_DIR", "/run/lodos")
 TR = os.environ.get("LANG", "").startswith("tr") or (os.path.exists("/etc/default/locale") and "tr_TR" in open("/etc/default/locale").read())
 TEXT = {
@@ -71,12 +72,14 @@ def installed(inst):
 
 
 def install(Flatpak, progress):
+    from gi.repository import Gio
     inst = Flatpak.Installation.new_user(None)
     if installed(inst):
         return
     t = Flatpak.Transaction.new_for_installation(inst, None)
     t.add_install("flathub", f"app/{APP}/{Flatpak.get_default_arch()}/stable", None)
     finished = [0]
+    cancel = Gio.Cancellable()
 
     def ready(tr):
         # languages the user does not have are listed at full size but not downloaded: count by share, not by bytes
@@ -87,6 +90,8 @@ def install(Flatpak, progress):
         size = 0 if ".Locale/" in op.get_ref() else op.get_download_size()
 
         def changed(p):
+            if not os.path.exists(WANTED):  # stopped in the settings; finished objects stay for the next try
+                return cancel.cancel()
             progress.done = finished[0] + size * p.get_progress() // 100
             progress.update()
             progress.write("running")
@@ -100,7 +105,15 @@ def install(Flatpak, progress):
     t.connect("ready", ready)
     t.connect("new-operation", new_operation)
     t.connect("operation-done", operation_done)
-    t.run(None)
+    t.run(cancel)
+
+
+def remove_icon():
+    """The "Install the store" entry of the app list."""
+    try:
+        os.remove(ICON)
+    except OSError:
+        pass
 
 
 def main():
@@ -129,11 +142,14 @@ def main():
             install(Flatpak, progress)
             progress.percent = 100
             progress.write("done")
+            remove_icon()
             progress.notify("done", urgent=True)
             print("store installed", flush=True)
             return 0
         except Exception as e:
             print(time.strftime("%T"), "attempt failed:", e, flush=True)
+            if not os.path.exists(WANTED):
+                break
             progress.write("waiting", str(e))
             progress.notify("wait")
             if "content object" in str(e) or "No such file" in str(e):

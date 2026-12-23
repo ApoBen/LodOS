@@ -197,9 +197,11 @@
     <string name="settings_display_desc">Interface scale. Auto uses the phone\'s default.</string>
     <string name="settings_games_title">Games</string>
     <string name="settings_games_desc">MangoHud shows an FPS overlay. The FPS cap limits frame rate.</string>
-    <string name="settings_flatpak_switch">Enable Flatpak</string>
-    <string name="settings_flatpak_title">Flatpak</string>
-    <string name="settings_flatpak_desc">Install apps from Flathub. Flatpak apps have no sandbox.</string>
+    <string name="settings_store_title">App store</string>
+    <string name="settings_store_desc">Bazaar, with the apps of Flathub. %1$d MB to download, %2$s GB of storage. Its apps have no sandbox here.</string>
+    <string name="settings_store_next_start">Goes on when the desktop starts.</string>
+    <string name="settings_store_installed">Installed. You find it in the app list as Bazaar.</string>
+    <string name="settings_store_stop">Stop</string>
     <string name="flatpak_warning_title">Flatpak without sandbox</string>
     <string name="flatpak_warning_body">Flatpak apps run WITHOUT sandbox isolation. They can access everything LodOS can access. Only install apps you trust.</string>
     <string name="flatpak_warning_ok">I understand, enable</string>

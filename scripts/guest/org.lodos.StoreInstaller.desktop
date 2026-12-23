@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install the app store
+Name[tr]=Mağazayı kur
+Comment=Opens the LodOS settings to download Bazaar
+Comment[tr]=Bazaar'ı indirmek için LodOS Ayarları'nı açar
+Exec=touch /run/lodos/store-open
+Icon=/usr/share/lodos/lodos-store.svg
+Categories=System;
+X-Purism-FormFactor=Workstation;Mobile;
