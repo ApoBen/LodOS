@@ -278,10 +278,7 @@ class GameActivity : ComponentActivity() {
         }
         root.addView(vpadToggleButton, toggleParams)
 
-        performanceHud = PerformanceHudView(this, GPUInformation.getRenderer(this)).apply {
-            // Guest MangoHud draws the overlay when enabled; the Android HUD would duplicate it.
-            visibility = if (launchConfig.mangohud) View.GONE else View.VISIBLE
-        }
+        performanceHud = PerformanceHudView(this, GPUInformation.getRenderer(this)) // also with MANGOHUD=1: the image has no MangoHud library
         root.addView(performanceHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
 
         if (steamAppId > 0) {
