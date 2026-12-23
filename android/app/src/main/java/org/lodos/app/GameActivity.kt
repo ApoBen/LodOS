@@ -276,10 +276,13 @@ class GameActivity : ComponentActivity() {
             isAllCaps = false
             setOnClickListener { setControlsVisible(!controlsVisible) }
         }
-        val toggleParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+        // The gamepad switch and the Steam button share the middle: every gamepad layout has its triggers in the corners.
+        val topButtons = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val topParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
             topMargin = 12
         }
-        root.addView(vpadToggleButton, toggleParams)
+        topButtons.addView(vpadToggleButton, LinearLayout.LayoutParams(-2, -2))
+        root.addView(topButtons, topParams)
 
         performanceHud = PerformanceHudView(this, driverLine(turnip = false)) // also with MANGOHUD=1: the image has no MangoHud library
         root.addView(performanceHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
@@ -343,11 +346,7 @@ class GameActivity : ComponentActivity() {
                 setOnClickListener { setSteamOverlayOpen(true) }
             }
             steamOverlayButton = steamBtn
-            val steamParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply {
-                topMargin = (12f * density).toInt()
-                marginEnd = (16f * density).toInt()
-            }
-            root.addView(steamBtn, steamParams)
+            topButtons.addView(steamBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (12f * density).toInt() })
         }
 
         // Never a bare black screen while the guest boots (T283/T469): name + spinner + elapsed until the first game frame.
