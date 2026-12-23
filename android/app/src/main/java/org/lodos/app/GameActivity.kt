@@ -331,7 +331,7 @@ class GameActivity : ComponentActivity() {
                 textSize = 11f
                 setTextColor(0xFF66C0F4.toInt())
                 background = pillBg
-                alpha = 0.78f
+                alpha = STEAM_BUTTON_ALPHA
                 val hPad = (12f * density).toInt()
                 val vPad = (5f * density).toInt()
                 setPadding(hPad, vPad, hPad, vPad)
@@ -881,13 +881,16 @@ class GameActivity : ComponentActivity() {
         steamOverlayButton?.visibility = if (free) View.VISIBLE else View.GONE
     }
 
-    private val fadeToggle = Runnable { if (!controlsVisible) vpadToggleButton.animate().alpha(0f).setDuration(400).start() }
+    private val fadeToggle = Runnable {
+        if (!controlsVisible) for (b in listOfNotNull(vpadToggleButton, steamOverlayButton)) b.animate().alpha(0f).setDuration(400).start()
+    }
 
-    /** With the on-screen buttons hidden their switch goes too, until the screen is touched again. */
+    /** With the on-screen buttons hidden their switch and the Steam button go too, until the screen is touched again. */
     private fun showToggle() {
         hudHandler.removeCallbacks(fadeToggle)
         vpadToggleButton.animate().cancel()
         vpadToggleButton.alpha = 1f
+        steamOverlayButton?.run { animate().cancel(); alpha = STEAM_BUTTON_ALPHA }
         if (!controlsVisible) hudHandler.postDelayed(fadeToggle, 4000)
     }
 
@@ -1128,7 +1131,10 @@ class GameActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    companion object { private const val TAG = "T410-Hades" }
+    companion object {
+        private const val TAG = "T410-Hades"
+        private const val STEAM_BUTTON_ALPHA = 0.78f
+    }
 }
 
 /** Pixels that are not (nearly) black. */
