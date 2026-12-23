@@ -34,6 +34,9 @@ object GameLaunchBridge {
             canonicalFiles.trimEnd('/') + "/",
             "/data/user/0/$packageName/files/",
             "/data/data/$packageName/files/",
+            // Steam games; both spellings, because /data/user/0 resolves to /data/data in the app
+            "/data/user/0/$packageName/Steam/",
+            "/data/data/$packageName/Steam/",
         )
     }
 

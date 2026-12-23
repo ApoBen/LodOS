@@ -444,7 +444,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         GameLaunchSocketServer(
             context = this,
             socketFile = File(filesDir, "run/${GameLaunchBridge.SOCKET_NAME}"),
-            allowedPrefixes = GameLaunchBridge.defaultAllowedPrefixes(filesDir, packageName) + (dataDir.path.trimEnd('/') + "/Steam/") + (runCatching { org.lodos.steam.SteamLib.installRoot().trimEnd('/') + "/" }.getOrNull()?.let { listOf(it) } ?: emptyList()),
+            allowedPrefixes = GameLaunchBridge.defaultAllowedPrefixes(filesDir, packageName) + (runCatching { org.lodos.steam.SteamLib.installRoot().trimEnd('/') + "/" }.getOrNull()?.let { listOf(it) } ?: emptyList()),
             onLaunch = { req ->
                 if (req.steamAppId > 0) org.lodos.steam.SteamLib.recordLaunch(req.steamAppId)
                 val launchIntent = Intent(this, GameActivity::class.java)

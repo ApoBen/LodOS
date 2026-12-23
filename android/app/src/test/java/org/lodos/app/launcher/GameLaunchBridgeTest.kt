@@ -14,6 +14,16 @@ class GameLaunchBridgeTest {
         "org.lodos.app",
     )
 
+    @Test
+    fun steamFolderIsAllowedInBothSpellingsForThisPackageOnly() {
+        val own = GameLaunchBridge.defaultAllowedPrefixes(java.io.File("/data/user/0/org.lodos.app.sdk36/files"), "org.lodos.app.sdk36")
+        for (root in listOf("/data/user/0", "/data/data")) {
+            assertTrue(GameLaunchBridge.isAllowedExePath("$root/org.lodos.app.sdk36/Steam/steamapps/common/Alien Isolation/AI.exe", own))
+            assertFalse(GameLaunchBridge.isAllowedExePath("$root/org.lodos.app/Steam/steamapps/common/G/a.exe", own))
+            assertFalse(GameLaunchBridge.isAllowedExePath("$root/org.lodos.app.sdk36/Steam/../databases/a.exe", own))
+        }
+    }
+
     @Test fun allowsSdcardAndAppStorageExes() {
         assertTrue(GameLaunchBridge.isAllowedExePath("/sdcard/Games/Hades/Hades.exe", prefixes))
         assertTrue(GameLaunchBridge.isAllowedExePath("/storage/emulated/0/Games/Test.exe", prefixes))
