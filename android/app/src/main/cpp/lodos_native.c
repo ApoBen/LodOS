@@ -14,6 +14,8 @@
 #include <linux/futex.h>
 #include <sys/syscall.h>
 #include <stdint.h>
+#include <dlfcn.h>
+#include <vulkan/vulkan.h>
 
 JNIEXPORT jstring JNICALL
 Java_org_lodos_app_MainActivity_stringFromJNI(JNIEnv *env, jobject thiz) {
@@ -174,4 +176,31 @@ Java_org_lodos_app_guest_RootExecNative_killProcessGroup(JNIEnv *env, jclass cls
     (void)cls;
     if (pid <= 0 || sig <= 0) return -EINVAL;
     return kill(-(pid_t)pid, sig) == 0 ? 0 : -errno;
+}
+
+/* What the phone's own Vulkan driver allows, not what the games' wrapper claims; 0 = could not ask. */
+JNIEXPORT jint JNICALL
+Java_org_lodos_app_game_GameViewportLayer_maxViewports(JNIEnv *env, jobject thiz) {
+    (void)env; (void)thiz;
+    void *lib = dlopen("libvulkan.so", RTLD_NOW);
+    if (lib == NULL) return 0;
+    PFN_vkCreateInstance create = (PFN_vkCreateInstance)dlsym(lib, "vkCreateInstance");
+    PFN_vkGetInstanceProcAddr get = (PFN_vkGetInstanceProcAddr)dlsym(lib, "vkGetInstanceProcAddr");
+    VkInstanceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO };
+    VkInstance instance;
+    if (create == NULL || get == NULL || create(&info, NULL, &instance) != VK_SUCCESS) return 0;
+    PFN_vkEnumeratePhysicalDevices list = (PFN_vkEnumeratePhysicalDevices)get(instance, "vkEnumeratePhysicalDevices");
+    PFN_vkGetPhysicalDeviceProperties props = (PFN_vkGetPhysicalDeviceProperties)get(instance, "vkGetPhysicalDeviceProperties");
+    PFN_vkDestroyInstance destroy = (PFN_vkDestroyInstance)get(instance, "vkDestroyInstance");
+    uint32_t count = 1;
+    VkPhysicalDevice device;
+    VkPhysicalDeviceProperties p;
+    jint result = 0;
+    VkResult r = list(instance, &count, &device);
+    if ((r == VK_SUCCESS || r == VK_INCOMPLETE) && count > 0) {
+        props(device, &p);
+        result = (jint)p.limits.maxViewports;
+    }
+    destroy(instance, NULL);
+    return result;
 }

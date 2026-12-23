@@ -18,3 +18,8 @@ target_link_libraries(
 add_library(lodos_exec SHARED lodos_exec.c)
 target_compile_options(lodos_exec PRIVATE -fvisibility=hidden)
 target_link_libraries(lodos_exec dl)
+
+# Vulkan layer for games on GPUs with a single viewport (Mali), see GameViewportLayer.kt.
+add_library(lodos_viewport SHARED lodos_viewport.c)
+target_compile_options(lodos_viewport PRIVATE -fvisibility=hidden -Wno-misleading-indentation)
+target_link_libraries(lodos_viewport ${log-lib})

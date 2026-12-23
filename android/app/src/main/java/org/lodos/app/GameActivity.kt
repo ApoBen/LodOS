@@ -60,6 +60,7 @@ import org.lodos.app.game.GameFixes
 import org.lodos.app.game.GameLaunchConfig
 import org.lodos.app.game.GameProfile
 import org.lodos.app.game.GameScreenSettings
+import org.lodos.app.game.GameViewportLayer
 import org.lodos.app.game.GameVulkanDriver
 import com.winlator.inputcontrols.ControllerManager
 import com.winlator.inputcontrols.ControlsProfile
@@ -526,6 +527,7 @@ class GameActivity : ComponentActivity() {
                 put("DXVK_LOG_LEVEL", "none")
                 put("WINEDEBUG", extraEnv?.get("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
                 applyVulkanDriver(imageFs, launchConfig, extraEnv, this)
+                applyViewportLayer(imageFs, this)
                 applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
                 // a game's own graphics settings win over the defaults above
                 extraEnv?.filter { (k, v) -> v.isNotEmpty() && (k.startsWith("DXVK_") || k.startsWith("WRAPPER_") || k.contains("BCN_")) }
@@ -670,6 +672,14 @@ class GameActivity : ComponentActivity() {
             .forEach { (key, value) -> if (extraEnv?.get(key).isNullOrEmpty()) envVars.put(key, value) }
         Log.i(TAG, "VULKAN_DRIVER=turnip")
         runOnUiThread { performanceHud.driver = driverLine(turnip = true) }
+    }
+
+    private fun applyViewportLayer(imageFs: ImageFs, envVars: EnvVars) {
+        val count = runCatching { System.loadLibrary("lodos_native"); GameViewportLayer.maxViewports() }.getOrDefault(0)
+        val on = GameViewportLayer.needed(count) &&
+            GameViewportLayer.install(File(applicationInfo.nativeLibraryDir), File(imageFs.rootDir, "usr"))
+        if (on) envVars.put(GameViewportLayer.ENABLE, "1")
+        Log.i(TAG, "GPU_VIEWPORTS=$count layer=$on")
     }
 
     /** "Turnip · Adreno 740"; the maker's own driver goes by the maker's name. */
