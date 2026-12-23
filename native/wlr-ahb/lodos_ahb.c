@@ -38,10 +38,6 @@ struct lodos_ahb_buffer {
     int acquire_fence_fd;
 };
 
-static void allocator_free(struct lodos_ahb_allocator *a) {
-    wsi_ahb_swap_destroy(&a->swap);
-    free(a);
-}
 
 static void buffer_destroy(struct wlr_buffer *buffer) {
     struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
@@ -53,7 +49,7 @@ static void buffer_destroy(struct wlr_buffer *buffer) {
     /* Slot fds stay owned by the swap. */
     free(b);
     if (--a->live == 0 && a->destroyed) {
-        allocator_free(a);
+        free(a);
     }
 }
 
@@ -61,7 +57,7 @@ static bool buffer_get_dmabuf(struct wlr_buffer *buffer,
                               struct wlr_dmabuf_attributes *attribs) {
     struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
     const struct ahb_wsi_slot *slot = &b->a->swap.slots[b->idx];
-    if (slot->fd < 0) {
+    if (b->a->destroyed || slot->fd < 0) {
         return false;
     }
     memset(attribs, 0, sizeof(*attribs));
@@ -110,8 +106,12 @@ static struct wlr_buffer *allocator_create_buffer(struct wlr_allocator *alloc,
 static void allocator_destroy(struct wlr_allocator *alloc) {
     struct lodos_ahb_allocator *a = (struct lodos_ahb_allocator *)alloc;
     a->destroyed = true;
+    /* Close the host connection now, not with the last buffer: the host serves one
+     * connection at a time, and on a resize the old swapchain still holds buffers
+     * while the new allocator says hello. */
+    wsi_ahb_swap_destroy(&a->swap);
     if (a->live == 0) {
-        allocator_free(a);
+        free(a);
     }
 }
 
@@ -173,6 +173,9 @@ bool lodos_ahb_buffer_present(struct wlr_buffer *buffer, int acquire_fence_fd) {
         return false;
     }
     struct lodos_ahb_buffer *b = (struct lodos_ahb_buffer *)buffer;
+    if (b->a->destroyed) {
+        return false; /* leftover buffer of the size before a resize */
+    }
     struct wsi_ahb_swap *s = &b->a->swap;
     struct timespec T387a; clock_gettime(CLOCK_MONOTONIC, &T387a); int T387ho = s->slots[b->idx].host_owned;
     /* Consume queued RELEASEs (else the socket fills up); wait boundedly (100 ms)
