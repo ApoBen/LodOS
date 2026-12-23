@@ -520,6 +520,9 @@ class GameActivity : ComponentActivity() {
                 put("DXVK_LOG_LEVEL", "none")
                 put("WINEDEBUG", extraEnv?.get("WINEDEBUG")?.takeIf { it.isNotEmpty() } ?: "err+seh")
                 applyLaunchSettings(context, imageFs, wineRoot, launchConfig, guestExe, this)
+                // a game's own graphics settings win over the defaults above
+                extraEnv?.filter { (k, v) -> v.isNotEmpty() && (k.startsWith("DXVK_") || k.startsWith("WRAPPER_") || k.contains("BCN_")) }
+                    ?.forEach { (k, v) -> put(k, v) }
             })
             setTerminationCallback { status ->
                 Log.i(TAG, "GUEST_EXIT=$status")
@@ -662,10 +665,7 @@ class GameActivity : ComponentActivity() {
                 windowsDir,
                 unlinkListener,
             )
-            // a game's own DXVK_ASYNC (0 = off) wins over the "async" in the version's name
-            val askedAsync = envVars.get("DXVK_ASYNC")
             DXVKHelper.setEnvVars(gnContext, dxvkKv, envVars)
-            if (askedAsync.isNotEmpty()) envVars.put("DXVK_ASYNC", askedAsync)
             if (config.dxvkVersion == "1.11.1-sarek") {
                 envVars.put("WRAPPER_NO_PATCH_OPCONSTCOMP", "1")
             }
