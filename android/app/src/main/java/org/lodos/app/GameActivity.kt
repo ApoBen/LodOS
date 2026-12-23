@@ -56,6 +56,7 @@ import com.winlator.core.WineInfo
 import com.winlator.core.envvars.EnvVars
 import com.winlator.fexcore.FEXCorePreset
 import org.lodos.app.game.GameContainerNaming
+import org.lodos.app.game.GameFixes
 import org.lodos.app.game.GameLaunchConfig
 import org.lodos.app.game.GameProfile
 import org.lodos.app.game.GameScreenSettings
@@ -463,6 +464,8 @@ class GameActivity : ComponentActivity() {
         } else {
             "wine explorer /desktop=shell,$screen winecfg"
         }
+        val gameFix = GameFixes.find(steamAppId, exePath)
+        if (gameFix != null) applyGameFixRegistry(gameFix, File(container.rootDir, ".wine/user.reg"))
         launcher = BionicProgramLauncherComponent(manager, profile).apply {
             setContainer(container)
             setWineInfo(WineInfo("proton", "11.0", "2", "arm64ec", wineRoot.path))
@@ -482,6 +485,7 @@ class GameActivity : ComponentActivity() {
                 put("WINEESYNC", "1")
                 // Proton's touch keyboard helper is of no use here and counts against Android's process limit
                 put("WINEDLLOVERRIDES", listOfNotNull(extraEnv?.get("WINEDLLOVERRIDES")?.takeIf { it.isNotBlank() }, "tabtip.exe=d",
+                    gameFix?.dllOverrides,
                     // without this 32-bit programs got Wine's own Direct3D although DXVK's files were in place (Heaven crashed in it)
                     if (launchConfig.dxvkVersion != "none") "d3d8,d3d9,d3d10core,d3d11,dxgi=n,b" else null,
                     // same for DirectX 12: D3D12CreateDevice failed in Wine's own d3d12.dll although vkd3d-proton was in place
@@ -639,6 +643,17 @@ class GameActivity : ComponentActivity() {
             }
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(launchIntent)
+    }
+
+    /** Before Wine starts: a running wineserver would write its own copy over the file. */
+    private fun applyGameFixRegistry(fix: org.lodos.app.game.GameFix, userReg: File) {
+        var written = 0
+        if (fix.registry.isNotEmpty() && userReg.isFile) runCatching {
+            com.winlator.core.WineRegistryEditor(userReg).use { reg ->
+                written = GameFixes.applyRegistry(fix, { key, name -> reg.getStringValue(key, name) }, { reg.setStringValue(it.key, it.name, it.value) })
+            }
+        }.onFailure { Log.w(TAG, "game fix registry failed", it) }
+        Log.i(TAG, "GAME_FIX=${fix.steamAppId} dll=${fix.dllOverrides} registry=$written/${fix.registry.size} prefix=${userReg.isFile}")
     }
 
     /** Turnip instead of the phone's own driver when the game asks for it; a test's own ADRENOTOOLS_* wins. */
