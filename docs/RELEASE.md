@@ -6,7 +6,7 @@ This document defines the repeatable release procedure for LodOS alpha builds (`
 
 ## 0. Before the first release
 
-- [ ] History cleanup (geçmiş temizliği): Abdullah'ın kararı. It rewrites published history (force push), so it is only possible before the first release (see section 8). Not started; ask first.
+- [ ] History cleanup (geçmiş temizliği): Abdullah'ın kararı. It rewrites published history (force push), so it is only possible before the first release (see section 8). Not started; ask first. It must also cover: a personal remark about a Steam account in `ai.md` (removed 2026-12-23, still in older commits) and the removed pictures (`T447-gamecenter.png`, Hades screenshots).
 
 ---
 
