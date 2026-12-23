@@ -104,6 +104,9 @@ summary::-webkit-details-marker{display:none}
 summary::after{content:"+";font-size:26px;line-height:1;color:var(--green);flex:none}
 details[open] summary::after{content:"−"}
 details p{margin:0 0 22px;color:var(--mute)}
+.peng{all:unset;display:block;width:100%;cursor:pointer;-webkit-tap-highlight-color:transparent;margin-top:12px}
+.peng:focus-visible{outline:3px solid #25d0d6;outline-offset:4px;border-radius:24px}
+.peng svg{display:block;width:100%;height:auto;overflow:visible}
 .cta{text-align:center;padding:0 0 clamp(80px,10vw,120px)}
 .cta h2{font-size:clamp(36px,4.6vw,56px);font-weight:400}.cta h2 b{background:var(--wind);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
 .cta .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:34px}
@@ -180,6 +183,7 @@ details p{margin:0 0 22px;color:var(--mute)}
       <p data-i="o3">PC oyunların telefonunda ve tabletinde çalışır. LodOS Game Center hepsini tek yerde toplar; dokunmatik kontrollerle ya da gamepad ile oyna.</p>
       <ul>
         <li data-i="o4">Ekran üstü gamepad ve Bluetooth kontrolcü</li>
+        <li data-i="o8">Klavyeni, fareni tak. Tablet bilgisayar oluyor.</li>
         <li data-i="o5">FPS ve performans göstergesi</li>
         <li class="wip" data-i="o6">Oyun başına çözünürlük, ölçekleme ve grafik sürücüsü</li>
       </ul>
@@ -261,7 +265,49 @@ details p{margin:0 0 22px;color:var(--mute)}
       <details><summary data-i="f5">Telefonum destekleniyor mu?</summary><p data-i="f6">64-bit ARM işlemcili, Android 10 ve üzeri, Vulkan destekli GPU'su olan cihazlar hedefleniyor. Şu an POCO X7 Pro (Mali) ve Galaxy Tab S9 Ultra (Adreno) üzerinde geliştiriliyor ve deneniyor.</p></details>
       <details><summary data-i="f7">Hangi oyunlar çalışır?</summary><p data-i="f8">PC oyunları Wine ile çalışır; Steam'den kendi oyunlarını indirebilirsin. Uyumluluk oyuna ve cihaza göre değişir ve sürekli genişliyor.</p></details>
       <details><summary data-i="f9">Steam hesabım güvende mi?</summary><p data-i="f10">Girişi kendin yaparsın: QR kod okutursan şifreni hiç yazmazsın, yazarsan yalnızca Steam'e gönderilir ve saklanmaz. Yalnızca sahip olduğun oyunlar indirilir. LodOS resmî bir Steam uygulaması değildir.</p></details>
-      <details><summary data-i="f11">Windows lazım mı?</summary><p data-i="f12">Hayır. Oyunlar Windows için yapılmış, ama telefonunda Windows yok. Kapıdan sokmadık.</p></details>
+      <details><summary data-i="f11">Windows lazım mı?</summary><p data-i="f12">Hayır. Oyunlar Windows için yapılmış, ama telefonunda Windows yok. Kapının önüne koyduk.</p>
+<button class="peng" id="peng" aria-label="Penguen pencereyi çöpe atıyor. Yeniden attırmak için dokun."><svg viewBox="-16 -26 700 446" aria-hidden="true">
+<defs>
+<linearGradient id="pg" x1=".15" y1="0" x2=".9" y2="1"><stop stop-color="#333e4b"/><stop offset=".5" stop-color="#1a212a"/><stop offset="1" stop-color="#0c1015"/></linearGradient>
+<linearGradient id="pk" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#2c3641"/><stop offset="1" stop-color="#12171d"/></linearGradient>
+<linearGradient id="pb" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#f7f8f6"/><stop offset="1" stop-color="#c3cbd0"/></linearGradient>
+<linearGradient id="pc" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3a5a6b"/><stop offset=".55" stop-color="#1b303d"/><stop offset="1" stop-color="#0e1a22"/></linearGradient>
+<linearGradient id="po" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc766"/><stop offset="1" stop-color="#ee8f22"/></linearGradient>
+<linearGradient id="pm" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#5d7890"/><stop offset=".3" stop-color="#8aa6bd"/><stop offset="1" stop-color="#34495c"/></linearGradient>
+<linearGradient id="pf" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#3a5064"/><stop offset=".3" stop-color="#587389"/><stop offset="1" stop-color="#22323f"/></linearGradient>
+<radialGradient id="pi"><stop stop-color="#3fa9b8" stop-opacity=".34"/><stop offset="1" stop-color="#1c6f80" stop-opacity="0"/></radialGradient>
+<linearGradient id="py" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#25d0d6" stop-opacity="0"/><stop offset=".5" stop-color="#25d0d6" stop-opacity=".55"/><stop offset="1" stop-color="#25d0d6" stop-opacity="0"/></linearGradient>
+<g id="pencere"><path d="M-62 -58H62V52H-62Z" fill="#d9d5c8"/><path d="M-62 -58H62L56 -52H-56Z" fill="#f1eee4"/><path d="M62 -58V52L56 47V-52Z" fill="#a9a597"/><path d="M-62 -58L-56 -52V47L-62 52Z" fill="#c6c2b4"/><path d="M-53 -49H-2V45H-53ZM2 -49H53V45H2Z" fill="#e6e2d6" stroke="#8f8b7d" stroke-width="1.200"/><path d="M-45 -41H-10V37H-45ZM10 -41H45V37H10Z" fill="url(#pc)" stroke="#6f6b5f" stroke-width="1.600"/>
+<path d="M-45 -41H-10V-37H-41V37H-45ZM10 -41H45V-37H14V37H10Z" fill="#05090d" opacity=".5"/><path d="M-41 22L-14 -28V-8L-34 37H-41ZM18 37L45 -14V-6L24 37Z" fill="#cfe9f2" opacity=".17"/>
+<path d="M-45 -41H-10C-13 -20 -24 -8 -43 -4C-46 -14 -45 -28 -45 -41Z" fill="#c9c0ab" opacity=".9"/><path d="M-37 -41C-37 -26 -40 -14 -43 -6M-28 -41C-28 -26 -33 -15 -38 -8M-19 -41C-20 -28 -26 -18 -32 -12" stroke="#8d8571" stroke-width="1.100" fill="none"/>
+<g stroke="#e8f5f8" fill="none" stroke-linejoin="round"><path stroke-width="1.300" d="M31 -4L45 -19M31 -4L38 -41M31 -4L12 -24M31 -4L10 6M31 -4L22 37M31 -4L45 14"/><path stroke-width=".800" opacity=".8" d="M36 -14L30 -17 23 -13 21 0 27 9 37 5 38 -8ZM41 -28L27 -27M16 -20L15 4 24 24 40 20"/></g><path d="M31 -4L36 -14 30 -17 23 -13Z" fill="#05090d"/>
+<path d="M-4 -8H4V8H-4Z" fill="#8a7a4d"/><path d="M-1.500 -1H1.500V17H-1.500Z" fill="#c2ac6d"/><path d="M-56 -34H-51V-24H-56ZM-56 22H-51V32H-56ZM51 -34H56V-24H51ZM51 22H56V32H51Z" fill="#77725f"/>
+<path d="M-50 40L-44 43 -38 41 -40 45H-50ZM40 -49L48 -47 53 -44V-49ZM-22 -57L-10 -56 -14 -53 -24 -54Z" fill="#9a7b55"/>
+<path d="M-70 51H70L66 63H-66Z" fill="#8f9598"/><path d="M-70 51H70L69 54H-69Z" fill="#c3c8ca"/></g>
+<path id="ayak" d="M-30 -2C-32 -16 -12 -20 2 -18C20 -17 32 -8 32 0C28 6 22 2 18 0C14 7 6 6 3 0C-1 7 -10 6 -13 0C-18 5 -28 5 -30 -2Z" fill="url(#po)"/>
+<path id="kanat" d="M-15 -4C-22 28 -17 72 2 98C17 80 23 32 15 -4C8 -14 -8 -14 -15 -4Z"/>
+</defs>
+<ellipse cx="190" cy="250" rx="230" ry="190" fill="url(#pi)"/><rect x="0" y="400" width="670" height="3" rx="1.500" fill="url(#py)"/>
+<ellipse id="g1" cy="405" ry="8" fill="#000" opacity=".55"/><ellipse id="g2" cx="506" cy="405" rx="80" ry="8" fill="#000" opacity=".55"/>
+<g id="cop"><path d="M438 292H574L570 316H442Z" fill="#070d12"/><g id="dolu"></g><g id="ucan"></g>
+<path d="M440 300H572L560 392A11 11 0 0 1 549 402H463A11 11 0 0 1 452 392Z" fill="url(#pf)"/><g stroke-linecap="round" stroke-width="7"><path d="M473 324L478 382M506 324V382M539 324L534 382" stroke="#1b2935"/><path d="M477 324L482 382M510 324V382M543 324L538 382" stroke="#7590a6" stroke-width="2" opacity=".6"/></g><rect x="433" y="287" width="146" height="17" rx="8.500" fill="url(#pm)"/>
+<g id="kapak"><path d="M431 289C434 262 470 252 506 252S578 262 581 289Z" fill="url(#pm)"/><path d="M452 274C464 264 480 261 494 260" stroke="#c9dceb" stroke-width="3" stroke-linecap="round" fill="none" opacity=".6"/><path d="M490 253V247A6 6 0 0 1 496 241H516A6 6 0 0 1 522 247V253" fill="none" stroke="#8aa6bd" stroke-width="6"/></g></g>
+<path id="iz" fill="none" stroke="#8fd8ff" stroke-width="26" stroke-linecap="round" opacity=".12"/><g id="kirik"></g><g id="toz"></g>
+<g id="pen"><use id="a1" href="#ayak"/><use id="a2" href="#ayak"/>
+<g id="govde"><use id="kolS" href="#kanat" fill="#10151b" stroke="#3d4c5b" stroke-width="1.500"/>
+<path d="M0 -198C58 -198 82 -142 82 -83C82 -26 47 -4 0 -4C-47 -4 -82 -26 -82 -83C-82 -142 -58 -198 0 -198Z" fill="url(#pg)" stroke="#51647a" stroke-width="2"/>
+<path d="M-60 -140C-78 -96 -74 -34 -30 -8C-62 -14 -82 -40 -82 -83C-82 -112 -74 -132 -60 -140Z" fill="#000" opacity=".35"/><path d="M20 -192C52 -182 70 -150 76 -118" stroke="#8fd9ea" stroke-width="3" stroke-linecap="round" fill="none" opacity=".75"/><path d="M79 -72C78 -44 66 -22 46 -12" stroke="#8fd9ea" stroke-width="3" stroke-linecap="round" fill="none" opacity=".45"/>
+<path d="M14 -102C54 -102 69 -77 67 -52C65 -23 42 -9 13 -9C-19 -9 -40 -28 -40 -55C-40 -82 -21 -102 14 -102Z" fill="url(#pb)"/>
+<path d="M-11 -169C2 -186 18 -178 22 -165C27 -180 50 -182 58 -161C66 -136 49 -110 22 -110C-6 -110 -22 -146 -11 -169Z" fill="url(#pb)"/>
+<g id="goz"><g fill="#0b121a"><ellipse cx="8" cy="-149" rx="7.500" ry="9"/><ellipse cx="42" cy="-149" rx="7.500" ry="9"/></g><g id="isik" fill="#fff"><circle cx="10.500" cy="-153" r="2.800"/><circle cx="44.500" cy="-153" r="2.800"/><circle cx="6" cy="-146" r="1.300"/><circle cx="40" cy="-146" r="1.300"/></g></g>
+<g stroke="#0b121a" stroke-width="5.500" stroke-linecap="round"><path id="k1" d="M-10 0H10"/><path id="k2" d="M-10 0H10"/></g>
+<path id="agiz" fill="#8c2f2a"/><path d="M11 -137Q26 -147 43 -137Q41 -127 27 -125Q13 -127 11 -137Z" fill="url(#po)"/><path d="M19 -139Q26 -143 34 -140" stroke="#fff0cf" stroke-width="2.500" stroke-linecap="round" fill="none" opacity=".8"/>
+<path d="M-76 -96C-34 -74 42 -74 78 -94L76 -84C40 -62 -34 -62 -78 -84Z" fill="#000" opacity=".35"/>
+<g id="at2"><path d="M4 -8C-18 -10 -34 4 -56 -4C-60 -5 -64 0 -62 6L-58 16C-38 26 -18 10 6 12Z" fill="#0c8a94"/></g>
+<g id="at1"><path d="M6 -10C-20 -14 -38 2 -64 -8L-60 16C-36 24 -16 10 8 14Z" fill="#17b3bd"/><path d="M-64 -8L-74 -9M-63 -1L-74 0M-61 7L-72 9M-60 15L-70 19" stroke="#17b3bd" stroke-width="4" stroke-linecap="round"/><path d="M-22 -7L-19 15M-42 -5L-38 18" stroke="#0c8a94" stroke-width="4"/></g>
+<path d="M-72 -114C-30 -95 42 -93 75 -112C82 -108 82 -96 76 -92C40 -73 -34 -75 -77 -93C-83 -98 -80 -112 -72 -114Z" fill="#2fd9df"/><path d="M-48 -103L-52 -84M-20 -98L-22 -78M10 -96V-77M40 -99L43 -80M64 -107L69 -89" stroke="#17b3bd" stroke-width="5" stroke-linecap="round"/><path d="M-66 -108C-28 -92 40 -90 70 -106" stroke="#d2feff" stroke-width="2.500" fill="none" stroke-linecap="round" opacity=".7"/>
+<use id="kolD" href="#kanat" fill="url(#pk)" stroke="#5a6d80" stroke-width="1.500"/></g></g>
+<g id="elde"><use href="#pencere"/></g></svg></button></details>
     </div>
   </div>
 </section>
@@ -314,7 +360,7 @@ const EN={n1:"Roadmap",n2:"FAQ",n3:"Contribute",
 h1:"A <b>Linux</b> computer in your pocket.",h2:"View on GitHub",h3:"Pre-alpha: the first release is on its way. <a href=\"#yol\">See the roadmap</a>.",
 s1:"Games",s2:"Desktop",s4:"Setup",s5:"Source code",
 o1:"Your PC games, on your phone",o3:"Your PC games run on your phone and tablet. The LodOS Game Center keeps them in one place; play with touch controls or a gamepad.",
-o4:"On-screen gamepad and Bluetooth controllers",o5:"FPS and performance overlay",o6:"Per-game resolution, scaling and graphics driver",o7:"Alien: Isolation on a Galaxy Tab S9 Ultra: 1280×720, low settings, 60 fps limit. Downloaded from Steam inside LodOS.",
+o4:"On-screen gamepad and Bluetooth controllers",o8:"Plug in your keyboard and mouse. Your tablet becomes a computer.",o5:"FPS and performance overlay",o6:"Per-game resolution, scaling and graphics driver",o7:"Alien: Isolation on a Galaxy Tab S9 Ultra: 1280×720, low settings, 60 fps limit. Downloaded from Steam inside LodOS.",
 v1:"system",v2:"LodOS (based on Debian 13)",v3:"device",v4:"desktop",v5:"processor",v6:"graphics",v7:"memory",v9:"10.9 GiB",
 w1:"Scan the QR code",w2:"Approve it in the Steam app; no password to type.",w3:"Your library fills in",w4:"Every game you own, with search and filters.",w5:"Download the game",w6:"From Steam, just like on a computer.",w7:"Play",w8:"With a controller or the on-screen gamepad.",
 t1:"Your library, with you",t3:"Sign in with your Steam account and the games you own show up with their covers. Download what you want, and see and invite friends from inside the game.",
@@ -330,7 +376,7 @@ f3:"Can I download it now?",f4:"Not yet: the first pre-alpha APK is being prepar
 f5:"Is my phone supported?",f6:"The target is 64-bit ARM devices with Android 10 or newer and a Vulkan-capable GPU. It is developed and tested on a POCO X7 Pro (Mali) and a Galaxy Tab S9 Ultra (Adreno).",
 f7:"Which games run?",f8:"PC games run through Wine, and you can download your own games from Steam. Compatibility depends on the game and device and keeps growing.",
 f9:"Is my Steam account safe?",f10:"You sign in yourself: scan a QR code and you never type your password; if you do type it, it is sent only to Steam and not stored. Only games you own are downloaded. LodOS is not an official Steam app.",
-f11:"Do I need Windows?",f12:"No. The games were made for Windows, but there is no Windows on your phone. We didn’t let it in.",
+f11:"Do I need Windows?",f12:"No. The games were made for Windows, but there is no Windows on your phone. We put it out with the trash.",
 x1:"Hear about the <b>first release.</b>",x2:"Star the repo",x3:"Report a bug",
 d1:"Coming soon: <b>0.1.0-pre-alpha</b>",d2:"The APK is not published yet. It is a pre-alpha and may crash, so back up your data first. Needs Android 10+ on arm64.",d3:"Build from source",d4:"Release notes",
 z1:"Changelog",z2:"Contribute",z3:"License",
@@ -343,6 +389,7 @@ const setL=l=>{
   document.documentElement.lang=l;
   document.querySelectorAll('[data-i]').forEach(e=>{const v=(l==='en'?EN:TR)[e.dataset.i];if(v!=null)e.innerHTML=v});
   document.querySelectorAll('[data-ia]').forEach(e=>{const v=(l==='en'?ENA:TRA)[e.dataset.ia];if(v)e.alt=v});
+  document.getElementById('peng').setAttribute('aria-label',l==='en'?'The penguin throws a window in the bin. Tap to see it again.':'Penguen pencereyi çöpe atıyor. Yeniden attırmak için dokun.');
   drawRel(l);
   document.getElementById('l-tr').setAttribute('aria-pressed',l==='tr');
   document.getElementById('l-en').setAttribute('aria-pressed',l==='en');
@@ -381,5 +428,53 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.f
 document.querySelectorAll('.sec').forEach(s=>io.observe(s));
 }
 </script>
+<script>{
+const $=i=>document.getElementById(i),az=matchMedia('(prefers-reduced-motion:reduce)').matches,X=160,Y=401,T=(e,v)=>$(e).setAttribute('transform',v);
+const k=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a))),yum=u=>u*u*(3-2*u),hiz=u=>1-(1-u)**3,ara=(a,b,u)=>a+(b-a)*u,yay=u=>u<=0?0:u>=1?1:1-Math.cos(u*8)*Math.exp(-u*5.500);
+$('ucan').innerHTML='<use href="#pencere"/>';
+const DP=[[482,268,-24],[532,262,27],[505,248,4]];$('dolu').innerHTML=DP.map(()=>'<use href="#pencere"/>').join('');
+const KR=[[-50,-135,300],[-20,-200,-420],[14,-180,360],[42,-130,-280],[66,-95,240],[-4,-150,-200]];$('kirik').innerHTML=KR.map((q,i)=>`<path d="M-8 6L2 -10 9 5Z" fill="${i%2?'#9fc3cf':'#e0dccf'}"/>`).join('');
+$('toz').innerHTML='<circle fill="#9fb6c7"/>'.repeat(8);
+let gorunur=false,doner=false,bas=-1e9,ilk=true,n=0,son=0,at=0,av=0,oe=0;
+const bitis=()=>n===2?5000:3500;
+const baslat=()=>{const t=performance.now();if(t-bas>bitis()+50||bas<0)bas=t};
+const kare=z0=>{const dt=Math.min(40,z0-son||16);son=z0;let t=z0-bas;if(bas>0&&t>=bitis()){n=n===2?0:n+1;bas=-1e9}const dur=bas<0;if(dur)t=-1;
+ const z=z0/1000,nef=Math.sin(z*2.300),bas3=n===2,A0=bas3?1500:0;
+ let egil=nef*1.100,ez=1+nef*.014,kol=1,kac=0,wy=0,wa=nef*1.300,gos=true,px=X,py=Y,kas=1,agz=0,bak=0,ay=0;
+ if(!dur){const g=yum(k(t,0,430)),f=hiz(k(t,430,560)),d=yum(k(t,820,1250));
+  egil=ara(ara(0,-19,g),23,f)*(1-d);ez=1-.13*g*(1-f)+.09*f*(1-d);kol=1-f;agz=f*(1-k(t,1000,1300));kas=1+.5*g-1.700*yum(k(t,1450,1650))*(1-k(t,2450+A0,2650+A0));bak=yum(k(t,500,650))*(1-k(t,2400+A0,2600+A0));ay=g*(1-f);
+  if(t>520)gos=false;
+  const c=k(t,1550+A0,2300+A0);if(c>0&&c<1){kac=1;kol=.34+.13*Math.cos(c*Math.PI*6);egil=Math.sin(c*Math.PI*6)*2.500}
+  if(bas3){const u1=k(t,1700,2200),u2=k(t,2620,3100),bi=t>=2200&&t<2620,ust=250;
+   if(t>1500&&t<1700)ez=1-.16*yum(k(t,1500,1700));
+   if(u1>0&&u1<1){px=ara(X,506,u1);py=ara(Y,ust-26,u1)-4*88*u1*(1-u1);ez=1.080;kol=.75;egil=ara(8,0,u1)}
+   else if(bi){px=506;const v=k(t,2200,2420);py=ara(ust-26,ust,hiz(v))-26*Math.sin(Math.PI*k(t,2420,2620));ez=1-.2*Math.sin(Math.PI*v);kol=.55;agz=.6}
+   else if(u2>0&&u2<1){px=ara(506,X,u2);py=ara(ust,Y,u2)-4*70*u2*(1-u2);ez=1.070;kol=.7;egil=ara(-10,0,u2)}
+   else if(t>=3100&&t<3350)ez=1-.17*Math.sin(Math.PI*k(t,3100,3350))}
+  const s=t-A0;if(s>2550){gos=true;const u=k(s,2600,2900);wy=ara(-420,0,u*u);wa=ara(-22,0,yum(u));kol=yum(k(s,2420,2620));if(s>2900){const v=yay(k(s,2900,3500));ez=ara(.84,1,v);wa=(1-v)*9;kas=1}}
+ }
+ const B=1+(1-ez)*.75,ed=egil;T('pen',`translate(${px} ${py})`);T('govde',`rotate(${ed}) scale(${B} ${ez})`);T('a1',`translate(-32 0) rotate(${ay*-9})`);T('a2',`translate(36 ${-ay*7}) rotate(${ay*-16})`);
+ T('kolD',`translate(68 -112) rotate(${ara(-10,-172,kol)+(kac?18:0)})`);T('kolS',`translate(-66 -112) rotate(${ara(12,172,kol)-(kac?70:0)})`);
+ av+=((-ed*.9+(ed-oe)*-3)-at)*.12*dt/16;av*=.86;at+=av*dt/16;oe=ed;const ww=Math.sin(z*3.100)*4;T('at1',`translate(-66 -98) rotate(${at+ww-6})`);T('at2',`translate(-62 -92) rotate(${at*.7-ww*.8-20})`);
+ const kirp=(z%4.100)<.12;T('goz',kirp?'translate(0 -134) scale(1 .1)':'');T('isik',`translate(${bak*2.600} ${bak*.6})`);
+ const kq=17*kas;T('k1',`translate(6 ${-165-(1-kas)*3}) rotate(${kq})`);T('k2',`translate(45 ${-165-(1-kas)*3}) rotate(${-kq})`);
+ $('agiz').setAttribute('d',`M15 -130Q27 ${-126+agz*20} 39 -130Z`);
+ $('elde').style.display=gos?'':'none';if(gos)T('elde',`translate(${px} ${py}) rotate(${ed}) translate(0 ${-264*ez+wy}) rotate(${wa})`);
+ const u=k(t,520,1240),yol=!dur&&u>0&&t<1300,r=23*Math.PI/180,x0=X+Math.sin(r)*264,y0=Y-Math.cos(r)*264,P=q=>[ara(x0,506,q),ara(y0,296,q)-4*120*q*(1-q)];
+ $('ucan').style.display=yol?'':'none';$('iz').style.display=yol&&u<1?'':'none';
+ if(yol){const [x,y]=P(u);T('ucan',`translate(${x} ${y+k(t,1240,1300)*60}) rotate(${23+u*517}) scale(${ara(1,.64,yum(u))})`);let q='';for(let i=0;i<=8;i++){const [a,b]=P(Math.max(0,u-.26+i*.026));q+=(i?'L':'M')+a+' '+b}$('iz').setAttribute('d',q)}
+ const vur=!dur&&t>1240?Math.exp(-(t-1240)/170)*Math.sin((t-1240)/26):0,pres=bas3?yum(k(t,2200,2300)):0,mv=n+(!dur&&t>1290?1:0),AC=[0,13,24,37];
+ let kp=ara(AC[n],108,dur?0:yum(k(t,640,860)));if(!dur&&t>1330)kp=ara(108,AC[mv],Math.min(1,k(t,1330,1450)**2))+(t>1450?Math.exp(-(t-1450)/140)*Math.abs(Math.sin((t-1450)/70))*13:0);if(pres)kp*=1-pres;
+ T('kapak',`rotate(${kp} 579 289)`);const ce=pres?Math.exp(-Math.max(0,t-2300)/120)*.07*(t>2200&&t<2800?1:0):0;T('cop',`translate(506 402) rotate(${vur*4}) scale(${1+Math.abs(vur)*.04+ce} ${1-Math.abs(vur)*.05-ce}) translate(-506 -402)`);
+ [...$('dolu').children].forEach((e,i)=>{const q=DP[i],v=i<mv&&pres<1;e.style.display=v?'':'none';if(v){const g=i===mv-1&&!dur?1-yay(k(t,1290,1800)):0;e.setAttribute('transform',`translate(${q[0]} ${q[1]+g*26+pres*50}) rotate(${q[2]*(1-pres)}) scale(${.6-.1*pres})`)}});
+ [...$('kirik').children].forEach((e,i)=>{const v=k(t,1250,2200),q=KR[i],on=!dur&&v>0&&v<1;e.style.display=on?'':'none';if(on){const s=v*.95;e.setAttribute('transform',`translate(${506+q[0]*s*2} ${286+q[1]*s*2.200+500*s*s}) rotate(${q[2]*s*2})`);e.style.opacity=1-k(v,.75,1)}});
+ const pat=dur?null:t<1900?[1245,506,286]:bas3&&t<2900?[2200,506,262]:bas3&&t<3700?[3100,X,398]:null;[...$('toz').children].forEach((e,i)=>{const v=pat?k(t,pat[0],pat[0]+520):0,on=v>0&&v<1;e.style.display=on?'':'none';if(on){const s=i<4?-1:1,d=(i%4+1)/4,h=hiz(v);e.setAttribute('cx',pat[1]+s*(40+h*56*d));e.setAttribute('cy',pat[2]-h*16*(1-d)-2);e.setAttribute('r',4+h*9*(1.200-d));e.style.opacity=.42*(1-v)}});
+ const yk=Math.max(0,Y-py);$('g1').setAttribute('cx',px);$('g1').setAttribute('rx',Math.max(18,82-yk*.3));$('g1').style.opacity=.55*(1-Math.min(.8,yk/260));
+ if(!az&&gorunur)requestAnimationFrame(kare);else doner=false};
+$('peng').onclick=()=>{if(az){n=(n+1)%3;kare(performance.now())}else baslat()};
+kare(performance.now());
+new IntersectionObserver(e=>{gorunur=e[e.length-1].isIntersecting;if(gorunur&&!az&&!doner){doner=true;requestAnimationFrame(kare)}}).observe($('peng'));
+const gor=new IntersectionObserver(e=>{if(e[0].isIntersecting&&ilk){ilk=false;if(!az)setTimeout(baslat,700)}},{threshold:.6});gor.observe($('peng'));
+}</script>
 </body>
 </html>
