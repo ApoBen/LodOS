@@ -4,6 +4,12 @@ This document defines the repeatable release procedure for LodOS alpha builds (`
 
 ---
 
+## 0. Before the first release
+
+- [ ] History cleanup (geçmiş temizliği): Abdullah'ın kararı. It rewrites published history (force push), so it is only possible before the first release (see section 8). Not started; ask first.
+
+---
+
 ## 1. Version Naming & Changelog Prep
 
 - Pick a sequential semantic pre-release tag: `0.1.0-alpha.N` (git tag `v0.1.0-alpha.N`).
