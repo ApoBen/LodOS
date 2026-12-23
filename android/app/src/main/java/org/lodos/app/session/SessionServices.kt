@@ -51,7 +51,7 @@ object SessionServices {
 
     val PACKAGES = listOf("pulseaudio", "pulseaudio-utils", "gnome-keyring", "xdg-desktop-portal", "xdg-desktop-portal-gtk",
         "flatpak", "gir1.2-flatpak-1.0",  // the store installer (lodos-store-install) drives libflatpak
-        "fonts-droid-fallback")  // Japanese, Chinese, Korean: 1.8 MB to download, Noto CJK is 57 MB
+        "fonts-droid-fallback")  // Japanese and Chinese (no Korean): 1.8 MB to download, Noto CJK is 57 MB
 
     private val ASSETS = mapOf(
         "lodos-session-services" to GUEST_SCRIPT,
