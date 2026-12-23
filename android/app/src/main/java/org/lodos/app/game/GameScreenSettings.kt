@@ -53,10 +53,11 @@ object GameScreenSettings {
     }
 
     /**
-     * Adreno tablet: with DXVK 2.6.1 the GPU stops in Unigine Heaven after 190 s and the night scene is broken,
-     * with 1.10.3 it is fine (Tab S9 Ultra, 2026-12-23). null = GameLaunchConfig's default.
+     * The DXVK version for this kind of device; null = GameLaunchConfig's default, for all devices now. 1.10.3 for
+     * Adreno tablets waits for a comparison with the right game settings: the Heaven runs behind it are doubtful.
      */
-    fun deviceDxvk(smallestWidthDp: Int, adreno: Boolean): String? = if (smallestWidthDp >= 600 && adreno) "async-1.10.3" else null
+    @Suppress("UNUSED_PARAMETER")
+    fun deviceDxvk(smallestWidthDp: Int, adreno: Boolean): String? = null
 
     fun deviceDxvk(context: Context): String? =
         deviceDxvk(context.resources.configuration.smallestScreenWidthDp, isAdreno())

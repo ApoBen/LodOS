@@ -29,7 +29,7 @@ class GameScreenSettingsTest {
     @Test fun dxvkComesFromTheLauncherThenTheSavedChoiceThenTheDevice() {
         val chosen = GameProfile("g.exe", dxvkVersion = "2.6.1-gplasync")
         fun dxvk(sent: String?, saved: GameProfile, device: String?) = GameLaunchConfig.parse(GameScreenSettings.merge(sent, saved, device).toString()).dxvkVersion
-        val tablet = GameScreenSettings.deviceDxvk(1000, true)
+        val tablet = "async-1.10.3" // what a device rule could say; none is set now
         for (sent in listOf(null, """{"dxvkVersion":"auto"}""", """{"dxvkVersion":null}""")) {
             assertEquals("async-1.10.3", dxvk(sent, GameProfile.DEFAULT, tablet))
             assertEquals("2.6.1-gplasync", dxvk(sent, chosen, tablet))
@@ -37,6 +37,7 @@ class GameScreenSettingsTest {
         }
         assertEquals("none", dxvk("""{"dxvkVersion":"none"}""", chosen, tablet))
         assertEquals(null, GameScreenSettings.deviceDxvk(400, true))
+        assertEquals(null, GameScreenSettings.deviceDxvk(1000, true)) // default unchanged until the comparison is repeated
         assertEquals(null, GameScreenSettings.deviceDxvk(1000, false))
         assertEquals(chosen, GameProfile.fromJson(chosen.toJson()))
         assertEquals(chosen, GameProfileForm.fromProfile(chosen).toProfile().getOrThrow())
