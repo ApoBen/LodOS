@@ -45,6 +45,26 @@ class ValidateExePathTests(unittest.TestCase):
             "/sdcard/games/run.sh",
         )
 
+    def test_own_storage_of_a_test_build_is_allowed_and_look_alikes_are_not(self) -> None:
+        for root in ("/data/user/0", "/data/data"):
+            for package in ("org.lodos.app", "org.lodos.app.sdk36"):
+                for folder in ("files", "Steam"):
+                    exe = f"{root}/{package}/{folder}/steamapps/common/Game/AI.exe"
+                    self.assertEqual(bridge.validate_exe_path(exe), exe)
+        for bad in (
+            "/data/data/org.lodos.app.sdk36/cache/a.exe",
+            "/data/data/org.lodos.app.sdk36.x/files/a.exe",
+            "/data/data/org.lodos.apple/files/a.exe",
+            "/data/data/orgxlodos.app/files/a.exe",
+            "/data/data/com.other/org.lodos.app/files/a.exe",
+            "/data/data/org.lodos.app.sdk36/files/../../com.other/a.exe",
+            "/data/user/10/org.lodos.app/files/a.exe",
+            "/data/data/org.lodos.app.sdk36/files",
+            "/tmp/sdcard/a.exe",
+        ):
+            with self.assertRaises(bridge.BridgeError, msg=bad):
+                bridge.validate_exe_path(bad)
+
     def test_rejects_traversal_relative_and_nul(self) -> None:
         with self.assertRaises(bridge.BridgeError):
             bridge.validate_exe_path("games/run.sh")  # relative

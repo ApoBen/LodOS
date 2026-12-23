@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import posixpath
+import re
 import socket
 import sys
 from typing import Any
@@ -18,13 +19,10 @@ from .store import GameRecord, GameStore
 
 DEFAULT_SOCKET_PATH = "/run/lodos/game-launch.sock"
 
-ALLOWED_EXE_PREFIXES = (
-    "/sdcard/",
-    "/storage/emulated/",
-    "/data/user/0/org.lodos.app/files/",
-    "/data/data/org.lodos.app/files/",
-    "/data/user/0/org.lodos.app/Steam/",
-    "/data/data/org.lodos.app/Steam/",
+ALLOWED_EXE_ROOTS = re.compile(
+    r"/sdcard/|/storage/emulated/"
+    # the app's own storage; a test build has a suffix (org.lodos.app.sdk36)
+    r"|/data/(?:user/0|data)/org\.lodos\.app(?:\.[a-z0-9]+)?/(?:files|Steam)/"
 )
 
 
@@ -64,7 +62,7 @@ def validate_exe_path(exe: str) -> str:
     if ".." in raw.split("/"):
         raise BridgeError(f"path traversal rejected: {raw}")
     norm = posixpath.normpath(raw)
-    if not any(norm.startswith(prefix) for prefix in ALLOWED_EXE_PREFIXES):
+    if not ALLOWED_EXE_ROOTS.match(norm):
         raise BridgeError(f"exe outside allowed storage roots (/sdcard or app storage): {norm}")
     if norm.endswith("/") or posixpath.basename(norm) in ("", ".", ".."):
         raise BridgeError(f"invalid executable filename: {norm}")
