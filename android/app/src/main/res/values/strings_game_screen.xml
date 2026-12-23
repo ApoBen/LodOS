@@ -5,6 +5,8 @@
     <string name="game_settings_fps_limit">Frame limit</string>
     <string name="game_settings_unlimited">Unlimited (gets hotter)</string>
     <string name="game_settings_resolution">Resolution (from the next start)</string>
+    <string name="game_settings_resolution_small">%s (some games do not start)</string>
+    <string name="game_settings_resolution_hint">This game does not start at this resolution. Choose %s.</string>
     <string name="game_settings_dxvk">DirectX version (DXVK)</string>
     <string name="game_settings_driver">Graphics driver (from the next start; try Turnip if the picture is broken)</string>
     <string name="game_settings_dxvk_auto">Automatic (%1$s)</string>

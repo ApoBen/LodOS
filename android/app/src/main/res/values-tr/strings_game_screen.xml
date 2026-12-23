@@ -5,6 +5,8 @@
     <string name="game_settings_fps_limit">FPS sınırı</string>
     <string name="game_settings_unlimited">Sınırsız (daha çok ısınır)</string>
     <string name="game_settings_resolution">Çözünürlük (sonraki açılışta)</string>
+    <string name="game_settings_resolution_small">%s (bazı oyunlar açılmaz)</string>
+    <string name="game_settings_resolution_hint">Bu oyun bu çözünürlükte açılmıyor. %s seç.</string>
     <string name="game_settings_dxvk">DirectX sürümü (DXVK)</string>
     <string name="game_settings_driver">Grafik sürücüsü (sonraki açılıştan itibaren; görüntü bozuksa Turnip’i dene)</string>
     <string name="game_settings_dxvk_auto">Otomatik (%1$s)</string>

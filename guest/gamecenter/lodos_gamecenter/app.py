@@ -1245,8 +1245,8 @@ def run_gui(store: GameStore, socket_path: str = DEFAULT_SOCKET_PATH) -> int:
 
             grafik = Adw.PreferencesGroup(title="Grafik")
             grafik.add(_combo_row(
-                Adw, Gtk, "Çözünürlük", "Oyun penceresi çözünürlüğü",
-                [(r, r) for r in RESOLUTIONS], p.resolution,
+                Adw, Gtk, "Çözünürlük", "540p bu oyunda açılmıyor, 1066x600 seç" if game.steam_appid == 214490 else "Oyun penceresi çözünürlüğü",
+                [(r, f"{r} (bazı oyunlar açılmaz)" if r == "960x540" else r) for r in RESOLUTIONS], p.resolution,
                 lambda v: update("resolution", v),
             ))
             grafik.add(_switch_row(

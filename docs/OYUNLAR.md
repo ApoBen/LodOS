@@ -15,7 +15,9 @@
 | Alien: Isolation | Tablet | Turnip | 1.10.3 | 720p, sınırsız, ~26 sn, 4 koşu | 158-163 | Kısa ölçüm. Masaüstünü kapatmak ~435 MB bellek kazandırdı, fps'i belirgin değiştirmedi. |
 | Alien: Isolation | Tablet | Qualcomm | 1.10.3 | 720p | ölçülmedi | 3B sahnede karo biçiminde bozuk görüntü. Çare: Turnip. |
 | Alien: Isolation | Tablet | Qualcomm | 2.6.1 | 720p | ölçülmedi | Bölüm yüklenirken takıldı (1 deneme). |
-| Alien: Isolation | Telefon | Arm | 2.6.1 | 720p, 60 sınırı | menü ~48, ilk 3B sahne 24,4 (21 sn, tek kısa ölçüm) | **Açılıyor** (görüş alanı katmanıyla: 5/5 menü; katmansız 0/5, 46-50. sn'de çöküyor). Baktığım sahnelerde karo bozulması yok. **Risk:** katman yalnız ilk görüş alanını çizdirir; oyunun 2-6. alanlara çizdiği gölgeler eksik ya da yanlış olabilir. Tablet görüntüsüyle karşılaştırılmadı. |
+| Alien: Isolation | Telefon | Arm | 2.6.1 | 720p, 60 sınırı | 51,9 ve 48,5 (aynı sahne, 60'ar sn; ikincisi 2 °C daha sıcak) | **Açılıyor** (görüş alanı katmanıyla: 5/5 menü; katmansız 0/5, 46-50. sn'de çöküyor). Baktığım sahnelerde karo bozulması yok. **Risk:** katman yalnız ilk görüş alanını çizdirir; oyunun 2-6. alanlara çizdiği gölgeler eksik ya da yanlış olabilir. Tablet görüntüsüyle karşılaştırılmadı. |
+| Alien: Isolation | Telefon | Arm | 2.6.1 | 600p + FSR, 60 sınırı, 60 sn | 51,9 (en kötü %5: 49,5) | Açılıyor, görüntü temiz. Tek koşu; 720p ile aynı hızda. |
+| Alien: Isolation | Telefon | Arm | 2.6.1 | 540p | açılmıyor | 3/3 açılışta oyunun kendi içinde çöküyor. Oyunun kendi listesindeki en küçük boy 800x600. Çare: 600p. |
 | Blasphemous | Telefon | Arm | ölçüm kaydında yok | - | geçerli ölçüm yok | 8 Aralık: açıldı, oyuna girildi; başlıktan sonra takılma ve soluk renk görüldü. Yeni sürümle denenmedi. |
 | Don't Starve Together | Telefon | Arm | ölçüm kaydında yok | - | geçerli ölçüm yok | 8 Aralık: başlık ekranından sonra görüntü dondu. Yeni sürümle denenmedi. |
 | Stardew Valley | Telefon | - | - | - | ölçülmedi | İndirildi. Oyun Merkezi "henüz çalışmıyor olabilir" uyarısı verdi; açıldığı görülmedi. Ona özel ayar eklendi, denenmedi. |
@@ -39,7 +41,7 @@ Tablet ve telefon satırları farklı uzunlukta bölümlerden; birbirine oranlam
 
 ## Henüz denenmeyenler
 
-- Telefonda 540p ve 600p (FSR ile büyütme) ve Alien'ın DXVK 1.10.3 ile açılması.
+- Telefonda 540p (Alien dışında bir oyunla) ve Alien'ın DXVK 1.10.3 ile, katman açıkken açılması.
 - 120 fps sınırı.
 - DirectX 12 oyunu. Tablette yalnız basit bir üçgen testi (iki sürücüde de açıldı) ve Microsoft'un üç örneği denendi: Turnip üçünden ikisini açtı, Qualcomm hiçbirini.
 

@@ -85,4 +85,11 @@ class GameScreenSettingsTest {
         assertEquals(120, c.fpsCap)
         assertEquals(false, c.mangohud)
     }
+
+    @Test fun aGameThatNeeds600pSaysSo() {
+        assertEquals("1066x600", GameScreenSettings.smallestFor("/data/x/common/Alien Isolation/AI.exe"))
+        assertEquals(null, GameScreenSettings.smallestFor("/data/x/common/Other/AI.exe"))
+        assertEquals(null, GameScreenSettings.smallestFor(null))
+        assertEquals(listOf("960x540"), GameScreenSettings.RESOLUTIONS.filter(GameScreenSettings::mayNotStart))
+    }
 }

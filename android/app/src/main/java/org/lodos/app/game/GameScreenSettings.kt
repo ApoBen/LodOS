@@ -29,6 +29,14 @@ object GameScreenSettings {
 
     /** More than 720p makes no visible difference on a phone's screen. */
     fun resolutionsFor(tablet: Boolean): List<String> = if (tablet) RESOLUTIONS else RESOLUTIONS.take(RESOLUTIONS.indexOf(DEFAULT_RESOLUTION) + 1)
+
+    /** Not every game has a mode this small. */
+    fun mayNotStart(resolution: String): Boolean = resolution == RESOLUTIONS.first()
+
+    /** Alien: Isolation: its own list ends at 800x600; with a 540 lines high screen it crashed in 3 of 3 starts, 600p opens. */
+    fun smallestFor(exe: String?): String? =
+        "1066x600".takeIf { exe.orEmpty().replace('\\', '/').endsWith("/Alien Isolation/AI.exe", ignoreCase = true) }
+
     /** Game Center's word for "not chosen". */
     const val AUTO = "auto"
     /** Choices of the game settings screen; "" = what suits the device. */

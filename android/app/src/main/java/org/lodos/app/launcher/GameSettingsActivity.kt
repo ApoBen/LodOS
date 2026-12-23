@@ -220,9 +220,27 @@ class GameSettingsActivity : Activity() {
         resolutionSpinner = addSpinnerField(
             parent = formContainer,
             label = getString(R.string.game_settings_resolution),
-            labels = resolutionValues.map { "${it.substringAfter('x')}p" },
+            labels = resolutionValues.map {
+                val name = "${it.substringAfter('x')}p"
+                if (GameScreenSettings.mayNotStart(it)) getString(R.string.game_settings_resolution_small, name) else name
+            },
             selectedIndex = resolutionValues.indexOf(chosen),
         )
+        GameScreenSettings.smallestFor(gameExe)?.let { smallest ->
+            val hint = TextView(this).apply {
+                text = getString(R.string.game_settings_resolution_hint, "${smallest.substringAfter('x')}p")
+                textSize = 13f
+                setTextColor(LauncherUiSupport.COLOR_TEXT_PRIMARY)
+                visibility = View.GONE
+            }
+            formContainer.addView(hint)
+            resolutionSpinner?.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, position: Int, id: Long) {
+                    hint.visibility = if (GameScreenSettings.mayNotStart(resolutionValues[position])) View.VISIBLE else View.GONE
+                }
+                override fun onNothingSelected(p: android.widget.AdapterView<*>?) = Unit
+            }
+        }
 
         dxvkValues = (GameScreenSettings.DXVK_VERSIONS + form.dxvkVersion).distinct()
         dxvkSpinner = addSpinnerField(
