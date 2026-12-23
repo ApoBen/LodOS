@@ -286,7 +286,13 @@ class GameActivity : ComponentActivity() {
         root.addView(topButtons, topParams)
 
         performanceHud = PerformanceHudView(this, driverLine(turnip = false)) // also with MANGOHUD=1: the image has no MangoHud library
-        root.addView(performanceHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+        // Left of the middle buttons: the corner belongs to LT. Follows them when the Steam button joins the row.
+        root.addView(performanceHud, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+        topButtons.addOnLayoutChangeListener { row, left, _, _, _, _, _, _, _ ->
+            val margin = PerformanceHudView.endMargin(root.width, left, resources.displayMetrics.density)
+            val params = performanceHud.layoutParams as FrameLayout.LayoutParams
+            if (params.rightMargin != margin) row.post { performanceHud.layoutParams = params.apply { rightMargin = margin } }
+        }
 
         if (steamAppId > 0) {
             val composeOverlay = ComposeView(this).apply {

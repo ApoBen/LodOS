@@ -15,7 +15,7 @@
 | Alien: Isolation | Tablet | Turnip | 1.10.3 | 720p, sınırsız, ~26 sn, 4 koşu | 158-163 | Kısa ölçüm. Masaüstünü kapatmak ~435 MB bellek kazandırdı, fps'i belirgin değiştirmedi. |
 | Alien: Isolation | Tablet | Qualcomm | 1.10.3 | 720p | ölçülmedi | 3B sahnede karo biçiminde bozuk görüntü. Çare: Turnip. |
 | Alien: Isolation | Tablet | Qualcomm | 2.6.1 | 720p | ölçülmedi | Bölüm yüklenirken takıldı (1 deneme). |
-| Alien: Isolation | Telefon | Arm | 2.6.1 | 720p, 60 sınırı | ölçülmedi | **Siyah ekran**, tuşlar görünüyor. Sebep bilinmiyor; indirmenin bittiği de doğrulanmadı. |
+| Alien: Isolation | Telefon | Arm | 2.6.1 | 720p, 60 sınırı | menü ~48, ilk 3B sahne 24,4 (21 sn, tek kısa ölçüm) | **Açılıyor** (görüş alanı katmanıyla: 5/5 menü; katmansız 0/5, 46-50. sn'de çöküyor). Baktığım sahnelerde karo bozulması yok. **Risk:** katman yalnız ilk görüş alanını çizdirir; oyunun 2-6. alanlara çizdiği gölgeler eksik ya da yanlış olabilir. Tablet görüntüsüyle karşılaştırılmadı. |
 | Blasphemous | Telefon | Arm | ölçüm kaydında yok | - | geçerli ölçüm yok | 8 Aralık: açıldı, oyuna girildi; başlıktan sonra takılma ve soluk renk görüldü. Yeni sürümle denenmedi. |
 | Don't Starve Together | Telefon | Arm | ölçüm kaydında yok | - | geçerli ölçüm yok | 8 Aralık: başlık ekranından sonra görüntü dondu. Yeni sürümle denenmedi. |
 | Stardew Valley | Telefon | - | - | - | ölçülmedi | İndirildi. Oyun Merkezi "henüz çalışmıyor olabilir" uyarısı verdi; açıldığı görülmedi. Ona özel ayar eklendi, denenmedi. |
