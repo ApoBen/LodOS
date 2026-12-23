@@ -12,12 +12,30 @@ import org.lodos.app.guest.GuestSpec
 
 class GuestGpuEnvTest {
     @Test fun turnipWithKgslUsesGuestGlibcIcd() {
-        val p = GuestGpuEnv.plan("turnip", true)
+        val p = GuestGpuEnv.plan("turnip", true, turnipPresent = true)
         assertEquals("/usr/share/vulkan/icd.d/lodos_freedreno_glibc.json", p.env["VK_ICD_FILENAMES"])
         assertEquals("zink", p.env["MESA_LOADER_DRIVER_OVERRIDE"])
         assertFalse("TU_DEBUG" in p.env)
         assertEquals(listOf("/dev/kgsl-3d0"), p.binds)
         assertNull(p.reason)
+    }
+
+    @Test fun turnipWithoutLibraryFallsBack() {
+        val p = GuestGpuEnv.plan("turnip", true)
+        assertTrue(p.env.isEmpty())
+        assertTrue(p.binds.isEmpty())
+        assertNotNull(p.reason)
+    }
+
+    @Test fun guestManifestIsWrittenOnlyNextToTheLibrary() {
+        val rootfs = Files.createTempDirectory("rootfs").toFile()
+        val icd = File(rootfs, GuestGpuEnv.TURNIP_GUEST_ICD)
+        TurnipIcd.writeGuest(rootfs)
+        assertFalse(icd.exists())
+        File(rootfs, GuestGpuEnv.TURNIP_GUEST_LIB).apply { parentFile!!.mkdirs(); writeText("x") }
+        TurnipIcd.writeGuest(rootfs)
+        assertEquals(GuestGpuEnv.TURNIP_GUEST_LIB, org.json.JSONObject(icd.readText()).getJSONObject("ICD").getString("library_path"))
+        rootfs.deleteRecursively()
     }
 
     @Test fun turnipWithoutKgslFallsBack() {
@@ -92,7 +110,7 @@ class GuestGpuEnvTest {
     @Test fun guestLaunchBindsKgslForTurnip() {
         val rootfs = Files.createTempDirectory("rootfs").toFile().absolutePath
         val paths = GuestPaths("/nlib", "/tmp/files", rootfs, "/tmp/run", "/tmp/cache")
-        val spec = GuestSpec(paths, listOf("true"), settingsEnv = mapOf("LODOS_GPU_DRIVER" to "turnip"), kgslPresent = true)
+        val spec = GuestSpec(paths, listOf("true"), settingsEnv = mapOf("LODOS_GPU_DRIVER" to "turnip"), kgslPresent = true, turnipPresent = true)
         val argv = GuestLaunch.buildArgv(spec)
         assertTrue(argv.indices.any { argv[it] == "-b" && argv.getOrNull(it + 1) == "/dev/kgsl-3d0" })
     }

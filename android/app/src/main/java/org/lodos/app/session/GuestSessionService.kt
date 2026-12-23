@@ -716,6 +716,14 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
     /** Without it GTK windows stay empty on PanVK: Debian's Mesa has no Zink EGL without a render node. */
     private fun installBundledMesa() = installBundledLibs("mesa-lodos", File(filesDir, "rootfs/opt/mesa-lodos/lib"))
 
+    /** The desktop's Vulkan driver on Adreno; without it phoc crashes at start. */
+    private fun installBundledTurnip() {
+        if (!File(org.lodos.app.device.GuestGpuEnv.KGSL_DEVICE).exists()) return
+        val rootfs = File(filesDir, "rootfs")
+        installBundledLibs("turnip-lodos", File(rootfs, org.lodos.app.device.GuestGpuEnv.TURNIP_GUEST_LIB).parentFile!!)
+        runCatching { org.lodos.app.device.TurnipIcd.writeGuest(rootfs) }.onFailure { Log.w(TAG, "Turnip manifest failed", it) }
+    }
+
     /** Copies the libraries of an asset directory once per APK update. An APK built without them installs nothing. */
     private fun installBundledLibs(assetDir: String, dir: File) {
         val names = assets.list(assetDir).orEmpty()
@@ -759,6 +767,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
             installBundledDriver()
             installBundledWlroots()
             installBundledMesa()
+            installBundledTurnip()
             val plan = buildPlan()
             val spec = (plan.steps.last() as DesktopLaunchPlan.Step.StartGuest).spec
             val planText = plan.steps.joinToString("\n") { step ->

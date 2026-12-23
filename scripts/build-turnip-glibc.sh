@@ -103,6 +103,10 @@ if [ ! -s "$LIB" ]; then
 fi
 [ -n "$LIB" ] && [ -s "$LIB" ] || { echo "Turnip library not produced under $BUILD" >&2; exit 1; }
 cp -f "$LIB" "$BUILD/libvulkan_freedreno.so"
+# Stripped copy for the APK (assets/turnip-lodos).
+mkdir -p "$ROOT/build/turnip-lodos/aarch64"
+STRIP=$(command -v aarch64-linux-gnu-strip || command -v llvm-strip || ls "${ANDROID_HOME:-$HOME/Android/Sdk}"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip 2>/dev/null | tail -1)
+"$STRIP" --strip-unneeded -o "$ROOT/build/turnip-lodos/aarch64/libvulkan_freedreno.so" "$BUILD/libvulkan_freedreno.so"
 cat > "$BUILD/freedreno_icd.json" <<'JSON'
 {
   "file_format_version": "1.0.0",

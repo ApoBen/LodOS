@@ -24,6 +24,14 @@ object TurnipIcd {
         return manifest
     }
 
+    /** Manifest for the desktop's glibc library; the caller has put the library into the rootfs. */
+    fun writeGuest(rootfs: File) {
+        if (!File(rootfs, GuestGpuEnv.TURNIP_GUEST_LIB).isFile) return
+        val manifest = File(rootfs, GuestGpuEnv.TURNIP_GUEST_ICD)
+        manifest.parentFile?.mkdirs()
+        manifest.writeText(icdJson(File(GuestGpuEnv.TURNIP_GUEST_LIB).parent!!))
+    }
+
     /** Host process variables; this must stay out of the guest's sanitized environment. */
     fun hostEnv(filesDir: String, gpuDriver: String?): Map<String, String> =
         if (gpuDriver == "turnip") mapOf("VK_ICD_FILENAMES" to "$filesDir/icd/freedreno_icd.json")

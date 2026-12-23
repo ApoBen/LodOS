@@ -376,6 +376,8 @@ val stageWlrAssets by tasks.registering(Sync::class) {
     if (wlrLib.isFile) from(wlrLib) { into("wlr-lodos") }
     // Patched Mesa EGL/Zink (scripts/build-mesa-lodos-glibc.sh), installed to the guest's /opt/mesa-lodos/lib.
     from(rootProject.projectDir.parentFile.resolve("build/mesa-lodos/aarch64")) { into("mesa-lodos") }
+    // Turnip for the desktop on Adreno (scripts/build-turnip-glibc.sh), installed to the guest's /usr/lib/aarch64-linux-gnu/lodos.
+    from(rootProject.projectDir.parentFile.resolve("build/turnip-lodos/aarch64")) { into("turnip-lodos") }
 }
 android.sourceSets.getByName("main").assets.srcDir(wlrAssetsOut)
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {

@@ -15,6 +15,7 @@ for l in proot proot_loader tawcroot lodos_wl lodos_wl_bin lodos_rootfs lodos_in
   need "lib/arm64-v8a/lib$l.so" "scripts/stage-jnilibs.sh or Gradle"
 done
 need lib/arm64-v8a/libvulkan_freedreno.so "Turnip: scripts/build-turnip-android.sh"
+need assets/turnip-lodos/libvulkan_freedreno.so "Turnip for the desktop: scripts/build-turnip-glibc.sh"
 need assets/panvk/libvulkan_panfrost.so "PanVK: scripts/build-panvk-kbase-glibc.sh"
 need assets/panvk/manifest.txt "PanVK: scripts/build-panvk-kbase-glibc.sh"
 need assets/wlr-lodos/libwlroots-0.18.so "scripts/build-wlroots-glibc.sh"
@@ -27,6 +28,7 @@ need assets/rootfs-manifest.json "android/app/src/main/assets"
 need assets/licenses/LGPL-3.0.txt "LICENSES"
 need assets/licenses/gbe_fork-NOTICE.md "LICENSES"
 need assets/licenses/panvk-kbase-NOTICE.md "LICENSES"
+need assets/licenses/mesa-turnip-NOTICE.md "LICENSES"
 # Android shows its own "page size" warning over the app when a library is not aligned to 16 KB
 python3 - "$apk" <<'PY' || missing=1
 import struct, sys, zipfile

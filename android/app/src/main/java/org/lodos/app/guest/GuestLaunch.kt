@@ -50,6 +50,7 @@ data class GuestSpec(
     val lodosInitArgs: List<String> = emptyList(),
     /** Optional device-presence override for deterministic callers/tests; null probes the host device. */
     val kgslPresent: Boolean? = null,
+    val turnipPresent: Boolean? = null,
     /** Optional /dev/mali0 presence override (T183); null probes the host device. */
     val maliPresent: Boolean? = null,
     /** Fast fstat mode (PROOT_FAST_FSTAT=1): default ON for desktop/app sessions, forced OFF for apt/dpkg/setup. */
@@ -235,6 +236,8 @@ object GuestLaunch {
             panvkDir = panvkDir.absolutePath,
             panvkIcdPresent = File(panvkDir, gpu.PANVK_ICD_JSON).isFile,
             panvkLibPresent = File(panvkDir, gpu.PANVK_LIB).isFile,
+            turnipPresent = spec.turnipPresent
+                ?: listOf(gpu.TURNIP_GUEST_LIB, gpu.TURNIP_GUEST_ICD).all { File(spec.paths.rootfsDir, it).isFile },
         )
     }
 

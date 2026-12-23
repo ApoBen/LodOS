@@ -12,6 +12,8 @@ data class GuestGpuPlan(
 object GuestGpuEnv {
     const val KGSL_DEVICE = "/dev/kgsl-3d0"
     const val MALI_DEVICE = "/dev/mali0"
+    const val TURNIP_GUEST_LIB = "/usr/lib/aarch64-linux-gnu/lodos/libvulkan_freedreno.so"
+    const val TURNIP_GUEST_ICD = "/usr/share/vulkan/icd.d/lodos_freedreno_glibc.json"
     const val PANVK_GUEST_DIR = "/opt/lodos-gpu/panvk"
     const val PANVK_ICD_JSON = "panfrost_icd.aarch64.json"
     const val PANVK_LIB = "libvulkan_panfrost.so"
@@ -27,11 +29,14 @@ object GuestGpuEnv {
         panvkDir: String? = null,
         panvkIcdPresent: Boolean = false,
         panvkLibPresent: Boolean = false,
+        turnipPresent: Boolean = false,
     ): GuestGpuPlan =
-        if (gpuDriver == "turnip" && kgslPresent) {
+        if (gpuDriver == "turnip" && kgslPresent && !turnipPresent) {
+            GuestGpuPlan(reason = "Turnip not installed (need $TURNIP_GUEST_LIB and $TURNIP_GUEST_ICD in the rootfs); using the guest graphics bridge")
+        } else if (gpuDriver == "turnip" && kgslPresent) {
             GuestGpuPlan(
                 env = mapOf(
-                    "VK_ICD_FILENAMES" to "/usr/share/vulkan/icd.d/lodos_freedreno_glibc.json",
+                    "VK_ICD_FILENAMES" to TURNIP_GUEST_ICD,
                     "MESA_LOADER_DRIVER_OVERRIDE" to "zink",
                 ),
                 binds = listOf(KGSL_DEVICE),
