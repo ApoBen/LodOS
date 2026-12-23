@@ -59,6 +59,7 @@ class SessionEnvTest {
         assertTrue(dark.contains("color-scheme 'prefer-dark'"))
         assertTrue(dark.contains("gtk-theme 'Adwaita-dark'"))
         assertTrue(dark.contains("ADW_DEBUG_COLOR_SCHEME=prefer-dark"))
+        assertTrue("store apps reach the portal", dark.contains("--unset-env=GDK_DEBUG --unset-env=GTK_USE_PORTAL"))
         val light = GuestSessionService.themeCommands(false)
         assertTrue(light.contains("color-scheme 'default'"))
         assertTrue(light.contains("gtk-theme 'Adwaita'"))

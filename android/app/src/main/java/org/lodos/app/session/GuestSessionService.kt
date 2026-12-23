@@ -109,11 +109,12 @@ class GuestSessionService : Service() {
         internal fun adwScheme(dark: Boolean) = if (dark) "prefer-dark" else "prefer-light"
 
         // T654: flatpak sandboxes see no host gsettings/portal Settings, so dark/light must reach each app via a
-        // user override. GTK_THEME is NOT set globally: it makes libadwaita apps (Bazaar) load plain old Adwaita.
+        // user override. 12-23: they do see the portal, but the desktop's own GDK_DEBUG=no-portals and GTK_USE_PORTAL=0
+        // leaked into them, so GTK 3 programs (Zen, Firefox) stayed light. GTK_THEME is NOT set globally: it makes libadwaita apps (Bazaar) load plain old Adwaita.
         internal fun themeCommands(dark: Boolean): String = listOf(
             "gsettings set org.gnome.desktop.interface color-scheme '${if (dark) "prefer-dark" else "default"}' || true",
             "gsettings set org.gnome.desktop.interface gtk-theme '${if (dark) "Adwaita-dark" else "Adwaita"}' || true",
-            "command -v flatpak >/dev/null && flatpak --user override --unset-env=GTK_THEME --unset-env=ADW_DISABLE_PORTAL --unset-env=HDY_DISABLE_PORTAL --env=ADW_DEBUG_COLOR_SCHEME=${adwScheme(dark)} || true",
+            "command -v flatpak >/dev/null && flatpak --user override --unset-env=GTK_THEME --unset-env=ADW_DISABLE_PORTAL --unset-env=HDY_DISABLE_PORTAL --unset-env=GDK_DEBUG --unset-env=GTK_USE_PORTAL --env=ADW_DEBUG_COLOR_SCHEME=${adwScheme(dark)} || true",
         ).joinToString("\n")
 
         internal fun mobileShellScript(favs: String, dark: Boolean = true): String = """#!/bin/sh
