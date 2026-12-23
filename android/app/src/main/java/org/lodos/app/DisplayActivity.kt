@@ -160,7 +160,7 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
         displayActivityStartedAtMs = android.os.SystemClock.elapsedRealtime()
         Log.i(TAG, "DisplayActivity onCreate")
         lastNightMode = isNightMode(resources.configuration)
-        // T292: guest output size is fixed at session start, so phones pin portrait and tablets lock the start orientation
+        // T292: phones start in portrait, tablets in the current orientation; after that the desktop's rotate button decides
         val formFactor = org.lodos.app.device.DeviceClass.classify(org.lodos.app.device.AndroidDeviceFacts.read(this)).formFactor
         requestedOrientation = if (formFactor == org.lodos.app.device.FormFactor.PHONE) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             else ActivityInfo.SCREEN_ORIENTATION_LOCKED
@@ -288,7 +288,23 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
         hudHandler.removeCallbacks(hudRefresh)
         uiHandler.removeCallbacks(stallProbe)
         stopGpuWatchdog()
+        orientationThread = null
         super.onPause()
+    }
+
+    @Volatile private var orientationThread: Thread? = null
+
+    /** The desktop's rotate button: Android turns the window, surfaceChanged then gives the desktop its new size. */
+    private fun startOrientationWatch() {
+        val thread = Thread({
+            while (orientationThread === Thread.currentThread()) {
+                val wanted = org.lodos.app.device.DisplayOrientation.requested(waitOrientationRequest(1000)) ?: continue
+                Log.i(TAG, "desktop asked for orientation $wanted")
+                runOnUiThread { requestedOrientation = wanted }
+            }
+        }, "lodos-orientation").apply { isDaemon = true }
+        orientationThread = thread
+        thread.start()
     }
 
     /** Back to the LodOS menu after a session stop; staying would show a black screen that nothing can wake up. */
@@ -306,6 +322,7 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
         if (closeIfSessionStopped()) return
         if (intent?.getStringExtra("client") == DesktopLaunchPlan.SESSION_CLIENT) {
             startGpuWatchdog()
+            startOrientationWatch()
             uiHandler.removeCallbacks(stallProbe)
             // Disabled (user 12-08): PixelCopy cannot see zero-copy ASurfaceTransaction frames, so the probe read a
             // working desktop as black and restarted the session in a loop. Re-enable only with a probe that sees real frames.
@@ -954,6 +971,7 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
     private external fun releaseWindow()
     private external fun stop()
     private external fun presentedFrames(): Long
+    private external fun waitOrientationRequest(timeoutMs: Int): Int
     private external fun choreographerTick()
     private external fun resetGpuWatchdog()
     private external fun pollGpuWatchdog(guestClientBusy: Int): Int

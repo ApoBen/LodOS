@@ -20,4 +20,11 @@ class DisplayOrientationTest {
     @Test fun tabletLandscapeUnchanged() {
         assertEquals(2960 to 1848, DisplayOrientation.size(tablet, 2960, 1848))
     }
+
+    @Test
+    fun rotateRequestMapsToAndroidOrientation() {
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT, DisplayOrientation.requested(1))
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, DisplayOrientation.requested(2))
+        assertEquals(null, DisplayOrientation.requested(0))
+    }
 }

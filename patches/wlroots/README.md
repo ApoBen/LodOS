@@ -47,6 +47,14 @@ The runner's pixman control produced a nonblack desktop. The GLES control logged
 - **How tested:** `scripts/phone-gpu-client.sh` (T316, `orch/accept/T316.sh`): glmark2-es2-wayland on zink/PanVK against phoc; `WAYLAND_DEBUG=client` shows `zwp_linux_buffer_params_v1` create/add; see docs/research/phone-zero-copy.md section "GPU clients".
 - **Upstreamable:** partly. A v3 global without a DRM main device is useful for rootless/no-DRM compositors; the `LODOS_WLR_NODRM` switch is local and upstream would need a proper API (e.g. a dmabuf global created from an explicit format set without a device).
 
+## 0009-lodos-host-owns-rotation.patch
+
+- **What changed:** with `LODOS_WL_HOST_ROTATES=1` a rotated transform applied over wlr-output-management is replaced by "normal" and `lodos_wl_output_request_rotate()` asks the host to swap the window size (xdg_toplevel min == max == swapped size, committed, then cleared). The client is told the real transform.
+- **Why:** the Phosh rotate button turned only the picture; the Android window, its system bars and the touch panel stayed on the old edges. Android is now the only owner of the orientation and the output transform stays "normal", so 0006 has nothing left to correct.
+- **How tested:** `scripts/pc-rotate-test.sh` with pixman: 5 turns each way with the Phosh button, touch in four corners after every turn. Not tested on a device yet.
+- **Known limit:** phoc 0.46 keeps the scale-to-fit factor of a window that was too wide in portrait when the screen turns to landscape; the window is smaller than needed until it is reopened.
+- **Upstreamable:** no. It is specific to a host that owns the orientation.
+
 ## What
 
 - 0001: `LODOS_WLR_NODRM=1` GLES2 without a DRM fd (SHM render targets, readback, Wayland backend state fixes). Details above.

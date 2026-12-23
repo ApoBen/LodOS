@@ -101,6 +101,7 @@ class DesktopLaunchPlanTest {
         val env = GuestLaunch.guestEnv(spec)
         assertEquals("pixman", env["WLR_RENDERER"])
         assertEquals("1", env["LODOS_WLR_AHB"])
+        assertEquals("1", env["LODOS_WL_HOST_ROTATES"])
     }
 
     @Test fun turnipStillUsesNestedGlesCompositor() {

@@ -16,6 +16,8 @@
 //! btn <evdev-button-code> 0|1       (e.g. BTN_LEFT=272)
 //! key <evdev-key-code> 0|1          (e.g. KEY_ENTER=28)
 //! dump <path.ppm>                   (framebuffer -> binary PPM, reply after write)
+//! resize <w> <h>                    (host window size, as after an Android rotation)
+//! rotation                          (reply `ok <n>`: taken rotate request, 0 none 1 portrait 2 landscape)
 //! ping                              (no-op, ok)
 //! toplevels                         (reply `ok <n>`: mapped xdg_toplevels of all clients, T050;
 //!                                    nested phoc = 1 — its app windows are not visible here)
@@ -121,6 +123,14 @@ pub fn parse_ctl_line(line: &str) -> Result<Option<CtlCmd>, String> {
             }
             ControlMsg::DumpPpm(PathBuf::from(p))
         }
+        ("resize", _) => {
+            argc(3)?;
+            ControlMsg::ResizeOutput {
+                width: u(1)? as i32,
+                height: u(2)? as i32,
+            }
+        }
+        ("rotation", None) => return Ok(Some(CtlCmd::Rotation)),
         ("ping", None) => return Ok(Some(CtlCmd::Nop)),
         ("toplevels", None) => return Ok(Some(CtlCmd::Toplevels)),
         _ => return Err(format!("unknown command '{line}'")),
@@ -135,6 +145,8 @@ pub enum CtlCmd {
     Nop,
     /// query: count of mapped toplevels (reply `ok <n>`)
     Toplevels,
+    /// query: take the pending rotate request (reply `ok <n>`)
+    Rotation,
 }
 
 /// Binds `path` and registers the listener + per-connection line readers on the event loop.
@@ -222,6 +234,10 @@ fn add_conn(h: &LoopHandle<'static, App>, stream: UnixStream) -> Result<(), Stri
                     Ok(Some(CtlCmd::Toplevels)) => out.extend_from_slice(
                         format!("ok {}\n", app.mapped_toplevel_count()).as_bytes(),
                     ),
+                    Ok(Some(CtlCmd::Rotation)) => {
+                        let n = crate::wait_orientation_request(std::time::Duration::ZERO);
+                        out.extend_from_slice(format!("ok {n}\n").as_bytes());
+                    }
                     Ok(Some(CtlCmd::Msg(m))) => {
                         app.handle_control(m);
                         out.extend_from_slice(b"ok\n");

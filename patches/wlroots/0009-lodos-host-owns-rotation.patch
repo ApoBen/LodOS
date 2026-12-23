@@ -1,0 +1,120 @@
+From: LodOS contributors <noreply@lodos.invalid>
+Date: Wed, 23 Dec 2026 00:00:00 +0000
+Subject: [PATCH] lodos: let the host own the screen orientation
+
+With LODOS_WL_HOST_ROTATES=1 a rotated transform set over wlr-output-management (the Phosh
+rotate button, Settings) is not applied to the nested output. The host is asked to turn its
+window instead (xdg_toplevel min size == max size == swapped size, then cleared); the new size
+arrives as a normal configure and the output transform stays "normal".
+---
+diff --git a/backend/wayland/output.c b/backend/wayland/output.c
+index 6d8be62..c3a618d 100644
+--- a/backend/wayland/output.c
++++ b/backend/wayland/output.c
+@@ -881,6 +881,24 @@ bool wlr_output_is_wl(struct wlr_output *wlr_output) {
+ 	return wlr_output->impl == &output_impl;
+ }
+ 
++void lodos_wl_output_request_rotate(struct wlr_output *wlr_output) {
++	struct wlr_wl_output *output = get_wl_output_from_output(wlr_output);
++	if (output->xdg_toplevel == NULL) {
++		return;
++	}
++	// A fixed size (min == max) is the xdg-shell way to ask for a size. It is
++	// cleared right away: only the change matters, and asking again must work.
++	int width = wlr_output->height, height = wlr_output->width;
++	wlr_log(WLR_INFO, "asking the host to rotate to %dx%d", width, height);
++	xdg_toplevel_set_min_size(output->xdg_toplevel, width, height);
++	xdg_toplevel_set_max_size(output->xdg_toplevel, width, height);
++	wl_surface_commit(output->surface);
++	xdg_toplevel_set_min_size(output->xdg_toplevel, 0, 0);
++	xdg_toplevel_set_max_size(output->xdg_toplevel, 0, 0);
++	wl_surface_commit(output->surface);
++	wl_display_flush(output->backend->remote_display);
++}
++
+ static void xdg_surface_handle_configure(void *data,
+ 		struct xdg_surface *xdg_surface, uint32_t serial) {
+ 	struct wlr_wl_output *output = data;
+diff --git a/include/backend/wayland.h b/include/backend/wayland.h
+index cd640fa..99c93e5 100644
+--- a/include/backend/wayland.h
++++ b/include/backend/wayland.h
+@@ -194,6 +194,8 @@ void finish_seat_tablet(struct wlr_wl_seat *seat);
+ 
+ /* LodOS: host surface (buffer) coords -> normalised logical [0,1]. */
+ void lodos_wl_output_normalize(struct wlr_output *output, double *x, double *y);
++/* LodOS: ask the host to swap the width and height of the output window. */
++void lodos_wl_output_request_rotate(struct wlr_output *output);
+ bool create_wl_seat(struct wl_seat *wl_seat, struct wlr_wl_backend *wl,
+ 	uint32_t global_name);
+ void destroy_wl_seat(struct wlr_wl_seat *seat);
+diff --git a/types/wlr_output_management_v1.c b/types/wlr_output_management_v1.c
+index c072e25..ded83ed 100644
+--- a/types/wlr_output_management_v1.c
++++ b/types/wlr_output_management_v1.c
+@@ -1,9 +1,12 @@
+ #include <assert.h>
++#include <string.h>
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <wlr/backend/wayland.h>
+ #include <wlr/backend.h>
+ #include <wlr/types/wlr_output_management_v1.h>
+ #include <wlr/util/log.h>
++#include "backend/wayland.h"
+ #include "wlr-output-management-unstable-v1-protocol.h"
+ 
+ #define OUTPUT_MANAGER_VERSION 4
+@@ -455,6 +458,43 @@ static bool config_validate_serial(struct wlr_output_configuration_v1 *config) {
+ 	return true;
+ }
+ 
++/* LodOS (LODOS_WL_HOST_ROTATES=1): the host (Android) owns the orientation. A
++ * rotated transform is not applied; the host is asked to turn its window and the
++ * new size comes back as an xdg_toplevel configure. The output stays "normal",
++ * so touch, system bars and picture always agree. */
++static void config_forward_rotation(struct wlr_output_configuration_v1 *config) {
++	const char *env = getenv("LODOS_WL_HOST_ROTATES");
++	if (env == NULL || strcmp(env, "1") != 0) {
++		return;
++	}
++	struct wlr_output_configuration_head_v1 *config_head;
++	wl_list_for_each(config_head, &config->heads, link) {
++		struct wlr_output *output = config_head->state.output;
++		enum wl_output_transform t = config_head->state.transform;
++		if (!config_head->state.enabled || t == WL_OUTPUT_TRANSFORM_NORMAL ||
++				!wlr_output_is_wl(output)) {
++			continue;
++		}
++		config_head->state.transform = WL_OUTPUT_TRANSFORM_NORMAL;
++		if (t & WL_OUTPUT_TRANSFORM_90) {
++			lodos_wl_output_request_rotate(output);
++		}
++		// The client expects the transform it asked for; tell it the real one,
++		// otherwise its next unrelated change would ask for the rotation again.
++		struct wlr_output_head_v1 *head;
++		wl_list_for_each(head, &config->manager->heads, link) {
++			if (head->state.output != output) {
++				continue;
++			}
++			struct wl_resource *resource;
++			wl_resource_for_each(resource, &head->resources) {
++				zwlr_output_head_v1_send_transform(resource,
++					WL_OUTPUT_TRANSFORM_NORMAL);
++			}
++		}
++	}
++}
++
+ static void config_handle_apply(struct wl_client *client,
+ 		struct wl_resource *config_resource) {
+ 	struct wlr_output_configuration_v1 *config =
+@@ -471,6 +511,7 @@ static void config_handle_apply(struct wl_client *client,
+ 		return;
+ 	}
+ 
++	config_forward_rotation(config);
+ 	wl_signal_emit_mutable(&config->manager->events.apply, config);
+ }
+ 

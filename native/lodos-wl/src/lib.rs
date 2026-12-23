@@ -187,8 +187,8 @@ use smithay::{
         },
         shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState},
         shell::xdg::{
-            Configure, PopupSurface, PositionerState, ShellClient, ToplevelSurface,
-            XdgShellHandler, XdgShellState,
+            Configure, PopupSurface, PositionerState, ShellClient, SurfaceCachedState,
+            ToplevelSurface, XdgShellHandler, XdgShellState,
         },
         shm::{with_buffer_contents, BufferData, ShmHandler, ShmState},
         tablet_manager::{
@@ -1142,6 +1142,21 @@ impl App {
         })
     }
 
+    fn check_rotate_request(&self, surface: &WlSurface) {
+        if !self.layers.iter().any(|l| l.toplevel.wl_surface() == surface) {
+            return;
+        }
+        let (min, max) = compositor::with_states(surface, |states| {
+            let mut cached = states.cached_state.get::<SurfaceCachedState>();
+            let cur = cached.current();
+            (cur.min_size, cur.max_size)
+        });
+        if let Some(value) = rotate_request(self.output_size, (min.w, min.h), (max.w, max.h)) {
+            log_msg(&format!("lodos-wl: guest asks to rotate to {}x{}", min.w, min.h));
+            post_orientation_request(value);
+        }
+    }
+
     /// Toplevels that have committed a buffer (ctl `toplevels`, T050).
     #[cfg(feature = "headless")]
     pub(crate) fn mapped_toplevel_count(&self) -> usize {
@@ -1623,6 +1638,7 @@ impl CompositorHandler for App {
         &client.get_data::<ClientState>().unwrap().compositor_state
     }
     fn commit(&mut self, surface: &WlSurface) {
+        self.check_rotate_request(surface);
         #[cfg(target_os = "android")]
         let commit_at = Instant::now();
         let (buf_assign, damage_rows, partial_allowed, frame_cbs, pres_fbs) =
@@ -3129,6 +3145,49 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_start(
     }
 }
 
+/// Orientation the guest asked for, until Android takes it: 0 none, 1 portrait, 2 landscape.
+static ORIENTATION_REQUEST: Mutex<i32> = Mutex::new(0);
+static ORIENTATION_CHANGED: std::sync::Condvar = std::sync::Condvar::new();
+
+/// The nested compositor asks for a turned output by fixing its window size (min == max) to the
+/// swapped output size (patches/wlroots/0009). Anything else is an ordinary size hint.
+fn rotate_request(output: (i32, i32), min: (i32, i32), max: (i32, i32)) -> Option<i32> {
+    let swapped = (output.1, output.0);
+    (output.0 != output.1 && min == swapped && max == swapped)
+        .then_some(if swapped.0 > swapped.1 { 2 } else { 1 })
+}
+
+fn post_orientation_request(value: i32) {
+    if let Ok(mut pending) = ORIENTATION_REQUEST.lock() {
+        *pending = value;
+        ORIENTATION_CHANGED.notify_all();
+    }
+}
+
+/// Waits up to `timeout` for an orientation request and takes it (0 = none).
+fn wait_orientation_request(timeout: Duration) -> i32 {
+    let Ok(guard) = ORIENTATION_REQUEST.lock() else {
+        return 0;
+    };
+    match ORIENTATION_CHANGED.wait_timeout_while(guard, timeout, |v| *v == 0) {
+        Ok((mut pending, _)) => std::mem::take(&mut *pending),
+        Err(_) => 0,
+    }
+}
+
+/// JNI entry: blocks up to `timeout_ms`; returns 1 (portrait) or 2 (landscape) when the desktop's
+/// rotate button was pressed, else 0. Call from a worker thread.
+/// # Safety
+/// Called by the JVM with valid JNI arguments; no pointer arguments are dereferenced.
+#[no_mangle]
+pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_waitOrientationRequest(
+    _env: *mut JNIEnv,
+    _thiz: jobject,
+    timeout_ms: i32,
+) -> i32 {
+    wait_orientation_request(Duration::from_millis(timeout_ms.max(0) as u64))
+}
+
 /// JNI entry: number of frames successfully posted by the display host.
 /// # Safety
 /// Called by the JVM; arguments are unused and no pointers are dereferenced.
@@ -3344,6 +3403,29 @@ pub unsafe extern "system" fn Java_org_lodos_app_DisplayActivity_stop(
         if let Some(mut ctrl) = guard.take() {
             ctrl.shutdown();
         }
+    }
+}
+
+#[cfg(test)]
+mod rotate_request_tests {
+    use super::*;
+
+    #[test]
+    fn only_the_swapped_fixed_size_is_a_rotation() {
+        let portrait = (1220, 2712);
+        assert_eq!(rotate_request(portrait, (2712, 1220), (2712, 1220)), Some(2));
+        assert_eq!(rotate_request((2712, 1220), portrait, portrait), Some(1));
+        assert_eq!(rotate_request(portrait, (0, 0), (0, 0)), None);
+        assert_eq!(rotate_request(portrait, portrait, portrait), None);
+        assert_eq!(rotate_request(portrait, (2712, 1220), (0, 0)), None);
+        assert_eq!(rotate_request((800, 800), (800, 800), (800, 800)), None);
+    }
+
+    #[test]
+    fn a_request_is_taken_once() {
+        post_orientation_request(2);
+        assert_eq!(wait_orientation_request(Duration::ZERO), 2);
+        assert_eq!(wait_orientation_request(Duration::from_millis(5)), 0);
     }
 }
 

@@ -175,6 +175,8 @@ data class DesktopLaunchPlan(val steps: List<Step>) {
                     "WLR_NO_HARDWARE_CURSORS" to "1",
                     // phoc presents into host AHB slots (0003); it falls back to wl_shm by itself
                     "LODOS_WLR_AHB" to if (zeroCopy) "1" else "0",
+                    // the rotate button turns the Android window, not the picture inside it (wlroots patch 0009)
+                    "LODOS_WL_HOST_ROTATES" to "1",
                 ) + rendererEnv + extraEnvOverride,
                 waylandDisplay = GUEST_WAYLAND_DISPLAY,
                 lodosInit = true,
