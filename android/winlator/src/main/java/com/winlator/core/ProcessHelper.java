@@ -7,11 +7,12 @@ import com.winlator.core.envvars.EnvVarRedaction;
 
 import app.gamenative.BuildConfig;
 
+import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -611,33 +612,34 @@ public abstract class ProcessHelper {
         return server;
     }
 
-    public static ArrayList<String> listRunningWineProcesses(){
-        File proc = new File("/proc");
-        String[] filters = {"wine", "exe"};
-        String[] allPids;
-        ArrayList<String> filteredPids = new ArrayList<String>();
-        List<String> filterList = Arrays.asList(filters);
-        allPids = proc.list(new FilenameFilter(){
-            public boolean accept(File proc, String filename){
-                return new File(proc, filename).isDirectory() && filename.matches("[0-9]+");
-            }
-        });
+    /**
+     * A process of the game: started with our Wine prefix, which children inherit. Its name says nothing:
+     * "/usr/libexec/phosh" (the desktop) also holds "exe". Both arguments are NUL separated, as in /proc.
+     */
+    static boolean isWineProcess(String cmdline, String environ) {
+        if (cmdline.isEmpty() || cmdline.startsWith("/usr/libexec/")) return false;
+        // A Wine inside the Linux desktop has its prefix under /home there, not under Android's /data
+        return ("\0" + environ).contains("\0WINEPREFIX=/data/");
+    }
 
-        String procFile = "/cmdline";
-        for (int index = 0; index < allPids.length; index++){
-            String data = "";
-            try (
-                FileInputStream fr = new FileInputStream(proc + "/" + allPids[index] + procFile);
-                BufferedReader br = new BufferedReader(new InputStreamReader(fr));
-            ) {
-                String line = br.readLine();
-                if (line != null) data = line;
-            }
-            catch (IOException e) {}
-            for (String filter : filterList) {
-                if (data.contains(filter))
-                    filteredPids.add(allPids[index]);
-            }
+    private static String readProcFile(String pid, String name) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (FileInputStream in = new FileInputStream("/proc/" + pid + "/" + name)) {
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = in.read(buffer)) > 0) out.write(buffer, 0, count);
+        } catch (IOException e) {
+            return ""; // gone, or not ours
+        }
+        return new String(out.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    public static ArrayList<String> listRunningWineProcesses(){
+        ArrayList<String> filteredPids = new ArrayList<String>();
+        String[] allPids = new File("/proc").list((dir, name) -> name.matches("[0-9]+"));
+        if (allPids == null) return filteredPids;
+        for (String pid : allPids) {
+            if (isWineProcess(readProcFile(pid, "cmdline"), readProcFile(pid, "environ"))) filteredPids.add(pid);
         }
         return filteredPids;
     }
