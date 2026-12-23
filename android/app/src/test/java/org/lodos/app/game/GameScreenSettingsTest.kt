@@ -50,6 +50,19 @@ class GameScreenSettingsTest {
         assertEquals("async-1.10.3", dxvk("""{"vkd3dVersion":"2.14.1"}""", GameProfile("g.exe", dxvkVersion = "async-1.10.3")))
     }
 
+    @Test fun directX12GetsTurnipUnlessChosen() {
+        fun driver(sent: String, saved: GameProfile, turnip: Boolean) = GameLaunchConfig.parse(GameScreenSettings.merge(sent, saved, null, turnip).toString()).vulkanDriver
+        val dx12 = """{"vulkanDriver":"auto","vkd3dVersion":"2.14.1"}"""
+        assertEquals("turnip", driver(dx12, GameProfile.DEFAULT, true))
+        assertEquals("", driver(dx12, GameProfile.DEFAULT, false))
+        assertEquals("qualcomm", driver(dx12, GameProfile("g.exe", vulkanDriver = "qualcomm"), true))
+        assertEquals("qualcomm", driver("""{"vulkanDriver":"qualcomm","vkd3dVersion":"2.14.1"}""", GameProfile.DEFAULT, true))
+        assertEquals("", driver("""{"vulkanDriver":"auto","vkd3dVersion":"none"}""", GameProfile.DEFAULT, true))
+        for ((gpu, fits) in listOf("Adreno (TM) 740" to true, "Adreno (TM) 660" to true, "Adreno (TM) 830" to false, "Adreno (TM) 540" to false))
+            assertEquals(gpu, fits, GameScreenSettings.turnipFits(true, gpu))
+        assertEquals(false, GameScreenSettings.turnipFits(false, "Mali-G720"))
+    }
+
     @Test fun aLaterSavedChoiceReplacesTheEarlierOne() {
         val first = GameScreenSettings.merge("""{"mangohud":false}""", GameProfile.DEFAULT).toString()
         val c = cfg(first, GameProfile("g.exe", fpsCap = 120))

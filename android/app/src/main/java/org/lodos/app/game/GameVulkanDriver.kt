@@ -8,7 +8,7 @@ import java.io.File
 object GameVulkanDriver {
     const val TURNIP = "turnip"
     const val QUALCOMM = "qualcomm"
-    /** Choices of the game settings screen; "" = automatic, today the phone's own driver. */
+    /** Choices of the game settings screen; "" = automatic ([GameScreenSettings.merge]). */
     val CHOICES = listOf("", TURNIP, QUALCOMM)
     const val LIB = "libvulkan_freedreno.so"
 

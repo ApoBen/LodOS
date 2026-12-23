@@ -241,7 +241,7 @@ class GameSettingsActivity : Activity() {
         driverSpinner = if (!GameScreenSettings.isAdreno()) null else addSpinnerField(
             parent = formContainer,
             label = getString(R.string.game_settings_driver),
-            labels = listOf(getString(R.string.game_settings_dxvk_auto, "Qualcomm"), "Turnip", "Qualcomm"),
+            labels = listOf(getString(R.string.game_settings_dxvk_auto, "Qualcomm; DX12: Turnip"), "Turnip", "Qualcomm"),
             selectedIndex = GameVulkanDriver.CHOICES.indexOf(form.vulkanDriver).coerceAtLeast(0),
         )
 

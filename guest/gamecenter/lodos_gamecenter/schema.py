@@ -34,7 +34,7 @@ UPSCALE_MODES: list[str] = ["blit", "fsr"]
 GRAPHICS_DRIVERS: list[str] = ["Wrapper-gamenative"]
 
 VULKAN_DRIVERS: list[tuple[str, str]] = [  # Adreno only; GameVulkanDriver.kt
-    ("auto", "Otomatik (Qualcomm)"),
+    ("auto", "Otomatik (Qualcomm, DX12: Turnip)"),
     ("turnip", "Turnip"),
     ("qualcomm", "Qualcomm"),
 ]

@@ -34,7 +34,7 @@ object GameScreenSettings {
      * What the launcher sent wins; the saved profile fills the rest. Filled keys are remembered, so a second call
      * (screen recreated, settings changed during the game) takes the newer saved value.
      */
-    fun merge(sent: String?, saved: GameProfile, deviceDxvk: String? = null): JSONObject {
+    fun merge(sent: String?, saved: GameProfile, deviceDxvk: String? = null, turnip: Boolean = false): JSONObject {
         val out = sent?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
         out.optJSONArray(KEY_FROM_STORE)?.let { old -> for (i in 0 until old.length()) out.remove(old.getString(i)) }
         val filled = JSONArray()
@@ -43,11 +43,13 @@ object GameScreenSettings {
         // vkd3d-proton needs the dxgi of DXVK 2: with 1.10.3 a DirectX 12 program gets no swapchain
         val dx12 = !out.isNull("vkd3dVersion") && out.optString("vkd3dVersion").let { it.isNotBlank() && it != "none" }
         val dxvk = saved.dxvkVersion ?: deviceDxvk.takeUnless { dx12 }
+        // Qualcomm's driver has no VK_EXT_mutable_descriptor_type: all three DirectX 12 samples we tried stopped on it
+        val driver = saved.vulkanDriver ?: GameVulkanDriver.TURNIP.takeIf { turnip && dx12 }
         if (out.optString("dxvkVersion").let { it.isBlank() || it == AUTO || out.isNull("dxvkVersion") } && dxvk != null) {
             out.put("dxvkVersion", dxvk); filled.put("dxvkVersion")
         }
-        if (out.optString("vulkanDriver").let { it.isBlank() || it == AUTO || out.isNull("vulkanDriver") } && saved.vulkanDriver != null) {
-            out.put("vulkanDriver", saved.vulkanDriver); filled.put("vulkanDriver")
+        if (out.optString("vulkanDriver").let { it.isBlank() || it == AUTO || out.isNull("vulkanDriver") } && driver != null) {
+            out.put("vulkanDriver", driver); filled.put("vulkanDriver")
         }
         return out.put(KEY_FROM_STORE, filled)
     }
@@ -62,6 +64,11 @@ object GameScreenSettings {
     fun deviceDxvk(context: Context): String? =
         deviceDxvk(context.resources.configuration.smallestScreenWidthDp, isAdreno())
 
+    /** Turnip as an automatic choice, only on the GPU families it is made for. */
+    fun turnipFits(adreno: Boolean, gpuName: String): Boolean = adreno && Regex("\\b[67]\\d\\d\\b").containsMatchIn(gpuName)
+
+    fun turnipFits(context: Context): Boolean = isAdreno() && turnipFits(true, com.winlator.core.GPUInformation.getRenderer(context))
+
     fun isAdreno(): Boolean = File(GuestGpuEnv.KGSL_DEVICE).exists()
 
     /** Before the game screen reads its intent. */
@@ -71,7 +78,7 @@ object GameScreenSettings {
         val saved = exe?.let {
             runCatching { LauncherProfileHelper.resolveForExe(GameProfileStore(filesDir), it).effective }.getOrNull()
         } ?: GameProfile.DEFAULT
-        intent.putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, merge(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE), saved, deviceDxvk(context)).toString())
+        intent.putExtra(GameLaunchContract.EXTRA_GAME_PROFILE, merge(intent.getStringExtra(GameLaunchContract.EXTRA_GAME_PROFILE), saved, deviceDxvk(context), turnipFits(context)).toString())
     }
 
     /** DXVK_FRAME_RATE only reaches DirectX games; the display server holds back every kind. */
