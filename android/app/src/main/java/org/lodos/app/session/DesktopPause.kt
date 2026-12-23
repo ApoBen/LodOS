@@ -20,8 +20,8 @@ object DesktopPause {
         "xdg-desktop-portal", "xdg-desktop-portal-gtk", "xdg-document-portal", "xdg-permission-store",
     )
     private val INTERPRETERS = setOf("sh", "bash", "dash", "python3", "env")
-    /** LodOS's own scripts: Game Center, its launcher, the session services. */
-    private val SCRIPTS = setOf("lodos-gamecenter", "lodos-launch-game", "lodos-session-services")
+    /** LodOS's own scripts: Game Center, its launcher, the session services, the device facts for Settings. */
+    private val SCRIPTS = setOf("lodos-gamecenter", "lodos-launch-game", "lodos-session-services", "lodos-system-info")
     /** The session's helper is an inline bash script; it reads this pipe. */
     private const val HELPER = "exec 3<>/run/lodos/cmd;"
 

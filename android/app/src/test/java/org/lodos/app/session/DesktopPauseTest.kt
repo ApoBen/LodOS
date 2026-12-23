@@ -42,6 +42,7 @@ class DesktopPauseTest {
     @Test fun bareDesktopWithGameCenterMayClose() {
         bareDesktop()
         proc("python3", "/usr/local/bin/lodos-launch-game", "x")
+        proc("/usr/bin/python3", "/usr/local/bin/lodos-system-info")
         proc("gnome-text-editor", state = 'Z') // already ended
         assertEquals(emptyList<String>(), others())
     }
