@@ -24,6 +24,7 @@ h1,h2,h3{font-weight:800;line-height:1.05;margin:0;letter-spacing:-.01em}
 a{color:inherit}img{max-width:100%;height:auto;display:block}
 code{font-family:ui-monospace,monospace;font-size:.85em;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:6px}
 .wrap{max-width:1180px;margin:0 auto;padding:0 max(5vw,20px)}
+[tabindex="-1"]:focus{outline:none}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
 
@@ -202,7 +203,7 @@ details p{margin:0 0 22px;color:var(--mute)}
     <div class="road">
       <div class="st"><b data-i="w1">QR kodu okut</b><em class="n">1</em><span data-i="w2">Steam uygulamasında onayla; şifre yazmak yok.</span></div>
       <div class="st"><b data-i="w3">Kütüphanen dolsun</b><em class="n">2</em><span data-i="w4">Sahip olduğun her oyun, arama ve filtreyle.</span></div>
-      <div class="st"><b data-i="w5">LodOS içinde indir</b><em class="n">3</em><span data-i="w6">Windows sürümü doğrudan Steam'den gelir.</span></div>
+      <div class="st"><b data-i="w5">Oyunu indir</b><em class="n">3</em><span data-i="w6">Bilgisayardaki gibi, Steam'den iner.</span></div>
       <div class="st"><b data-i="w7">Oyna</b><em class="n">4</em><span data-i="w8">Kolla ya da ekran üstü gamepad ile.</span></div>
     </div>
   </div>
@@ -314,7 +315,7 @@ s1:"Games",s2:"Desktop",s4:"Setup",s5:"Source code",
 o1:"Your Windows games, on your phone",o3:"The Windows games from your computer run on your phone and tablet. The LodOS Game Center keeps them in one place; play with touch controls or a gamepad.",
 o4:"On-screen gamepad and Bluetooth controllers",o5:"FPS and performance overlay",o6:"Per-game resolution, scaling and graphics driver",o7:"Alien: Isolation on a Galaxy Tab S9 Ultra: 1280×720, low settings, 60 fps limit. Downloaded from Steam inside LodOS.",
 v1:"system",v2:"LodOS (based on Debian 13)",v3:"device",v4:"desktop",v5:"processor",v6:"graphics",v7:"memory",v9:"10.9 GiB",
-w1:"Scan the QR code",w2:"Approve it in the Steam app; no password to type.",w3:"Your library fills in",w4:"Every game you own, with search and filters.",w5:"Download inside LodOS",w6:"The Windows version comes straight from Steam.",w7:"Play",w8:"With a controller or the on-screen gamepad.",
+w1:"Scan the QR code",w2:"Approve it in the Steam app; no password to type.",w3:"Your library fills in",w4:"Every game you own, with search and filters.",w5:"Download the game",w6:"From Steam, just like on a computer.",w7:"Play",w8:"With a controller or the on-screen gamepad.",
 t1:"Your library, with you",t3:"Sign in with your Steam account and the games you own show up with their covers. Download what you want, and see and invite friends from inside the game.",
 t4:"Sign in with QR code or username, Steam Guard",t5:"Your whole library, with search and filters",t6:"In-game overlay: friends, invites, achievements",t7:"Game compatibility is expanding",
 c1:"Real desktop programs",c3:"The programs you use on a computer are the same on your phone: not a mobile version, the real thing. Thousands of apps install with one command.",
@@ -350,6 +351,28 @@ try{start=localStorage.getItem('lodos-lang')||((navigator.language||'tr').toLowe
 document.getElementById('l-tr').onclick=()=>setL('tr');
 document.getElementById('l-en').onclick=()=>setL('en');
 setL(start==='en'?'en':'tr');
+// Section links scroll without touching the address or the history, so one "back" leaves the site.
+const OLD={rootsuz:'kurulum'}; // section names used before
+const goTo=(id,smooth)=>{
+  const t=document.getElementById(OLD[id]||id);
+  if(!t)return false;
+  t.scrollIntoView({behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'});
+  t.setAttribute('tabindex','-1');t.focus({preventScroll:true});
+  return true;
+};
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a[href^="#"]');
+  if(a&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&goTo(a.getAttribute('href').slice(1),true))e.preventDefault();
+});
+// An address with #section still lands there; the ending is then removed.
+const fromHash=()=>{
+  const id=location.hash.slice(1);
+  if(!id)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  if(goTo(id))document.fonts?.ready.then(()=>{if(document.activeElement?.id===(OLD[id]||id))goTo(id)});
+};
+addEventListener('hashchange',fromHash);
+if(document.readyState==='complete')fromHash();else addEventListener('load',fromHash);
 // highlight current section in the sticky nav
 const links=[...document.querySelectorAll('.snav a')];
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});
