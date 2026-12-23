@@ -22,6 +22,8 @@ data class LodosSettings(
     val mangohud: Boolean = false,
     val fpsCap: String = FPS_OFF,
     val microphoneEnabled: Boolean = true,
+    /** See [org.lodos.app.session.DesktopPause]. */
+    val closeDesktopInGame: Boolean = false,
 ) {
     companion object {
         const val LITE_AUTO = "auto"
@@ -71,6 +73,7 @@ class LodosSettingsStore(context: Context) {
         mangohud = prefs.getBoolean(KEY_MANGOHUD, false),
         fpsCap = prefs.getString(KEY_FPS_CAP, LodosSettings.FPS_OFF) ?: LodosSettings.FPS_OFF,
         microphoneEnabled = prefs.getBoolean(KEY_MICROPHONE, true),
+        closeDesktopInGame = prefs.getBoolean(KEY_CLOSE_DESKTOP, false),
     )
 
     fun write(settings: LodosSettings) {
@@ -92,6 +95,7 @@ class LodosSettingsStore(context: Context) {
             .putBoolean(KEY_MANGOHUD, settings.mangohud)
             .putString(KEY_FPS_CAP, settings.fpsCap)
             .putBoolean(KEY_MICROPHONE, settings.microphoneEnabled)
+            .putBoolean(KEY_CLOSE_DESKTOP, settings.closeDesktopInGame)
             .apply()
     }
 
@@ -113,6 +117,7 @@ class LodosSettingsStore(context: Context) {
         const val KEY_MANGOHUD = "mangohud"
         const val KEY_FPS_CAP = "fps_cap"
         const val KEY_MICROPHONE = "microphone_on_request"
+        const val KEY_CLOSE_DESKTOP = "close_desktop_in_game"
     }
 }
 

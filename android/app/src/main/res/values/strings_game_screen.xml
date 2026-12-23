@@ -8,4 +8,8 @@
     <string name="game_settings_dxvk">DirectX version (DXVK)</string>
     <string name="game_settings_driver">Graphics driver (from the next start; try Turnip if the picture is broken)</string>
     <string name="game_settings_dxvk_auto">Automatic (%1$s)</string>
+    <string name="settings_close_desktop">Close the desktop while a game runs</string>
+    <string name="settings_close_desktop_desc">Frees memory and processes for the game. Only when no Linux app is open: with an open app the desktop stays. It comes back after the game.</string>
+    <string name="desktop_closes_for_game">Closing the desktop for the game…</string>
+    <string name="desktop_stays_open">The desktop stays open: another program is running</string>
 </resources>

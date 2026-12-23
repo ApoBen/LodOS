@@ -327,7 +327,10 @@ open class DisplayActivity : Activity(), SurfaceHolder.Callback {
             // Disabled (user 12-08): PixelCopy cannot see zero-copy ASurfaceTransaction frames, so the probe read a
             // working desktop as black and restarted the session in a loop. Re-enable only with a probe that sees real frames.
             if (STALL_WATCHDOG_ENABLED) uiHandler.postDelayed(stallProbe, STALL_PROBE_MS)
-            if (sessionStartRequested) GuestSessionService.ensureCompositor(this)
+            if (sessionStartRequested) {
+                if (GuestSessionService.takeClosedForGame()) GuestSessionService.startForDisplay(this)
+                else GuestSessionService.ensureCompositor(this)
+            }
         }
     }
 

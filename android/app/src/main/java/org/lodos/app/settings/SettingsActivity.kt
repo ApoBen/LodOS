@@ -154,8 +154,14 @@ class SettingsActivity : Activity() {
             setSelection(fps.indexOf(cur.fpsCap).coerceAtLeast(0))
         }
         fpsSpin.onItemSelected = { store.write(store.read().copy(fpsCap = fps[fpsSpin.selectedItemPosition])) }
+        val closeDesktop = Switch(this).apply {
+            text = getString(R.string.settings_close_desktop)
+            isChecked = cur.closeDesktopInGame
+            setOnCheckedChangeListener { _, on -> store.write(store.read().copy(closeDesktopInGame = on)) }
+        }
+        val closeDesktopNote = TextView(this).apply { setText(R.string.settings_close_desktop_desc) }
         parent.addView(SettingsCards.card(this, android.R.drawable.ic_media_play, getString(R.string.settings_games_title), getString(R.string.settings_games_desc),
-            LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(mango); addView(fpsSpin) }))
+            LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(mango); addView(fpsSpin); addView(closeDesktop); addView(closeDesktopNote) }))
 
         val micSwitch = Switch(this).apply { text = getString(R.string.settings_microphone_switch); isChecked = cur.microphoneEnabled }
         parent.addView(SettingsCards.card(this, android.R.drawable.ic_lock_idle_lock, getString(R.string.settings_microphone_title), getString(R.string.settings_microphone_desc), micSwitch))

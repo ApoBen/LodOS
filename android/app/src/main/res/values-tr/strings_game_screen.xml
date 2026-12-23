@@ -8,4 +8,8 @@
     <string name="game_settings_dxvk">DirectX sürümü (DXVK)</string>
     <string name="game_settings_driver">Grafik sürücüsü (sonraki açılıştan itibaren; görüntü bozuksa Turnip’i dene)</string>
     <string name="game_settings_dxvk_auto">Otomatik (%1$s)</string>
+    <string name="settings_close_desktop">Oyunda masaüstünü kapat</string>
+    <string name="settings_close_desktop_desc">Oyuna bellek ve işlem yeri açar. Yalnızca açık Linux uygulaması yokken kapatır; açık uygulama varsa masaüstü açık kalır. Oyundan çıkınca geri gelir.</string>
+    <string name="desktop_closes_for_game">Masaüstü oyun için kapatılıyor…</string>
+    <string name="desktop_stays_open">Masaüstü açık kaldı: çalışan başka bir program var</string>
 </resources>

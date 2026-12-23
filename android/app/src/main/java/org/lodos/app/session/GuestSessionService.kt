@@ -76,6 +76,11 @@ class GuestSessionService : Service() {
         /** The display server went away with its activity: a session that still runs has lost its screen for good. */
         @Volatile var displayServerStopped = false
 
+        /** The desktop was closed for a game ([DesktopPause]); the display screen starts it again when it is back in front. */
+        @Volatile private var closedForGame = false
+
+        fun takeClosedForGame(): Boolean = closedForGame.also { closedForGame = false }
+
         /** Removing LodOS from the recents screen ends the session, but not a first install that is still running. */
         internal fun removalEndsSession(rootActivity: String?, provisioning: Boolean): Boolean =
             !provisioning && rootActivity in setOf(
@@ -459,7 +464,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                         req.env.forEach { (k, v) -> putString(k, v) }
                     })
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                startActivity(launchIntent)
+                startGame(launchIntent)
             },
             steam = org.lodos.app.launcher.SteamBridge(
                 org.lodos.app.launcher.SteamBackendImpl(loginLauncher = ::openSteamLoginToFront),
@@ -538,6 +543,30 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
         controller.addListener(listener)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.session_channel), NotificationManager.IMPORTANCE_LOW))
+    }
+
+    /** With the setting on, the desktop closes BEFORE the game starts: both together would pass Android's limit. */
+    private fun startGame(launch: Intent) {
+        if (!org.lodos.app.settings.LodosSettingsStore(this).read().closeDesktopInGame) return startActivity(launch)
+        worker.execute {
+            if (controller.state is SessionState.Running) {
+                val others = DesktopPause.others(packageName) { d ->
+                    runCatching { android.system.Os.stat(d.path).st_uid == Process.myUid() }.getOrDefault(true)
+                }
+                Log.i(TAG, "GAME_CLOSES_DESKTOP=${others?.isEmpty() == true} others=${others ?: "unknown"}")
+                if (others?.isEmpty() == true) {
+                    toast(R.string.desktop_closes_for_game)
+                    controller.stop()
+                    killLeftovers("start of a game")
+                    closedForGame = true
+                } else toast(R.string.desktop_stays_open)
+            }
+            startActivity(launch)
+        }
+    }
+
+    private fun toast(text: Int) {
+        android.os.Handler(mainLooper).post { android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() }
     }
 
     private fun killLeftovers(why: String) {
@@ -635,6 +664,7 @@ exec env -u WAYLAND_DISPLAY DISPLAY=:7 MUTTER_DEBUG_NESTED_OUTPUT_SCALE=3 gnome-
                     intent?.getBooleanExtra(EXTRA_DEBUG_EXTERNAL_DISPLAY, false) == true
                 goForeground(controller.state)
                 stoppedByUser = false
+                closedForGame = false
                 provisionStopped = false
                 worker.execute {
                     if (debugAudioTest) runAudioTest() else runDesktop(
