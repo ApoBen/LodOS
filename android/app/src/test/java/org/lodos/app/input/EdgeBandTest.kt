@@ -20,6 +20,19 @@ class EdgeBandTest {
         assertEquals(listOf(s(D, 50f, 999f), s(M, 50f, 949f)), e.process(listOf(s(M, 50f, 900f))))
         assertEquals(listOf(s(U, 50f, 849f)), e.process(listOf(s(U, 50f, 800f))))
     }
+    @Test fun cancelledTouchEndsAsALift() {
+        val e = EdgeBand(1000f, 100f, 20f); val c = TouchMapper.CANCEL
+        e.process(listOf(s(D, 50f, 500f)))
+        assertEquals(listOf(s(U, 50f, 400f)), e.process(listOf(s(c, 50f, 400f))))
+        e.process(listOf(s(D, 50f, 950f))); e.process(listOf(s(M, 50f, 900f)))
+        assertEquals(listOf(s(U, 50f, 849f)), e.process(listOf(s(c, 50f, 800f))))
+    }
+    @Test fun cancelBeforeTheSwipeStartsSendsNothing() {
+        val e = EdgeBand(1000f, 100f, 20f)
+        e.process(listOf(s(D, 50f, 950f)))
+        assertEquals(emptyList<TouchSample>(), e.process(listOf(s(TouchMapper.CANCEL, 50f, 945f))))
+        assertEquals(listOf(s(D, 5f, 500f)), e.process(listOf(s(D, 5f, 500f))))
+    }
     @Test fun topSwipeIsRebasedToZero() {
         val e = EdgeBand(1000f, 100f, 20f)
         e.process(listOf(s(D, 50f, 60f)))

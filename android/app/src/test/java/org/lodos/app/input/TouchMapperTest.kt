@@ -21,7 +21,7 @@ class TouchMapperTest {
         assertEquals(listOf(TouchSample(13, TouchMapper.UP, 30f, 40f)), TouchMapper.map(TouchMapper.POINTER_UP, 1, two, 1080, 2400))
     }
     @Test fun cancelIsExplicit() {
-        assertEquals(listOf(TouchSample(-1, TouchMapper.CANCEL, 0f, 0f)), TouchMapper.map(TouchMapper.CANCEL, 0, two, 1080, 2400))
+        assertEquals(two.map { TouchSample(it.id, TouchMapper.CANCEL, it.x, it.y) }, TouchMapper.map(TouchMapper.CANCEL, 0, two, 1080, 2400))
     }
     @Test fun scalesSurfaceCoordinates() {
         assertEquals(TouchSample(7, TouchMapper.DOWN, 540f, 1200f), TouchMapper.map(TouchMapper.DOWN, 0, listOf(TouchPointer(7, 50f, 25f)), 100, 50).single())

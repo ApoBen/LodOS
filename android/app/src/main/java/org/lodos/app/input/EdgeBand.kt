@@ -8,6 +8,10 @@ package org.lodos.app.input
  * a band near the top/bottom edge is held back; if it then moves inward past [slop] it is
  * re-based so the guest sees it starting at the edge. A touch that lifts without moving is
  * replayed as a normal tap at its real position.
+ *
+ * Android cancels a touch when it takes a gesture over (home, transient bars). phoc 0.46 ignores
+ * wl_touch.cancel: the finger stayed down for it and the overview froze half open (Game Center,
+ * 2026-12-23). A cancelled touch the guest knows therefore ends as a lift where it was.
  */
 class EdgeBand(private val height: Float, private val band: Float, private val slop: Float) {
     private enum class Edge { TOP, BOTTOM }
@@ -19,7 +23,10 @@ class EdgeBand(private val height: Float, private val band: Float, private val s
 
     private fun one(s: TouchSample): List<TouchSample> {
         when (s.action) {
-            TouchMapper.CANCEL -> { pending.clear(); offset.clear(); return listOf(s) }
+            TouchMapper.CANCEL -> {
+                if (pending.remove(s.id) != null) return emptyList() // the guest never saw it
+                return listOf(s.copy(action = TouchMapper.UP, y = s.y + (offset.remove(s.id) ?: 0f)))
+            }
             TouchMapper.DOWN -> {
                 val edge = when { s.y < band -> Edge.TOP; s.y > height - band -> Edge.BOTTOM; else -> null }
                     ?: return listOf(s)

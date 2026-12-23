@@ -16,14 +16,13 @@ object TouchMapper {
 
     fun map(action: Int, actionIndex: Int, pointers: List<TouchPointer>, width: Int, height: Int,
             outputWidth: Int = 1080, outputHeight: Int = 2400): List<TouchSample> {
-        if (action == CANCEL) return listOf(TouchSample(-1, CANCEL, 0f, 0f))
         if (pointers.isEmpty() || width <= 0 || height <= 0) return emptyList()
         val selected = when (action) {
             DOWN, POINTER_DOWN, UP, POINTER_UP -> pointers.getOrNull(actionIndex)?.let(::listOf) ?: return emptyList()
-            MOVE -> pointers
+            MOVE, CANCEL -> pointers
             else -> return emptyList()
         }
-        val mappedAction = when (action) { DOWN, POINTER_DOWN -> DOWN; UP, POINTER_UP -> UP; else -> MOVE }
+        val mappedAction = when (action) { DOWN, POINTER_DOWN -> DOWN; UP, POINTER_UP -> UP; CANCEL -> CANCEL; else -> MOVE }
         return selected.map { p ->
             TouchSample(p.id, mappedAction, p.x * outputWidth / width, p.y * outputHeight / height)
         }
