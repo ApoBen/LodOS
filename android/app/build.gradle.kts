@@ -373,6 +373,12 @@ val wlrLib: File = rootProject.projectDir.parentFile.resolve("build/wlr-lodos/aa
 val wlrAssetsOut = layout.buildDirectory.dir("generated/lodosWlr")
 val stageWlrAssets by tasks.registering(Sync::class) {
     into(wlrAssetsOut)
+    // An old build of it packs without a word, and the rotate button then turns only the picture (patch 0009).
+    doFirst {
+        check(!wlrLib.isFile || wlrLib.readBytes().toString(Charsets.ISO_8859_1).contains("LODOS_WL_HOST_ROTATES")) {
+            "$wlrLib is older than patches/wlroots: run scripts/build-wlroots-glibc.sh"
+        }
+    }
     if (wlrLib.isFile) from(wlrLib) { into("wlr-lodos") }
     // Patched Mesa EGL/Zink (scripts/build-mesa-lodos-glibc.sh), installed to the guest's /opt/mesa-lodos/lib.
     from(rootProject.projectDir.parentFile.resolve("build/mesa-lodos/aarch64")) { into("mesa-lodos") }

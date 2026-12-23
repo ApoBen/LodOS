@@ -19,6 +19,11 @@ need assets/turnip-lodos/libvulkan_freedreno.so "Turnip for the desktop: scripts
 need assets/panvk/libvulkan_panfrost.so "PanVK: scripts/build-panvk-kbase-glibc.sh"
 need assets/panvk/manifest.txt "PanVK: scripts/build-panvk-kbase-glibc.sh"
 need assets/wlr-lodos/libwlroots-0.18.so "scripts/build-wlroots-glibc.sh"
+python3 - "$apk" <<'PY' || missing=1
+import sys, zipfile
+z, n = zipfile.ZipFile(sys.argv[1]), "assets/wlr-lodos/libwlroots-0.18.so"
+if n in z.namelist() and b"LODOS_WL_HOST_ROTATES" not in z.read(n): sys.exit("OLD " + n + "  (without patch 0009: scripts/build-wlroots-glibc.sh)")
+PY
 need assets/mesa-lodos/libEGL.so.1 "scripts/build-mesa-lodos-glibc.sh"
 need assets/mesa-lodos/libGLESv2.so.2 "scripts/build-mesa-lodos-glibc.sh"
 need assets/mesa-lodos/libgallium-26.2.5.so "scripts/build-mesa-lodos-glibc.sh"
