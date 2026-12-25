@@ -143,10 +143,19 @@ details p{margin:0 0 22px;color:var(--mute)}
 .road.dort{grid-column:1/-1;grid-template-columns:repeat(4,1fr);margin-top:10px}
 @media(max-width:900px){.sec.film .wrap{grid-template-columns:1fr}.sec.film .txt{order:1}.sec.film .fl{order:2}.sec.film .ek{order:3}.sec.film .dort{order:4}.road.dort{grid-template-columns:1fr 1fr}.fl{margin-inline:calc(max(5vw,20px)*-.6)}.fl figcaption{margin-inline:12px}}
 @media(max-width:560px){.road.dort{grid-template-columns:1fr}.fl .sesb{right:10px;bottom:10px;font-size:14px;padding:0 14px}}
-.oyt{grid-column:1/-1;order:4;margin-top:28px}.oyt h3{margin:0 0 6px;font-size:24px}.oyt p{margin:0 0 14px}.oyt table{width:100%;border-collapse:collapse;font-size:16px}
-.oyt th,.oyt td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid rgba(128,140,155,.28);vertical-align:top;font-weight:500}.oyt small{display:block;font-weight:400;font-size:13px;opacity:.75}
-.oyt td b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:#8a95a3}.oyt .b4 b::before,.oyt .b3 b::before{background:#3fce7f}.oyt .b2 b::before,.oyt .b1 b::before{background:#f0b13c}.oyt .b0 b::before{background:#ef6461}.oyt .yok{opacity:.65}
-.oyt .acik{font-size:14px;margin:12px 0 0;opacity:.85}
+/* tried games, inside the device question */
+.raf{padding-bottom:24px}
+.sec2{display:inline-flex;padding:4px;border-radius:999px;background:var(--card)}
+.sec2 button{all:unset;box-sizing:border-box;min-height:44px;padding:8px 20px;border-radius:999px;font-size:16px;font-weight:500;color:var(--mute);cursor:pointer}
+.sec2 button[aria-pressed=true]{background:var(--ink);color:#0a1015}.sec2 button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.raf p{margin:10px 0;font-size:15px;line-height:1.5}.raf p b{color:var(--ink);font-weight:500}
+.raf ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:5px 12px}
+.raf li{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 14px 4px 10px;border-radius:6px;background:linear-gradient(#1d2833,#141d26 45%,#0f171f);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -2px 0 rgba(0,0,0,.45);--d:#4be38a}
+.raf .d3{--d:#25d0d6}.raf .d2{--d:#ffc95c}.raf .d1{--d:#93a4b0}
+.mk{flex:none;width:42px;fill:none;stroke:#6d7f8c;stroke-width:1.6;stroke-linecap:round}.mk rect{fill:#070b10;stroke:#2b3a47}.mk circle{stroke:var(--d)}
+.raf .ad{flex:1;font-size:16px;font-weight:700;line-height:1.2}.raf small{display:block;font-size:14px;font-weight:400;color:var(--mute)}
+.raf li b{flex:none;font-size:15px;font-weight:500;color:var(--d)}
+@media(max-width:760px){.raf ul{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -209,28 +218,6 @@ details p{margin:0 0 22px;color:var(--mute)}
       </ul>
     </div>
     <figure class="fl"><div class="kap"><video poster="film/oyunlar.webp" data-src="film/oyunlar.mp4" width="1280" height="720" preload="none" muted loop playsinline aria-label="Kısa film: Assetto Corsa, Alien: Isolation, Portal 2 ve Blasphemous, LodOS içinde oynanıyor" data-iv="v1"></video><button type="button" class="sesb" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="c"><path d="M17 9l5 6M22 9l-5 6"/></g><g class="x"><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></g></svg><span class="c" data-i="ses1">Sesi aç</span><span class="x" data-i="ses0">Sesi kapat</span></button></div><figcaption data-i="o7">Filmler Galaxy Tab S9 Ultra'da, LodOS içinde kaydedildi.</figcaption></figure>
-    <div class="oyt">
-      <h3 data-i="g0">Hangi cihazda ne çalışıyor</h3>
-      <p data-i="g1">Kendi deneme sonuçlarımız. Denemediğimiz oyunu yazmadık; senin cihazında sonuç farklı olabilir.</p>
-      <table>
-        <thead><tr><th scope="col" data-i="gt">Oyun</th><th scope="col" data-i="gd1">Tablet<small>Galaxy Tab S9 Ultra · Adreno 740</small></th><th scope="col" data-i="gd2">Telefon<small>POCO X7 Pro · Mali-G720</small></th></tr></thead>
-        <tbody>
-        <tr><th scope="row">Oxygen Not Included</th><td class="b4"><b data-i="gb4">Tamam</b></td><td class="b2"><b data-i="gb2">Giriliyor</b><small data-i="gp0">yaklaşık 13 kare, akıcı değil</small></td></tr>
-        <tr><th scope="row">Stardew Valley</th><td class="b4"><b data-i="gb4">Tamam</b></td><td class="b4"><b data-i="gb4">Tamam</b><small data-i="gp1">kırmızı ile mavi yer değiştiriyor</small></td></tr>
-        <tr><th scope="row">Portal 2</th><td class="b3"><b data-i="gb3">Oynanıyor</b></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
-        <tr><th scope="row">Alien: Isolation</th><td class="b3"><b data-i="gb3">Oynanıyor</b></td><td class="b1"><b data-i="gb1">Başlıyor</b></td></tr>
-        <tr><th scope="row">Blasphemous</th><td class="b3"><b data-i="gb3">Oynanıyor</b></td><td class="b2"><b data-i="gb2">Giriliyor</b></td></tr>
-        <tr><th scope="row">Portal</th><td class="b3"><b data-i="gb3">Oynanıyor</b><small data-i="ga5">başlatma ayarı elle yazıldı</small></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
-        <tr><th scope="row">60 Seconds! Reatomized</th><td class="b3"><b data-i="gb3">Oynanıyor</b></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
-        <tr><th scope="row">Assetto Corsa</th><td class="b2"><b data-i="gb2">Giriliyor</b><small data-i="ga7">elle hazırlık gerekiyor</small></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
-        <tr><th scope="row">Control</th><td class="yok"><b data-i="gbx">Denenmedi</b></td><td class="b1"><b data-i="gb1">Başlıyor</b></td></tr>
-        <tr><th scope="row">Metro Exodus</th><td class="b0"><b data-i="gb0">Başlamıyor</b></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
-        <tr><th scope="row">Forza Horizon 4</th><td class="b0"><b data-i="gb0">Başlamıyor</b></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
-        </tbody>
-      </table>
-      <p class="acik" data-i="ga"><b>Başlıyor:</b> başlık ekranı geliyor. <b>Giriliyor:</b> yeni oyun açılıyor, karakter yürüyor. <b>Oynanıyor:</b> en az 10 dakika oyun içi, ortalama 30 kare ve üstü, çökme yok. <b>Tamam:</b> kaydediyor, kapatıp açınca kaldığı yerden sürüyor.</p>
-      <p class="acik" data-i="gn">Denenen ekran kartları: Adreno ve Mali. Diğerlerinde (Samsung Xclipse, PowerVR ve benzeri) deneme yok, oyun bekleme.</p>
-    </div>
   </div>
 </section>
 
@@ -309,8 +296,29 @@ details p{margin:0 0 22px;color:var(--mute)}
     <div class="faq">
       <details><summary data-i="f1">LodOS ne demek?</summary><p data-i="f2">Linux on Droid. Android cihazında, root gerektirmeden çalışan tam bir Linux masaüstü.</p></details>
       <details><summary data-i="f3">Şimdi indirip kurabilir miyim?</summary><p data-i="f4">Henüz değil: ilk ön-alfa APK hazırlanıyor. Yayımlanınca GitHub Releases'te olacak; şimdilik kaynaktan derleyebilirsin.</p></details>
-      <details><summary data-i="f5">Telefonum destekleniyor mu?</summary><p data-i="f6">64 bit ARM işlemci ve Android 10 ya da üstü gerekir. Oyunlar iki ekran kartında denendi: Adreno 740 (Galaxy Tab S9 Ultra) ve Mali-G720 (POCO X7 Pro). Başka ekran kartlarında (Samsung Xclipse, PowerVR ve benzeri) deneme yok, oyun bekleme.</p></details>
-      <details><summary data-i="f7">Hangi oyunlar çalışır?</summary><p data-i="f8">Denediklerimiz <a href="#oyna">oyun tablosunda</a>, çalışmayanlar da orada. Steam'den kendi oyunlarını indirebilirsin; tabloda olmayan bir oyunun çalışacağına söz veremeyiz.</p></details>
+      <details><summary data-i="f5">Cihazımda çalışır mı?</summary><p data-i="f6">Android 10 ya da üstü ve 64 bit ARM işlemci gerekir. Oyunlar Adreno ve Mali ekran kartlarında denendi; Samsung Xclipse ve PowerVR’da şimdilik oyun bekleme.</p>
+<div class="raf">
+<div class="sec2" role="group" aria-label="Cihaz / Device"><button type="button" data-raf="raf-t" aria-pressed="true" data-i="gd1">Tablet</button><button type="button" data-raf="raf-p" aria-pressed="false" data-i="gd2">Telefon</button></div>
+<div id="raf-t"><p>Galaxy Tab S9 Ultra · Adreno 740</p><ul>
+<li class="d4"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Stardew Valley</span><b data-i="gb4">Tamam</b></li>
+<li class="d4"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Oxygen Not Included</span><b data-i="gb4">Tamam</b></li>
+<li class="d3"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Portal 2</span><b data-i="gb3">Oynanıyor</b></li>
+<li class="d3"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Alien: Isolation</span><b data-i="gb3">Oynanıyor</b></li>
+<li class="d3"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Blasphemous</span><b data-i="gb3">Oynanıyor</b></li>
+<li class="d3"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">60 Seconds! Reatomized</span><b data-i="gb3">Oynanıyor</b></li>
+<li class="d3"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Portal<small data-i="ga5">başlatma ayarı elle yazıldı</small></span><b data-i="gb3">Oynanıyor</b></li>
+<li class="d2"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Assetto Corsa<small data-i="ga7">elle hazırlık gerekiyor</small></span><b data-i="gb2">Giriliyor</b></li>
+</ul><p data-i="g3">Metro Exodus ve Forza Horizon 4 açılmadı.</p></div>
+<div id="raf-p" hidden><p>POCO X7 Pro · Mali-G720</p><ul>
+<li class="d4"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Stardew Valley<small data-i="gp1">kırmızı ile mavi yer değiştiriyor</small></span><b data-i="gb4">Tamam</b></li>
+<li class="d2"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Blasphemous</span><b data-i="gb2">Giriliyor</b></li>
+<li class="d2"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Oxygen Not Included<small data-i="gp0">yaklaşık 13 kare, akıcı değil</small></span><b data-i="gb2">Giriliyor</b></li>
+<li class="d1"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Alien: Isolation</span><b data-i="gb1">Başlıyor</b></li>
+<li class="d1"><svg class="mk" viewBox="0 0 58 26" aria-hidden="true"><rect x="1" y="1" width="56" height="24" rx="12"/><g><circle cx="14" cy="13" r="7"/><path d="M14 8v3M14 15v3M9 13h3M16 13h3"/></g><g><circle cx="44" cy="13" r="7"/><path d="M44 8v3M44 15v3M39 13h3M46 13h3"/></g></svg><span class="ad">Control</span><b data-i="gb1">Başlıyor</b></li>
+</ul></div>
+<p data-i="ga"><b>Tamam:</b> kaydedip kaldığı yerden sürüyor. <b>Oynanıyor:</b> en az 10 dakika, ortalama 30 kare ve üstü, çökmeden. <b>Giriliyor:</b> yeni oyun açılıyor, yürünüyor. <b>Başlıyor:</b> yalnız başlık ekranı.</p>
+</div></details>
+      <details><summary data-i="f7">Hangi oyunlar çalışır?</summary><p data-i="f8">Denediklerimiz bir üstteki soruda. Steam’den kendi oyunlarını indirebilirsin; listede olmayan bir oyunun çalışacağına söz veremeyiz.</p></details>
       <details><summary data-i="f9">Steam hesabım güvende mi?</summary><p data-i="f10">Girişi kendin yaparsın: QR kod okutursan şifreni hiç yazmazsın, yazarsan yalnızca Steam'e gönderilir ve saklanmaz. Yalnızca sahip olduğun oyunlar indirilir. LodOS resmî bir Steam uygulaması değildir.</p></details>
       <details><summary data-i="f11">Windows lazım mı?</summary><p data-i="f12">Hayır. Oyunlar Windows için yapılmış, ama telefonunda Windows yok. Kapının önüne koyduk.</p>
 <button class="peng" id="peng" aria-label="Penguen pencereyi çöpe atıyor. Yeniden attırmak için dokun."><svg viewBox="-16 -26 700 446" aria-hidden="true">
@@ -429,6 +437,8 @@ d1:"Coming soon: <b>0.1.0-pre-alpha</b>",d2:"The APK is not published yet. It is
 z1:"Changelog",z2:"Contribute",z3:"License",
 z4:"LodOS is free software under GPL-3.0-or-later and is pre-alpha. Linux® is the registered trademark of Linus Torvalds. Android is a trademark of Google LLC; Steam of Valve Corporation; Debian of Software in the Public Interest, Inc. Game and app names belong to their owners. LodOS is not affiliated with these organizations."};
 Object.assign(EN,{"gbx": "Not tried", "gb0": "Does not start", "gb1": "Starts", "gb2": "Gets in game", "gb3": "Plays", "gb4": "Complete", "g0": "What runs on which device", "g1": "Our own test results. Games we have not tried are not listed; the result can differ on your device.", "gt": "Game", "gd1": "Tablet<small>Galaxy Tab S9 Ultra · Adreno 740</small>", "gd2": "Phone<small>POCO X7 Pro · Mali-G720</small>", "ga": "<b>Starts:</b> the title screen appears. <b>Gets in game:</b> a new game opens and the character moves. <b>Plays:</b> at least 10 minutes in the game, 30 fps or more on average, no crash. <b>Complete:</b> it also saves, and continues from there after a restart.", "gn": "Tested graphics chips: Adreno and Mali. On others (Samsung Xclipse, PowerVR and so on) nothing has been tried: do not expect games there.", "gp0": "about 13 fps, not smooth", "gp1": "red and blue are swapped", "ga5": "launch setting typed by hand", "ga7": "needs setup by hand"});
+Object.assign(EN,{"gd1": "Tablet", "gd2": "Phone", "g3": "Metro Exodus and Forza Horizon 4 did not open.", "ga": "<b>Complete:</b> it saves and picks up where you left off. <b>Plays:</b> at least 10 minutes, 30 fps or more on average, no crash. <b>Gets in game:</b> a new game opens and you can walk. <b>Starts:</b> title screen only.", "f5": "Will it run on my device?", "f6": "You need Android 10 or newer and a 64-bit ARM processor. Games were tested on Adreno and Mali graphics; don’t expect games on Samsung Xclipse or PowerVR for now.", "f8": "The ones we tried are under the question above. You can download your own games from Steam; we can’t promise that a game outside the list will run."});
+document.querySelectorAll('[data-raf]').forEach(b=>b.onclick=()=>document.querySelectorAll('[data-raf]').forEach(x=>{x.setAttribute('aria-pressed',x===b);document.getElementById(x.dataset.raf).hidden=x!==b}));
 const ENA={};
 const ENV={v1:"Short film: Assetto Corsa, Alien: Isolation, Portal 2 and Blasphemous played inside LodOS",v2:"Short film: the penguin types \"root yok\" (no root), then a game is compiled and run in the terminal",v3:"Short film: a penguin drawn in Krita comes alive and flies from a jet engine in FreeCAD to a circuit board in KiCad"};
 const TR={},TRA={},TRV={};
