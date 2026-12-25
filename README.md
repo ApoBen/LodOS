@@ -1,102 +1,85 @@
 [English](README.md) | [Türkçe](README.tr.md)
 
-<p align="center"><img src="branding/lodos-mark.svg" width="120" alt="LodOS logo"></p>
+<p align="center"><img src="branding/lodos-mark.svg" width="96" alt=""></p>
 
 <h1 align="center">LodOS</h1>
 
-<p align="center">
-  <a href="docs/screens/tablet-home.png"><img src="docs/screens/tablet-home.png" width="49%" alt="Home screen"></a>
-  <a href="docs/screens/tablet-about-details.png"><img src="docs/screens/tablet-about-details.png" width="49%" alt="System details"></a>
-  <a href="docs/screens/tablet-fastfetch.png"><img src="docs/screens/tablet-fastfetch.png" width="49%" alt="fastfetch in the terminal"></a>
-  <a href="docs/screens/tablet-about.png"><img src="docs/screens/tablet-about.png" width="49%" alt="Settings, About"></a>
-  <br><sub>LodOS on a Galaxy Tab S9 Ultra</sub>
-</p>
+<p align="center"><b>A Linux computer in your pocket.</b><br>One Android app, no root: a real Debian desktop, and your PC games.</p>
 
 <p align="center">
-  A rootless Linux desktop for Android, designed to ship as a single APK.<br>
-  Debian 13 · Wayland · Phosh · open Mali GPU drivers · x86_64 app compatibility
+  <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-orange?style=flat-square">
+  <img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square">
+  <img alt="Android 10 or newer, arm64" src="https://img.shields.io/badge/Android-10%2B%20arm64-3DDC84?style=flat-square">
 </p>
 
-<p align="center">
-  <img alt="Status" src="https://img.shields.io/badge/status-in%20development-orange?style=flat-square">
-  <img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue?style=flat-square">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Android%2010%2B%20arm64-3DDC84?style=flat-square&logo=android&logoColor=white">
-  <img alt="Guest" src="https://img.shields.io/badge/guest-Debian%2013%20trixie-A81D33?style=flat-square&logo=debian&logoColor=white">
-  <img alt="Display" src="https://img.shields.io/badge/display-Wayland-FFBC00?style=flat-square&logo=wayland&logoColor=black">
-  <img alt="GPU" src="https://img.shields.io/badge/GPU-Vulkan-AC162C?style=flat-square&logo=vulkan&logoColor=white">
-  <img alt="Built with" src="https://img.shields.io/badge/built%20with-Rust%20%2B%20Kotlin-000000?style=flat-square&logo=rust&logoColor=white">
-</p>
+<p align="center"><a href="https://apoben.github.io/LodOS/"><img src="docs/media/oyunlar-en.gif" width="640" alt="Assetto Corsa, Alien: Isolation, Portal 2 and Blasphemous running in LodOS on a Galaxy Tab S9 Ultra"></a></p>
 
-> **No download yet:** the first APK (0.1.0-pre-alpha) is not published. You can [build it yourself](docs/BUILDING.md). · [Draft release notes](docs/release-notes/0.1.0-pre-alpha.md)
+<p align="center"><a href="https://apoben.github.io/LodOS/"><b>Watch the films on the website</b></a></p>
+
+> [!IMPORTANT]
+> **There is no download yet.** The first APK, 0.1.0-pre-alpha, is on its way: star or watch the repository to hear about it, or [build it from source](docs/BUILDING.md).
 >
-> **Pre-alpha warning:** expect crashes and rough edges, Flatpak apps are not sandboxed, VAC/anti-cheat games are not supported. Back up your data first.
+> It is a pre-alpha: expect crashes and back up your data first. Flatpak apps are **not sandboxed** in LodOS, and games with VAC or other anti-cheat are not supported.
 
-Website: [apoben.github.io/LodOS](https://apoben.github.io/LodOS/) · Docs: [Getting Started](docs/GETTING_STARTED.md) · [Devices](docs/DEVICES.md) · [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Architecture](docs/ARCHITECTURE.md) · [Build guide](docs/BUILDING.md) |
+## What you get
 
----
+**Your PC games.** Kaset puts them on one shelf. Sign in to Steam, download the games you own, and play with touch controls, a controller, or a keyboard and mouse. Many games do not run yet.
 
-## What is LodOS?
+**A real Linux desktop.** Debian 13 with a touch-friendly desktop, sound, a terminal, `apt` and an app store. The programs are the same ones you use on a computer, not mobile versions.
 
-LodOS aims to provide a Debian desktop on Android without root or companion apps such as Termux, Termux:X11, or VNC. Its Wayland host, `lodos-wl`, displays a Linux desktop in the Android app.
+**One app.** No root, no Termux, no VNC. Linux, display and sound all come inside LodOS.
 
-Most Android PC-gaming projects focus on Adreno. LodOS also targets Mali with open drivers, while keeping the system rootless and aiming for a single APK.
+<p align="center"><img src="docs/media/masaustu.gif" width="640" alt="A penguin drawn in Krita flies to a jet engine in FreeCAD and a circuit board in KiCad"></p>
 
-| Component | Current status |
+## Will it run on my device?
+
+You need Android 10 or newer and a 64-bit ARM processor; 8 GB of RAM is recommended, and 4 GB of free space plus room for your games. Games were tested on two devices. Don't expect games on Samsung Xclipse or PowerVR graphics for now.
+
+| Game | Galaxy Tab S9 Ultra<br>Adreno 740 | POCO X7 Pro<br>Mali-G720 |
+|---|---|---|
+| Stardew Valley | Complete | Complete, red and blue swapped |
+| Oxygen Not Included | Complete | Gets in game, about 13 fps |
+| Blasphemous | Plays | Gets in game |
+| Alien: Isolation | Plays | Starts |
+| Portal 2 | Plays | not tried |
+| Portal | Plays, launch option typed by hand | not tried |
+| 60 Seconds! Reatomized | Plays | not tried |
+| Assetto Corsa | Gets in game, set up by hand | not tried |
+| Control | not tried | Starts |
+| Metro Exodus, Forza Horizon 4 | Do not start | not tried |
+
+<sub>**Complete:** saves, and continues after a restart. **Plays:** at least 10 minutes at 30 fps or more on average, no crash. **Gets in game:** a new game opens and you can walk. **Starts:** title screen only.</sub>
+
+Measurements: [tested games](docs/OYUNLAR.md) (Turkish) · Your device: [device list and how to report](docs/DEVICES.md)
+
+**Known gaps:** some in-game videos do not play, because their codecs are left out for licence reasons. Blender and Audacity do not run yet.
+
+## How it works
+
+The Android app is written in Kotlin; the Wayland host and system helpers are in Rust. Debian runs under `tawcroot`, a rootless loader. The desktop and games are drawn on the device's own GPU: Turnip on Adreno, PanVK or Arm's driver on Mali. PC games run through Wine, FEX and DXVK. More in the [architecture guide](docs/ARCHITECTURE.md).
+
+| Folder | What is in it |
 |---|---|
-| Debian 13 | Runs rootless. The fast `tawcroot` backend is the default. The file manager opens in about 1.2 s on the POCO X7 Pro. |
-| `lodos-wl` | Wayland host on Android with zero-copy GPU presentation (AHardwareBuffer), about 110 FPS in our compositor benchmark. Scrolling inside GTK apps is slower: 46-52 FPS. |
-| Phosh | Phone desktop on the POCO X7 Pro; the compositor restarts itself if it crashes. |
-| Mali GPU | Mesa PanVK on kbase (`/dev/mali0`, Mali-G720) with Zink for OpenGL. LodOS gives the desktop GPU priority over apps, so Android's own UI stays responsive under heavy load. |
-| Windows games | Wine + FEX + DXVK (GameNative/Winlator components) run on the phone, launched from the LodOS Game Center with a virtual gamepad. |
-| Steam | Sign in with your own account, download owned games, play from the Game Center with in-game Steam overlay. Many games do not run yet; results per game are in [OYUNLAR.md](docs/OYUNLAR.md). |
-| Website | Done: new landing page with Vanilla OS-style sections, generic requirements, Steam overview, TR/EN bilingual content. |
-| Linux apps | Debian arm64 packages with `sudo apt` (no password), and GNOME Software with Flathub in the Normal and Mega editions. Nothing is isolated inside LodOS; Android's app sandbox is the only boundary. Blender and Audacity do not run yet. |
-| Adreno GPU | Turnip, tested on a Galaxy Tab S9 Ultra. |
-| `lodos-fg` | Early FSR 1 upscaling and frame-generation work. |
+| `android/` | The app: setup, session, display, Kaset |
+| `native/` | Wayland host (`lodos-wl`), init, audio and other helpers |
+| `scripts/` | Build, PC desktop and device tests |
+| `patches/` | Our fixes to other projects ([status](UPSTREAM.md)) |
 
-## Known gaps
-
-- Some in-game videos in Windows games may not play: the video codecs they need are not included for licence reasons.
-
-## Architecture
-
-See the [architecture guide](docs/ARCHITECTURE.md) for details. At a glance, the Android app hosts the display and session, Debian runs under `tawcroot` (or `proot` for package installs), and the guest loads the appropriate GPU driver directly.
-
-| Path | Purpose |
-|---|---|
-| `android/` | Android app, setup, session lifecycle, and display |
-| `native/lodos-wl/` | Wayland host |
-| `native/lodos-init/` | Lightweight guest init |
-| `native/lodos-rootfs/`, `lodos-audio/`, `elogind-shim/` | Root filesystem, audio, and session helpers |
-| `scripts/` | Build and device workflows |
-| `docs/research/` | Measurements and technical notes |
-| `patches/` | Documented changes to upstream projects |
-
-## Build
-
-The [build guide](docs/BUILDING.md) has the complete setup. Development requires Linux, Android SDK/NDK, JDK 17, Rust stable, and `cargo-ndk`. For a local build:
-
-```sh
-source orch/env.sh
-scripts/build-proot.sh
-scripts/build-rs.sh native/lodos-wl --features headless
-scripts/stage-jnilibs.sh
-cd android && ./gradlew :app:assembleDebug
-```
-
-LodOS is one sideloadable app (`org.lodos.app`, **targetSdk 36**). Linux programs run through the app's own loader (`tawcroot`), because Android does not let such an app start programs from its data folder directly.
-
-## Try on a PC
+You can try the desktop on a Linux PC, without an Android device:
 
 ```sh
 scripts/pc-guest.sh setup
 scripts/pc-desktop.sh phosh
 ```
 
-## Upstream contributions
+## Contributing
 
-LodOS documents reusable fixes for upstream projects. See the [tawcroot notes](patches/tawc/README.md) and [PanVK-kbase notes](patches/panvk-kbase/README.md). The project’s upstreaming status is tracked in [UPSTREAM.md](UPSTREAM.md).
+A report from a device we don't have is worth as much as code. Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [build guide](docs/BUILDING.md).
 
-## Contributing and license
+LodOS is made by one person, with the help of AI tools. No step counts as done until it is tested on a real device.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) to get involved. LodOS is licensed under [GPL-3.0-or-later](LICENSE); third-party components and their licenses are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+## License
+
+[GPL-3.0-or-later](LICENSE). LodOS stands on Debian, Phosh, Mesa, Wine, FEX, DXVK, GameNative, Winlator and others; all are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+[Getting started](docs/GETTING_STARTED.md) · [FAQ](docs/FAQ.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Changelog](CHANGELOG.md) · [Draft release notes](docs/release-notes/0.1.0-pre-alpha.md)

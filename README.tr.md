@@ -1,186 +1,85 @@
 [English](README.md) | [Türkçe](README.tr.md)
 
-<p align="center"><img src="branding/lodos-mark.svg" width="120" alt="LodOS logo"></p>
+<p align="center"><img src="branding/lodos-mark.svg" width="96" alt=""></p>
 
 <h1 align="center">LodOS</h1>
 
-<p align="center">
-  <a href="docs/screens/tablet-home.png"><img src="docs/screens/tablet-home.png" width="49%" alt="Ana ekran"></a>
-  <a href="docs/screens/tablet-about-details.png"><img src="docs/screens/tablet-about-details.png" width="49%" alt="Sistem ayrıntıları"></a>
-  <a href="docs/screens/tablet-fastfetch.png"><img src="docs/screens/tablet-fastfetch.png" width="49%" alt="Terminalde fastfetch"></a>
-  <a href="docs/screens/tablet-about.png"><img src="docs/screens/tablet-about.png" width="49%" alt="Ayarlar, Hakkında"></a>
-  <br><sub>Galaxy Tab S9 Ultra üzerinde LodOS</sub>
-</p>
+<p align="center"><b>Cebindeki Linux bilgisayar.</b><br>Tek Android uygulaması, root yok: gerçek bir Debian masaüstü ve PC oyunların.</p>
 
 <p align="center">
-  Android için root gerektirmeyen, tek APK ile çalışan tam Linux masaüstü.<br>
-  Debian 13 &middot; Wayland &middot; Phosh dokunmatik arayüz &middot; Mali GPU için Vulkan köprüsü &middot; Box64 / Wine
+  <img alt="Durum: ön-alfa" src="https://img.shields.io/badge/durum-%C3%B6n--alfa-orange?style=flat-square">
+  <img alt="Lisans: GPL-3.0-or-later" src="https://img.shields.io/badge/lisans-GPL--3.0--or--later-blue?style=flat-square">
+  <img alt="Android 10 ve üstü, arm64" src="https://img.shields.io/badge/Android-10%2B%20arm64-3DDC84?style=flat-square">
 </p>
 
-<p align="center">
-  <img alt="Durum" src="https://img.shields.io/badge/durum-geli%C5%9Ftirme%20a%C5%9Famas%C4%B1nda-orange?style=flat-square">
-  <img alt="Lisans" src="https://img.shields.io/badge/lisans-GPL--3.0--or--later-blue?style=flat-square">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Android%2010%2B%20arm64-3DDC84?style=flat-square&logo=android&logoColor=white">
-  <img alt="Debian" src="https://img.shields.io/badge/misafir-Debian%2013%20trixie-A81D33?style=flat-square&logo=debian&logoColor=white">
-  <img alt="Wayland" src="https://img.shields.io/badge/g%C3%B6r%C3%BCnt%C3%BC-Wayland-FFBC00?style=flat-square&logo=wayland&logoColor=black">
-  <img alt="Vulkan" src="https://img.shields.io/badge/GPU-Vulkan-AC162C?style=flat-square&logo=vulkan&logoColor=white">
-  <img alt="Rust" src="https://img.shields.io/badge/yap%C4%B1-Rust%20%2B%20Kotlin-000000?style=flat-square&logo=rust&logoColor=white">
-</p>
+<p align="center"><a href="https://apoben.github.io/LodOS/"><img src="docs/media/oyunlar-tr.gif" width="640" alt="Assetto Corsa, Alien: Isolation, Portal 2 ve Blasphemous, Galaxy Tab S9 Ultra'da LodOS içinde çalışıyor"></a></p>
 
-> **Henüz indirilemiyor:** ilk APK (0.1.0-pre-alpha) yayımlanmadı. İsterseniz [kendiniz derleyebilirsiniz](docs/BUILDING.md). · [Taslak sürüm notları](docs/release-notes/0.1.0-pre-alpha.md)
+<p align="center"><a href="https://apoben.github.io/LodOS/"><b>Filmleri sitede izle</b></a></p>
+
+> [!IMPORTANT]
+> **Henüz indirme yok.** İlk APK, 0.1.0-pre-alpha, hazırlanıyor. Haberin olsun istersen depoyu yıldızla ya da takibe al; beklemek istemezsen [kaynaktan derle](docs/BUILDING.md).
 >
-> **Pre-alpha uyarısı:** çökmeler ve pürüzler olabilir; Flatpak uygulamaları sandbox içinde değildir; VAC/anti-cheat oyunları desteklenmez. Önce verilerinizi yedekleyin.
+> Bu bir ön-alfa: çökebilir, önce verilerini yedekle. Flatpak uygulamaları LodOS'ta **yalıtılmaz**. VAC ve benzeri hile koruması olan oyunlar desteklenmez.
 
-Belgeler: [Başlarken (TR)](docs/GETTING_STARTED.tr.md) · [Desteklenen Cihazlar](docs/DEVICES.md) · [SSS (TR)](docs/FAQ.tr.md) · [FAQ (EN)](docs/FAQ.md) · [Sorun Giderme (TR)](docs/TROUBLESHOOTING.tr.md) · [Troubleshooting (EN)](docs/TROUBLESHOOTING.md) · [Değişiklik Günlüğü](CHANGELOG.md) · [Sürüm Kontrol Listesi](docs/RELEASE.md) · [Mimari](docs/ARCHITECTURE.md) · [Derleme](docs/BUILDING.md) · [Web sitesi](https://apoben.github.io/LodOS/)
+## Neler var?
 
----
+**PC oyunların.** Kaset hepsini tek rafta toplar. Steam'e gir, sahip olduğun oyunları indir; dokunmatik kontrollerle, gamepad'le ya da klavye ve fareyle oyna. Birçok oyun henüz çalışmıyor.
 
-## Ne yapar
+**Gerçek bir Linux masaüstü.** Dokunmaya uygun masaüstüyle Debian 13, ses, terminal, `apt` ve uygulama mağazası. Programlar bilgisayardakinin aynısı, mobil sürümü değil.
 
-LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb.) kurmadan ve root gerektirmeden gerçek bir Debian sistemi getirmeyi hedefler.
+**Tek uygulama.** Root yok, Termux yok, VNC yok. Linux, ekran ve ses LodOS'un içinde gelir.
 
-| | Özellik | Durum |
+<p align="center"><img src="docs/media/masaustu.gif" width="640" alt="Krita'da çizilen penguen FreeCAD'deki jet motoruna, oradan KiCad'deki devre kartına uçuyor"></p>
+
+## Cihazımda çalışır mı?
+
+Android 10 ya da üstü ve 64 bit ARM işlemci gerekir. 8 GB RAM önerilir; 4 GB boş alan, üstüne de oyunların için yer ister. Oyunlar iki cihazda denendi. Samsung Xclipse ve PowerVR ekran kartlarında şimdilik oyun bekleme.
+
+| Oyun | Galaxy Tab S9 Ultra<br>Adreno 740 | POCO X7 Pro<br>Mali-G720 |
 |---|---|---|
-| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Debian 13 | Rootsuz çalışıyor; hızlı tawcroot arka ucu varsayılan; dosya yöneticisi POCO X7 Pro'da yaklaşık 1,2 saniyede açılıyor |
-| <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | `lodos-wl` Wayland sunucusu | Android'de GPU'dan kopyasız sunum (AHardwareBuffer), kompozitör testimizde ~110 FPS; GTK uygulamalarının içinde kaydırma daha yavaş: 46-52 FPS |
-| <img src="https://cdn.simpleicons.org/gnome/4A86CF" width="18"> | Phosh | Telefonda masaüstü çalışıyor; çökerse kendini yeniden başlatıyor |
-| <img src="https://cdn.simpleicons.org/vulkan/AC162C" width="18"> | Mali GPU: Mesa PanVK doğrudan `/dev/mali0` üzerinde (Mali-G720), üstünde Zink | GPU hızlandırmalı masaüstü; masaüstü GPU'da uygulamalardan öncelikli, ağır yükte Android arayüzü akıcı kalıyor |
-| <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Adreno tabletlerde Turnip | Galaxy Tab S9 Ultra'da denendi |
-| <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Box64 / FEX ile x86_64 Linux uygulamaları | Geliştiriliyor |
-| <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Wine + FEX + DXVK ile Windows oyunları | Telefonda çalışıyor; LodOS Game Center'dan sanal gamepad ile açılıyor |
-| <img src="https://cdn.simpleicons.org/steam/171a21" width="18"> | Steam | Kendi hesabınla giriş, sahip olduğun oyunları indirme, Game Center'dan oynama ve oyun içi Steam arayüzü var. Birçok oyun henüz çalışmıyor; oyun başına sonuçlar [OYUNLAR.md](docs/OYUNLAR.md) içinde |
-| <img src="https://cdn.simpleicons.org/globe/171a21" width="18"> | Web sitesi | Tamamlandı: yeni sayfa, Vanilla OS stili bölümler, genel gereksinimler, Steam özeti, TR/EN ikili dil içerik | 
-| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Linux uygulamaları | Debian arm64 paketleri `sudo apt` ile kuruluyor (şifresiz); Normal ve Mega'da Flathub ile GNOME Yazılımlar. LodOS içinde hiçbir şey yalıtılmaz; tek sınır Android'in uygulama yalıtımı. Blender ve Audacity henüz çalışmıyor |
-| <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | `lodos-fg` (FSR 1 ve kare üretimi) | Erken aşamada |
+| Stardew Valley | Tamam | Tamam, kırmızı ile mavi yer değiştiriyor |
+| Oxygen Not Included | Tamam | Giriliyor, yaklaşık 13 kare |
+| Blasphemous | Oynanıyor | Giriliyor |
+| Alien: Isolation | Oynanıyor | Başlıyor |
+| Portal 2 | Oynanıyor | denenmedi |
+| Portal | Oynanıyor, başlatma ayarı elle yazıldı | denenmedi |
+| 60 Seconds! Reatomized | Oynanıyor | denenmedi |
+| Assetto Corsa | Giriliyor, elle hazırlık gerekiyor | denenmedi |
+| Control | denenmedi | Başlıyor |
+| Metro Exodus, Forza Horizon 4 | Başlamıyor | denenmedi |
 
-## Bilinen eksikler
+<sub>**Tamam:** kaydediyor, kapatıp açınca sürüyor. **Oynanıyor:** en az 10 dakika, ortalama 30 kare ve üstü, çökmeden. **Giriliyor:** yeni oyun açılıyor, yürünüyor. **Başlıyor:** yalnız başlık ekranı.</sub>
 
-- Bazı Windows oyunlarının ara videoları oynamayabilir: gereken video çözücüler lisans nedeniyle pakete konmadı.
+Ölçümler: [denenen oyunlar](docs/OYUNLAR.md) · Kendi cihazın: [cihaz listesi ve bildirme](docs/DEVICES.md) (İngilizce)
 
-## Android hedefi
+**Bilinen eksikler:** bazı oyun içi videolar oynamaz, çözücüleri lisans nedeniyle pakette yok. Blender ve Audacity henüz çalışmıyor.
 
-LodOS tek bir APK'dır (`org.lodos.app`, `targetSdk 36`) ve elle kurulur. Linux programları uygulamanın kendi yükleyicisiyle (`tawcroot`) çalışır.
+## Nasıl çalışıyor?
 
-## Mimari
+Android uygulaması Kotlin'le, Wayland sunucusu ve sistem yardımcıları Rust'la yazıldı. Debian, root istemeyen `tawcroot` yükleyicisiyle çalışır. Masaüstü ve oyunlar cihazın kendi ekran kartında çizilir: Adreno'da Turnip, Mali'de PanVK ya da Arm'ın sürücüsü. PC oyunları Wine, FEX ve DXVK ile açılır. Ayrıntısı [mimari belgesinde](docs/ARCHITECTURE.md).
 
-Ayrıntılı teknik mimari belgesi: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-```
-Android uygulaması (Kotlin)
- ├─ DisplayActivity ── lodos-wl (Rust Wayland sunucusu) ── ekran / dokunmatik
- ├─ GuestSessionService ── tawcroot ── Debian 13
- │                                    ├─ lodos-init (PID 1) ── dbus, elogind
- │                                    ├─ phoc (wlroots) ── phosh, uygulamalar
- │                                    └─ libvulkan_lodos.so (Vulkan ICD)
- └─ vk-bridge sunucusu ── Android Vulkan sürücüsü (Mali)
-```
-
-| Klasör | İçerik |
+| Klasör | İçinde ne var |
 |---|---|
-| `android/` | APK: kurulum sihirbazı, oturum servisi, ekran, log toplayıcı, hafif mod |
-| `native/lodos-wl` | Wayland sunucusu (Smithay) |
-| `native/vk-bridge` | Vulkan API köprüsü (misafir ICD + Android tarafı sunucu) |
-| `native/lodos-init` | Misafir içinde PID 1 olarak çalışan küçük init |
-| `native/lodos-rootfs`, `lodos-audio`, `elogind-shim`, `unix2abstract` | Rootfs kurulumu, ses, oturum ve soket yardımcıları |
-| `scripts/` | Derleme, PC ve telefon test betikleri |
-| `docs/research/` | Ölçümler ve teknik notlar |
-| `patches/` | Kullandığımız açık kaynak projelere yaptığımız değişiklikler |
-| `orch/` | Görev kuyruğu ve otomatik geliştirme döngüsü |
+| `android/` | Uygulama: kurulum, oturum, ekran, Kaset |
+| `native/` | Wayland sunucusu (`lodos-wl`), init, ses ve diğer yardımcılar |
+| `scripts/` | Derleme, PC'de masaüstü ve cihaz denemeleri |
+| `patches/` | Başka projelere yaptığımız düzeltmeler ([durumu](UPSTREAM.md)) |
 
-## Gereksinimler
+Masaüstünü Android cihaz olmadan, Linux bilgisayarında deneyebilirsin:
 
-- Linux bilgisayar (geliştirme için)
-- Android SDK + NDK r30, CMake, JDK 17
-- Rust (stable) ve `cargo-ndk`
-- Test için: USB hata ayıklaması açık arm64 Android cihaz (Android 10+)
-
-## Derleme
-
-Ayrıntılı derleme kılavuzu: [docs/BUILDING.md](docs/BUILDING.md).
-
-Ortamı yükleyin:
-
-```bash
-source orch/env.sh
-```
-
-Yerel ayar dosyası oluşturun. Bu dosya git'e eklenmez:
-
-```bash
-mkdir -p orch/local && echo 'export ANDROID_SERIAL=<cihaz-seri-no>' > orch/local/env
-```
-
-`proot` ve Rust bileşenlerini Android için derleyin:
-
-```bash
-scripts/build-proot.sh
-```
-
-```bash
-scripts/build-rs.sh native/lodos-wl --features headless
-```
-
-Yerel kütüphaneleri APK'ya yerleştirin ve APK'yı derleyin:
-
-```bash
-scripts/stage-jnilibs.sh
-```
-
-```bash
-cd android && ./gradlew assembleDebug
-```
-
-## Testler
-
-- PC öz-test paketi (cihaz, GPU veya ağ gerektirmez): `bash scripts/selftest.sh` ([docs/SELFTEST.md](docs/SELFTEST.md)).
-- Host native testleri: `bash scripts/ci-native.sh` (`cargo` gerekir; GPU/ekran/adb/gradle gerektirmez; çıktı `CRATE <ad> PASS|FAIL` satırları).
-- JVM birim testleri: `cd android && ./gradlew testDebugUnitTest`. CI: `.github/workflows/ci.yml`.
-
-## Telefon olmadan PC'de deneme
-
-PC'de root gerektirmeyen bir Debian misafiri kurun:
-
-```bash
+```sh
 scripts/pc-guest.sh setup
-```
-
-Phosh'u PC'de, `lodos-wl` üzerinde başlatın. Ekran görüntüsü `docs/screens/` altına düşer:
-
-```bash
 scripts/pc-desktop.sh phosh
 ```
 
-## Telefonda deneme (adb)
+## Katkıda bulun
 
-Debian rootfs'i telefona aktarın:
+Bizde olmayan bir cihazdan gelen rapor, kod kadar değerli. [CONTRIBUTING.md](CONTRIBUTING.md) ve [derleme rehberi](docs/BUILDING.md) ile başla.
 
-```bash
-scripts/phone-rootfs.sh
-```
-
-Telefondaki Debian içinde komut çalıştırın:
-
-```bash
-scripts/phone-run.sh 'cat /etc/debian_version'
-```
-
-Phosh'u telefonda başlatın:
-
-```bash
-scripts/phone-desktop.sh
-```
-
-## Yol haritası
-
-1. Telefonda ilk kullanılabilir sürüm: kurulum, Phosh, dokunmatik, ses, terminal
-2. GPU hızlandırma (Zink), Box64 / Wine, uygulama başlatıcı
-3. Oyun modu ve `lodos-fg`: FSR 1/2/3 ölçekleme ve kare üretimi katmanı
-4. Adreno tabletler (Turnip), daha geniş cihaz desteği, F-Droid / GitHub sürümleri
-
-## Katkı
-
-Katkı rehberi için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına bakın. Hata bildirimi ve önerilerinizi Issues bölümüne yazabilirsiniz. Kullandığımız açık kaynak projelerde bulduğumuz düzeltmeler `patches/` altında belgelenir ve uygun olanlar ilgili projeye geri gönderilir (`UPSTREAM.md`).
+LodOS'u bir kişi, yapay zekâ araçlarının yardımıyla geliştiriyor. Hiçbir adım gerçek cihazda denenmeden bitmiş sayılmaz.
 
 ## Lisans
 
-LodOS, [GPL-3.0-or-later](LICENSE) lisansıyla dağıtılır. Kullanılan üçüncü taraf bileşenler ve lisansları [THIRD_PARTY.md](THIRD_PARTY.md) dosyasında listelenmiştir.
+[GPL-3.0-or-later](LICENSE). LodOS; Debian, Phosh, Mesa, Wine, FEX, DXVK, GameNative, Winlator ve başkalarının üstünde duruyor. Hepsi [THIRD_PARTY.md](THIRD_PARTY.md) içinde.
+
+[Başlarken](docs/GETTING_STARTED.tr.md) · [SSS](docs/FAQ.tr.md) · [Sorun giderme](docs/TROUBLESHOOTING.tr.md) · [Değişiklikler](CHANGELOG.md) · [Taslak sürüm notları](docs/release-notes/0.1.0-pre-alpha.md)
