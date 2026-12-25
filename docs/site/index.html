@@ -129,6 +129,20 @@ details p{margin:0 0 22px;color:var(--mute)}
 @container(max-width:460px){.term .ff{grid-template-columns:1fr;gap:18px}.term svg{width:130px}}
 .sec .cap{max-width:none;margin:14px 6px 0;color:var(--mute);font-size:15px;line-height:1.5}
 .st em.n{background:color-mix(in srgb,var(--k) 20%,transparent);color:var(--k);font-weight:700}
+/* films: one per section, silent until tapped */
+.sec.film .wrap{grid-template-columns:1fr 1fr;gap:clamp(20px,4vw,56px);align-items:end}
+.sec.film h2{margin-bottom:22px}.sec.film .txt p{margin-bottom:0}
+.sec.film .ek{align-self:end}
+.fl{grid-column:1/-1;margin:clamp(10px,2vw,24px) 0 0;position:relative}
+.fl .kap{position:relative;border-radius:clamp(14px,2vw,26px);overflow:hidden;background:#0b0e12;aspect-ratio:16/9;box-shadow:0 0 0 1px color-mix(in srgb,var(--k) 34%,transparent),0 50px 120px rgba(0,0,0,.6),0 0 140px color-mix(in srgb,var(--k) 20%,transparent)}
+.fl video{display:block;width:100%;height:100%;object-fit:cover;cursor:pointer}
+.fl .sesb{all:unset;box-sizing:border-box;position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:9px;min-height:44px;padding:0 18px;border-radius:999px;background:rgba(7,11,16,.78);color:#fff;font-size:16px;font-weight:500;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.fl .sesb:hover{background:rgba(7,11,16,.95)}.fl .sesb:focus-visible{outline:3px solid var(--k);outline-offset:3px}
+.fl .sesb .x{display:none}.fl .sesb[aria-pressed=true] .x{display:inline}.fl .sesb[aria-pressed=true] .c{display:none}
+.fl figcaption{margin:14px 6px 0;color:var(--mute);font-size:15px;line-height:1.5}
+.road.dort{grid-column:1/-1;grid-template-columns:repeat(4,1fr);margin-top:10px}
+@media(max-width:900px){.sec.film .wrap{grid-template-columns:1fr}.sec.film .txt{order:1}.sec.film .fl{order:2}.sec.film .ek{order:3}.sec.film .dort{order:4}.road.dort{grid-template-columns:1fr 1fr}.fl{margin-inline:calc(max(5vw,20px)*-.6)}.fl figcaption{margin-inline:12px}}
+@media(max-width:560px){.road.dort{grid-template-columns:1fr}.fl .sesb{right:10px;bottom:10px;font-size:14px;padding:0 14px}}
 </style>
 </head>
 <body>
@@ -176,11 +190,13 @@ details p{margin:0 0 22px;color:var(--mute)}
   </div>
 </nav>
 
-<section class="sec" id="oyna" style="--k:var(--green)">
+<section class="sec film" id="oyna" style="--k:var(--green)">
   <div class="wrap">
     <div class="txt">
       <h2 data-i="o1">PC oyunların, telefonunda</h2>
-      <p data-i="o3">PC oyunların telefonunda ve tabletinde çalışır. LodOS Game Center hepsini tek yerde toplar; dokunmatik kontrollerle ya da gamepad ile oyna.</p>
+      <p data-i="o3">PC oyunların telefonunda ve tabletinde çalışır. Kaset hepsini tek rafta toplar; dokunmatik kontrollerle ya da gamepad ile oyna.</p>
+      </div>
+    <div class="ek">
       <ul>
         <li data-i="o4">Ekran üstü gamepad ve Bluetooth kontrolcü</li>
         <li data-i="o8">Klavyeni, fareni tak. Tablet bilgisayar oluyor.</li>
@@ -188,7 +204,7 @@ details p{margin:0 0 22px;color:var(--mute)}
         <li class="wip" data-i="o6">Oyun başına çözünürlük, ölçekleme ve grafik sürücüsü</li>
       </ul>
     </div>
-    <div class="collage"><img src="img/alien.webp" width="1600" height="949" alt="Tablette LodOS içinde çalışan Alien: Isolation, sol üstte performans göstergesi" loading="lazy" data-ia="a1"><p class="cap" data-i="o7">Alien: Isolation, Galaxy Tab S9 Ultra üzerinde: 1280×720, düşük ayar, 60 fps sınırı. Steam'den LodOS ile indirildi.</p></div>
+    <figure class="fl"><div class="kap"><video poster="film/oyunlar.webp" data-src="film/oyunlar.mp4" width="1280" height="720" preload="none" muted loop playsinline aria-label="Kısa film: Assetto Corsa, Alien: Isolation, Portal 2 ve Blasphemous, LodOS içinde oynanıyor" data-iv="v1"></video><button type="button" class="sesb" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="c"><path d="M17 9l5 6M22 9l-5 6"/></g><g class="x"><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></g></svg><span class="c" data-i="ses1">Sesi aç</span><span class="x" data-i="ses0">Sesi kapat</span></button></div><figcaption data-i="o7">Oynanışın tamamı Galaxy Tab S9 Ultra'da, LodOS içinde kaydedildi. Oyunlara göre 720p, 900p ya da 1080p, 60 fps sınırıyla.</figcaption></figure>
   </div>
 </section>
 
@@ -213,11 +229,13 @@ details p{margin:0 0 22px;color:var(--mute)}
   </div>
 </section>
 
-<section class="sec" id="calis" style="--k:var(--amber)">
+<section class="sec film" id="calis" style="--k:var(--amber)">
   <div class="wrap">
     <div class="txt">
       <h2 data-i="c1">Gerçek masaüstü programları</h2>
       <p data-i="c3">Bilgisayarda kullandığın programlar telefonda da aynı: mobil sürüm değil, kendisi. Binlerce uygulama tek komutla kurulur.</p>
+      </div>
+    <div class="ek">
       <ul>
         <li data-i="c4">Debian 13 ve <code>apt</code> ile binlerce uygulama</li>
         <li data-i="c5">Dokunmatiğe uygun masaüstü, dosya yöneticisi, terminal</li>
@@ -225,18 +243,21 @@ details p{margin:0 0 22px;color:var(--mute)}
         <li class="wip" data-i="c7">Uygulama mağazası (Flatpak)</li>
       </ul>
     </div>
-    <div class="phones"><img src="img/kicad.webp" width="520" height="1156" alt="Telefonda KiCad: LodOS logolu devre kartı" loading="lazy" data-ia="a4"><img src="img/home.webp" width="520" height="1156" alt="LodOS masaüstü" loading="lazy" data-ia="a5"><img src="img/files.webp" width="520" height="1156" alt="Dosya yöneticisi" loading="lazy" data-ia="a6"></div>
+    <figure class="fl"><div class="kap"><video poster="film/masaustu.webp" data-src="film/masaustu.mp4" width="1280" height="720" preload="none" muted loop playsinline aria-label="Kısa film: Krita'da çizilen penguen canlanıp FreeCAD'deki jet motorundan KiCad'deki devre kartına uçuyor" data-iv="v3"></video><button type="button" class="sesb" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="c"><path d="M17 9l5 6M22 9l-5 6"/></g><g class="x"><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></g></svg><span class="c" data-i="ses1">Sesi aç</span><span class="x" data-i="ses0">Sesi kapat</span></button></div><figcaption data-i="c8">Krita, FreeCAD ve KiCad Galaxy Tab S9 Ultra'da kaydedildi. FreeCAD ve KiCad'in ekran kartı desteği ilk sürüm için hazırlanıyor.</figcaption></figure>
   </div>
 </section>
 
-<section class="sec flip" id="kurulum" style="--k:var(--pink)">
+<section class="sec film" id="kurulum" style="--k:var(--pink)">
   <div class="wrap">
     <div class="txt">
       <h2 data-i="r1">Tek uygulama, gerisi içinde</h2>
       <p data-i="r3">Ek uygulama kurman gerekmez. Linux, ekran, ses ve terminal LodOS'un içinde gelir; uygulamalar ve oyunlar telefonunun GPU'sunda çizilir.</p>
-      <div class="chips"><span data-i="r4">Android 10+ · arm64</span><span data-i="r5">Vulkan destekli GPU</span><span data-i="r6">8 GB RAM önerilir</span><span data-i="r7">4 GB boş alan</span></div>
+      </div>
+    <div class="ek">
+      <div class="chips" style="margin:0"><span data-i="r4">Android 10+ · arm64</span><span data-i="r5">Vulkan destekli GPU</span><span data-i="r6">8 GB RAM önerilir</span><span data-i="r7">4 GB boş alan</span></div>
     </div>
-    <div class="road">
+    <figure class="fl"><div class="kap"><video poster="film/rootsuz.webp" data-src="film/rootsuz.mp4" width="1280" height="720" preload="none" muted loop playsinline aria-label="Kısa film: penguen "root yok" yazdırıyor, terminalde bir oyun derlenip çalışıyor" data-iv="v2"></video><button type="button" class="sesb" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="c"><path d="M17 9l5 6M22 9l-5 6"/></g><g class="x"><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></g></svg><span class="c" data-i="ses1">Sesi aç</span><span class="x" data-i="ses0">Sesi kapat</span></button></div><figcaption data-i="r8">Root yok, kilit açmak yok. Filmdeki oyun da LodOS'un terminalinde derlendi.</figcaption></figure>
+    <div class="road dort">
       <div class="st"><b data-i="q1">Android uygulaması</b><em class="ok" data-i="qa">Tek APK</em><span data-i="q2">Kurulumu, ekranı, dokunmatiği ve sesi yönetir.</span></div>
       <div class="st"><b data-i="q3">Linux sistemi</b><em class="ok">Debian 13</em><span data-i="q4">Uygulamanın içinde çalışır.</span></div>
       <div class="st"><b data-i="q5">Uygulamalar ve oyunlar</b><em class="ok">Wine</em><span data-i="q6">Linux uygulamaları doğrudan, PC oyunları Wine ile açılır.</span></div>
@@ -350,7 +371,7 @@ details p{margin:0 0 22px;color:var(--mute)}
 const ST={tr:{ok:"Cihazda test",wip:"Geliştiriliyor",pl:"Planlandı"},en:{ok:"Device testing",wip:"In development",pl:"Planned"}};
 const REL=[
  {s:"ok",tr:["Linux masaüstü","Kurulum, dokunmatik masaüstü, ses, terminal, GPU hızlandırma."],en:["Linux desktop","Setup, touch desktop, sound, terminal, GPU acceleration."]},
- {s:"ok",tr:["Oyunlar ve Steam","Game Center, PC oyunları, Steam girişi, kütüphane, oyun içi katman."],en:["Games and Steam","Game Center, PC games, Steam sign-in, library, in-game overlay."]},
+ {s:"ok",tr:["Oyunlar ve Steam","Kaset, PC oyunları, Steam girişi, kütüphane, oyun içi katman."],en:["Games and Steam","Kaset, PC games, Steam sign-in, library, in-game overlay."]},
  {s:"wip",tr:["Ayarlar ve mağaza","LodOS Ayarlar, Flatpak mağazası, oyun başına ayarlar."],en:["Settings and store","LodOS Settings, Flatpak store, per-game settings."]},
  {s:"ok",tr:["İlk herkese açık sürüm","İndirilebilir APK ve test edilmiş cihaz listesi."],en:["First public release","Downloadable APK and a list of tested devices."]}
 ];
@@ -359,8 +380,8 @@ const drawRel=l=>{document.getElementById('rel').innerHTML=REL.map(r=>`<div clas
 const EN={n1:"Roadmap",n2:"FAQ",n3:"Contribute",
 h1:"A <b>Linux</b> computer in your pocket.",h2:"View on GitHub",h3:"Pre-alpha: the first release is on its way. <a href=\"#yol\">See the roadmap</a>.",
 s1:"Games",s2:"Desktop",s4:"Setup",s5:"Source code",
-o1:"Your PC games, on your phone",o3:"Your PC games run on your phone and tablet. The LodOS Game Center keeps them in one place; play with touch controls or a gamepad.",
-o4:"On-screen gamepad and Bluetooth controllers",o8:"Plug in your keyboard and mouse. Your tablet becomes a computer.",o5:"FPS and performance overlay",o6:"Per-game resolution, scaling and graphics driver",o7:"Alien: Isolation on a Galaxy Tab S9 Ultra: 1280×720, low settings, 60 fps limit. Downloaded from Steam inside LodOS.",
+o1:"Your PC games, on your phone",o3:"Your PC games run on your phone and tablet. Kaset keeps them on one shelf; play with touch controls or a gamepad.",
+o4:"On-screen gamepad and Bluetooth controllers",o8:"Plug in your keyboard and mouse. Your tablet becomes a computer.",o5:"FPS and performance overlay",o6:"Per-game resolution, scaling and graphics driver",o7:"All gameplay was recorded inside LodOS on a Galaxy Tab S9 Ultra, at 720p, 900p or 1080p depending on the game, with a 60 fps limit.",ses1:"Sound on",ses0:"Sound off",c8:"Krita, FreeCAD and KiCad, recorded on a Galaxy Tab S9 Ultra. GPU support for FreeCAD and KiCad is being prepared for the first release.",r8:"No root, no unlocking. The game in the film was compiled in the LodOS terminal too.",
 v1:"system",v2:"LodOS (based on Debian 13)",v3:"device",v4:"desktop",v5:"processor",v6:"graphics",v7:"memory",v9:"10.9 GiB",
 w1:"Scan the QR code",w2:"Approve it in the Steam app; no password to type.",w3:"Your library fills in",w4:"Every game you own, with search and filters.",w5:"Download the game",w6:"From Steam, just like on a computer.",w7:"Play",w8:"With a controller or the on-screen gamepad.",
 t1:"Your library, with you",t3:"Sign in with your Steam account and the games you own show up with their covers. Download what you want, and see and invite friends from inside the game.",
@@ -381,14 +402,17 @@ x1:"Hear about the <b>first release.</b>",x2:"Star the repo",x3:"Report a bug",
 d1:"Coming soon: <b>0.1.0-pre-alpha</b>",d2:"The APK is not published yet. It is a pre-alpha and may crash, so back up your data first. Needs Android 10+ on arm64.",d3:"Build from source",d4:"Release notes",
 z1:"Changelog",z2:"Contribute",z3:"License",
 z4:"LodOS is free software under GPL-3.0-or-later and is pre-alpha. Linux® is the registered trademark of Linus Torvalds. Android is a trademark of Google LLC; Steam of Valve Corporation; Debian of Software in the Public Interest, Inc. Game and app names belong to their owners. LodOS is not affiliated with these organizations."};
-const ENA={a1:"Alien: Isolation running in LodOS on a tablet, with the performance overlay in the top left corner",a3:"LodOS Game Center: Steam library with search and filters",a4:"Krita on a phone",a5:"LodOS desktop",a6:"File manager"};
-const TR={},TRA={};
+const ENA={};
+const ENV={v1:"Short film: Assetto Corsa, Alien: Isolation, Portal 2 and Blasphemous played inside LodOS",v2:"Short film: the penguin types \"root yok\" (no root), then a game is compiled and run in the terminal",v3:"Short film: a penguin drawn in Krita comes alive and flies from a jet engine in FreeCAD to a circuit board in KiCad"};
+const TR={},TRA={},TRV={};
+document.querySelectorAll('[data-iv]').forEach(e=>TRV[e.dataset.iv]=e.getAttribute('aria-label'));
 document.querySelectorAll('[data-i]').forEach(e=>TR[e.dataset.i]=e.innerHTML);
 document.querySelectorAll('[data-ia]').forEach(e=>TRA[e.dataset.ia]=e.alt);
 const setL=l=>{
   document.documentElement.lang=l;
   document.querySelectorAll('[data-i]').forEach(e=>{const v=(l==='en'?EN:TR)[e.dataset.i];if(v!=null)e.innerHTML=v});
   document.querySelectorAll('[data-ia]').forEach(e=>{const v=(l==='en'?ENA:TRA)[e.dataset.ia];if(v)e.alt=v});
+  document.querySelectorAll('[data-iv]').forEach(e=>e.setAttribute('aria-label',(l==='en'?ENV:TRV)[e.dataset.iv]));
   document.getElementById('peng').setAttribute('aria-label',l==='en'?'The penguin throws a window in the bin. Tap to see it again.':'Penguen pencereyi çöpe atıyor. Yeniden attırmak için dokun.');
   drawRel(l);
   document.getElementById('l-tr').setAttribute('aria-pressed',l==='tr');
@@ -428,6 +452,20 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.f
 document.querySelectorAll('.sec').forEach(s=>io.observe(s));
 }
 </script>
+<script>{
+// Films load only when they come near the screen, play while seen, and one at a time has sound.
+const F=[...document.querySelectorAll('.fl')],sakin=matchMedia('(prefers-reduced-motion:reduce)').matches||!!navigator.connection?.saveData,elle=new WeakSet();
+const ses=(f,ac)=>{const v=f.querySelector('video');v.muted=!ac;f.querySelector('.sesb').setAttribute('aria-pressed',ac)};
+const yukle=v=>{if(!v.src){v.src=v.dataset.src}};
+const cal=v=>{yukle(v);v.play().catch(()=>{})};
+F.forEach(f=>{const v=f.querySelector('video');
+  if(sakin)v.preload='none';
+  f.querySelector('.sesb').onclick=()=>{const ac=v.muted;F.forEach(g=>g!==f&&ses(g,false));ses(f,ac);if(ac){v.currentTime=0;elle.delete(v)}cal(v)};
+  v.onclick=()=>{if(v.paused){elle.delete(v);cal(v)}else{elle.add(v);v.pause()}}});
+const yakin=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!sakin){yukle(e.target);e.target.preload='auto'}}),{rootMargin:'600px 0px'});
+const goren=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.intersectionRatio>=.45){if(!sakin&&!elle.has(v))cal(v)}else if(!v.paused){v.pause();ses(v.closest('.fl'),false)}}),{threshold:[0,.45]});
+F.forEach(f=>{const v=f.querySelector('video');yakin.observe(v);goren.observe(v)});
+}</script>
 <script>{
 const $=i=>document.getElementById(i),az=matchMedia('(prefers-reduced-motion:reduce)').matches,X=160,Y=401,T=(e,v)=>$(e).setAttribute('transform',v);
 const k=(t,a,b)=>Math.max(0,Math.min(1,(t-a)/(b-a))),yum=u=>u*u*(3-2*u),hiz=u=>1-(1-u)**3,ara=(a,b,u)=>a+(b-a)*u,yay=u=>u<=0?0:u>=1?1:1-Math.cos(u*8)*Math.exp(-u*5.500);
