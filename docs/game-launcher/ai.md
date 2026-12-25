@@ -18,7 +18,7 @@ Bu dosya, LodOS Android uygulamasına **oyun kütüphanesi / başlatıcı arayü
 Lutris / Heroic benzeri, **Android tarafında** çalışan bir oyun kütüphanesi arayüzü:
 1. Oyun listesi (grid/liste): ad, kapak görseli (isteğe bağlı), son oynanma.
 2. Oyun ekle: ad + guest içindeki çalıştırılabilir dosyanın **guest mutlak yolu** (`.exe`, `.bat`, `.msi` ya da Linux binary) + argümanlar.
-   - Telefonun paylaşılan depolaması guest'te `/sdcard` olarak bağlı. Örnek: `/sdcard/Games/Hades/Hades.exe`.
+   - Telefonun paylaşılan depolaması guest'te `/sdcard` olarak bağlı. Örnek: `/sdcard/Games/Oyun/Oyun.exe`.
 3. Oyun başına ayar ekranı: mevcut `GameProfile` alanlarını düzenler (FPS sınırı, FSR/upscale, sharpness, frame generation, uyumluluk preset'i, termal otomatik FPS).
 4. "Oyna" düğmesi: aşağıdaki **başlatma sözleşmesini** çağırır (bölüm 4).
 5. Oyun sil / düzenle.
@@ -46,9 +46,9 @@ Profil verisi `game-profiles.json`'da kalır; oyun ↔ profil bağı exe dosya a
 Arayüz oyunu yalnızca şu Intent ile başlatır:
 ```kotlin
 context.startActivity(Intent("org.lodos.app.game.LAUNCH").setPackage(context.packageName)
-    .putExtra("exe", "/sdcard/Games/Hades/Hades.exe")     // guest mutlak yolu
+    .putExtra("exe", "/sdcard/Games/Oyun/Oyun.exe")     // guest mutlak yolu
     .putExtra("args", arrayOf<String>())                   // argümanlar
-    .putExtra("name", "Hades"))                            // gösterim adı
+    .putExtra("name", "Oyun"))                             // gösterim adı
 ```
 - Bu Intent'i karşılayan Activity'yi **arka uç ekibi** yazacak (oyun modu). Sen yazma.
 - O hazır olana kadar: Intent çözümlenemiyorsa (`resolveActivity == null`) kullanıcıya "Oyun modu henüz hazır değil" göster ve `GameLaunch.resolve(...)` ile üretilen komutu Logcat'e yaz (`Log.i("LodOS.Launcher", ...)`). Uygulama çökmesin.

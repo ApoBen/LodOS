@@ -143,6 +143,10 @@ details p{margin:0 0 22px;color:var(--mute)}
 .road.dort{grid-column:1/-1;grid-template-columns:repeat(4,1fr);margin-top:10px}
 @media(max-width:900px){.sec.film .wrap{grid-template-columns:1fr}.sec.film .txt{order:1}.sec.film .fl{order:2}.sec.film .ek{order:3}.sec.film .dort{order:4}.road.dort{grid-template-columns:1fr 1fr}.fl{margin-inline:calc(max(5vw,20px)*-.6)}.fl figcaption{margin-inline:12px}}
 @media(max-width:560px){.road.dort{grid-template-columns:1fr}.fl .sesb{right:10px;bottom:10px;font-size:14px;padding:0 14px}}
+.oyt{grid-column:1/-1;order:4;margin-top:28px}.oyt h3{margin:0 0 6px;font-size:24px}.oyt p{margin:0 0 14px}.oyt table{width:100%;border-collapse:collapse;font-size:16px}
+.oyt th,.oyt td{text-align:left;padding:10px 12px 10px 0;border-bottom:1px solid rgba(128,140,155,.28);vertical-align:top;font-weight:500}.oyt small{display:block;font-weight:400;font-size:13px;opacity:.75}
+.oyt td b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;background:#8a95a3}.oyt .b4 b::before,.oyt .b3 b::before{background:#3fce7f}.oyt .b2 b::before,.oyt .b1 b::before{background:#f0b13c}.oyt .b0 b::before{background:#ef6461}.oyt .yok{opacity:.65}
+.oyt .acik{font-size:14px;margin:12px 0 0;opacity:.85}
 </style>
 </head>
 <body>
@@ -193,8 +197,8 @@ details p{margin:0 0 22px;color:var(--mute)}
 <section class="sec film" id="oyna" style="--k:var(--green)">
   <div class="wrap">
     <div class="txt">
-      <h2 data-i="o1">PC oyunların, telefonunda</h2>
-      <p data-i="o3">PC oyunların telefonunda ve tabletinde çalışır. Kaset hepsini tek rafta toplar; dokunmatik kontrollerle ya da gamepad ile oyna.</p>
+      <h2 data-i="o1">PC oyunların, Android’de</h2>
+      <p data-i="o3">Bilgisayar oyunlarından bir kısmı telefonda ve tablette çalışıyor. Kaset hepsini tek rafta toplar; dokunmatik kontrollerle ya da gamepad ile oyna.</p>
       </div>
     <div class="ek">
       <ul>
@@ -205,6 +209,28 @@ details p{margin:0 0 22px;color:var(--mute)}
       </ul>
     </div>
     <figure class="fl"><div class="kap"><video poster="film/oyunlar.webp" data-src="film/oyunlar.mp4" width="1280" height="720" preload="none" muted loop playsinline aria-label="Kısa film: Assetto Corsa, Alien: Isolation, Portal 2 ve Blasphemous, LodOS içinde oynanıyor" data-iv="v1"></video><button type="button" class="sesb" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="c"><path d="M17 9l5 6M22 9l-5 6"/></g><g class="x"><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></g></svg><span class="c" data-i="ses1">Sesi aç</span><span class="x" data-i="ses0">Sesi kapat</span></button></div><figcaption data-i="o7">Filmler Galaxy Tab S9 Ultra'da, LodOS içinde kaydedildi.</figcaption></figure>
+    <div class="oyt">
+      <h3 data-i="g0">Hangi cihazda ne çalışıyor</h3>
+      <p data-i="g1">Kendi deneme sonuçlarımız. Denemediğimiz oyunu yazmadık; senin cihazında sonuç farklı olabilir.</p>
+      <table>
+        <thead><tr><th scope="col" data-i="gt">Oyun</th><th scope="col" data-i="gd1">Tablet<small>Galaxy Tab S9 Ultra · Adreno 740</small></th><th scope="col" data-i="gd2">Telefon<small>POCO X7 Pro · Mali-G720</small></th></tr></thead>
+        <tbody>
+        <tr><th scope="row">Oxygen Not Included</th><td class="b4"><b data-i="gb4">Tamam</b></td><td class="b2"><b data-i="gb2">Giriliyor</b><small data-i="gp0">yaklaşık 13 kare, akıcı değil</small></td></tr>
+        <tr><th scope="row">Stardew Valley</th><td class="b4"><b data-i="gb4">Tamam</b></td><td class="b4"><b data-i="gb4">Tamam</b><small data-i="gp1">kırmızı ile mavi yer değiştiriyor</small></td></tr>
+        <tr><th scope="row">Portal 2</th><td class="b3"><b data-i="gb3">Oynanıyor</b></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
+        <tr><th scope="row">Alien: Isolation</th><td class="b3"><b data-i="gb3">Oynanıyor</b></td><td class="b1"><b data-i="gb1">Başlıyor</b></td></tr>
+        <tr><th scope="row">Blasphemous</th><td class="b3"><b data-i="gb3">Oynanıyor</b></td><td class="b2"><b data-i="gb2">Giriliyor</b></td></tr>
+        <tr><th scope="row">Portal</th><td class="b3"><b data-i="gb3">Oynanıyor</b><small data-i="ga5">başlatma ayarı elle yazıldı</small></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
+        <tr><th scope="row">60 Seconds! Reatomized</th><td class="b3"><b data-i="gb3">Oynanıyor</b></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
+        <tr><th scope="row">Assetto Corsa</th><td class="b2"><b data-i="gb2">Giriliyor</b><small data-i="ga7">elle hazırlık gerekiyor</small></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
+        <tr><th scope="row">Control</th><td class="yok"><b data-i="gbx">Denenmedi</b></td><td class="b1"><b data-i="gb1">Başlıyor</b></td></tr>
+        <tr><th scope="row">Metro Exodus</th><td class="b0"><b data-i="gb0">Başlamıyor</b></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
+        <tr><th scope="row">Forza Horizon 4</th><td class="b0"><b data-i="gb0">Başlamıyor</b></td><td class="yok"><b data-i="gbx">Denenmedi</b></td></tr>
+        </tbody>
+      </table>
+      <p class="acik" data-i="ga"><b>Başlıyor:</b> başlık ekranı geliyor. <b>Giriliyor:</b> yeni oyun açılıyor, karakter yürüyor. <b>Oynanıyor:</b> en az 10 dakika oyun içi, ortalama 30 kare ve üstü, çökme yok. <b>Tamam:</b> kaydediyor, kapatıp açınca kaldığı yerden sürüyor.</p>
+      <p class="acik" data-i="gn">Denenen ekran kartları: Adreno ve Mali. Diğerlerinde (Samsung Xclipse, PowerVR ve benzeri) deneme yok, oyun bekleme.</p>
+    </div>
   </div>
 </section>
 
@@ -240,7 +266,7 @@ details p{margin:0 0 22px;color:var(--mute)}
         <li data-i="c4">Debian 13 ve <code>apt</code> ile binlerce uygulama</li>
         <li data-i="c5">Dokunmatiğe uygun masaüstü, dosya yöneticisi, terminal</li>
         <li data-i="c6">Android klavyesiyle her dilde yazım</li>
-        <li class="wip" data-i="c7">Uygulama mağazası (Flatpak)</li>
+        <li class="wip" data-i="c7">Uygulama mağazası</li>
       </ul>
     </div>
     <figure class="fl"><div class="kap"><video poster="film/masaustu.webp" data-src="film/masaustu.mp4" width="1280" height="720" preload="none" muted loop playsinline aria-label="Kısa film: Krita'da çizilen penguen canlanıp FreeCAD'deki jet motorundan KiCad'deki devre kartına uçuyor" data-iv="v3"></video><button type="button" class="sesb" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="c"><path d="M17 9l5 6M22 9l-5 6"/></g><g class="x"><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></g></svg><span class="c" data-i="ses1">Sesi aç</span><span class="x" data-i="ses0">Sesi kapat</span></button></div></figure>
@@ -254,14 +280,14 @@ details p{margin:0 0 22px;color:var(--mute)}
       <p data-i="r3">Ek uygulama kurman gerekmez. Linux, ekran, ses ve terminal LodOS'un içinde gelir; uygulamalar ve oyunlar telefonunun GPU'sunda çizilir.</p>
       </div>
     <div class="ek">
-      <div class="chips" style="margin:0"><span data-i="r4">Android 10+ · arm64</span><span data-i="r5">Vulkan destekli GPU</span><span data-i="r6">8 GB RAM önerilir</span><span data-i="r7">4 GB boş alan</span></div>
+      <div class="chips" style="margin:0"><span data-i="r4">Android 10+ · arm64</span><span data-i="r5">Adreno ya da Mali ekran kartı</span><span data-i="r6">8 GB RAM önerilir</span><span data-i="r7">4 GB boş alan</span></div>
     </div>
     <figure class="fl"><div class="kap"><video poster="film/rootsuz.webp" data-src="film/rootsuz.mp4" width="1280" height="720" preload="none" muted loop playsinline aria-label="Kısa film: penguen &quot;root yok&quot; yazdırıyor, terminalde bir oyun derlenip çalışıyor" data-iv="v2"></video><button type="button" class="sesb" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><g class="c"><path d="M17 9l5 6M22 9l-5 6"/></g><g class="x"><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></g></svg><span class="c" data-i="ses1">Sesi aç</span><span class="x" data-i="ses0">Sesi kapat</span></button></div></figure>
     <div class="road dort">
       <div class="st"><b data-i="q1">Android uygulaması</b><em class="ok" data-i="qa">Tek APK</em><span data-i="q2">Kurulumu, ekranı, dokunmatiği ve sesi yönetir.</span></div>
       <div class="st"><b data-i="q3">Linux sistemi</b><em class="ok">Debian 13</em><span data-i="q4">Uygulamanın içinde çalışır.</span></div>
-      <div class="st"><b data-i="q5">Uygulamalar ve oyunlar</b><em class="ok">Wine</em><span data-i="q6">Linux uygulamaları doğrudan, PC oyunları Wine ile açılır.</span></div>
-      <div class="st"><b data-i="q7">GPU sürücüsü</b><em class="ok">Vulkan</em><span data-i="q8">Açık kaynak sürücüler telefonun GPU'sunu kullanır.</span></div>
+      <div class="st"><b data-i="q5">Uygulamalar ve oyunlar</b><em class="ok" data-i="qw">Tek yerde</em><span data-i="q6">Linux programları doğrudan, PC oyunları bir çeviriciyle açılır.</span></div>
+      <div class="st"><b data-i="q7">Ekran kartı</b><em class="ok">Adreno, Mali</em><span data-i="q8">Masaüstü ve oyunlar cihazın ekran kartında çizilir.</span></div>
     </div>
   </div>
 </section>
@@ -283,8 +309,8 @@ details p{margin:0 0 22px;color:var(--mute)}
     <div class="faq">
       <details><summary data-i="f1">LodOS ne demek?</summary><p data-i="f2">Linux on Droid. Android cihazında, root gerektirmeden çalışan tam bir Linux masaüstü.</p></details>
       <details><summary data-i="f3">Şimdi indirip kurabilir miyim?</summary><p data-i="f4">Henüz değil: ilk ön-alfa APK hazırlanıyor. Yayımlanınca GitHub Releases'te olacak; şimdilik kaynaktan derleyebilirsin.</p></details>
-      <details><summary data-i="f5">Telefonum destekleniyor mu?</summary><p data-i="f6">64-bit ARM işlemcili, Android 10 ve üzeri, Vulkan destekli GPU'su olan cihazlar hedefleniyor. Şu an POCO X7 Pro (Mali) ve Galaxy Tab S9 Ultra (Adreno) üzerinde geliştiriliyor ve deneniyor.</p></details>
-      <details><summary data-i="f7">Hangi oyunlar çalışır?</summary><p data-i="f8">PC oyunları Wine ile çalışır; Steam'den kendi oyunlarını indirebilirsin. Uyumluluk oyuna ve cihaza göre değişir ve sürekli genişliyor.</p></details>
+      <details><summary data-i="f5">Telefonum destekleniyor mu?</summary><p data-i="f6">64 bit ARM işlemci ve Android 10 ya da üstü gerekir. Oyunlar iki ekran kartında denendi: Adreno 740 (Galaxy Tab S9 Ultra) ve Mali-G720 (POCO X7 Pro). Başka ekran kartlarında (Samsung Xclipse, PowerVR ve benzeri) deneme yok, oyun bekleme.</p></details>
+      <details><summary data-i="f7">Hangi oyunlar çalışır?</summary><p data-i="f8">Denediklerimiz <a href="#oyna">oyun tablosunda</a>, çalışmayanlar da orada. Steam'den kendi oyunlarını indirebilirsin; tabloda olmayan bir oyunun çalışacağına söz veremeyiz.</p></details>
       <details><summary data-i="f9">Steam hesabım güvende mi?</summary><p data-i="f10">Girişi kendin yaparsın: QR kod okutursan şifreni hiç yazmazsın, yazarsan yalnızca Steam'e gönderilir ve saklanmaz. Yalnızca sahip olduğun oyunlar indirilir. LodOS resmî bir Steam uygulaması değildir.</p></details>
       <details><summary data-i="f11">Windows lazım mı?</summary><p data-i="f12">Hayır. Oyunlar Windows için yapılmış, ama telefonunda Windows yok. Kapının önüne koyduk.</p>
 <button class="peng" id="peng" aria-label="Penguen pencereyi çöpe atıyor. Yeniden attırmak için dokun."><svg viewBox="-16 -26 700 446" aria-hidden="true">
@@ -372,7 +398,7 @@ const ST={tr:{ok:"Cihazda test",wip:"Geliştiriliyor",pl:"Planlandı"},en:{ok:"D
 const REL=[
  {s:"ok",tr:["Linux masaüstü","Kurulum, dokunmatik masaüstü, ses, terminal, GPU hızlandırma."],en:["Linux desktop","Setup, touch desktop, sound, terminal, GPU acceleration."]},
  {s:"ok",tr:["Oyunlar ve Steam","Kaset, PC oyunları, Steam girişi, kütüphane, oyun içi katman."],en:["Games and Steam","Kaset, PC games, Steam sign-in, library, in-game overlay."]},
- {s:"wip",tr:["Ayarlar ve mağaza","LodOS Ayarlar, Flatpak mağazası, oyun başına ayarlar."],en:["Settings and store","LodOS Settings, Flatpak store, per-game settings."]},
+ {s:"wip",tr:["Ayarlar ve mağaza","LodOS Ayarlar, uygulama mağazası, oyun başına ayarlar."],en:["Settings and store","LodOS Settings, app store, per-game settings."]},
  {s:"ok",tr:["İlk herkese açık sürüm","İndirilebilir APK ve test edilmiş cihaz listesi."],en:["First public release","Downloadable APK and a list of tested devices."]}
 ];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -380,28 +406,29 @@ const drawRel=l=>{document.getElementById('rel').innerHTML=REL.map(r=>`<div clas
 const EN={n1:"Roadmap",n2:"FAQ",n3:"Contribute",
 h1:"A <b>Linux</b> computer in your pocket.",h2:"View on GitHub",h3:"Pre-alpha: the first release is on its way. <a href=\"#yol\">See the roadmap</a>.",
 s1:"Games",s2:"Desktop",s4:"Setup",s5:"Source code",
-o1:"Your PC games, on your phone",o3:"Your PC games run on your phone and tablet. Kaset keeps them on one shelf; play with touch controls or a gamepad.",
+o1:"Your PC games, on Android",o3:"Some PC games already run on phones and tablets. Kaset keeps them on one shelf; play with touch controls or a gamepad.",
 o4:"On-screen gamepad and Bluetooth controllers",o8:"Plug in your keyboard and mouse. Your tablet becomes a computer.",o5:"FPS and performance overlay",o6:"Per-game resolution, scaling and graphics driver",o7:"The films were recorded inside LodOS on a Galaxy Tab S9 Ultra.",ses1:"Sound on",ses0:"Sound off",
 v1:"system",v2:"LodOS (based on Debian 13)",v3:"device",v4:"desktop",v5:"processor",v6:"graphics",v7:"memory",v9:"10.9 GiB",
 w1:"Scan the QR code",w2:"Approve it in the Steam app; no password to type.",w3:"Your library fills in",w4:"Every game you own, with search and filters.",w5:"Download the game",w6:"From Steam, just like on a computer.",w7:"Play",w8:"With a controller or the on-screen gamepad.",
 t1:"Your library, with you",t3:"Sign in with your Steam account and the games you own show up with their covers. Download what you want, and see and invite friends from inside the game.",
 t4:"Sign in with QR code or username, Steam Guard",t5:"Your whole library, with search and filters",t6:"In-game overlay: friends, invites, achievements",t7:"Game compatibility is expanding",
 c1:"Real desktop programs",c3:"The programs you use on a computer are the same on your phone: not a mobile version, the real thing. Thousands of apps install with one command.",
-c4:"Thousands of apps with Debian 13 and <code>apt</code>",c5:"Touch-friendly desktop, file manager, terminal",c6:"Type in any language with your Android keyboard",c7:"App store (Flatpak)",
+c4:"Thousands of apps with Debian 13 and <code>apt</code>",c5:"Touch-friendly desktop, file manager, terminal",c6:"Type in any language with your Android keyboard",c7:"App store",
 r1:"One app, everything inside",r3:"No extra apps to install. Linux, display, sound and terminal come inside LodOS; apps and games are drawn on your phone's GPU.",
-r4:"Android 10+ · arm64",r5:"GPU with Vulkan",r6:"8 GB RAM recommended",r7:"4 GB free storage",
-q1:"Android app",qa:"One APK",q2:"Handles setup, display, touch and sound.",q3:"Linux system",q4:"Runs inside the app.",q5:"Apps and games",q6:"Linux apps run directly, PC games through Wine.",q7:"GPU driver",q8:"Open-source drivers use your phone's GPU.",
+r4:"Android 10+ · arm64",r5:"Adreno or Mali graphics",r6:"8 GB RAM recommended",r7:"4 GB free storage",
+q1:"Android app",qa:"One APK",q2:"Handles setup, display, touch and sound.",q3:"Linux system",q4:"Runs inside the app.",q5:"Apps and games",qw:"Together",q6:"Linux programs run directly, PC games through a translator.",q7:"Graphics",q8:"The desktop and games are drawn on the device's own graphics chip.",
 y1:"The code is open to everyone",y3:"LodOS is GPL-3.0 licensed. All the code is on GitHub, and no step counts as done until it is tested on a real device.",y4:"Architecture and build guide →",
 f0:"FAQ",f1:"What does LodOS mean?",f2:"Linux on Droid: a full Linux desktop on your Android device, without root.",
 f3:"Can I download it now?",f4:"Not yet: the first pre-alpha APK is being prepared. It will be on GitHub Releases; until then you can build it from source.",
-f5:"Is my phone supported?",f6:"The target is 64-bit ARM devices with Android 10 or newer and a Vulkan-capable GPU. It is developed and tested on a POCO X7 Pro (Mali) and a Galaxy Tab S9 Ultra (Adreno).",
-f7:"Which games run?",f8:"PC games run through Wine, and you can download your own games from Steam. Compatibility depends on the game and device and keeps growing.",
+f5:"Is my phone supported?",f6:"You need a 64-bit ARM processor and Android 10 or newer. Games were tested on two graphics chips: Adreno 740 (Galaxy Tab S9 Ultra) and Mali-G720 (POCO X7 Pro). Nothing has been tried on others (Samsung Xclipse, PowerVR and so on): do not expect games there.",
+f7:"Which games run?",f8:"What we tried is in the <a href=\"#oyna\">games table</a>, including what does not run. You can download your own games from Steam; we cannot promise a game that is not in the table.",
 f9:"Is my Steam account safe?",f10:"You sign in yourself: scan a QR code and you never type your password; if you do type it, it is sent only to Steam and not stored. Only games you own are downloaded. LodOS is not an official Steam app.",
 f11:"Do I need Windows?",f12:"No. The games were made for Windows, but there is no Windows on your phone. We put it out with the trash.",
 x1:"Hear about the <b>first release.</b>",x2:"Star the repo",x3:"Report a bug",
 d1:"Coming soon: <b>0.1.0-pre-alpha</b>",d2:"The APK is not published yet. It is a pre-alpha and may crash, so back up your data first. Needs Android 10+ on arm64.",d3:"Build from source",d4:"Release notes",
 z1:"Changelog",z2:"Contribute",z3:"License",
 z4:"LodOS is free software under GPL-3.0-or-later and is pre-alpha. Linux® is the registered trademark of Linus Torvalds. Android is a trademark of Google LLC; Steam of Valve Corporation; Debian of Software in the Public Interest, Inc. Game and app names belong to their owners. LodOS is not affiliated with these organizations."};
+Object.assign(EN,{"gbx": "Not tried", "gb0": "Does not start", "gb1": "Starts", "gb2": "Gets in game", "gb3": "Plays", "gb4": "Complete", "g0": "What runs on which device", "g1": "Our own test results. Games we have not tried are not listed; the result can differ on your device.", "gt": "Game", "gd1": "Tablet<small>Galaxy Tab S9 Ultra · Adreno 740</small>", "gd2": "Phone<small>POCO X7 Pro · Mali-G720</small>", "ga": "<b>Starts:</b> the title screen appears. <b>Gets in game:</b> a new game opens and the character moves. <b>Plays:</b> at least 10 minutes in the game, 30 fps or more on average, no crash. <b>Complete:</b> it also saves, and continues from there after a restart.", "gn": "Tested graphics chips: Adreno and Mali. On others (Samsung Xclipse, PowerVR and so on) nothing has been tried: do not expect games there.", "gp0": "about 13 fps, not smooth", "gp1": "red and blue are swapped", "ga5": "launch setting typed by hand", "ga7": "needs setup by hand"});
 const ENA={};
 const ENV={v1:"Short film: Assetto Corsa, Alien: Isolation, Portal 2 and Blasphemous played inside LodOS",v2:"Short film: the penguin types \"root yok\" (no root), then a game is compiled and run in the terminal",v3:"Short film: a penguin drawn in Krita comes alive and flies from a jet engine in FreeCAD to a circuit board in KiCad"};
 const TR={},TRA={},TRV={};
@@ -415,6 +442,7 @@ const setL=l=>{
   document.querySelectorAll('[data-iv]').forEach(e=>e.setAttribute('aria-label',(l==='en'?ENV:TRV)[e.dataset.iv]));
   document.getElementById('peng').setAttribute('aria-label',l==='en'?'The penguin throws a window in the bin. Tap to see it again.':'Penguen pencereyi çöpe atıyor. Yeniden attırmak için dokun.');
   drawRel(l);
+  document.dispatchEvent(new Event('dil'));
   document.getElementById('l-tr').setAttribute('aria-pressed',l==='tr');
   document.getElementById('l-en').setAttribute('aria-pressed',l==='en');
   try{localStorage.setItem('lodos-lang',l)}catch(e){}
@@ -456,13 +484,23 @@ document.querySelectorAll('.sec').forEach(s=>io.observe(s));
 // Films load only when they come near the screen, play while seen, and one at a time has sound.
 const F=[...document.querySelectorAll('.fl')],sakin=matchMedia('(prefers-reduced-motion:reduce)').matches||!!navigator.connection?.saveData,elle=new WeakSet();
 const ses=(f,ac)=>{const v=f.querySelector('video');v.muted=!ac;f.querySelector('.sesb').setAttribute('aria-pressed',ac)};
-const yukle=v=>{if(!v.src){v.src=v.dataset.src}};
+// Turkish films are in film/, English ones in film/en/ under the same names.
+const yol=u=>document.documentElement.lang==='en'?u.replace('film/','film/en/'):u;
+const yukle=v=>{const u=yol(v.dataset.src);if(v.getAttribute('src')!==u)v.src=u};
+F.forEach(f=>{const v=f.querySelector('video');v.dataset.kapak=v.getAttribute('poster')});
+const dil=()=>F.forEach(f=>{const v=f.querySelector('video');v.poster=yol(v.dataset.kapak);
+  if(!v.hasAttribute('src')||v.getAttribute('src')===yol(v.dataset.src))return;
+  const ac=!v.paused,t=v.currentTime,b=v.getBoundingClientRect();
+  // the other language replaces the film on the screen; the others wait until they are seen
+  if(b.bottom>0&&b.top<innerHeight){yukle(v);v.addEventListener('loadedmetadata',()=>{v.currentTime=Math.min(t,v.duration||t)},{once:true});if(ac)cal(v)}
+  else{v.removeAttribute('src');v.preload='none';v.load()}});
+document.addEventListener('dil',dil);dil();
 const cal=v=>{yukle(v);v.play().catch(()=>{})};
 F.forEach(f=>{const v=f.querySelector('video');
   if(sakin)v.preload='none';
   f.querySelector('.sesb').onclick=()=>{const ac=v.muted;F.forEach(g=>g!==f&&ses(g,false));ses(f,ac);if(ac){v.currentTime=0;elle.delete(v)}cal(v)};
   v.onclick=()=>{if(v.paused){elle.delete(v);cal(v)}else{elle.add(v);v.pause()}}});
-const yakin=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!sakin){yukle(e.target);e.target.preload='auto'}}),{rootMargin:'600px 0px'});
+const yakin=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&!sakin){yukle(e.target);e.target.preload='auto'}}),{rootMargin:'0px'});
 const goren=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.intersectionRatio>=.45){if(!sakin&&!elle.has(v))cal(v)}else if(!v.paused){v.pause();ses(v.closest('.fl'),false)}}),{threshold:[0,.45]});
 F.forEach(f=>{const v=f.querySelector('video');yakin.observe(v);goren.observe(v)});
 }</script>

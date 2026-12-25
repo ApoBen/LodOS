@@ -45,21 +45,21 @@ LodOS, telefonunuza veya tabletinize ek bir uygulama (Termux, Termux:X11, VNC vb
 | <img src="https://cdn.simpleicons.org/wayland/FFBC00" width="18"> | `lodos-wl` Wayland sunucusu | Android'de GPU'dan kopyasız sunum (AHardwareBuffer), kompozitör testimizde ~110 FPS; GTK uygulamalarının içinde kaydırma daha yavaş: 46-52 FPS |
 | <img src="https://cdn.simpleicons.org/gnome/4A86CF" width="18"> | Phosh | Telefonda masaüstü çalışıyor; çökerse kendini yeniden başlatıyor |
 | <img src="https://cdn.simpleicons.org/vulkan/AC162C" width="18"> | Mali GPU: Mesa PanVK doğrudan `/dev/mali0` üzerinde (Mali-G720), üstünde Zink | GPU hızlandırmalı masaüstü; masaüstü GPU'da uygulamalardan öncelikli, ağır yükte Android arayüzü akıcı kalıyor |
-| <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Adreno tabletlerde Turnip | Hedefleniyor |
+| <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Adreno tabletlerde Turnip | Galaxy Tab S9 Ultra'da denendi |
 | <img src="https://cdn.simpleicons.org/linux/FCC624" width="18"> | Box64 / FEX ile x86_64 Linux uygulamaları | Geliştiriliyor |
 | <img src="https://cdn.simpleicons.org/wine/800000" width="18"> | Wine + FEX + DXVK ile Windows oyunları | Telefonda çalışıyor; LodOS Game Center'dan sanal gamepad ile açılıyor |
-| <img src="https://cdn.simpleicons.org/steam/171a21" width="18"> | Steam | Kendi hesabınla giriş, sahip olduğun oyunları indirme, Game Center'dan oynama ve oyun içi Steam arayüzü var. Birçok oyun henüz çalışmıyor, bkz. [compat.md](docs/compat.md) |
+| <img src="https://cdn.simpleicons.org/steam/171a21" width="18"> | Steam | Kendi hesabınla giriş, sahip olduğun oyunları indirme, Game Center'dan oynama ve oyun içi Steam arayüzü var. Birçok oyun henüz çalışmıyor; oyun başına sonuçlar [OYUNLAR.md](docs/OYUNLAR.md) içinde |
 | <img src="https://cdn.simpleicons.org/globe/171a21" width="18"> | Web sitesi | Tamamlandı: yeni sayfa, Vanilla OS stili bölümler, genel gereksinimler, Steam özeti, TR/EN ikili dil içerik | 
-| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Linux uygulamaları | Debian arm64 paketleri `sudo apt` ile kuruluyor (şifresiz; asıl sınır Android'in uygulama yalıtımı) |
+| <img src="https://cdn.simpleicons.org/debian/A81D33" width="18"> | Linux uygulamaları | Debian arm64 paketleri `sudo apt` ile kuruluyor (şifresiz); Normal ve Mega'da Flathub ile GNOME Yazılımlar. LodOS içinde hiçbir şey yalıtılmaz; tek sınır Android'in uygulama yalıtımı. Blender ve Audacity henüz çalışmıyor |
 | <img src="https://cdn.simpleicons.org/speedtest/141526" width="18"> | `lodos-fg` (FSR 1 ve kare üretimi) | Erken aşamada |
 
 ## Bilinen eksikler
 
 - Bazı Windows oyunlarının ara videoları oynamayabilir: gereken video çözücüler lisans nedeniyle pakete konmadı.
 
-## Neden targetSdk 28?
+## Android hedefi
 
-Bilerek. Android 10'dan beri, daha yeni sürümü hedefleyen uygulamalar kendi veri klasöründeki programları çalıştıramaz. Linux sisteminin tamamı, `apt` ve Wine ise orada durur. Bedeli: LodOS Play Store'da yer alamaz ve Android, uygulamanın eski bir sürüm için yapıldığını söyleyebilir. [Ayrıntı](docs/FAQ.tr.md#lodos-neden-eski-bir-android-sürümünü-hedefliyor-targetsdk-28).
+LodOS tek bir APK'dır (`org.lodos.app`, `targetSdk 36`) ve elle kurulur. Linux programları uygulamanın kendi yükleyicisiyle (`tawcroot`) çalışır.
 
 ## Mimari
 

@@ -74,7 +74,7 @@ En kolayı: menüdeki ya da kurulum ekranındaki sorun bildirme düğmesi. Kayı
 | Masaüstünde ses yok | `files/rootfs/tmp/lodos-session-services.log` | `scripts/guest/audio-start.sh`, `AudioBridge.kt` |
 | Programlar kapanıyor | logcat `CHILD_PROCESSES=` (32'ye yaklaşıyor mu) | `app/onboarding/ProcessLimit.kt` |
 | "Oyna" hata veriyor | logcat `LodOS.GameBridge` (`rejected request`) | `GameLaunchBridge.kt`, `bridge.py` |
-| Oyun siyah / kapanıyor | logcat `T410-Hades` (adı eski, bütün oyunlar): `APPLY`, `VULKAN_DRIVER`, `GUEST_EXIT`, `WINE:` | `GameActivity.kt` |
+| Oyun siyah / kapanıyor | logcat `T410` ile başlayan etiket (bütün oyunlar): `APPLY`, `VULKAN_DRIVER`, `GUEST_EXIT`, `WINE:` | `GameActivity.kt` |
 | Oyun yavaş | aynı etikette `FPS_SAMPLE`; ölçülmüş oyunlar [OYUNLAR.md](OYUNLAR.md) | `GameScreenSettings.kt` |
 | Steam sorunu | logcat `LodosSteam` | `SteamService.kt`, `prepareSteam` |
 

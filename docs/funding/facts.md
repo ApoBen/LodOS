@@ -66,12 +66,12 @@ LodOS is a rootless Linux desktop environment packaged as a single Android APK, 
 - Wayland host (`lodos-wl` with AHB/dmabuf zero-copy path, ~110 FPS on Mali-G720)
 - Phosh phone desktop with crash auto-restart (T42)
 - Mali GPU PanVK-kbase guest (T171 verified; G720 MC7, zink 790-1230 FPS, phosh ready ~8s, docs/screens/T202-phone-phosh-gpu.png)
-- Steam login + game library + Hades game play with MangoHud overlay (T620/T627 screenshots, Hades ~156 FPS avg, 1%low 4.96)
+- Steam login + game library + game play with a performance overlay (T620/T627 screenshots)
 - Wine/Windows apps via GameNative vendored stack (T440 winecfg on phone, docs/screens/T440-winecfg.png)
 - Linux apps via apt (nautilus <1.5s at uid1000, Files, TextEditor)
 - X86_64 compatibility via box64 (Hello/ssh/Bash ok, T242 verified)
 - Flatpak sandbox (T462 install/run via DroidDeck D47 bwrap spawner, Bazaar store working, KiCad render)
-- Full-featured Game Center (Steam library, workshop, settings, favorites, verifications, cloud saves, hover stats, gamepad overlay, performance HUD) (T620/T627 site screenshots, Hades+MangoHud screenshots)
+- Full-featured Game Center (Steam library, workshop, settings, favorites, verifications, cloud saves, hover stats, gamepad overlay, performance HUD) (T620/T627 site screenshots)
 - Promo video + site screenshots (T660/T661/T662)
 - GameNative OpenXR support (Blender EEVEE demo, docs/promo/CREDITS.md) (T671)
 
@@ -155,7 +155,7 @@ LodOS documents reusable fixes in `patches/` with per-patch READMEs. Upstream st
 - **Effort:** 60 days (portal API research, guest portal client implementation, Android binder bridge, integration tests).
 
 **Package 3: Mali/PanVK Game Compatibility (3-4 months)**
-- **Goal:** Expand Mali-G720/CSF game compatibility beyond Hades by fixing remaining PanVK-kbase gaps (no BCn, robustness2, shader clip-cull, multiViewport, fillModeNonSolid) and optimizing CSF scheduling.
+- **Goal:** Expand Mali-G720/CSF game compatibility by fixing remaining PanVK-kbase gaps (no BCn, robustness2, shader clip-cull, multiViewport, fillModeNonSolid) and optimizing CSF scheduling.
 - **Deliverable:** PanVK-kbase patches (0008 sync_file kcpu fence, 0009 same-queue GPU semaphores, 0010 vt-started heap ops, 0011-0013 async tiler heap renewal) integrated; benchmark suite on Mali-G720 (glmark2, vkmark, DXVK games); documented in `docs/research/mali-games.md`.
 - **Effort:** 90 days (kbase patch porting, GPU driver stability testing, game compatibility matrix, performance tuning).
 

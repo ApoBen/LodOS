@@ -18,7 +18,7 @@ No. LodOS aims to be a **single-APK** solution with no external helper apps requ
 
 ### Is LodOS available on the Google Play Store, F-Droid, or GitHub Releases?
 
-Not yet. LodOS is currently **pre-alpha** and no end-user installable APK has been published anywhere (Google Play, F-Droid, or GitHub Releases). The repository is public for open development; you can build a debug APK from source by following `docs/BUILDING.md`. F-Droid and GitHub Releases are on the roadmap once the core stack reaches a usable milestone.
+Not yet. No APK is published anywhere. The first one is planned for GitHub Releases. Until then you can build from source ([BUILDING.md](BUILDING.md)), but the system download needs the published release files.
 
 ### Which Linux distribution and desktop environment does LodOS use?
 
@@ -44,14 +44,11 @@ Check the verified hardware table and GPU family outlook in `docs/DEVICES.md`. S
 
 ### What Android version and CPU architecture are required?
 
-- **Android 10 or newer** (`minSdk = 29`, `targetSdk = 28` in `android/app/build.gradle.kts`).
-- **64-bit ARM (`arm64-v8a`) only.** 32-bit ARM phones (`armeabi-v7a`) and Android x86/x86_64 devices are not supported.
-- Native Android binaries are built with 16 KB ELF page alignment flags, but only 4 KB page-size Android devices have been tested on hardware so far.
+Android 10 or newer (`minSdk = 29`, `targetSdk = 36`), 64-bit ARM only. Tested on Android 16 and HyperOS; only devices with 4 KB memory pages have been tried.
 
 ### How much RAM and storage do I need?
 
-- **RAM:** 4–6 GB works in automatic **Lite mode** (`<= 6144 MB` triggers `Tier.LOW` in `android/app/src/main/java/org/lodos/app/lite/LiteMode.kt`: animations off, 30 fps cap, `0.75` scale, minimal rootfs). **8 GB** (`Tier.MID`, 60 fps) is recommended for everyday desktop use, and **12 GB+** (`Tier.HIGH`, 120 fps) for heavier apps or x86_64 emulation.
-- **Storage:** Measured compressed arm64 rootfs archives are ~76.5 MB (lite) or ~138.7 MB (full) (`docs/research/P1-rootfs-release.md`), and `android/app/src/main/java/org/lodos/app/setup/RootfsSpace.kt` reserves 4x the archive size for extraction. Including Phosh and Linux apps, plan for **2–4 GB** of free internal storage (more for games).
+4 to 6 GB of RAM uses Lite mode automatically; 8 GB or more is better. Free storage: about 1 GB for the Terminal edition, 2.5 GB for Lite and Normal, 5 GB for Mega, more for games. The setup screen shows the exact figures.
 
 ### How does LodOS affect battery life, and why might Android kill my Linux session?
 
@@ -70,7 +67,7 @@ On **Android 12+ (API 31+)**, Android's **phantom process killer** aggressively 
 
 **Partly: Windows games run, and compatibility varies by game.** Current state:
 - **Windows games:** run via Wine + FEX / Box64 + DXVK through the vendored GameNative/Winlator path (`android/winlator/`), launched from the LodOS Game Center with a virtual gamepad.
-- **Steam:** sign-in, library and game download work. Per-game results are in `docs/compat.md`.
+- **Steam:** sign-in, library and game download work. Per-game results are in [OYUNLAR.md](OYUNLAR.md) (Turkish).
 - **Linux x86_64 binaries via Box64:** Verified on POCO X7 Pro (`docs/research/S4-box64.md`, Debian `box64` 0.3.4 with ARM64 dynarec). Running full x86_64 Linux games like Stardew Valley under `proot` + Box64 + Zink is researched (`docs/research/stardew-box64.md`) but not yet end-to-end verified.
 - **DXVK & vkd3d-proton on the PanVK (Mali-G720) driver:** `docs/research/panvk-dxvk-gap.md` shows PanVK on Mali-G720 is still missing 6 required features for DXVK 2.7.1 (including `robustBufferAccess2`, `robustImageAccess2`, `nullDescriptor`, `geometryShader`, `shaderClipDistance`, and `depthBiasClamp`), plus BC1–BC7 texture support on the vendor ICD (`docs/research/mali-g720-vk.md`). Adreno/Turnip has broader Vulkan feature coverage, though gaming on Tab S9 Ultra is not yet verified.
 
@@ -93,7 +90,7 @@ Yes, via **Xwayland**. Running X11 applications (`xterm`) inside nested `phoc` w
 
 Partly. Android's sandbox gives apps no real Linux namespaces or kernel privileges, so:
 - **`systemd`:** Cannot run as a real PID 1. LodOS replaces it with **`lodos-init`** (`native/lodos-init`), a lightweight init that parses standard `.service` units and boots `dbus`, `phoc`, and `phosh`.
-- **Flatpak:** Apps install and start through a LodOS replacement for bubblewrap, but **they are not sandboxed**: a Flatpak app can read everything the Linux side can read. Not every app works.
+- **Flatpak:** Normal and Mega come with GNOME Software and Flathub. Store apps install and start through a LodOS replacement for bubblewrap, but **they are not sandboxed**: an app can read everything the Linux side can read. Not every app works.
 - **Docker / Podman:** Do not work; they need kernel namespaces and overlayfs.
 - **`binfmt_misc`:** Unavailable rootless, so top-level x86_64 commands must be invoked explicitly as `box64 <binary>` (nested x86_64 child `execve` calls are intercepted automatically by Box64, per `docs/research/S4-box64.md`).
 
@@ -108,7 +105,7 @@ Yes, but it is new. Guest PulseAudio streams into the app, which plays it with *
 ### How do touch input, on-screen keyboards, and Turkish or other layouts work?
 
 - **Touch:** `DisplayActivity` and `TouchMapper.kt` forward multi-touch events directly into `lodos-wl`'s Wayland `wl_touch` seat, so Phosh swipe gestures work natively.
-- **On-screen keyboard:** LodOS uses its own Linux keyboard (`squeekboard`, English and Turkish layouts). Typing with the Android keyboard is not supported yet.
+- **On-screen keyboard:** LodOS uses its own Linux keyboard (`squeekboard`, English and Turkish layouts). Typing with the Android keyboard is not supported yet. Physical keyboards work.
 
 ### How do I move files between Android and Linux?
 
@@ -136,15 +133,14 @@ Yes. `android/app/src/main/AndroidManifest.xml` exposes a dedicated **Linux Term
   - `FOREGROUND_SERVICE` — keeps the desktop and downloads running while another app is in front.
   - `POST_NOTIFICATIONS` — shows the session, download progress and the warning before Android closes the desktop; optional.
   - `RECORD_AUDIO` — asked only when a Linux program records for the first time; optional.
+  - `VIBRATE` — a game's rumble on the phone's own motor while the on-screen gamepad is used; it can be switched off.
   - `org.lodos.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` — added by Google's androidx library; it belongs to LodOS itself, gives access to nothing, and keeps other apps from sending it internal messages on older Android versions.
   - There is no storage and no battery permission.
 - **Bug report redaction:** When you export a bug report zip from the app, `android/app/src/main/java/org/lodos/app/bugreport/Redactor.kt` automatically strips email addresses, `/sdcard` paths, device serial numbers, and non-loopback IPv4 addresses.
 
-### Why does LodOS target an old Android version (`targetSdk 28`)?
+### Which Android version does LodOS target?
 
-Since Android 10, an app that targets a newer version may not run programs from its own data folder. The whole Linux system lives there: the shell, everything `apt` installs, Flatpak apps and Wine. With `targetSdk 28` Android keeps the older rule. It is a known trade-off; Winlator does the same.
-
-What it costs you: LodOS cannot be published on the Play Store, Android or Play Protect may warn that the app was built for an older version, and a future Android may refuse to install such apps. It does not remove Android's app sandbox. Raising the target is planned as separate work.
+`targetSdk 36`. Android does not let such an app start programs from its data folder directly, so LodOS runs the Linux programs through its own loader (`tawcroot`). LodOS is distributed as an APK you install yourself; it is not on the Play Store.
 
 ### What license does LodOS use, and which GPU drivers are in the APK?
 
