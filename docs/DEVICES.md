@@ -55,7 +55,7 @@ All requirements below come directly from the Android build configuration and ru
 - **Storage:**
   - Compressed Debian 13 (`trixie`) arm64 rootfs archives measured in `docs/research/P1-rootfs-release.md`: **~76.5 MB** (lite variant) or **~138.7 MB** (full variant).
   - `android/app/src/main/java/org/lodos/app/setup/RootfsSpace.kt` reserves **4x the compressed archive size** in app storage before extracting (plus 1x in cache for the download).
-  - Once Phosh, desktop applications, and optional Box64 or Wine prefixes are installed, plan for **at least 2–4 GB of free internal storage** (more if installing PC games).
+  - Once Phosh, desktop applications, and optional Box64 or Wine prefixes are installed, plan for **at least 8 GB of free internal storage** (more if installing PC games).
 - **Form factor:** Phones (`smallestWidthDp < 600`) default to the touch-friendly `mobile` UI (Phosh); tablets (`smallestWidthDp >= 600`) can also select the `gnome` profile (`android/app/src/main/java/org/lodos/app/device/DeviceClass.kt`).
 
 ---

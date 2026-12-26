@@ -33,7 +33,7 @@
 
 ## Cihazımda çalışır mı?
 
-Android 10 ya da üstü ve 64 bit ARM işlemci gerekir. 8 GB RAM önerilir; 4 GB boş alan, üstüne de oyunların için yer ister. Oyunlar iki cihazda denendi. Samsung Xclipse ve PowerVR ekran kartlarında şimdilik oyun bekleme.
+Android 10 ya da üstü ve 64 bit ARM işlemci gerekir. 8 GB RAM ve 8 GB boş alan önerilir, üstüne de oyunların için yer ister. Oyunlar iki cihazda denendi. Samsung Xclipse ve PowerVR ekran kartlarında şimdilik oyun bekleme.
 
 | Oyun | Galaxy Tab S9 Ultra<br>Adreno 740 | POCO X7 Pro<br>Mali-G720 |
 |---|---|---|

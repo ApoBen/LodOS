@@ -33,7 +33,7 @@
 
 ## Will it run on my device?
 
-You need Android 10 or newer and a 64-bit ARM processor; 8 GB of RAM is recommended, and 4 GB of free space plus room for your games. Games were tested on two devices. Don't expect games on Samsung Xclipse or PowerVR graphics for now.
+You need Android 10 or newer and a 64-bit ARM processor; 8 GB of RAM and 8 GB of free storage are recommended, plus room for your games. Games were tested on two devices. Don't expect games on Samsung Xclipse or PowerVR graphics for now.
 
 | Game | Galaxy Tab S9 Ultra<br>Adreno 740 | POCO X7 Pro<br>Mali-G720 |
 |---|---|---|
